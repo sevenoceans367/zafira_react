@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  RowAddButton,
+  RowDelButton,
   Button,
   CardSelect,
   DmyDateInput,
@@ -518,14 +520,10 @@ function PaymentModal({ invoice, onClose, onSubmit }) {
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td>
-                      <button
-                        type="button"
-                        className={styles.paymentRemove}
+                      <RowDelButton
                         onClick={() => handleRemoveRow(row.id)}
                         aria-label="Remove payment row"
-                      >
-                        ×
-                      </button>
+                      />
                     </td>
                     <td>
                       <DmyDateInput
@@ -556,7 +554,7 @@ function PaymentModal({ invoice, onClose, onSubmit }) {
               <tfoot>
                 <tr>
                   <td>
-                    <Button type="button" variant="primary" size="sm" label="Add" onClick={handleAddRow} />
+                    <RowAddButton label="Add" title="Add payment row" onClick={handleAddRow} />
                   </td>
                   <td colSpan={2} className={styles.paymentTotalLabel}>Total Payment Received</td>
                   <td>
@@ -676,28 +674,16 @@ function LineSection({
             onChange={(event) => onUpdate(row.id, { amount: event.target.value })}
           />
           <div className={styles.adjRowActions}>
-            <button
-              type="button"
-              className={styles.adjRowX}
+            <RowDelButton
               aria-label={`Delete ${title} row`}
               onClick={() => onRemove(row.id)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
+            />
             {index === rows.length - 1 ? (
-              <button
-                type="button"
-                className={styles.adjRowAdd}
+              <RowAddButton
                 title="Add row"
                 aria-label={`Add ${title} row`}
                 onClick={onAdd}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </button>
+              />
             ) : (
               <span className={styles.adjRowActionSlot} aria-hidden />
             )}
@@ -2377,11 +2363,8 @@ export default function OpsVcFreightInvoicePage() {
                             </td>
                             <td>
                               {row.canDelete ? (
-                                <Button
-                                  size="sm"
-                                  variant="link"
-                                  icon="trash"
-                                  ariaLabel={`Delete ${row.invoiceNo || row.invoiceId}`}
+                                <RowDelButton
+                                  aria-label={`Delete ${row.invoiceNo || row.invoiceId}`}
                                   onClick={() => handleInvoiceAction('delete', row)}
                                 />
                               ) : (

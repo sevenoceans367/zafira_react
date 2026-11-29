@@ -115,10 +115,6 @@
   font-size: 12px;
 }
 
-.linkBtnDanger {
-  color: #dc3545;
-}
-
 .formGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -1947,27 +1943,6 @@
 
 .addPeriodBtn {
   margin-top: 20px;
-  background: transparent;
-  border: 2px dashed #1d4ed8;
-  color: #1d4ed8;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 7px 12px;
-  border-radius: 8px;
-  gap: 6px;
-}
-
-.addPeriodBtn svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-
-.addPeriodBtn:hover,
-.addPeriodBtn:focus-visible {
-  border-style: solid;
-  outline: none;
-  background: rgba(29, 78, 216, 0.08);
 }
 
 /* Absolute-tab section cards (Add_TC_Recap Round 14–18) */
@@ -2244,54 +2219,6 @@
 .fgCell textarea {
   min-height: 32px;
   resize: vertical;
-}
-
-.tsecAddBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  background: transparent;
-  border: 2px dashed;
-  font-size: 12px;
-  font-weight: 700;
-  border-radius: 8px;
-  padding: 7px 12px;
-  cursor: pointer;
-}
-
-.tsecAddBtn svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-
-.tsecAddBtn:hover,
-.tsecAddBtn:focus-visible {
-  border-style: solid;
-  outline: none;
-}
-
-.tsecAddBtnNavy {
-  border-color: #1e3a8a;
-  color: #1e3a8a;
-}
-
-.tsecAddBtnNavy:hover {
-  background: rgba(30, 58, 138, 0.06);
-}
-
-.tsecAddBtnSlate {
-  border: 1.5px dashed #94a3b8;
-  color: #64748b;
-  font-size: 0.75rem;
-  padding: 5px 10px;
-}
-
-.tsecAddBtnSlate:hover {
-  border-style: solid;
-  border-color: #64748b;
-  background: #f8fafc;
 }
 
 .tsecItineraryGrid {

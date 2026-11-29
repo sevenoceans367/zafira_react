@@ -597,45 +597,6 @@
   width: 15%;
 }
 
-.addRowBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  background: transparent;
-  border: 1.5px dashed #3b82f6;
-  color: #2563c9;
-  font-size: 12.5px;
-  font-weight: 700;
-  border-radius: 8px;
-  padding: 8px 14px;
-  cursor: pointer;
-  transition: background 0.16s ease, border-style 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
-}
-
-.addRowBtn .plus {
-  display: inline-block;
-  font-size: 15px;
-  line-height: 1;
-  transition: transform 0.2s ease;
-}
-
-.addRowBtn:hover:not(:disabled) {
-  background: rgba(59, 130, 246, 0.08);
-  border-style: solid;
-  transform: translateY(-1px);
-  box-shadow: 0 3px 9px rgba(59, 130, 246, 0.18);
-}
-
-.addRowBtn:hover:not(:disabled) .plus {
-  transform: rotate(90deg);
-}
-
-.addRowBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .tableFooter {
   display: flex;
   flex-wrap: wrap;
@@ -862,8 +823,6 @@
 
 .offHireAddBunkersBtn {
   margin: 2px 14px 0;
-  padding: 5px 11px;
-  font-size: 11.5px;
 }
 
 .offHireBunkerTable th {

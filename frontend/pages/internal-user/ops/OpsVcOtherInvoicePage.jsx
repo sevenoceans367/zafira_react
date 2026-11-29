@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  RowAddButton,
+  RowDelButton,
   Button,
   CardSelect,
   DmyDateInput,
@@ -237,14 +239,10 @@ function LineSection({ title, rows, onAdd, onRemove, onUpdate }) {
             {rows.map((row) => (
               <tr key={row.id}>
                 <td>
-                  <button
-                    type="button"
-                    className={styles.removeBtn}
+                  <RowDelButton
                     onClick={() => onRemove(row.id)}
                     aria-label={`Remove ${title} row`}
-                  >
-                    ×
-                  </button>
+                  />
                 </td>
                 <td>
                   <textarea
@@ -268,7 +266,7 @@ function LineSection({ title, rows, onAdd, onRemove, onUpdate }) {
           </tbody>
         </table>
         <div className={styles.lineActions}>
-          <Button variant="outline" size="sm" label="Add row" onClick={onAdd} />
+          <RowAddButton label="Add row" onClick={onAdd} />
         </div>
       </div>
     </div>

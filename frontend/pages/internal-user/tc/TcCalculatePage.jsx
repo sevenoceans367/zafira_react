@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, DmyDateInput, LoadingOverlay } from '@bainbridge/shared-ui';
+import { RowAddButton, RowDelButton, Button, DmyDateInput, LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import {
@@ -585,18 +585,15 @@ export default function TcCalculatePage({
               {form.hirePeriods.map((row, index) => (
                 <tr key={`hire-${index}`}>
                   <td>
-                    <button
-                      type="button"
-                      className={styles.linkBtnDanger}
+                    <RowDelButton
+                      title="Remove row"
                       onClick={() => setForm((prev) => ({
                         ...prev,
                         hirePeriods: prev.hirePeriods.length > 1
                           ? prev.hirePeriods.filter((_, i) => i !== index)
                           : [{ ...EMPTY_HIRE }],
                       }))}
-                    >
-                      ×
-                    </button>
+                    />
                   </td>
                   <td>
                     <DmyDateInput
@@ -624,9 +621,7 @@ export default function TcCalculatePage({
               ))}
             </tbody>
           </table>
-          <Button
-            variant="outline"
-            label="Add"
+          <RowAddButton label="Add"
             onClick={() => setForm((prev) => ({ ...prev, hirePeriods: [...prev.hirePeriods, { ...EMPTY_HIRE }] }))}
           />
         </div>
@@ -645,9 +640,7 @@ export default function TcCalculatePage({
                   : [{ ...EMPTY_BUNKER }],
               }))}
             />
-            <Button
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setForm((prev) => ({
                 ...prev,
                 deliveryBunkers: [...prev.deliveryBunkers, { ...EMPTY_BUNKER }],
@@ -669,9 +662,7 @@ export default function TcCalculatePage({
                   : [{ ...EMPTY_BUNKER }],
               }))}
             />
-            <Button
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setForm((prev) => ({
                 ...prev,
                 redeliveryBunkers: [...prev.redeliveryBunkers, { ...EMPTY_BUNKER }],
@@ -699,18 +690,15 @@ export default function TcCalculatePage({
               {form.offHires.map((row, index) => (
                 <tr key={`off-${index}`}>
                   <td>
-                    <button
-                      type="button"
-                      className={styles.linkBtnDanger}
+                    <RowDelButton
+                      title="Remove row"
                       onClick={() => setForm((prev) => ({
                         ...prev,
                         offHires: prev.offHires.length > 1
                           ? prev.offHires.filter((_, i) => i !== index)
                           : [{ ...EMPTY_OFF }],
                       }))}
-                    >
-                      ×
-                    </button>
+                    />
                   </td>
                   <td><textarea rows={2} value={row.reason} onChange={(e) => patchOffHire(index, { reason: e.target.value })} /></td>
                   <td><DmyDateInput enableTime value={row.from} onChange={(value) => patchOffHire(index, { from: value })} /></td>
@@ -722,9 +710,7 @@ export default function TcCalculatePage({
               ))}
             </tbody>
           </table>
-          <Button
-            variant="outline"
-            label="Add"
+          <RowAddButton label="Add"
             onClick={() => setForm((prev) => ({ ...prev, offHires: [...prev.offHires, { ...EMPTY_OFF }] }))}
           />
         </div>
@@ -815,18 +801,15 @@ export default function TcCalculatePage({
                 {form.otherIncome.map((row, index) => (
                   <tr key={`inc-${index}`}>
                     <td>
-                      <button
-                        type="button"
-                        className={styles.linkBtnDanger}
+                      <RowDelButton
+                        title="Remove row"
                         onClick={() => setForm((prev) => ({
                           ...prev,
                           otherIncome: prev.otherIncome.length > 1
                             ? prev.otherIncome.filter((_, i) => i !== index)
                             : [{ ...EMPTY_INCOME }],
                         }))}
-                      >
-                        ×
-                      </button>
+                      />
                     </td>
                     <td>
                       <input
@@ -850,9 +833,7 @@ export default function TcCalculatePage({
                 ))}
               </tbody>
             </table>
-            <Button
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setForm((prev) => ({
                 ...prev,
                 otherIncome: [...prev.otherIncome, { ...EMPTY_INCOME }],
@@ -949,18 +930,15 @@ export default function TcCalculatePage({
                 {form.itineraryExpenses.map((row, index) => (
                   <tr key={`itin-exp-${index}`}>
                     <td>
-                      <button
-                        type="button"
-                        className={styles.linkBtnDanger}
+                      <RowDelButton
+                        title="Remove row"
                         onClick={() => setForm((prev) => ({
                           ...prev,
                           itineraryExpenses: prev.itineraryExpenses.length > 1
                             ? prev.itineraryExpenses.filter((_, i) => i !== index)
                             : [{ ...EMPTY_ITIN_EXP }],
                         }))}
-                      >
-                        ×
-                      </button>
+                      />
                     </td>
                     <td>
                       <input
@@ -1003,9 +981,7 @@ export default function TcCalculatePage({
               </tbody>
             </table>
             <div className={styles.muted}>Total (USD): {itineraryExpenseTotal.toFixed(2)}</div>
-            <Button
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setForm((prev) => ({
                 ...prev,
                 itineraryExpenses: [...prev.itineraryExpenses, { ...EMPTY_ITIN_EXP }],
@@ -1021,18 +997,15 @@ export default function TcCalculatePage({
                 {form.otherExpenses.map((row, index) => (
                   <tr key={`exp-${index}`}>
                     <td>
-                      <button
-                        type="button"
-                        className={styles.linkBtnDanger}
+                      <RowDelButton
+                        title="Remove row"
                         onClick={() => setForm((prev) => ({
                           ...prev,
                           otherExpenses: prev.otherExpenses.length > 1
                             ? prev.otherExpenses.filter((_, i) => i !== index)
                             : [{ ...EMPTY_EXPENSE }],
                         }))}
-                      >
-                        ×
-                      </button>
+                      />
                     </td>
                     <td>
                       <select
@@ -1080,9 +1053,7 @@ export default function TcCalculatePage({
                 ))}
               </tbody>
             </table>
-            <Button
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setForm((prev) => ({
                 ...prev,
                 otherExpenses: [...prev.otherExpenses, { ...EMPTY_EXPENSE }],
@@ -1182,7 +1153,7 @@ function BunkerTable({ rows, bunkers, onChange, onRemove }) {
           return (
             <tr key={`bunker-${index}`}>
               <td>
-                <button type="button" className={styles.linkBtnDanger} onClick={() => onRemove(index)}>×</button>
+                <RowDelButton title="Remove row" onClick={() => onRemove(index)} />
               </td>
               <td>
                 <select value={selectedId} onChange={(e) => onChange(index, { bunkerId: e.target.value })}>

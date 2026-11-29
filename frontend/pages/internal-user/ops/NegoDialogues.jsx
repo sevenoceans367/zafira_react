@@ -78,6 +78,7 @@ export default function NegoDialogues({ portKey, locked, LtDateField, negotiatio
           <thead>
             <tr>
               <th style={{ width: 36 }}>#</th>
+              <th style={{ width: 48 }} scope="col"><span className={styles.ltHiddenPreserve}>Row actions</span></th>
               <th scope="col" style={{ minWidth: 110 }}>
                 Entity
                 <span className={styles.negoEntityFilter} role="group" aria-label="Filter dialogues by entity">
@@ -100,7 +101,6 @@ export default function NegoDialogues({ portKey, locked, LtDateField, negotiatio
               <th style={{ width: 84 }}>Agreed Demm</th>
               <th style={{ minWidth: 120 }}>Status</th>
               <th style={{ minWidth: 280 }}>Notes</th>
-              <th style={{ width: 48 }}><span className={styles.ltHiddenPreserve}>Row actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -110,6 +110,13 @@ export default function NegoDialogues({ portKey, locked, LtDateField, negotiatio
               return (
                 <tr key={rowKey(row)}>
                   <td>{index + 1}.</td>
+                  <td>
+                    <TableRowActions
+                      locked={locked}
+                      onInsert={() => insert(index, row.entity)}
+                      onDelete={row.retained ? undefined : () => remove(row)}
+                    />
+                  </td>
                   <td>
                     <CardSelect
                       options={DIALOGUE_ENTITIES}
@@ -168,23 +175,16 @@ export default function NegoDialogues({ portKey, locked, LtDateField, negotiatio
                       aria-label={`${label} notes`}
                     />
                   </td>
-                  <td>
-                    <TableRowActions
-                      locked={locked}
-                      onInsert={() => insert(index, row.entity)}
-                      onDelete={row.retained ? undefined : () => remove(row)}
-                    />
-                  </td>
                 </tr>
               );
             }) : <tr className={styles.cfEmptyRow}><td colSpan={8}>No dialogues match the filters.</td></tr>}
           </tbody>
           <tfoot>
             <tr className={styles.totalsRow}>
-              <td colSpan={3} className={styles.negoTotalLabel}>Total dialogue amounts (USD, all statuses)</td>
+              <td colSpan={4} className={styles.negoTotalLabel}>Total dialogue amounts (USD, all statuses)</td>
               <td />
               <td>{total}</td>
-              <td colSpan={3} />
+              <td colSpan={2} />
             </tr>
           </tfoot>
         </table>

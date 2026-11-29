@@ -537,7 +537,8 @@ export default function OpsDocumentsPageContent({
                             />
                           </td>
                           <td style={{ width: 40 }}>
-                            <CircleDeleteButton
+                            <RowDelButton
+                              title="Delete document"
                               disabled={loading || saving}
                               onClick={() => handleDelete(doc)}
                             />
@@ -650,7 +651,8 @@ export default function OpsDocumentsPageContent({
                           </span>
                         </td>
                         <td style={{ width: 40 }}>
-                          <CircleDeleteButton
+                          <RowDelButton
+                            title="Remove financial attachment"
                             onClick={() => {
                               if (row.saved) return;
                               setPendingFinancial((current) => current.filter((item) => item.id !== row.id));

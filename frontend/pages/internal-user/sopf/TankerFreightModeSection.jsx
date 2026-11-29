@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { RowAddButton, RowDelButton } from '@bainbridge/shared-ui';
-import { EstimateTrashIcon } from './RowRemoveButton.jsx';
 import { searchEstimatePorts } from '../../../services/estimateDetail.js';
 import WsPortMultiSelect from './WsPortMultiSelect.jsx';
 import { createEmptyCargoRow } from './estimateDetail.constants.js';
@@ -121,9 +120,7 @@ function CargoFieldsTable({
                     title="Delete row"
                     onClick={() => removeRow(collection, row.id)}
                     disabled={rows.length <= 1}
-                  >
-                    <EstimateTrashIcon />
-                  </RowDelButton>
+                  />
                 </div>
               </td>
             ) : null}

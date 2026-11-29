@@ -1,6 +1,5 @@
 import React from 'react';
 import { RowAddButton, RowDelButton } from '@bainbridge/shared-ui';
-import { EstimateTrashIcon } from './RowRemoveButton.jsx';
 import {
   BROKERAGE_COMM_TYPE,
   createEmptyCargoCommissionRow,
@@ -126,12 +125,7 @@ export default function CargoCommissionBlock({
                       {index === rows.length - 1 ? (
                         <RowAddButton title="Add commission" onClick={addRow} />
                       ) : null}
-                      <RowDelButton
-                        title="Remove"
-                        onClick={() => removeRow(row.id)}
-                      >
-                        <EstimateTrashIcon />
-                      </RowDelButton>
+                      <RowDelButton title="Remove" onClick={() => removeRow(row.id)} />
                     </div>
                   </td>
                 ) : null}

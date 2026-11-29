@@ -1,7 +1,6 @@
 import React from 'react';
-import { AddCircleButton, DmyDateInput, useAlert } from '@bainbridge/shared-ui';
+import { RowAddButton, RowDelButton, DmyDateInput, useAlert } from '@bainbridge/shared-ui';
 import CollapsiblePanel from './CollapsiblePanel.jsx';
-import RowRemoveButton from './RowRemoveButton.jsx';
 import {
   BUNKER_TYPE_OPTIONS,
   PASSAGE_TYPE_OPTIONS,
@@ -151,7 +150,7 @@ export default function EstimateAdvancedSections({
 
   return (
     <>
-      <CollapsiblePanel title="SECA / NON-SECA Bunker Estimate" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('secaBunkerRows', () => createEmptySecaBunkerRow('SECA', 'FO'))} />) : null}>
+      <CollapsiblePanel title="SECA / NON-SECA Bunker Estimate" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('secaBunkerRows', () => createEmptySecaBunkerRow('SECA', 'FO'))} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -171,7 +170,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('secaBunkerRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('secaBunkerRows', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -238,7 +237,7 @@ export default function EstimateAdvancedSections({
           </div>
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Passage Locations" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('passageLocations', createEmptyPassageLocationRow)} />) : null}>
+      <CollapsiblePanel title="Passage Locations" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('passageLocations', createEmptyPassageLocationRow)} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -256,7 +255,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('passageLocations', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('passageLocations', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -309,7 +308,7 @@ export default function EstimateAdvancedSections({
           </div>
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Off-Hire" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('offHireRows', createEmptyOffHireRow)} />) : null}>
+      <CollapsiblePanel title="Off-Hire" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('offHireRows', createEmptyOffHireRow)} />) : null}>
 {(form.offHireRows || []).map((row) => (
             <div key={row.id} className={styles.nestedBlock}>
               <div className={styles.tableWrap}>
@@ -329,7 +328,7 @@ export default function EstimateAdvancedSections({
                     <tr>
                       {editable ? (
                         <td>
-                          <RowRemoveButton onClick={() => removeRow('offHireRows', row.id)} />
+                          <RowDelButton title="Remove" onClick={() => removeRow('offHireRows', row.id)} />
                         </td>
                       ) : null}
                       <td>
@@ -390,13 +389,7 @@ export default function EstimateAdvancedSections({
               <div className={styles.nestedHeader}>
                 <span>Off-hire bunkers</span>
                 {editable ? (
-                  <button
-                    type="button"
-                    className={styles.addRowBtn}
-                    onClick={() => addOffHireBunker(row.id)}
-                  >
-                    + Bunker
-                  </button>
+                  <RowAddButton title="Add off-hire bunker" label="Bunker" onClick={() => addOffHireBunker(row.id)} />
                 ) : null}
               </div>
               <div className={styles.tableWrap}>
@@ -416,7 +409,7 @@ export default function EstimateAdvancedSections({
                       <tr key={b.id}>
                         {editable ? (
                           <td>
-                            <RowRemoveButton onClick={() => removeOffHireBunker(row.id, b.id)} />
+                            <RowDelButton title="Remove" onClick={() => removeOffHireBunker(row.id, b.id)} />
                           </td>
                         ) : null}
                         <td>
@@ -463,7 +456,7 @@ export default function EstimateAdvancedSections({
           ))}
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Delivery Bunkers" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('deliveryBunkerRows', () => createEmptyDeliveryBunkerRow('DEL'))} />) : null}>
+      <CollapsiblePanel title="Delivery Bunkers" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('deliveryBunkerRows', () => createEmptyDeliveryBunkerRow('DEL'))} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -481,7 +474,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('deliveryBunkerRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('deliveryBunkerRows', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -532,7 +525,7 @@ export default function EstimateAdvancedSections({
           </div>
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Redelivery Bunkers" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('redeliveryBunkerRows', () => createEmptyDeliveryBunkerRow('REDEL'))} />) : null}>
+      <CollapsiblePanel title="Redelivery Bunkers" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('redeliveryBunkerRows', () => createEmptyDeliveryBunkerRow('REDEL'))} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -550,7 +543,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('redeliveryBunkerRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('redeliveryBunkerRows', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -601,7 +594,7 @@ export default function EstimateAdvancedSections({
           </div>
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Linked Invoices" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('invoiceRows', createEmptyInvoiceRow)} />) : null}>
+      <CollapsiblePanel title="Linked Invoices" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('invoiceRows', createEmptyInvoiceRow)} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -615,7 +608,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('invoiceRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('invoiceRows', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -632,7 +625,7 @@ export default function EstimateAdvancedSections({
           </div>
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Disponent Owners" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('disponentRows', createEmptyDisponentRow)} />) : null}>
+      <CollapsiblePanel title="Disponent Owners" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('disponentRows', createEmptyDisponentRow)} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -646,7 +639,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('disponentRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('disponentRows', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -663,7 +656,7 @@ export default function EstimateAdvancedSections({
           </div>
 </CollapsiblePanel>
 
-      <CollapsiblePanel title="Voyage Events" defaultOpen={false} actions={editable ? (<AddCircleButton onClick={() => addRow('voyageEventRows', createEmptyVoyageEventRow)} />) : null}>
+      <CollapsiblePanel title="Voyage Events" defaultOpen={false} actions={editable ? (<RowAddButton title="Add row" onClick={() => addRow('voyageEventRows', createEmptyVoyageEventRow)} />) : null}>
 <div className={styles.tableWrap}>
             <table className={styles.portTable}>
               <thead>
@@ -678,7 +671,7 @@ export default function EstimateAdvancedSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('voyageEventRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('voyageEventRows', row.id)} />
                       </td>
                     ) : null}
                     <td>

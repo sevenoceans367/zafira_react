@@ -5,19 +5,29 @@ import {
   AttachmentDropzone,
   DmyDateInput,
   LoadingOverlay,
+  CardSelect,
+  TextInput,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
 import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
 import { fetchLaytimeForm, openLaytime, saveLaytime } from '../../../services/opsVc.js';
+import { negotiationSaveFields } from './laytimeNegotiations.js';
 import OpsVcLaytimeHeaderActions from './OpsVcLaytimeHeaderActions.jsx';
+import LaytimeEditorLayout from './LaytimeEditorLayout.jsx';
 import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import { PortTabLabel } from './portTabLabel.jsx';
-import { calcLaytimeAllowed, recomputePortDraft } from './laytimeCalculations.js';
+import { calcDryLaytimeAllowed, calcLaytimeAllowed, laytimeActivityCountDefaults, recomputePortDraft } from './laytimeCalculations.js';
+import {
+  resolveLaytimeEstimateType,
+  usesTankerLaytimeLayout,
+} from './laytimeTankerHelpers.js';
+import { recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
 import pageStyles from './OpsPages.module.css';
 import sofStyles from './OpsVcSofPage.module.css';
 import styles from './OpsVcLaytimePage.module.css';
+import { extractLaytimeKeepFiles, buildLaytimeAttachmentPayload, buildExistingDropzoneItems, withClosedMsgParam } from './laytimeAttachmentHelpers.js';
 
 const BACK_PATHS = {
   1: '/internal-user/vc/ops/in-ops-glance',
@@ -120,11 +130,13 @@ function LtDateField({
   disabled,
   enableTime = true,
   className = '',
+  ariaLabel,
+  invalid = false,
 }) {
   const hasValue = Boolean(String(value || '').trim());
   return (
     <div
-      className={`${styles.ltDateField} ${hasValue ? styles.ltDateFieldHasValue : ''} ${className}`.trim()}
+      className={`${styles.ltDateField} ${hasValue ? styles.ltDateFieldHasValue : ''} ${invalid ? styles.ltDateFieldInvalid : ''} ${className}`.trim()}
     >
       <span className={styles.ltDateFieldIco}>
         <CalendarIco />
@@ -136,15 +148,11 @@ function LtDateField({
         onChange={onChange}
         disabled={disabled}
         className={styles.ltDateFieldInput}
+        ariaLabel={ariaLabel}
+        ariaInvalid={invalid || undefined}
       />
     </div>
   );
-}
-
-function displayStoredFileName(stored) {
-  const raw = String(stored || '').trim();
-  const match = raw.match(/^\d+_(.+)$/);
-  return match ? match[1] : raw;
 }
 
 const LAYTIME_MANDATORY_FIELDS = [
@@ -156,11 +164,42 @@ const LAYTIME_MANDATORY_FIELDS = [
   { key: 'vesselSailed', label: 'VESSEL SAILED' },
 ];
 
-function focusMandatoryField(fieldId) {
+function focusMandatoryField(fieldId, { index, focus } = {}) {
   if (!fieldId || typeof document === 'undefined') return false;
+
+  // Tanker activity/deduction rows: data-lt-row="activities-0" + data-lt-focus="ltPartial|start|end"
+  if (fieldId === 'activities' || fieldId === 'deductions') {
+    const rowKey = `${fieldId}-${Number(index) || 0}`;
+    const row = document.querySelector(`[data-lt-row="${CSS.escape(rowKey)}"]`);
+    const focusKey = focus || 'ltPartial';
+    const marked = row?.querySelector(`[data-lt-focus="${CSS.escape(focusKey)}"]`);
+    const focusable = (marked && typeof marked.focus === 'function' && marked.matches?.('input, textarea, select, button'))
+      ? marked
+      : (marked?.querySelector?.('input:not([disabled]), textarea:not([disabled]), button:not([disabled])')
+        || row?.querySelector('input:not([disabled]), textarea:not([disabled])'));
+    if (focusable) {
+      focusable.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      try { focusable.focus({ preventScroll: true }); } catch { focusable.focus(); }
+      if (typeof focusable.select === 'function' && focusable.tagName === 'INPUT') {
+        try { focusable.select(); } catch { /* ignore */ }
+      }
+      return true;
+    }
+  }
+
+  // Summary financial fields may live in the floating panel — open via custom event if collapsed.
+  if (fieldId === 'laytimeAllowed' || fieldId === 'demurrageRate' || fieldId === 'despatchRate') {
+    window.dispatchEvent(new CustomEvent('lt-tanker-open-summary'));
+  }
 
   const byId = document.getElementById(fieldId);
   const byData = document.querySelector(`[data-field="${CSS.escape(fieldId)}"]`);
+  const byAria = document.querySelector(`[aria-label="${CSS.escape({
+    laytimeAllowed: 'Laytime Allowed',
+    demurrageRate: 'Demurrage Rate',
+    despatchRate: 'Dispatch Rate',
+    loadedQty: 'QTY (MT)',
+  }[fieldId] || fieldId)}"]`);
   const byLabel = document.querySelector(`label[for="${CSS.escape(fieldId)}"]`);
   const container = byData
     || byId?.closest('[class*="field"]')
@@ -170,6 +209,8 @@ function focusMandatoryField(fieldId) {
   let focusable = null;
   if (byId && typeof byId.focus === 'function' && !byId.disabled) {
     focusable = byId;
+  } else if (byAria && typeof byAria.focus === 'function' && !byAria.disabled) {
+    focusable = byAria;
   } else if (byData) {
     focusable = byData.querySelector(
       'button:not([disabled]), input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
@@ -192,7 +233,7 @@ function focusMandatoryField(fieldId) {
   }
 
   const applyFocus = () => {
-    const el = focusable || document.getElementById(fieldId);
+    const el = focusable || document.getElementById(fieldId) || byAria;
     if (!el || typeof el.focus !== 'function') return;
     try {
       el.focus({ preventScroll: true });
@@ -214,13 +255,13 @@ function focusMandatoryField(fieldId) {
   return true;
 }
 
-async function alertThenFocus(alertFn, alertOpts, fieldId) {
-  focusMandatoryField(fieldId);
+async function alertThenFocus(alertFn, alertOpts, fieldId, focusMeta = {}) {
+  focusMandatoryField(fieldId, focusMeta);
   await alertFn(alertOpts);
   await new Promise((resolve) => {
     window.requestAnimationFrame(() => {
       window.setTimeout(() => {
-        focusMandatoryField(fieldId);
+        focusMandatoryField(fieldId, focusMeta);
         resolve();
       }, 80);
     });
@@ -332,11 +373,12 @@ function ApproverTagField({ options, value, onChange, disabled }) {
             ) : null}
           </span>
         ))}
-        <input
+        <TextInput
           id="approvers"
           className={styles.tagInput}
           value={query}
           disabled={disabled}
+          aria-label="Assign an Approver"
           placeholder={selected.length ? 'Add another…' : 'Type a name or username, then Enter'}
           onFocus={() => setOpen(true)}
           onChange={(event) => {
@@ -357,7 +399,10 @@ function ApproverTagField({ options, value, onChange, disabled }) {
         />
       </div>
       {open && !disabled && available.length ? (
-        <div className={styles.tagMenu} role="listbox">
+        <div
+          className={styles.tagMenu}
+          role="listbox"
+        >
           {available.slice(0, 8).map((opt) => {
             const id = String(opt.id ?? opt.value ?? '');
             const name = opt.name ?? opt.label ?? id;
@@ -383,7 +428,7 @@ function truthyFlag(value) {
   return value === true || value === 1 || value === '1';
 }
 
-function draftFromPort(port, rateUnit = 'days', { recompute = true } = {}) {
+function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = false, dryLaytime = false } = {}) {
   const draft = {
     terminal: port.terminal || '',
     stowageQty: port.stowageQty || '',
@@ -405,6 +450,7 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true } = {}) {
     laytimeAllowed: port.laytimeAllowed ?? '',
     actualLaytime: port.actualLaytime ?? '',
     actualLaytimeExtra: port.actualLaytimeExtra ?? '',
+    laytimeAllowedExtra: port.laytimeAllowedExtra ?? '',
     turnTime: port.turnTime ?? '',
     timeToDemurrage: port.timeToDemurrage ?? '',
     demurrageRate: port.demurrageRate ?? '',
@@ -417,19 +463,39 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true } = {}) {
     totalDaysAtPort: port.totalDaysAtPort ?? '',
     loadedTerms: port.loadedTerms ?? '',
     remarks: port.remarks || '',
+    negotiations: port.negotiations && { ...port.negotiations, deletedIds: [], dirty: false },
     entityRows: (port.entityRows || []).map((row) => ({ ...row })),
     activities: (port.activities?.length ? port.activities : [emptyActivityRow()])
       .map((row) => {
+        const useCountDefaults = (tanker || dryLaytime) && !port.locked;
+        const activity = useCountDefaults ? { ...row, ...laytimeActivityCountDefaults(row) } : row;
         const hasCountFlag = Boolean(row.ltCounts) || Boolean(row.ltNoCounts);
         const isSofSynced = Boolean(row.sofLoadPortId);
+        const ltCounts = useCountDefaults || tanker || dryLaytime || hasCountFlag || isSofSynced
+          ? Boolean(activity.ltCounts) : true;
+        const ltNoCounts = Boolean(activity.ltNoCounts);
+        const storedPartial = activity.ltPartial;
+        const blankPartial = storedPartial == null || String(storedPartial).trim() === '';
+        let ltPartial;
+        if (tanker) {
+          // Tanker-only: explicit C + blank → 100. SOF-unset / NC stay blank.
+          ltPartial = !blankPartial
+            ? String(storedPartial)
+            : (ltCounts && !ltNoCounts ? '100' : '');
+        } else {
+          // Dry/Gas: only fill when nullish — preserve explicit blank string (calc as 0).
+          ltPartial = storedPartial != null
+            ? String(storedPartial)
+            : ((hasCountFlag && !row.ltCounts) || isSofSynced ? '' : '100');
+        }
         return {
           activity: row.activity || '',
           start: row.start || '',
           end: row.end || '',
           duration: row.duration || '',
-          ltCounts: hasCountFlag || isSofSynced ? Boolean(row.ltCounts) : true,
-          ltNoCounts: Boolean(row.ltNoCounts),
-          ltPartial: row.ltPartial ?? ((hasCountFlag && !row.ltCounts) || isSofSynced ? '' : '100'),
+          ltCounts,
+          ltNoCounts,
+          ltPartial,
           cumulative: row.cumulative ?? '',
           sofLoadPortId: row.sofLoadPortId || '',
           notes: row.notes || '',
@@ -446,11 +512,18 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true } = {}) {
         notes: row.notes || '',
       })),
     approvers: normalizeApprovers(port.approvers),
-    keepFiles: [...(port.uploads || [])],
+    ...extractLaytimeKeepFiles(port.uploads),
   };
   // Unknown unit: keep stored values verbatim — never invent day/hour math or blank for save.
-  if (!recompute || (rateUnit !== 'hours' && rateUnit !== 'days')) {
+  if (!recompute || ((tanker || dryLaytime) && port.locked) || (rateUnit !== 'hours' && rateUnit !== 'days')) {
     return draft;
+  }
+  if (dryLaytime) {
+    if (!String(draft.laytimeAllowed ?? '').trim()) {
+      const allowed = calcDryLaytimeAllowed(draft);
+      if (allowed !== '') draft.laytimeAllowed = allowed;
+    }
+    return recomputeTankerPortDraft(draft, rateUnit, { dryLaytime });
   }
   if (!String(draft.laytimeAllowed || '').trim()) {
     const allowed = calcLaytimeAllowed(
@@ -461,7 +534,10 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true } = {}) {
     );
     if (allowed !== '') draft.laytimeAllowed = allowed;
   }
-  return recomputePortDraft(draft, rateUnit);
+  // Tanker load path must use the same calc gate as live edits (no ungated recomputePortDraft).
+  return tanker
+    ? recomputeTankerPortDraft(draft, rateUnit)
+    : recomputePortDraft(draft, rateUnit);
 }
 
 /**
@@ -492,6 +568,10 @@ export default function OpsVcLaytimePage() {
   const unitLabel = rateUnit === 'hours' ? 'Hrs' : rateUnit === 'days' ? 'Days' : '—';
   const currency = form?.currency || 'USD';
   const unitUnknown = Boolean(form) && rateUnit == null;
+  // Gate the layout on vessel estimate type because Gas also uses hours.
+  const estimateType = resolveLaytimeEstimateType(form);
+  const isDryLayout = estimateType === 3 && rateUnit === 'days';
+  const usesEditorLayout = usesTankerLaytimeLayout(estimateType) || isDryLayout;
 
   const backHref = useMemo(() => {
     const path = BACK_PATHS[Number(page)] || BACK_PATHS[1];
@@ -505,14 +585,25 @@ export default function OpsVcLaytimePage() {
       const data = await fetchLaytimeForm(comId);
       setForm(data);
       const unit = data.rateUnit === 'hours' || data.rateUnit === 'days' ? data.rateUnit : null;
+      const type = resolveLaytimeEstimateType(data);
+      const tanker = usesTankerLaytimeLayout(type);
+      const dryLaytime = type === 3 && unit === 'days';
       const nextDrafts = {};
       (data.ports || []).forEach((port) => {
         // Unknown unit: snapshot stored values only (no blanking, no recompute).
         nextDrafts[port.key] = unit
-          ? draftFromPort(port, unit)
+          ? draftFromPort(port, unit, { tanker, dryLaytime })
           : draftFromPort(port, null, { recompute: false });
       });
-      setDrafts(nextDrafts);
+      setDrafts((current) => {
+        if (preferredKey) {
+          for (const [key, next] of Object.entries(nextDrafts)) {
+            const pending = current[key]?.negotiations;
+            if (key !== preferredKey && next.negotiations && pending?.dirty) next.negotiations = pending;
+          }
+        }
+        return nextDrafts;
+      });
       const preferred = preferredKey
         || data.ports?.[Math.max(0, tabParam - 1)]?.key
         || data.ports?.[0]?.key
@@ -550,11 +641,14 @@ export default function OpsVcLaytimePage() {
 
   const patchDraft = (patch, { recompute = false, refreshAllowed = false } = {}) => {
     setDrafts((current) => {
-      let base = { ...current[activeKey], ...patch };
+      const previous = current[activeKey];
+      let base = { ...previous, ...(typeof patch === 'function' ? patch(previous) : patch) };
       if (unitUnknown) {
         return { ...current, [activeKey]: base };
       }
-      if (refreshAllowed) {
+      if (refreshAllowed && isDryLayout) {
+        base.laytimeAllowed = calcDryLaytimeAllowed(base);
+      } else if (refreshAllowed) {
         const allowed = calcLaytimeAllowed(
           base.loadedQty,
           base.loadedRate,
@@ -563,10 +657,13 @@ export default function OpsVcLaytimePage() {
         );
         if (allowed !== '') base = { ...base, laytimeAllowed: allowed };
       }
-      return {
-        ...current,
-        [activeKey]: recompute || refreshAllowed ? recomputePortDraft(base, rateUnit) : base,
-      };
+      if (!(recompute || refreshAllowed)) {
+        return { ...current, [activeKey]: base };
+      }
+      const next = usesEditorLayout
+        ? recomputeTankerPortDraft(base, rateUnit, { dryLaytime: isDryLayout })
+        : recomputePortDraft(base, rateUnit);
+      return { ...current, [activeKey]: next };
     });
   };
 
@@ -578,6 +675,12 @@ export default function OpsVcLaytimePage() {
 
   const addListRow = (field, factory) => {
     patchDraft({ [field]: [...(draft[field] || []), factory()] });
+  };
+
+  const insertListRow = (field, index, createRow) => {
+    const rows = [...(draft[field] || [])];
+    rows.splice(index + 1, 0, createRow());
+    patchDraft({ [field]: rows }, { recompute: true });
   };
 
   const removeListRow = async (field, index, factory, keepMinOne = true) => {
@@ -638,37 +741,48 @@ export default function OpsVcLaytimePage() {
       return;
     }
 
-    const missingMandatory = LAYTIME_MANDATORY_FIELDS.filter(
-      ({ key }) => !String(draft[key] || '').trim(),
-    );
-    if (missingMandatory.length) {
-      await alertThenFocus(alert, {
-        title: 'Alert',
-        message: `Please fill the ${missingMandatory.map(({ label }) => label).join(', ')}.`,
-      }, missingMandatory[0].key);
-      return;
-    }
-
-    if (!draft.detention) {
-      const qty = Number(draft.loadedQty);
-      const rate = Number(draft.loadedRate);
-      const missingQty = !String(draft.loadedQty || '').trim() || !(qty > 0);
-      const missingRate = !String(draft.loadedRate || '').trim() || !(rate > 0);
-      if (missingQty || missingRate) {
+    if (usesEditorLayout) {
+      const check = validateTankerLaytimeDraft(draft, { submitId, dryLaytime: isDryLayout });
+      if (!check.ok) {
         await alertThenFocus(alert, {
           title: 'Alert',
-          message: 'Please Check Load Rate Or Quantity',
-        }, missingQty ? 'loadedQty' : 'loadedRate');
+          message: check.message,
+        }, check.field, { index: check.index, focus: check.focus });
         return;
       }
-    }
+    } else {
+      const missingMandatory = LAYTIME_MANDATORY_FIELDS.filter(
+        ({ key }) => !String(draft[key] || '').trim(),
+      );
+      if (missingMandatory.length) {
+        await alertThenFocus(alert, {
+          title: 'Alert',
+          message: `Please fill the ${missingMandatory.map(({ label }) => label).join(', ')}.`,
+        }, missingMandatory[0].key);
+        return;
+      }
 
-    if (submitId === 1 && !(draft.approvers || []).length) {
-      await alertThenFocus(alert, {
-        title: 'Alert',
-        message: 'Please assign an approver first.',
-      }, 'approvers');
-      return;
+      if (!draft.detention) {
+        const qty = Number(draft.loadedQty);
+        const rate = Number(draft.loadedRate);
+        const missingQty = !String(draft.loadedQty || '').trim() || !(qty > 0);
+        const missingRate = !String(draft.loadedRate || '').trim() || !(rate > 0);
+        if (missingQty || missingRate) {
+          await alertThenFocus(alert, {
+            title: 'Alert',
+            message: 'Please Check Load Rate Or Quantity',
+          }, missingQty ? 'loadedQty' : 'loadedRate');
+          return;
+        }
+      }
+
+      if (submitId === 1 && !(draft.approvers || []).length) {
+        await alertThenFocus(alert, {
+          title: 'Alert',
+          message: 'Please assign an approver first.',
+        }, 'approvers');
+        return;
+      }
     }
 
     if (submitId > 0) {
@@ -683,14 +797,23 @@ export default function OpsVcLaytimePage() {
     setSaving(true);
     setError('');
     try {
+      const {
+        negotiations,
+        keepFiles: _keepFiles,
+        keepFileNamesByFile: _keepFileNamesByFile,
+        ...laytime
+      } = draft;
       const result = await saveLaytime({
         comId,
         portType: activePort.portType,
         portId: activePort.portId,
         randomId: activePort.randomId,
         sofId: activePort.sofId,
+        expectedLaytimeVersion: activePort.saveVersion,
         submitId,
-        ...draft,
+        ...laytime,
+        ...buildLaytimeAttachmentPayload(draft.keepFiles, draft.keepFileNamesByFile),
+        ...negotiationSaveFields(negotiations),
       }, pendingFiles);
 
       setPendingFilesByKey((current) => ({
@@ -699,7 +822,7 @@ export default function OpsVcLaytimePage() {
       }));
 
       if (result.closed) {
-        navigate(`${backHref}?msg=3`);
+        navigate(withClosedMsgParam(backHref, 3));
         return;
       }
 
@@ -728,7 +851,7 @@ export default function OpsVcLaytimePage() {
     }
     const ok = await confirm({
       title: 'Confirmation',
-      message: 'Are you sure you want to open Laytime?. After submit laytime for all below ports will open.',
+      message: 'Are you sure you want to reopen Laytime for this port?',
       confirmLabel: 'Open',
     });
     if (!ok) return;
@@ -811,7 +934,7 @@ export default function OpsVcLaytimePage() {
         disabled={loading || saving}
       />
 
-      <div className={`zafira-page ${pageStyles.page} ${styles.page}`}>
+      <div className={`zafira-page ${pageStyles.page} ${styles.page} ${usesEditorLayout ? styles.ltTankerPage : ''}`.trim()}>
         {(loading || saving) ? (
           <LoadingOverlay active label={saving ? 'Saving Laytime…' : 'Loading Laytime…'} />
         ) : null}
@@ -831,7 +954,36 @@ export default function OpsVcLaytimePage() {
           </div>
         ) : null}
 
-        {form?.ports?.length ? (
+        {form?.ports?.length && usesEditorLayout ? (
+          <LaytimeEditorLayout
+            isDry={isDryLayout}
+            form={form}
+            activeKey={activeKey}
+            setActiveKey={setActiveKey}
+            activePort={activePort}
+            draft={draft}
+            locked={locked}
+            saving={saving}
+            unitUnknown={unitUnknown}
+            unitShort={unitShort}
+            pendingFiles={pendingFiles}
+            approverOptions={approverOptions}
+            LtDateField={LtDateField}
+            patchDraft={patchDraft}
+            updateListRow={updateListRow}
+            insertListRow={insertListRow}
+            removeListRow={removeListRow}
+            emptyActivityRow={emptyActivityRow}
+            emptyDeductionRow={emptyDeductionRow}
+            setApprovers={setApprovers}
+            addPendingFiles={addPendingFiles}
+            removePendingFile={removePendingFile}
+            handleSubmit={handleSubmit}
+            handleOpen={handleOpen}
+          />
+        ) : null}
+
+        {form?.ports?.length && !usesEditorLayout ? (
           <>
             <div className={sofStyles.portTabs}>
               {form.ports.map((port) => (
@@ -1048,16 +1200,19 @@ export default function OpsVcLaytimePage() {
                       <div className={styles.ltOptionsRow}>
                         <div className={styles.ltOptItem}>
                           <label htmlFor="laytimeApplicable">Laytime Applicable</label>
-                          <select
+                          <CardSelect
                             id="laytimeApplicable"
+                            ariaLabel="Laytime Applicable"
+                            options={[
+                              { value: '1', label: 'Yes' },
+                              { value: '0', label: 'No' },
+                              { value: '2', label: 'N.A.' },
+                            ]}
                             value={String(draft.laytimeApplicable ?? '1')}
-                            onChange={(e) => patchDraft({ laytimeApplicable: e.target.value })}
+                            onChange={(value) => patchDraft({ laytimeApplicable: value })}
                             disabled={locked}
-                          >
-                            <option value="1">Yes</option>
-                            <option value="0">No</option>
-                            <option value="2">N.A.</option>
-                          </select>
+                            align="start"
+                          />
                         </div>
                         <div className={`${styles.ltOptItem} ${styles.ltOptGrow}`}>
                           <label htmlFor="portNameManual">Port Name (Manual)</label>
@@ -1538,12 +1693,7 @@ export default function OpsVcLaytimePage() {
                       <AttachmentDropzone
                         readOnly={locked}
                         files={pendingFiles}
-                        existing={(draft.keepFiles || []).map((file) => ({
-                          key: file,
-                          file,
-                          name: displayStoredFileName(file),
-                          url: attachmentUrl(file),
-                        }))}
+        existing={buildExistingDropzoneItems(draft.keepFiles, draft.keepFileNamesByFile, attachmentUrl)}
                         onAddFiles={addPendingFiles}
                         onRemoveFile={removePendingFile}
                         onRemoveExisting={(item) => patchDraft({

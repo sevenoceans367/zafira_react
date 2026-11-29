@@ -895,7 +895,7 @@ router.post('/ops/sof', (req, res, next) => {
 
 router.get('/ops/laytime', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
-  res.json(await getLaytimeForm(comId));
+  res.json(await getLaytimeForm(comId, getRequestUser(req)));
 }));
 
 router.get('/ops/laytime/pdf', asyncHandler(async (req, res) => {
@@ -927,21 +927,14 @@ router.post('/ops/laytime', (req, res, next) => {
   });
 }, asyncHandler(async (req, res) => {
   const body = req.body?.payload ? JSON.parse(req.body.payload) : (req.body || {});
-  const keepFiles = Array.isArray(body.keepFiles)
-    ? body.keepFiles.map(String).filter(Boolean)
-    : [];
-  const { attachment } = mapUploadedFiles(req.files || []);
-  const newFiles = attachment
-    ? attachment.split(',').map((part) => part.trim()).filter(Boolean)
-    : [];
   res.json(await saveLaytime({
     ...body,
-    keepFiles: newFiles.length ? [...keepFiles, ...newFiles] : keepFiles,
-  }));
+    attachmentUploads: req.files,
+  }, getRequestUser(req)));
 }));
 
 router.post('/ops/laytime/open', asyncHandler(async (req, res) => {
-  res.json(await openLaytime(req.body || {}));
+  res.json(await openLaytime(req.body || {}, getRequestUser(req)));
 }));
 
 router.get('/ops/bunker', asyncHandler(async (req, res) => {

@@ -1,5 +1,35 @@
 import PDFDocument from 'pdfkit';
 import { getLaytimeForm } from './laytimeService.js';
+import { calculateLaytimeForSave, validateTankerLaytimePayload } from './laytimeTankerValidation.js';
+
+export function computePdfActivityTimeUsed(row, { isDays = false } = {}) {
+  const duration = Number(row?.duration) || 0;
+  if (!row?.ltCounts || row?.ltNoCounts) return 0;
+  const rawPartial = String(row?.ltPartial ?? '').trim();
+  if (rawPartial === '') return isDays ? 0 : duration;
+  const partial = Number(rawPartial);
+  if (!Number.isFinite(partial) || partial <= 0) return 0;
+  return (duration * partial) / 100;
+}
+
+export function draftLaytimePdfPort(port, estimateType) {
+  const dryLaytime = Number(estimateType) === 3;
+  if (port.locked || (!dryLaytime && Number(estimateType) !== 2)) return port;
+
+  const draft = { ...port, draftSummary: true, actualLaytime: '', timeToDemurrage: '', timeToDespatch: '', ttlDemurrage: '', ttlDespatch: '' };
+  const validation = validateTankerLaytimePayload({ ...port, submitId: 0 }, { dryLaytime });
+  if (!validation.ok) return { ...draft, calculationNote: 'Calculated totals are unavailable. Review the Laytime draft.' };
+
+  try {
+    const calculated = calculateLaytimeForSave(draft, port.activities, port.deductions, dryLaytime ? 'days' : 'hours', {
+      dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra,
+    });
+    return { ...draft, ...calculated };
+  } catch (error) {
+    if (error.status !== 422) throw error;
+    return { ...draft, calculationNote: error.message };
+  }
+}
 
 const BLUE = '#1b77a6';
 const HEADER_FILL = '#31a0e1';
@@ -201,10 +231,8 @@ function renderPort(doc, form, port) {
     tableRow(doc, activityCols, ['', '-', '-', '-', '-', '-', '-', 'No activity rows'], scale);
   } else {
     activities.forEach((row, idx) => {
-      const duration = Number(row.duration) || 0;
       const partial = Number(row.ltPartial);
-      const pct = Number.isFinite(partial) && partial > 0 ? partial : 100;
-      const timeUsed = (duration * pct) / 100;
+      const timeUsed = computePdfActivityTimeUsed(row, { isDays: (port.rateUnit || form.rateUnit) === 'days' });
       usedDays += timeUsed / 24;
       tableRow(doc, activityCols, [
         String(idx + 1),
@@ -224,13 +252,29 @@ function renderPort(doc, form, port) {
     .text(`TOTAL TIME USED: ${num(usedDays, 4)} DAYS`, { align: 'right' });
   doc.moveDown(0.6);
 
+  const deductions = (port.deductions || []).filter((row) => row.activity || row.start || row.end || row.duration || row.notes);
+  if (deductions.length) {
+    doc.moveDown(0.5);
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(BLUE).text('Deductions');
+    doc.moveDown(0.2);
+    const deductionCols = [
+      { label: 'S.NO.', width: 28, align: 'center' }, { label: 'ACTIVITY', width: 150 },
+      { label: 'DATE/TIME FROM', width: 95 }, { label: 'DATE/TIME TO', width: 95 },
+      { label: 'Duration', width: 65, align: 'center' }, { label: 'Remark', width: 145 },
+    ];
+    const deductionScale = tableHeader(doc, deductionCols);
+    deductions.forEach((row, idx) => tableRow(doc, deductionCols, [
+      String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration), dash(row.notes),
+    ], deductionScale));
+  }
+
   if (String(port.reversible) !== '1') {
     ensureSpace(doc, 90);
     const boxLeft = doc.page.margins.left + 20;
     const boxWidth = 220;
     doc.rect(boxLeft, doc.y, boxWidth, 16).fill(HEADER_FILL);
     doc.fillColor('#000000').font('Helvetica-Bold').fontSize(9)
-      .text('Laytime Summary', boxLeft, doc.y + 3, { width: boxWidth, align: 'center' });
+      .text(port.draftSummary ? 'Draft Laytime Summary' : 'Laytime Summary', boxLeft, doc.y + 3, { width: boxWidth, align: 'center' });
     doc.y += 20;
 
     const summary = [
@@ -254,6 +298,7 @@ function renderPort(doc, form, port) {
       doc.text(`${value}${unit ? `  ${unit}` : ''}`, boxLeft + 95, doc.y - 10, { width: 120 });
       doc.moveDown(0.25);
     });
+    if (port.calculationNote) doc.text(port.calculationNote, boxLeft, doc.y, { width: boxWidth });
   }
 
   if (port.remarks) {
@@ -312,7 +357,7 @@ export async function generateLaytimePdf({
     doc.font('Helvetica-Bold').fontSize(14).fillColor(BLUE)
       .text(`Voyage ${dash(form.voyageNo)}`, { align: 'center' });
     doc.moveDown(0.3);
-    renderPort(doc, form, port);
+    renderPort(doc, form, draftLaytimePdfPort(port, form.vesselParticulars?.estimateType ?? form.estimateType));
   });
 
   const buffer = await finish(doc, chunks);

@@ -1,15 +1,42 @@
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
-import { ensureSofActivityDateTimeToColumn } from './sofDb.js';
+import { agencyLetterHasColumn } from './agencyLetterDb.js';
+import { loadSofRecord } from './sofDb.js';
+import { lockSofLaytimeNomination } from './sofLaytimeNomination.js';
 import { laytimeRateUnitFromEstimateType } from './laytimeRateUnit.js';
+import { assertLaytimeSaveVersion, laytimeSaveVersion, loadLaytimeNegotiations, prepareLaytimeNegotiations, saveLaytimeNegotiations } from './laytimeNegotiationDb.js';
+import { getLaytimeNegotiationMigrationState } from '../migrations/laytimeNegotiationMigration.js';
+import {
+  calculateLaytimeForSave,
+  durationForPersist,
+  isNamedTankerEntity,
+  mergeTankerEntityRows,
+  pickOrdinaryNominationLetter,
+  validateTankerLaytimePayload,
+} from './laytimeTankerValidation.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
+
+function negotiationActorId(user) {
+  if (!user || !['internal_user', 'mgmt_user', 'rm_user'].includes(user.userType) || String(user.companyId) !== String(COMPANY_ID)
+    || (user.moduleId != null && String(user.moduleId) !== String(MODULE_ID))) return null;
+  const id = Number(user.id);
+  return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
+}
 
 function blankDateTime(value) {
   if (!value) return '';
   const raw = String(value);
   if (raw.startsWith('0000-00-00') || raw.includes('1970-01-01')) return '';
+  if (!(value instanceof Date)) {
+    const dmy = raw.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::\d{1,2})?)?$/);
+    if (dmy) {
+      const [, dd, mm, yyyy, hh = '00', min = '00'] = dmy;
+      if (Number(yyyy) <= 1970) return '';
+      return `${dd.padStart(2, '0')}-${mm.padStart(2, '0')}-${yyyy} ${hh.padStart(2, '0')}:${min.padStart(2, '0')}`;
+    }
+  }
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime()) || date.getFullYear() <= 1970) {
     // Already stored as display string (dd-mm-yyyy hh:mm)
@@ -58,6 +85,45 @@ function hasValue(value) {
   if (value == null) return false;
   const s = String(value).trim();
   return s !== '' && s.toLowerCase() !== 'null';
+}
+
+export function normalizeKeepAttachments(keepFiles, keepFileNames = null) {
+  if (!Array.isArray(keepFiles)) return { files: null, names: null };
+  const files = [];
+  const names = [];
+  keepFiles.forEach((entry, index) => {
+    const file = String(entry && typeof entry === 'object' ? entry.file ?? '' : entry ?? '').trim();
+    if (!file) return;
+    const explicitName = Array.isArray(keepFileNames) ? String(keepFileNames[index] ?? '').trim() : '';
+    const objectName = entry && typeof entry === 'object' ? String(entry.name ?? '').trim() : '';
+    files.push(file);
+    names.push(explicitName || objectName || file);
+  });
+  return { files, names };
+}
+
+export function mergeLaytimeAttachments(keepFiles, keepFileNames, uploads = []) {
+  const kept = normalizeKeepAttachments(keepFiles, keepFileNames);
+  const added = normalizeKeepAttachments(uploads.map(({ filename, originalname }) => ({
+    file: filename, name: originalname,
+  })));
+  if (!added.files.length) return kept;
+  return {
+    files: [...(kept.files || []), ...added.files],
+    names: [...(kept.names || []), ...added.names],
+  };
+}
+
+export function resolveLaytimeAttachments(existing, { keepFiles, keepFileNames, attachmentUploads } = {}) {
+  if (!Array.isArray(keepFiles) && attachmentUploads?.length) {
+    keepFiles = str(existing?.ATTACHMENTS || '').split(',');
+    keepFileNames = str(existing?.ATTACHMENTS_NAME || '').split(',');
+  }
+  const { files, names } = mergeLaytimeAttachments(keepFiles, keepFileNames, attachmentUploads);
+  return {
+    attachments: files?.join(',') ?? str(existing?.ATTACHMENTS || ''),
+    attachmentNames: names?.join(',') ?? str(existing?.ATTACHMENTS_NAME || ''),
+  };
 }
 
 function isEmptyDateTime(value) {
@@ -115,10 +181,10 @@ async function getCountryName(pool, countryId) {
 export async function getLatestCostSheetId(pool, comId) {
   const [[row]] = await pool.query(
     `SELECT FCAID FROM freight_cost_estimete_master
-     WHERE COMID = ? AND MODULEID = ?
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
      ORDER BY FCAID DESC
      LIMIT 1`,
-    [comId, MODULE_ID],
+    [comId, MODULE_ID, COMPANY_ID],
   );
   return row?.FCAID || null;
 }
@@ -129,9 +195,9 @@ export async function resolveLaytimeFcaId(pool, comId) {
   if (latest) return latest;
   const [[compare]] = await pool.query(
     `SELECT FCAID FROM freight_cost_estimate_compare
-     WHERE COMID = ? AND MODULEID = ?
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
      LIMIT 1`,
-    [comId, MODULE_ID],
+    [comId, MODULE_ID, COMPANY_ID],
   ).catch(() => [[null]]);
   return compare?.FCAID || null;
 }
@@ -169,26 +235,41 @@ async function loadVesselParticulars(pool, fcaId) {
   };
 }
 
-/** LP/DP ports from cost-sheet legs — aligned with agency-letter fallbacks (no PASSAGE_TYPE gate). */
-async function loadPortTabs(pool, fcaId, comId = null) {
-  const [legs] = await pool.query(
-    `SELECT FROM_PORT, TO_PORT, RANDOMID, LOAD_PORT_QTY, DISC_PORT_QTY,
-            PORT_COSTLP_VENDOR, PORT_COSTDP_VENDOR,
-            LOAD_PORT_COST, DISC_PORT_COST, PASSAGE_TYPE
+/** LP/DP ports from laden cost-sheet legs, with agency-letter fallbacks when no costs exist. */
+async function loadPortTabs(pool, fcaId, comId = null, isDry = false) {
+  const optionalColumns = ['DEMMRATELP', 'DEMMRATEDP', ...(isDry ? ['LOAD_PORT_RATE', 'DISC_PORT_RATE'] : [])];
+  const legSql = (columns) => `SELECT FROM_PORT, TO_PORT, RANDOMID, LOAD_PORT_QTY, DISC_PORT_QTY,
+            PORT_COSTLP_VENDOR, PORT_COSTDP_VENDOR, PORT_COSTTP_VENDOR,
+            LOAD_PORT_COST, DISC_PORT_COST, TRANSIT_PORT_COST, PASSAGE_TYPE${columns.map((name) => `, ${name}`).join('')}
      FROM freight_cost_estimete_slave1
      WHERE FCAID = ?
-     ORDER BY FCA_SLAVEID ASC`,
-    [fcaId],
-  ).catch(() => [[]]);
+     ORDER BY FCA_SLAVEID ASC`;
+  let legs;
+  try {
+    [legs] = await pool.query(legSql(optionalColumns), [fcaId]);
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
+    const [columns] = await pool.query('SHOW COLUMNS FROM freight_cost_estimete_slave1');
+    const available = new Set(columns.map(({ Field }) => Field.toUpperCase()));
+    [legs] = await pool.query(legSql(optionalColumns.filter((name) => available.has(name))), [fcaId]);
+  }
 
   const tabs = [];
-  const seen = new Set();
+  const tabIndexByKey = new Map();
 
   const pushTab = (tab) => {
     if (!tab?.portId) return;
     const key = `${tab.portType}-${tab.portId}-${tab.randomId}`;
-    if (seen.has(key)) return;
-    seen.add(key);
+    const existingIdx = tabIndexByKey.get(key);
+    if (existingIdx != null) {
+      const existing = tabs[existingIdx];
+      // Prefer a later nonblank nominated vendor over an earlier blank (do not drop it).
+      if (!String(existing.agentVendorCode || '').trim() && String(tab.agentVendorCode || '').trim()) {
+        existing.agentVendorCode = tab.agentVendorCode;
+      }
+      return;
+    }
+    tabIndexByKey.set(key, tabs.length);
     tabs.push(tab);
   };
 
@@ -203,23 +284,28 @@ async function loadPortTabs(pool, fcaId, comId = null) {
     const fromIsTbn = isTbnName(fromName);
     const toIsTbn = isTbnName(toName);
 
-    const hasLp = hasValue(leg.PORT_COSTLP_VENDOR)
+    const laden = Number(leg.PASSAGE_TYPE) === 2;
+    const hasLp = laden && (hasValue(leg.PORT_COSTLP_VENDOR)
       || Number(leg.LOAD_PORT_COST) > 0
-      || Number(leg.LOAD_PORT_QTY) > 0;
-    const hasDp = hasValue(leg.PORT_COSTDP_VENDOR)
+      || Number(leg.LOAD_PORT_QTY) > 0);
+    const hasDp = laden && (hasValue(leg.PORT_COSTDP_VENDOR)
       || Number(leg.DISC_PORT_COST) > 0
-      || Number(leg.DISC_PORT_QTY) > 0;
+      || Number(leg.DISC_PORT_QTY) > 0);
 
     if (!fromIsTbn && hasLp) {
       pushTab({
         portType: 'LP',
         portId: str(leg.FROM_PORT),
-        randomId: str(leg.RANDOMID || leg.FROM_PORT),
+        randomId: resolvePortRandomId(leg.RANDOMID, leg.FROM_PORT),
         portName: fromName,
+        // Nominated agent vendor (Legacy nominate_agent.php PORT_COSTLP_VENDOR).
+        agentVendorCode: str(leg.PORT_COSTLP_VENDOR),
         defaults: {
           loadedQty: leg.LOAD_PORT_QTY != null && leg.LOAD_PORT_QTY !== ''
             ? String(leg.LOAD_PORT_QTY)
             : '',
+          demurrageRate: Number(leg.DEMMRATELP) > 0 ? String(leg.DEMMRATELP) : '',
+          ...(isDry ? { loadedRate: str(leg.LOAD_PORT_RATE) } : {}),
         },
       });
     }
@@ -228,51 +314,84 @@ async function loadPortTabs(pool, fcaId, comId = null) {
       pushTab({
         portType: 'DP',
         portId: str(leg.TO_PORT),
-        randomId: str(leg.RANDOMID || leg.TO_PORT),
+        randomId: resolvePortRandomId(leg.RANDOMID, leg.TO_PORT),
         portName: toName,
+        agentVendorCode: str(leg.PORT_COSTDP_VENDOR),
         defaults: {
           loadedQty: leg.DISC_PORT_QTY != null && leg.DISC_PORT_QTY !== ''
             ? String(leg.DISC_PORT_QTY)
             : '',
+          demurrageRate: Number(leg.DEMMRATEDP) > 0 ? String(leg.DEMMRATEDP) : '',
+          ...(isDry ? { loadedRate: str(leg.DISC_PORT_RATE) } : {}),
         },
       });
     }
 
-    // Last resort: any non-TBN from/to on the leg (agency-letter style).
-    if (!hasLp && !hasDp) {
-      if (!fromIsTbn && hasValue(leg.FROM_PORT)) {
-        pushTab({
-          portType: 'LP',
-          portId: str(leg.FROM_PORT),
-          randomId: str(leg.RANDOMID || leg.FROM_PORT),
-          portName: fromName || str(leg.FROM_PORT),
-          defaults: {
-            loadedQty: leg.LOAD_PORT_QTY != null && leg.LOAD_PORT_QTY !== ''
-              ? String(leg.LOAD_PORT_QTY)
-              : '',
-          },
-        });
-      }
-      if (
-        !toIsTbn
-        && hasValue(leg.TO_PORT)
-        && String(leg.TO_PORT) !== String(leg.FROM_PORT)
-      ) {
-        pushTab({
-          portType: 'DP',
-          portId: str(leg.TO_PORT),
-          randomId: str(leg.RANDOMID || leg.TO_PORT),
-          portName: toName || str(leg.TO_PORT),
-          defaults: {
-            loadedQty: leg.DISC_PORT_QTY != null && leg.DISC_PORT_QTY !== ''
-              ? String(leg.DISC_PORT_QTY)
-              : '',
-          },
-        });
+    if (hasValue(leg.PORT_COSTTP_VENDOR) || Number(leg.TRANSIT_PORT_COST) > 0) {
+      const transitPort = hasValue(leg.FROM_PORT) ? leg.FROM_PORT : leg.TO_PORT;
+      const transitName = hasValue(leg.FROM_PORT) ? fromName : toName;
+      pushTab({
+        portType: 'TP', portId: str(transitPort),
+        randomId: resolvePortRandomId(leg.RANDOMID, transitPort),
+        portName: transitName, agentVendorCode: str(leg.PORT_COSTTP_VENDOR), defaults: {},
+      });
+    }
+  }
+
+  // Last resort: any non-TBN from/to on a leg (agency-letter style), only if
+  // the laden pass found no tabs at all.
+  if (tabs.length === 0) {
+    for (const leg of legs || []) {
+      const fromName = await getPortName(pool, leg.FROM_PORT);
+      const toName = await getPortName(pool, leg.TO_PORT);
+      const fromIsTbn = isTbnName(fromName);
+      const toIsTbn = isTbnName(toName);
+      const hasLp = hasValue(leg.PORT_COSTLP_VENDOR)
+        || Number(leg.LOAD_PORT_COST) > 0
+        || Number(leg.LOAD_PORT_QTY) > 0;
+      const hasDp = hasValue(leg.PORT_COSTDP_VENDOR)
+        || Number(leg.DISC_PORT_COST) > 0
+        || Number(leg.DISC_PORT_QTY) > 0;
+      if (!hasLp && !hasDp) {
+        if (!fromIsTbn && hasValue(leg.FROM_PORT)) {
+          pushTab({
+            portType: 'LP',
+            portId: str(leg.FROM_PORT),
+            randomId: resolvePortRandomId(leg.RANDOMID, leg.FROM_PORT),
+            portName: fromName || str(leg.FROM_PORT),
+            defaults: {
+              loadedQty: leg.LOAD_PORT_QTY != null && leg.LOAD_PORT_QTY !== ''
+                ? String(leg.LOAD_PORT_QTY)
+                : '',
+              demurrageRate: Number(leg.DEMMRATELP) > 0 ? String(leg.DEMMRATELP) : '',
+              ...(isDry ? { loadedRate: str(leg.LOAD_PORT_RATE) } : {}),
+            },
+          });
+        }
+        if (
+          !toIsTbn
+          && hasValue(leg.TO_PORT)
+          && String(leg.TO_PORT) !== String(leg.FROM_PORT)
+        ) {
+          pushTab({
+            portType: 'DP',
+            portId: str(leg.TO_PORT),
+            randomId: resolvePortRandomId(leg.RANDOMID, leg.TO_PORT),
+            portName: toName || str(leg.TO_PORT),
+            defaults: {
+              loadedQty: leg.DISC_PORT_QTY != null && leg.DISC_PORT_QTY !== ''
+                ? String(leg.DISC_PORT_QTY)
+                : '',
+              demurrageRate: Number(leg.DEMMRATEDP) > 0 ? String(leg.DEMMRATEDP) : '',
+              ...(isDry ? { loadedRate: str(leg.DISC_PORT_RATE) } : {}),
+            },
+          });
+        }
       }
     }
   }
 
+  for (const tab of tabs) tab.worksheetCall = true;
   // Keep tabs for ports already saved on this nomination (laytime / SOF).
   if (comId) {
     const [laytimeRows] = await pool.query(
@@ -280,17 +399,17 @@ async function loadPortTabs(pool, fcaId, comId = null) {
        FROM laytime_master
        WHERE COMID = ? AND LOGIN = 'INTERNAL_USER'
          AND MODULEID = ? AND MCOMPANYID = ?
-         AND PORT IN ('LP', 'DP')
+         AND PORT IN ('LP', 'DP', 'TP')
        ORDER BY LAYTIME_ID ASC`,
       [comId, MODULE_ID, COMPANY_ID],
-    ).catch(() => [[]]);
+    );
 
     for (const row of laytimeRows || []) {
       const portName = await getPortName(pool, row.PORTID);
       pushTab({
         portType: str(row.PORT),
         portId: str(row.PORTID),
-        randomId: str(row.RANDOMID || row.PORTID),
+        randomId: resolvePortRandomId(row.RANDOMID, row.PORTID),
         portName: portName || str(row.PORTID),
         defaults: { loadedQty: '' },
       });
@@ -300,17 +419,17 @@ async function loadPortTabs(pool, fcaId, comId = null) {
       `SELECT PORT, PORTID, RANDOMID
        FROM sof_master
        WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
-         AND PORT IN ('LP', 'DP')
+         AND PORT IN ('LP', 'DP', 'TP')
        ORDER BY SOFID ASC`,
       [comId, MODULE_ID, COMPANY_ID],
-    ).catch(() => [[]]);
+    );
 
     for (const row of sofRows || []) {
       const portName = await getPortName(pool, row.PORTID);
       pushTab({
         portType: str(row.PORT),
         portId: str(row.PORTID),
-        randomId: str(row.RANDOMID || row.PORTID),
+        randomId: resolvePortRandomId(row.RANDOMID, row.PORTID),
         portName: portName || str(row.PORTID),
         defaults: { loadedQty: '' },
       });
@@ -320,42 +439,33 @@ async function loadPortTabs(pool, fcaId, comId = null) {
   return tabs;
 }
 
-/** Same lookup as sofDb.loadSofRecord — seed source when no laytime row exists. */
-async function loadSofRecord(pool, comId, portType, portId, randomId) {
-  const [[internal]] = await pool.query(
-    `SELECT * FROM sof_master
-     WHERE COMID = ? AND LOGIN = 'INTERNAL_USER'
-       AND MODULEID = ? AND MCOMPANYID = ?
-       AND PORT = ? AND PORTID = ? AND RANDOMID = ?
-     LIMIT 1`,
-    [comId, MODULE_ID, COMPANY_ID, portType, portId, randomId],
-  ).catch(() => [[null]]);
-
-  if (internal) return internal;
-
-  const [[agent]] = await pool.query(
-    `SELECT * FROM sof_master
-     WHERE COMID = ? AND LOGIN = 'AGENT'
-       AND MODULEID = ? AND MCOMPANYID = ?
-       AND PORT = ? AND PORTID = ? AND RANDOMID = ?
-       AND SUBMITID = '2'
-     LIMIT 1`,
-    [comId, MODULE_ID, COMPANY_ID, portType, portId, randomId],
-  ).catch(() => [[null]]);
-
-  return agent || null;
+export function previousDryWorksheetCall(tabs, current) {
+  const calls = tabs.filter((tab) => tab.worksheetCall && ['LP', 'DP'].includes(tab.portType));
+  const index = calls.findIndex((tab) => tab.portType === current.portType
+    && tab.portId === current.portId && tab.randomId === current.randomId);
+  return calls[index - 1];
 }
 
-async function loadLaytimeRecord(pool, comId, portType, portId, randomId) {
+export function dryCarryFromRecord(record) {
+  if (Number(record?.REVERSIBLE ?? record?.REVERSIABLE) !== 1) return {};
+  return {
+    laytimeAllowedExtra: str(record.LAYTIME_ALLOWED),
+    actualLaytimeExtra: str(record.ACTUAL_LAYTIME),
+  };
+}
+
+async function loadLaytimeRecord(pool, comId, portType, portId, randomId, forUpdate = false) {
   const [[row]] = await pool.query(
-    `SELECT * FROM laytime_master
+    `SELECT *, CAST(LAYTIME_ID AS CHAR) AS resolvedLaytimeId FROM laytime_master
      WHERE COMID = ? AND LOGIN = 'INTERNAL_USER'
        AND MODULEID = ? AND MCOMPANYID = ?
-       AND PORT = ? AND PORTID = ? AND RANDOMID = ?
-     LIMIT 1`,
+       AND PORT = ? AND PORTID = ? AND COALESCE(RANDOMID, PORTID) = ?
+     ORDER BY RANDOMID IS NULL, LAYTIME_ID LIMIT 1${forUpdate ? ' FOR UPDATE' : ''}`,
     [comId, MODULE_ID, COMPANY_ID, portType, portId, randomId],
-  ).catch(() => [[null]]);
-  return row || null;
+  );
+  if (!row) return null;
+  const { resolvedLaytimeId, ...record } = row;
+  return { ...record, LAYTIME_ID: resolvedLaytimeId };
 }
 
 function emptyActivity() {
@@ -385,12 +495,13 @@ function emptyDeduction() {
   };
 }
 
-async function loadActivities(pool, laytimeId, sofId) {
+async function loadActivities(pool, laytimeId, sofId, { usesEditor = false, tanker = false, isDry = false, hasSofRange = true } = {}) {
+  const editor = Boolean(usesEditor || tanker || isDry);
   if (laytimeId) {
     const [rows] = await pool.query(
-      `SELECT * FROM laytime_slave WHERE LAYTIME_ID = ?`,
+      `SELECT * FROM laytime_slave WHERE LAYTIME_ID = ?${isDry ? ' ORDER BY LAYTIME_LP_SLAVEID' : ''}`,
       [laytimeId],
-    ).catch(() => [[]]);
+    );
     if (rows?.length) {
       return rows.map((row) => ({
         activity: str(row.ACTIVITYID ?? row.ACTIVITY),
@@ -409,29 +520,40 @@ async function loadActivities(pool, laytimeId, sofId) {
 
   if (!sofId) return [emptyActivity()];
 
-  await ensureSofActivityDateTimeToColumn(pool);
+  // A saved SOF Activity list takes precedence over Key Operations ranges.
+  const [legacyRows] = await pool.query(
+    `SELECT ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION,
+            LAY_TIME_COUNT, PORT_TIME_COUNT, NOTES
+     FROM sof_slave WHERE SOFID = ? AND GROUP_NAME = '1' ORDER BY SOF_SLAVEID ASC`,
+    [sofId],
+  );
+  if (legacyRows?.length) return legacyRows.map((row) => ({
+    activity: str(row.ACTIVITYID), start: blankDateTime(row.START_DATETIME), end: blankDateTime(row.FINISH_DATETIME),
+    duration: str(row.DURATION), ltCounts: Number(row.LAY_TIME_COUNT) === 1, ltNoCounts: Number(row.PORT_TIME_COUNT) === 1,
+    ltPartial: '', cumulative: '', sofLoadPortId: String(sofId), notes: str(row.NOTES),
+  }));
+
+  if (!hasSofRange) return [emptyActivity()];
   const [sofRows] = await pool.query(
-    `SELECT * FROM sof_slave_6
+    `SELECT ACTIVITY, ACTIVITYDATETIME, ACTIVITYDATETIMETO FROM sof_slave_6
      WHERE SOFID = ?
        AND ACTIVITYDATETIME IS NOT NULL
-       AND ACTIVITYDATETIME != '0000-00-00 00:00:00'
+       AND CAST(ACTIVITYDATETIME AS CHAR) NOT LIKE '0000-00-00%'
        AND ACTIVITYDATETIMETO IS NOT NULL
-       AND ACTIVITYDATETIMETO != '0000-00-00 00:00:00'
+       AND CAST(ACTIVITYDATETIMETO AS CHAR) NOT LIKE '0000-00-00%'
      ORDER BY ACTIVITYDATETIME ASC`,
     [sofId],
-  ).catch(() => [[]]);
+  );
 
   if (!sofRows?.length) return [emptyActivity()];
   return sofRows.map((row) => ({
+    ...emptyActivity(),
     activity: str(row.ACTIVITY),
     start: blankDateTime(row.ACTIVITYDATETIME),
     end: blankDateTime(row.ACTIVITYDATETIMETO),
-    duration: '',
     ltCounts: false,
-    ltNoCounts: false,
     ltPartial: '',
-    cumulative: '',
-    notes: '',
+    ...(editor ? { sofLoadPortId: String(sofId) } : {}),
   }));
 }
 
@@ -440,7 +562,7 @@ async function loadDeductions(pool, laytimeId) {
   const [rows] = await pool.query(
     `SELECT * FROM laytime_slave1 WHERE LAYTIME_ID = ?`,
     [laytimeId],
-  ).catch(() => [[]]);
+  );
   if (!rows?.length) return [emptyDeduction()];
   return rows.map((row) => ({
     activity: str(row.ACTIVITYID ?? row.ACTIVITY),
@@ -453,76 +575,143 @@ async function loadDeductions(pool, laytimeId) {
   }));
 }
 
-async function loadEntityRows(pool, laytimeId, sofId) {
-  if (laytimeId) {
-    const [rows] = await pool.query(
-      `SELECT * FROM laytime_slave2 WHERE LAYTIME_ID = ?`,
-      [laytimeId],
-    ).catch(() => [[]]);
-    if (rows?.length) {
-      return rows.map((row) => ({
-        name: str(row.ENTITY_NAME),
-        value: blankDateTime(row.ENTITY_VALUE) || str(row.ENTITY_VALUE),
-      }));
-    }
-  }
-
-  if (!sofId) return [];
-
-  await ensureSofActivityDateTimeToColumn(pool);
-  const [sofRows] = await pool.query(
-    `SELECT * FROM sof_slave_6
-     WHERE SOFID = ?
-       AND ACTIVITYDATETIME IS NOT NULL
-       AND ACTIVITYDATETIME != '0000-00-00 00:00:00'
-       AND (ACTIVITYDATETIMETO IS NULL
-            OR ACTIVITYDATETIMETO = ''
-            OR ACTIVITYDATETIMETO = '0000-00-00 00:00:00')
-     ORDER BY ACTIVITYDATETIME ASC`,
-    [sofId],
-  ).catch(() => [[]]);
-
-  return (sofRows || []).map((row) => ({
-    name: str(row.ACTIVITY),
-    value: blankDateTime(row.ACTIVITYDATETIME),
-  }));
+function displayTankerEntityDate(value) {
+  const raw = str(value).trim();
+  if (/^0000-00-00(?: 00:00:00)?$/.test(raw)) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}):\d{2})?$/.exec(raw);
+  if (!match) return raw;
+  const [, year, month, day, time = '00:00'] = match;
+  return `${day}-${month}-${year} ${time}`;
 }
 
-function mapMasterFields(record, sof, defaults = {}) {
+async function loadEntityRows(pool, laytimeId, sofId, { usesEditor = false, tanker = false, hasSofRange = true } = {}) {
+  const editor = Boolean(usesEditor || tanker);
+  let savedRows = [];
+  if (laytimeId) {
+    const [rows] = await pool.query(editor
+      ? 'SELECT ENTITY_NAME, ENTITY_VALUE FROM laytime_slave2 WHERE LAYTIME_ID = ? ORDER BY LAYTIME_SLAVEID ASC'
+      : 'SELECT * FROM laytime_slave2 WHERE LAYTIME_ID = ?',
+    [laytimeId]);
+    savedRows = rows.map(({ ENTITY_NAME: name, ENTITY_VALUE: value }) => ({
+      name: str(name),
+      value: editor
+        ? (isNamedTankerEntity(name) ? displayTankerEntityDate(value) : value)
+        : blankDateTime(value) || str(value),
+    }));
+  }
+  if (!sofId || (!editor && savedRows.length)) return savedRows;
+
+  const [sofRows] = await pool.query(
+    `SELECT ACTIVITY, ACTIVITYDATETIME FROM sof_slave_6
+     WHERE SOFID = ?
+       AND ACTIVITYDATETIME IS NOT NULL
+       AND CAST(ACTIVITYDATETIME AS CHAR) NOT LIKE '0000-00-00%'
+       ${hasSofRange ? `AND (ACTIVITYDATETIMETO IS NULL
+                           OR CAST(ACTIVITYDATETIMETO AS CHAR) = ''
+                           OR CAST(ACTIVITYDATETIMETO AS CHAR) LIKE '0000-00-00%')` : ''}
+     ORDER BY ACTIVITYDATETIME ASC`,
+    [sofId],
+  );
+  const pointEvents = sofRows.map(({ ACTIVITY, ACTIVITYDATETIME }) => {
+    const name = str(ACTIVITY);
+    const date = blankDateTime(ACTIVITYDATETIME);
+    return { name, value: editor && !isNamedTankerEntity(name) ? parseDmyDateTime(date) : date };
+  });
+  if (!editor) return pointEvents;
+
+  const [rows] = await pool.query(
+    `SELECT ENTITY_NAME, ENTITY_VALUE FROM sof_slave_3 WHERE SOFID = ? ORDER BY SOF_SLAVEID ASC`,
+    [sofId],
+  );
+  const slave3Rows = rows.map(({ ENTITY_NAME, ENTITY_VALUE }) => ({
+    name: str(ENTITY_NAME),
+    value: displayTankerEntityDate(ENTITY_VALUE),
+  }));
+  return mergeTankerEntityRows(savedRows, pointEvents, slave3Rows);
+}
+
+export function deriveMilestonesFromSofRows(keyOpRows = [], cargoRows = []) {
+  const findDate = (pattern) => {
+    const row = keyOpRows.find(({ ACTIVITY = '' }) => pattern.test(String(ACTIVITY).trim()));
+    return blankDateTime(row?.ACTIVITYDATETIME);
+  };
+  const firstPilot = keyOpRows.find(({ ACTIVITY = '' }) => /^pilot\s+on\s*board$/i.test(String(ACTIVITY).trim()));
+  const cargo = cargoRows.find((row) => /^(cargo loaded|cargo discharged)$/i.test(String(row?.ACTIVITY || '').trim())
+    && (Number(row?.SHIPFIGURE) > 0 || Number(row?.BLFIGURE) > 0));
+  const shipFigure = Number(cargo?.SHIPFIGURE) > 0 ? str(cargo.SHIPFIGURE) : '';
+  const blFigure = Number(cargo?.BLFIGURE) > 0 ? str(cargo.BLFIGURE) : '';
+  return {
+    vesselArrived: findDate(/^eosp$/i),
+    norTendered: findDate(/^nor\s+tendered$/i),
+    pilotOnBoard: blankDateTime(firstPilot?.ACTIVITYDATETIME),
+    loadCommenced: findDate(/^commenced\s+cargo\s+operations$/i),
+    loadCompleted: findDate(/^completed\s+cargo\s+operations$/i),
+    vesselSailed: findDate(/^(full\s+away\s+on\s+passage|faop)$/i),
+    stowageQty: shipFigure || blFigure,
+  };
+}
+
+export async function loadSofDerivedMilestones(pool, sofId) {
+  if (!sofId) return deriveMilestonesFromSofRows();
+  const [[keyOpRows], [cargoRows]] = await Promise.all([
+    pool.query(
+      `SELECT ACTIVITY, ACTIVITYDATETIME FROM sof_slave_6 WHERE SOFID = ? ORDER BY SLAVEID ASC`,
+      [sofId],
+    ),
+    pool.query(
+      `SELECT ACTIVITY, SHIPFIGURE, BLFIGURE FROM sof_slave_7 WHERE SOFID = ? ORDER BY SLAVEID ASC`,
+      [sofId],
+    ),
+  ]);
+  return deriveMilestonesFromSofRows(keyOpRows || [], cargoRows || []);
+}
+
+function pickNonBlank(...values) {
+  for (const value of values) {
+    const text = String(value ?? '').trim();
+    if (text && text.toLowerCase() !== 'null') return text;
+  }
+  return '';
+}
+
+function pickDate(recordValue, sofValue, derivedValue) {
+  const rawRecord = String(recordValue ?? '').trim();
+  const recordDate = blankDateTime(recordValue);
+  const recordFallback = rawRecord && rawRecord !== '0' && rawRecord.toLowerCase() !== 'null'
+    && !rawRecord.startsWith('0000-00-00')
+    && !rawRecord.includes('1970-01-01')
+    ? rawRecord
+    : '';
+  return recordDate || recordFallback || blankDateTime(sofValue) || blankDateTime(derivedValue);
+}
+
+export function mapMasterFields(record, sof, defaults = {}, sofDerived = {}) {
   const hasLaytime = Boolean(record);
   return {
-    terminal: hasLaytime ? str(record.TERMINAL) : str(sof?.TERMINAL),
-    stowageQty: hasLaytime ? str(record.STOWAGE_QTY) : str(sof?.VA_1),
-    vesselArrived: hasLaytime
-      ? (blankDateTime(record.VESSEL_ARRIVED) || str(record.VESSEL_ARRIVED))
-      : (blankDateTime(sof?.VAPS_1) || str(sof?.VAPS_1)),
-    norTendered: hasLaytime
-      ? (blankDateTime(record.NOR_TENDERED) || str(record.NOR_TENDERED))
-      : (blankDateTime(sof?.NT_1) || str(sof?.NT_1)),
+    terminal: pickNonBlank(record?.TERMINAL, sof?.TERMINAL),
+    stowageQty: pickNonBlank(record?.STOWAGE_QTY, sof?.VA_1, sofDerived.stowageQty),
+    vesselArrived: pickDate(record?.VESSEL_ARRIVED, sof?.VAPS_1 === '0' ? '' : sof?.VAPS_1, sofDerived.vesselArrived),
+    norTendered: pickDate(record?.NOR_TENDERED, sof?.NT_1, sofDerived.norTendered),
     norAccepted: blankDateTime(record?.NOR_ACCEPTED) || str(record?.NOR_ACCEPTED),
     startCounting: blankDateTime(record?.START_COUNTING) || str(record?.START_COUNTING),
-    pilotOnBoard: hasLaytime
-      ? (blankDateTime(record.PILOT_ON_BOARD) || str(record.PILOT_ON_BOARD))
-      : (blankDateTime(sof?.PBFB_1) || str(sof?.PBFB_1)),
-    loadCommenced: hasLaytime
-      ? (blankDateTime(record.LOAD_DIS_COMMENCED) || str(record.LOAD_DIS_COMMENCED))
-      : (blankDateTime(sof?.LC) || str(sof?.LC)),
-    loadCompleted: hasLaytime
-      ? (blankDateTime(record.LOAD_DIS_COMPLETED) || str(record.LOAD_DIS_COMPLETED))
-      : (blankDateTime(sof?.LC1) || str(sof?.LC1)),
-    vesselSailed: hasLaytime
-      ? (blankDateTime(record.VESSEL_SAILED) || str(record.VESSEL_SAILED))
-      : (blankDateTime(sof?.VS) || str(sof?.VS)),
+    pilotOnBoard: pickDate(record?.PILOT_ON_BOARD, sof?.PBFB_1, sofDerived.pilotOnBoard),
+    loadCommenced: pickDate(record?.LOAD_DIS_COMMENCED, sof?.LC, sofDerived.loadCommenced),
+    loadCompleted: pickDate(record?.LOAD_DIS_COMPLETED, sof?.LC1, sofDerived.loadCompleted),
+    vesselSailed: pickDate(record?.VESSEL_SAILED, sof?.VS, sofDerived.vesselSailed),
     loadedQty: hasLaytime && record.LOADED_QTY != null && record.LOADED_QTY !== ''
       ? str(record.LOADED_QTY)
       : str(defaults.loadedQty || ''),
-    loadedRate: hasLaytime ? str(record.LOADED_RATE) : '',
+    loadedRate: hasLaytime && record.LOADED_RATE != null && record.LOADED_RATE !== ''
+      ? str(record.LOADED_RATE)
+      : str(defaults.loadedRate || ''),
     laytimeAllowed: str(record?.LAYTIME_ALLOWED),
     actualLaytime: str(record?.ACTUAL_LAYTIME),
     turnTime: str(record?.TURN_TIME),
     turnTimeToAdd: str(record?.TURN_TIME_TO_ADD),
     timeToDemurrage: str(record?.TIME_TO_DEMURRAGE),
-    demurrageRate: hasLaytime ? str(record.DEMURRAGE_RATE) : '',
+    demurrageRate: hasLaytime && record.DEMURRAGE_RATE != null && record.DEMURRAGE_RATE !== ''
+      ? str(record.DEMURRAGE_RATE)
+      : str(defaults.demurrageRate || ''),
     ttlDemurrage: str(record?.TTL_DEMURRAGE),
     ttlDemurrageManual: str(record?.TTL_DEMURRAGE_MANUAL),
     timeToDespatch: str(record?.TIME_TO_DESPATCH),
@@ -554,7 +743,7 @@ function entityValueForDb(value) {
   return s === '' ? null : s;
 }
 
-async function replaceActivities(connection, laytimeId, activities) {
+export async function replaceActivities(connection, laytimeId, activities, { failClosed = false } = {}) {
   await connection.query(`DELETE FROM laytime_slave WHERE LAYTIME_ID = ?`, [laytimeId]);
   for (const row of activities || []) {
     const activity = String(row.activity || '').trim();
@@ -562,35 +751,42 @@ async function replaceActivities(connection, laytimeId, activities) {
     const end = parseDmyDateTime(row.end);
     const notes = String(row.notes || '').trim();
     if (!activity && !start && !end && !notes) continue;
-    await connection.query(
-      `INSERT INTO laytime_slave
-        (LAYTIME_ID, SOFLOADPORTID, ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION, LT_C, LT_NC, LT_PARTIAL, CUMMULATIVE_TIME, NOTES)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        laytimeId,
-        strOrNull(row.sofLoadPortId),
-        activity,
-        start,
-        end,
-        str(row.duration),
-        row.ltCounts ? 1 : 0,
-        row.ltNoCounts ? 1 : 0,
-        strOrNull(row.ltPartial),
-        str(row.cumulative),
-        notes,
-      ],
-    ).catch(async () => {
+    // Tanker: derive DURATION from dates when present (blank/stale client duration must not win).
+    const duration = failClosed ? durationForPersist(row) : str(row.duration);
+    const fullParams = [
+      laytimeId,
+      strOrNull(row.sofLoadPortId),
+      activity,
+      start,
+      end,
+      duration,
+      row.ltCounts ? 1 : 0,
+      row.ltNoCounts ? 1 : 0,
+      strOrNull(row.ltPartial),
+      str(row.cumulative),
+      notes,
+    ];
+    try {
+      await connection.query(
+        `INSERT INTO laytime_slave
+          (LAYTIME_ID, SOFLOADPORTID, ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION, LT_C, LT_NC, LT_PARTIAL, CUMMULATIVE_TIME, NOTES)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        fullParams,
+      );
+    } catch (err) {
+      // Tanker: fail closed — never drop LT_C/LT_NC/LT_PARTIAL/CUMMULATIVE_TIME/SOFLOADPORTID.
+      if (failClosed || err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
       await connection.query(
         `INSERT INTO laytime_slave
           (LAYTIME_ID, ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION, NOTES)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [laytimeId, activity, start, end, str(row.duration), notes],
+        [laytimeId, activity, start, end, duration, notes],
       );
-    });
+    }
   }
 }
 
-async function replaceDeductions(connection, laytimeId, deductions) {
+export async function replaceDeductions(connection, laytimeId, deductions, { failClosed = false } = {}) {
   await connection.query(`DELETE FROM laytime_slave1 WHERE LAYTIME_ID = ?`, [laytimeId]);
   for (const row of deductions || []) {
     const activity = String(row.activity || '').trim();
@@ -598,36 +794,43 @@ async function replaceDeductions(connection, laytimeId, deductions) {
     const end = parseDmyDateTime(row.end);
     const notes = String(row.notes || '').trim();
     if (!activity && !start && !end && !notes) continue;
-    await connection.query(
-      `INSERT INTO laytime_slave1
-        (LAYTIME_ID, ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION, LT_PARTIAL, CUMMULATIVE_TIME, NOTES)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        laytimeId,
-        activity,
-        start,
-        end,
-        str(row.duration),
-        strOrNull(row.ltPartial),
-        str(row.cumulative),
-        notes,
-      ],
-    ).catch(async () => {
+    const duration = failClosed ? durationForPersist(row) : str(row.duration);
+    try {
+      await connection.query(
+        `INSERT INTO laytime_slave1
+          (LAYTIME_ID, ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION, LT_PARTIAL, CUMMULATIVE_TIME, NOTES)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          laytimeId,
+          activity,
+          start,
+          end,
+          duration,
+          strOrNull(row.ltPartial),
+          str(row.cumulative),
+          notes,
+        ],
+      );
+    } catch (err) {
+      // Tanker: fail closed — never drop LT_PARTIAL/CUMMULATIVE_TIME.
+      if (failClosed || err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
       await connection.query(
         `INSERT INTO laytime_slave1
           (LAYTIME_ID, ACTIVITYID, START_DATETIME, FINISH_DATETIME, DURATION, NOTES)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [laytimeId, activity, start, end, str(row.duration), notes],
+        [laytimeId, activity, start, end, duration, notes],
       );
-    });
+    }
   }
 }
 
-async function replaceEntityRows(connection, laytimeId, entityRows) {
+async function replaceEntityRows(connection, laytimeId, entityRows, usesEditor) {
   await connection.query(`DELETE FROM laytime_slave2 WHERE LAYTIME_ID = ?`, [laytimeId]);
   for (const row of entityRows || []) {
-    const name = String(row.name || '').trim();
-    const value = entityValueForDb(row.value);
+    const name = usesEditor ? str(row.name) : str(row.name).trim();
+    const value = usesEditor
+      ? (isNamedTankerEntity(name) ? parseDmyDateTime(row.value) : row.value ?? null)
+      : entityValueForDb(row.value);
     if (!name && value == null) continue;
     await connection.query(
       `INSERT INTO laytime_slave2 (LAYTIME_ID, ENTITY_NAME, ENTITY_VALUE) VALUES (?, ?, ?)`,
@@ -637,10 +840,147 @@ async function replaceEntityRows(connection, laytimeId, entityRows) {
 }
 
 /**
+ * Worksheet Multiple cargo rows can store a vendor ID; legacy rows use codes.
+ */
+async function vendorNameByCode(pool, code, companyId = COMPANY_ID, allowVendorId = false) {
+  const raw = String(code ?? '').trim();
+  if (!raw) return '';
+  const vendorId = allowVendorId && /^[1-9]\d{0,14}$/.test(raw) ? raw : null;
+  try {
+    const [[vendor]] = await pool.query(
+      `SELECT NAME FROM vendor_master WHERE MCOMPANYID = ? AND (CODE = ? OR VENDORID = ?)
+       ORDER BY (VENDORID = ?) DESC, VENDORID LIMIT 1`,
+      [companyId, raw, vendorId, vendorId],
+    );
+    return String(vendor?.NAME || '').trim();
+  } catch (err) {
+    console.warn('[laytime] vendor_master lookup failed for CODE=', raw, err?.message || err);
+    return '';
+  }
+}
+
+/**
+ * Port Agent name for Laytime editor:
+ * 1) Ordinary Agency Nomination letter (not OPA via LP_DP='Yes', not pda/bunker/voyage)
+ * 2) Leg nominated PORT_COSTLP/DP_VENDOR, company-scoped
+ */
+async function resolvePortAgentName(pool, hasLpDp, {
+  comId, portType, portId, randomId, legVendorCode,
+}) {
+  try {
+    const lpDpSelect = hasLpDp ? ', g.LP_DP' : '';
+    const [letters] = await pool.query(
+      `SELECT g.VENDORID, g.KIND_ATTN_TO, g.PORT${lpDpSelect}, vm.NAME AS vendorName
+       FROM generate_agency_letter g
+       LEFT JOIN vendor_master vm
+         ON vm.CODE = g.VENDORID AND vm.MCOMPANYID = g.MCOMPANYID
+       WHERE g.COMID = ? AND g.MODULEID = ? AND g.MCOMPANYID = ?
+         AND g.PORT = ? AND g.PORTID = ? AND g.RANDOMID = ?
+         AND NULLIF(TRIM(g.VENDORID), '') IS NOT NULL
+       ORDER BY g.GEN_AGENCY_ID DESC`,
+      [comId, MODULE_ID, COMPANY_ID, portType, portId, randomId],
+    );
+    const picked = pickOrdinaryNominationLetter(letters || [], { hasLpDp });
+    if (picked) {
+      const name = String(picked.vendorName || '').trim();
+      if (name) return name;
+      console.warn(
+        '[laytime] nomination letter VENDORID present but vendor_master join empty CODE=',
+        String(picked.VENDORID || '').trim(),
+      );
+    }
+  } catch (err) {
+    console.warn('[laytime] agency letter agent lookup failed', err?.message || err);
+  }
+
+  return vendorNameByCode(pool, legVendorCode, COMPANY_ID);
+}
+
+/**
+ * Legacy laytime_calculation.php ~94–147 charterer enrichment (read-only).
+ * Fun175=COAID, Fun158=ESTIMATE_TYPE, Fun228=TANKER_RADIO_SINGLE_DIS.
+ */
+async function resolveLaytimeCharterer(pool, master, fcaId, isDry) {
+  try {
+    if (Number(master?.COAID)) {
+      const [[coa]] = await pool.query(
+        `SELECT CHARTERER FROM coa_master WHERE COAID = ? AND MCOMPANYID = ? LIMIT 1`,
+        [master.COAID, COMPANY_ID],
+      );
+      return vendorNameByCode(pool, coa?.CHARTERER);
+    }
+
+    if (isDry) return vendorNameByCode(pool, master?.LUMP_VENDOR || master?.FGFF_VENDORID);
+
+    const singleDischarge = Number(master?.TANKER_RADIO_SINGLE_DIS) === 1;
+    if (singleDischarge && Number(master?.CHK_LUMPSUM) === 1) {
+      return vendorNameByCode(pool, master.LUMP_VENDOR);
+    }
+    const [rows] = await pool.query(singleDischarge
+      ? 'SELECT CUSTOMER AS code FROM freight_cost_estimete_slave12 WHERE FCAID = ?'
+      : `SELECT DISTINCT SHIPPER_CHARTER AS code FROM freight_cost_estimete_slave10
+         WHERE FCAID = ? AND STATUS IN (1, 2)`,
+    [fcaId]);
+    const names = await Promise.all(rows.map(({ code }) => vendorNameByCode(pool, code, COMPANY_ID, !singleDischarge)));
+    return [...new Set(names.filter(Boolean))].join(', ');
+  } catch (err) {
+    console.warn('[laytime] Charterer lookup failed', err?.message || err);
+    return '';
+  }
+}
+
+async function loadLaytimeApprovers(pool) {
+  const [rows] = await pool.query(
+    `SELECT DISTINCT l.LOGINID AS id, l.CONTACT_PERSON AS name
+     FROM approval_matrix am
+     JOIN login l ON l.LOGINID = am.LOGINID
+     WHERE am.MCOMPANYID = ? AND am.LAYTIME_CHK_APP_1 = 1 AND l.STATUS = 1
+     ORDER BY name, id`,
+    [COMPANY_ID],
+  );
+  return rows;
+}
+
+async function loadLaytimeAuthority(db, actorId) {
+  if (!actorId) return {};
+  const [[authority]] = await db.query(
+    `SELECT LAYTIME_CHK_CRETR, LAYTIME_CHK_APP_1, LAYTIME_CHK_APP_2, LAYTIME_CHK_OPEN
+     FROM approval_matrix WHERE MCOMPANYID = ? AND LOGINID = ? LIMIT 1`,
+    [COMPANY_ID, actorId],
+  );
+  return authority || {};
+}
+
+function canEditLaytime(authority, submitId) {
+  if (submitId === 0 || submitId === 2) return Number(authority.LAYTIME_CHK_CRETR) === 1;
+  if (submitId === 1 || submitId === 4) return Number(authority.LAYTIME_CHK_APP_1) === 1;
+  if (submitId === 3) return Number(authority.LAYTIME_CHK_APP_2) === 1;
+  return false;
+}
+
+/**
  * PHP laytime_calculation.php — Ops VC Laytime form.
  */
-export async function dbGetLaytimeForm(comId) {
+export async function dbGetLaytimeForm(comId, user) {
   const pool = getPool();
+  const actorId = negotiationActorId(user);
+  if (!actorId) return readLaytimeForm(pool, comId);
+  const connection = await pool.getConnection();
+  try {
+    await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    await connection.query('START TRANSACTION READ ONLY');
+    const form = await readLaytimeForm(connection, comId, actorId);
+    await connection.commit();
+    return form;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function readLaytimeForm(pool, comId, actorId) {
   if (!comId) {
     const error = new Error('COMID is required.');
     error.status = 400;
@@ -648,13 +988,13 @@ export async function dbGetLaytimeForm(comId) {
   }
 
   const [[compare]] = await pool.query(
-    `SELECT c.COMID, c.MESSAGE, c.FCAID, m.VESSEL_IMO_ID, vim.VESSEL_NAME
+    `SELECT c.COMID, c.MESSAGE, c.FCAID, c.MCOMPANYID, m.VESSEL_IMO_ID, vim.VESSEL_NAME
      FROM freight_cost_estimate_compare c
      LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
      LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
-     WHERE c.COMID = ? AND c.MODULEID = ?
+     WHERE c.COMID = ? AND c.MODULEID = ? AND c.MCOMPANYID = ?
      LIMIT 1`,
-    [comId, MODULE_ID],
+    [comId, MODULE_ID, COMPANY_ID],
   );
 
   if (!compare?.COMID) {
@@ -664,9 +1004,17 @@ export async function dbGetLaytimeForm(comId) {
   }
 
   const fcaId = await resolveLaytimeFcaId(pool, comId) || compare.FCAID;
+  const vesselParticulars = await loadVesselParticulars(pool, fcaId);
+  const tanker = Number(vesselParticulars.estimateType) === 2;
+  const isDry = Number(vesselParticulars.estimateType) === 3;
+  const editor = tanker || isDry;
+  const authority = editor ? await loadLaytimeAuthority(pool, actorId) : {};
+  const canReadNegotiations = Boolean(actorId) && editor && getLaytimeNegotiationMigrationState() === 'ready';
   const [[master]] = await pool.query(
     `SELECT VOYAGE_NO, CARGO_ID, FCAID, VESSEL_IMO_ID, CP_DATE, SHEET_NO,
             FIXTURETYPEID, SEL_BUSI_TYPE
+            ${tanker ? ', LUMP_VENDOR, CHK_LUMPSUM, COAID, TANKER_RADIO_SINGLE_DIS' : ''}
+            ${isDry ? ', COAID, FGFF_VENDORID, LUMP_VENDOR' : ''}
      FROM freight_cost_estimete_master
      WHERE FCAID = ?
      LIMIT 1`,
@@ -714,28 +1062,48 @@ export async function dbGetLaytimeForm(comId) {
       cpDate = `${d}-${m}-${y}`;
     }
   }
-  const vesselParticulars = await loadVesselParticulars(pool, fcaId);
-  let portTabs = await loadPortTabs(pool, fcaId, comId);
+  let portTabs = await loadPortTabs(pool, fcaId, comId, isDry);
   // If latest cost sheet has no legs, fall back to the compare FCAID sheet.
   if (!portTabs.length && compare.FCAID && String(compare.FCAID) !== String(fcaId)) {
-    portTabs = await loadPortTabs(pool, compare.FCAID, comId);
+    portTabs = await loadPortTabs(pool, compare.FCAID, comId, isDry);
   }
 
+  const [rangeColumns] = portTabs.length
+    ? await pool.query("SHOW COLUMNS FROM sof_slave_6 LIKE 'ACTIVITYDATETIMETO'")
+    : [[]];
+  const sources = { usesEditor: editor, tanker, isDry, hasSofRange: rangeColumns.length > 0 };
+  const hasLpDp = editor && portTabs.length > 0 && await agencyLetterHasColumn(pool, 'LP_DP');
   const ports = [];
+  const records = new Map();
   for (const tab of portTabs) {
     const record = await loadLaytimeRecord(pool, comId, tab.portType, tab.portId, tab.randomId);
+    records.set(tab, record);
     const sof = await loadSofRecord(pool, comId, tab.portType, tab.portId, tab.randomId);
     const laytimeId = record?.LAYTIME_ID || null;
-    const sofId = record?.SOF_LOADPORTID || sof?.SOFID || null;
+    const sofId = sof?.SOFID ?? null;
     const submitId = record?.SUBMITID != null ? Number(record.SUBMITID) : 0;
     const locked = submitId === 5;
-    const fields = mapMasterFields(record, sof, tab.defaults);
-    const activities = await loadActivities(pool, laytimeId, sofId);
+    const canEdit = editor ? canEditLaytime(authority, submitId) : !locked;
+    const sofDerived = await loadSofDerivedMilestones(pool, sofId);
+    const fields = mapMasterFields(record, sof, tab.defaults, sofDerived);
+    const activities = await loadActivities(pool, laytimeId, sofId, sources);
     const deductions = await loadDeductions(pool, laytimeId);
-    const entityRows = await loadEntityRows(pool, laytimeId, sofId);
-    const operation = tab.portType === 'LP' ? 'Loading' : 'Discharging';
+    const entityRows = await loadEntityRows(pool, laytimeId, sofId, sources);
+    const operation = tab.portType === 'LP' ? 'Loading' : tab.portType === 'DP' ? 'Discharging' : 'Transit';
+    const agent = editor
+      ? { agentName: await resolvePortAgentName(pool, hasLpDp, {
+        comId,
+        portType: tab.portType,
+        portId: tab.portId,
+        randomId: tab.randomId,
+        legVendorCode: tab.agentVendorCode,
+      }) }
+      : {};
+
+    const carry = isDry ? dryCarryFromRecord(records.get(previousDryWorksheetCall(portTabs, tab))) : {};
 
     ports.push({
+      ...carry,
       key: `${tab.portType}-${tab.portId}-${tab.randomId}`,
       tabLabel: `${tab.portType}-${tab.portName}`,
       portType: tab.portType,
@@ -747,11 +1115,14 @@ export async function dbGetLaytimeForm(comId) {
       sofId: sofId != null ? String(sofId) : '',
       submitId,
       locked,
-      canEdit: !locked,
+      canEdit,
+      ...agent,
       ...fields,
       activities,
       deductions,
       entityRows,
+      ...(editor && canEdit ? { saveVersion: await laytimeSaveVersion(pool, record, { sof, carry }) } : {}),
+      ...(canReadNegotiations ? { negotiations: await loadLaytimeNegotiations(pool, laytimeId) } : {}),
     });
   }
 
@@ -759,6 +1130,23 @@ export async function dbGetLaytimeForm(comId) {
   // Same Fun158 contract as sofDb. Unknown estimateType fails closed (null)
   // — do not guess days vs hours for ambiguous records.
   const rateUnit = laytimeRateUnitFromEstimateType(vesselParticulars?.estimateType);
+  const estimateType = vesselParticulars?.estimateType ?? null;
+
+  let editorDetails = {};
+  let approverOptions = [];
+  if (editor) {
+    const [[operator]] = await pool.query(
+      `SELECT l.CONTACT_PERSON FROM freight_cost_estimate_compare c
+       JOIN login l ON l.LOGINID = c.OPERATOR
+       WHERE c.COMID = ? AND c.MODULEID = ? AND c.MCOMPANYID = ? LIMIT 1`,
+      [comId, MODULE_ID, COMPANY_ID],
+    );
+    editorDetails = {
+      operatorName: str(operator?.CONTACT_PERSON).trim(),
+      charterer: await resolveLaytimeCharterer(pool, master, fcaId, isDry),
+    };
+    approverOptions = await loadLaytimeApprovers(pool);
+  }
 
   return {
     comId: String(comId),
@@ -767,17 +1155,20 @@ export async function dbGetLaytimeForm(comId) {
     voyageNo,
     vesselName,
     fixtureTypeId: fixtureTypeRaw ? String(fixtureTypeRaw) : '',
+    // Estimate type selects the editor and rate unit.
+    estimateType,
     cpDate,
     message: compare.MESSAGE || '',
     cargo,
     currency: 'USD',
     vesselParticulars,
+    ...editorDetails,
     rateUnit,
     // Fun158 estimate type is the unit basis; historical day-mode tanker writes
     // are not auto-converted (no blanket ×24). Unknown type → rateUnit null.
     allowanceUnitBasis: rateUnit ? 'fun158-estimateType' : null,
-    canOpen: true,
-    approverOptions: [],
+    canOpen: !editor || Number(authority.LAYTIME_CHK_OPEN) === 1,
+    approverOptions,
     ports,
   };
 }
@@ -793,6 +1184,7 @@ async function upsertLaytimeMaster(connection, {
   fields,
   attachments,
   attachmentNames,
+  userId,
 }) {
   const paramsCore = [
     fields.terminal,
@@ -849,7 +1241,8 @@ async function upsertLaytimeMaster(connection, {
          APPROVERS = ?, ATTACHMENTS = ?, ATTACHMENTS_NAME = ?, SOF_LOADPORTID = ?, SUBMITID = ?
        WHERE LAYTIME_ID = ?`,
       [...paramsCore, laytimeId],
-    ).catch(async () => {
+    ).catch(async (err) => {
+      if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
       await connection.query(
         `UPDATE laytime_master SET
            TERMINAL = ?, STOWAGE_QTY = ?, VESSEL_ARRIVED = ?, NOR_TENDERED = ?,
@@ -879,7 +1272,7 @@ async function upsertLaytimeMaster(connection, {
     return laytimeId;
   }
 
-  const [result] = await connection.query(
+  await connection.query(
     `INSERT INTO laytime_master (
        COMID, LOGIN, LOGINID, MODULEID, MCOMPANYID, PORT, PORTID, RANDOMID,
        TERMINAL, STOWAGE_QTY, VESSEL_ARRIVED, NOR_TENDERED, NOR_ACCEPTED, START_COUNTING,
@@ -902,10 +1295,12 @@ async function upsertLaytimeMaster(connection, {
        ?, ?, ?, ?, ?
      )`,
     [
-      comId, appContext.userId || 0, MODULE_ID, COMPANY_ID, portType, portId, randomId,
+      comId, userId, MODULE_ID, COMPANY_ID, portType, portId, randomId,
       ...paramsCore,
     ],
-  ).catch(async () => connection.query(
+  ).catch(async (err) => {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
+    return connection.query(
     `INSERT INTO laytime_master (
        COMID, LOGIN, LOGINID, MODULEID, MCOMPANYID, PORT, PORTID, RANDOMID,
        TERMINAL, STOWAGE_QTY, VESSEL_ARRIVED, NOR_TENDERED, NOR_ACCEPTED, START_COUNTING,
@@ -926,7 +1321,7 @@ async function upsertLaytimeMaster(connection, {
        ?, ?, ?, ?, ?
      )`,
     [
-      comId, appContext.userId || 0, MODULE_ID, COMPANY_ID, portType, portId, randomId,
+      comId, userId, MODULE_ID, COMPANY_ID, portType, portId, randomId,
       fields.terminal, fields.stowageQty, fields.vesselArrived, fields.norTendered,
       fields.norAccepted, fields.startCounting, fields.pilotOnBoard,
       fields.loadCommenced, fields.loadCompleted, fields.vesselSailed,
@@ -937,38 +1332,41 @@ async function upsertLaytimeMaster(connection, {
       fields.totalDaysAtPort, fields.loadedTerms, fields.remarks,
       fields.reversible, fields.detention, fields.approvers, attachments, submitId,
     ],
-  ));
-
-  let laytimeId = result?.insertId;
-  if (!laytimeId) {
-    const [[maxRow]] = await connection.query(
-      `SELECT MAX(LAYTIME_ID) AS maxId FROM laytime_master
-       WHERE COMID = ? AND LOGIN = 'INTERNAL_USER'
-         AND PORT = ? AND PORTID = ? AND RANDOMID = ?`,
-      [comId, portType, portId, randomId],
     );
-    laytimeId = maxRow?.maxId;
-  }
-  return laytimeId;
+  });
+
+  const [[row]] = await connection.query('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS laytimeId');
+  return row.laytimeId === '0' ? null : row.laytimeId;
 }
 
 /**
  * PHP updationLaytimeRecords / openLaytimeRecords — upsert master + replace slaves.
  */
-export async function dbSaveLaytime(payload = {}) {
+export async function dbSaveLaytime(payload = {}, user) {
   const pool = getPool();
   const comId = payload.comId || payload.comid;
   const portType = str(payload.portType || payload.port);
   const portId = str(payload.portId || payload.portid);
-  const randomId = str(payload.randomId || payload.randomid);
-  const action = String(payload.action || 'save').toLowerCase();
-  let submitId = Number(payload.submitId ?? payload.submitid ?? 0);
-  if (action === 'open') submitId = 0;
+  const randomId = str(payload.randomId ?? payload.randomid);
+  const action = String(payload.action ?? 'save').toLowerCase();
+  const requestedSubmitId = payload.submitId ?? payload.submitid ?? 0;
 
   if (!comId || !portType || !portId || !randomId) {
     const error = new Error('comId, portType, portId and randomId are required.');
     error.status = 400;
     throw error;
+  }
+
+  let negotiations;
+  const userId = negotiationActorId(user);
+  const expectedVersion = payload.expectedLaytimeVersion;
+  if (expectedVersion !== undefined && (typeof expectedVersion !== 'string' || !/^[a-f0-9]{64}$/.test(expectedVersion))) {
+    throw Object.assign(new Error('Invalid Laytime version. Reload before saving.'), { status: 400 });
+  }
+  if (payload.negotiations !== undefined) {
+    if (!userId) throw Object.assign(new Error('An authorized internal user is required to save negotiations.'), { status: user ? 403 : 401 });
+    if (action === 'open') throw Object.assign(new Error('Reopen Laytime before saving negotiations.'), { status: 400 });
+    negotiations = prepareLaytimeNegotiations(payload.negotiations);
   }
 
   // Fail closed for every write path (including Open): unknown Fun158 estimate type
@@ -983,23 +1381,45 @@ export async function dbSaveLaytime(payload = {}) {
     throw error;
   }
 
+  const dryLaytime = Number(particulars.estimateType) === 3;
+  const usesEditor = Number(particulars.estimateType) === 2 || dryLaytime;
+  if (usesEditor && !userId) {
+    throw Object.assign(new Error('An authorized internal user is required to change Laytime.'), { status: user ? 403 : 401 });
+  }
+  if (usesEditor) {
+    if ((payload.action != null && typeof payload.action !== 'string') || !['save', 'open'].includes(action)) {
+      throw Object.assign(new Error('Unsupported Laytime action.'), { status: 400 });
+    }
+    // The editor offers Save, Send for Approval, and Close. Legacy approval stages
+    // still determine who can edit an existing record.
+    if (action === 'save' && ![0, 1, 5, '0', '1', '5'].includes(requestedSubmitId)) {
+      throw Object.assign(new Error('Use Save, Send for Approval, or Close Laytime.'), { status: 400 });
+    }
+  }
+  const submitId = action === 'open' ? 0 : Number(requestedSubmitId);
+  if (negotiations && !usesEditor) {
+    throw Object.assign(new Error('Negotiations are available for Tanker and Dry Laytime.'), { status: 400 });
+  }
+  if (negotiations && getLaytimeNegotiationMigrationState() !== 'ready') {
+    throw Object.assign(new Error('Negotiation storage is unavailable.'), { status: 503 });
+  }
   // Open is status-only: clear SUBMITID lock without rewriting fields or children.
   if (action === 'open') {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [[existing]] = await connection.query(
-        `SELECT LAYTIME_ID, SUBMITID FROM laytime_master
-         WHERE COMID = ? AND LOGIN = 'INTERNAL_USER'
-           AND MODULEID = ? AND MCOMPANYID = ?
-           AND PORT = ? AND PORTID = ? AND RANDOMID = ?
-         LIMIT 1`,
-        [comId, MODULE_ID, COMPANY_ID, portType, portId, randomId],
-      );
+      await lockSofLaytimeNomination(connection, comId, MODULE_ID, COMPANY_ID);
+      if (usesEditor && Number((await loadLaytimeAuthority(connection, userId)).LAYTIME_CHK_OPEN) !== 1) {
+        throw Object.assign(new Error('You do not have permission to reopen Laytime.'), { status: 403 });
+      }
+      const existing = await loadLaytimeRecord(connection, comId, portType, portId, randomId, true);
       if (!existing?.LAYTIME_ID) {
         const error = new Error('Laytime record not found to open.');
         error.status = 404;
         throw error;
+      }
+      if (usesEditor && Number(existing.SUBMITID) !== 5) {
+        throw Object.assign(new Error('Only closed Laytime can be reopened.'), { status: 409 });
       }
       await connection.query(
         `UPDATE laytime_master SET SUBMITID = 0 WHERE LAYTIME_ID = ?`,
@@ -1023,13 +1443,6 @@ export async function dbSaveLaytime(payload = {}) {
   const approvers = Array.isArray(payload.approvers)
     ? payload.approvers.map(str).filter(Boolean).join(',')
     : str(payload.approvers);
-
-  const keepFiles = Array.isArray(payload.keepFiles)
-    ? payload.keepFiles.map(str).filter(Boolean)
-    : null;
-  const keepFileNames = Array.isArray(payload.keepFileNames)
-    ? payload.keepFileNames.map(str)
-    : null;
 
   const fields = {
     terminal: str(payload.terminal),
@@ -1066,41 +1479,83 @@ export async function dbSaveLaytime(payload = {}) {
     approvers,
   };
 
-  const activities = payload.activities || [];
-  const deductions = payload.deductions || [];
+  let activities = payload.activities || [];
+  let deductions = payload.deductions || [];
   const entityRows = payload.entityRows || [];
+
+  if (usesEditor) {
+    const check = validateTankerLaytimePayload({
+      ...payload,
+      ...fields,
+      activities,
+      deductions,
+      submitId,
+      approvers: payload.approvers,
+    }, { dryLaytime });
+    if (!check.ok) {
+      const error = new Error(check.message || 'Invalid Laytime payload.');
+      error.status = 400;
+      throw error;
+    }
+    if (submitId === 1) {
+      const eligible = new Set((await loadLaytimeApprovers(pool)).map(({ id }) => String(id)));
+      if (parseApprovers(approvers).some((id) => !eligible.has(id))) {
+        const error = new Error('Choose an eligible Laytime approver.');
+        error.status = 400;
+        throw error;
+      }
+    }
+  }
 
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
 
-    const [[existing]] = await connection.query(
-      `SELECT * FROM laytime_master
-       WHERE COMID = ? AND LOGIN = 'INTERNAL_USER'
-         AND MODULEID = ? AND MCOMPANYID = ?
-         AND PORT = ? AND PORTID = ? AND RANDOMID = ?
-       LIMIT 1`,
-      [comId, MODULE_ID, COMPANY_ID, portType, portId, randomId],
-    );
+    const nomination = await lockSofLaytimeNomination(connection, comId, MODULE_ID, COMPANY_ID);
+    const sof = await loadSofRecord(connection, comId, portType, portId, randomId);
+    const sofId = sof?.SOFID ?? null;
+    const existing = await loadLaytimeRecord(connection, comId, portType, portId, randomId, true);
 
     if (existing && Number(existing.SUBMITID) === 5) {
       const error = new Error('This Laytime is locked (Submit & Close).');
       error.status = 400;
       throw error;
     }
-
-    let sofId = strOrNull(payload.sofId || payload.sof_loadportid);
-    if (!sofId) {
-      const sof = await loadSofRecord(connection, comId, portType, portId, randomId);
-      sofId = sof?.SOFID != null ? String(sof.SOFID) : null;
+    if (usesEditor) {
+      if (!canEditLaytime(await loadLaytimeAuthority(connection, userId), Number(existing?.SUBMITID ?? 0))) {
+        throw Object.assign(new Error('You do not have permission to change Laytime at its current approval stage.'), { status: 403 });
+      }
+      if (!expectedVersion) {
+        throw Object.assign(new Error('Laytime version required. Reload before saving.'), { status: 409 });
+      }
     }
 
-    const attachments = keepFiles != null
-      ? keepFiles.join(',')
-      : str(existing?.ATTACHMENTS || '');
-    const attachmentNames = keepFiles != null
-      ? (keepFileNames || keepFiles).join(',')
-      : str(existing?.ATTACHMENTS_NAME || '');
+    let tabs;
+    if (usesEditor && (!existing || dryLaytime)) {
+      tabs = await loadPortTabs(connection, fcaId, comId, dryLaytime);
+      if (!tabs.length && nomination.FCAID && String(fcaId) !== String(nomination.FCAID)) {
+        tabs = await loadPortTabs(connection, nomination.FCAID, comId, dryLaytime);
+      }
+      if (!existing && !tabs.some((tab) => tab.portType === portType && tab.portId === portId && tab.randomId === randomId)) {
+        throw Object.assign(new Error('Laytime port call not found.'), { status: 404 });
+      }
+    }
+
+    if (usesEditor) {
+      let carry = {};
+      if (dryLaytime) {
+        const previous = previousDryWorksheetCall(tabs, { portType, portId, randomId });
+        if (previous) carry = dryCarryFromRecord(await loadLaytimeRecord(connection, comId, previous.portType, previous.portId, previous.randomId));
+      }
+      await assertLaytimeSaveVersion(connection, expectedVersion, existing, { sof, carry });
+      const calculated = calculateLaytimeForSave(fields, activities, deductions, dryLaytime ? 'days' : 'hours', { ...carry, dryLaytime });
+      ({ activities, deductions } = calculated);
+      for (const key of ['actualLaytime', 'timeToDemurrage', 'timeToDespatch', 'ttlDemurrage', 'ttlDespatch']) {
+        fields[key] = calculated[key];
+      }
+    }
+
+    const { attachments, attachmentNames } = resolveLaytimeAttachments(existing, payload);
 
     const laytimeId = await upsertLaytimeMaster(connection, {
       existing,
@@ -1113,6 +1568,7 @@ export async function dbSaveLaytime(payload = {}) {
       fields,
       attachments,
       attachmentNames,
+      userId: usesEditor ? userId : appContext.userId || 0,
     });
 
     if (!laytimeId) {
@@ -1121,9 +1577,10 @@ export async function dbSaveLaytime(payload = {}) {
       throw error;
     }
 
-    await replaceActivities(connection, laytimeId, activities);
-    await replaceDeductions(connection, laytimeId, deductions);
-    await replaceEntityRows(connection, laytimeId, entityRows);
+    await replaceActivities(connection, laytimeId, activities, { failClosed: usesEditor });
+    await replaceDeductions(connection, laytimeId, deductions, { failClosed: usesEditor });
+    await replaceEntityRows(connection, laytimeId, entityRows, usesEditor);
+    if (negotiations) await saveLaytimeNegotiations(connection, laytimeId, userId, negotiations);
 
     await connection.commit();
     return {
@@ -1140,4 +1597,8 @@ export async function dbSaveLaytime(payload = {}) {
   }
 }
 
-export { isEmptyDateTime, blankDateTime, parseDmyDateTime };
+export function resolvePortRandomId(randomId, fallbackPortId) {
+  return randomId != null && String(randomId).trim() !== '' ? String(randomId).trim() : str(fallbackPortId);
+}
+
+export { isEmptyDateTime, blankDateTime, parseDmyDateTime, loadActivities, loadEntityRows, loadPortTabs, upsertLaytimeMaster };

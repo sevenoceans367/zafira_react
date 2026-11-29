@@ -198,16 +198,6 @@
   resize: vertical;
 }
 
-.removeBtn {
-  border: none;
-  background: transparent;
-  color: #dc2626;
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  padding: 4px 6px;
-}
-
 .muted {
   margin: 6px 0 0;
   color: #6b7280;

@@ -5,6 +5,8 @@ import {
   DmyDateInput,
   HeaderFilterControls,
   LoadingOverlay,
+  RowAddButton,
+  RowDelButton,
   useConfirm,
 } from '@bainbridge/shared-ui';
 import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
@@ -508,15 +510,12 @@ export default function AgentSofPage() {
                         </td>
                         <td>
                           {!locked && form.dailyQty.length > 1 ? (
-                            <button
-                              type="button"
-                              className={styles.iconDanger}
+                            <RowDelButton
+                              title="Remove daily quantity row"
                               onClick={() => setForm((prev) => (prev
                                 ? { ...prev, dailyQty: prev.dailyQty.filter((_, i) => i !== index) }
                                 : prev))}
-                            >
-                              ×
-                            </button>
+                            />
                           ) : null}
                         </td>
                       </tr>
@@ -526,15 +525,13 @@ export default function AgentSofPage() {
               </div>
               {!locked ? (
                 <div className={styles.sofActionRow}>
-                  <button
-                    type="button"
-                    className={`${styles.btnMini} ${styles.btnOutline}`}
+                  <RowAddButton
+                    label="Add row"
+                    title="Add row"
                     onClick={() => setForm((prev) => (prev
                       ? { ...prev, dailyQty: [...prev.dailyQty, emptyDailyQtyRow()] }
                       : prev))}
-                  >
-                    + Add row
-                  </button>
+                  />
                   <button
                     type="button"
                     className={styles.btnOutlineLg}
@@ -732,15 +729,14 @@ export default function AgentSofPage() {
               </table>
 
               {!locked ? (
-                <button
-                  type="button"
-                  className={`${styles.btnMini} ${styles.btnOutline}`}
+                <RowAddButton
+                  className={styles.sofAddRow}
+                  label="Add"
+                  title="Add custom field"
                   onClick={() => setForm((prev) => (prev
                     ? { ...prev, entityRows: [...prev.entityRows, emptyEntityRow()] }
                     : prev))}
-                >
-                  Add
-                </button>
+                />
               ) : null}
 
               <h2 className={styles.sofSectionTitle}>
@@ -785,17 +781,14 @@ export default function AgentSofPage() {
                         </td>
                         <td>
                           {!locked ? (
-                            <button
-                              type="button"
-                              className={styles.iconDanger}
+                            <RowDelButton
+                              title="Remove bill of lading row"
                               onClick={() => setForm((prev) => {
                                 if (!prev) return prev;
                                 const next = prev.blRows.filter((_, i) => i !== index);
                                 return { ...prev, blRows: next.length ? next : [emptyBlRow()] };
                               })}
-                            >
-                              ×
-                            </button>
+                            />
                           ) : null}
                         </td>
                       </tr>
@@ -804,15 +797,14 @@ export default function AgentSofPage() {
                 </table>
               </div>
               {!locked ? (
-                <button
-                  type="button"
-                  className={`${styles.btnMini} ${styles.btnOutline}`}
+                <RowAddButton
+                  className={styles.sofAddRow}
+                  label="Add"
+                  title="Add bill of lading row"
                   onClick={() => setForm((prev) => (prev
                     ? { ...prev, blRows: [...prev.blRows, emptyBlRow()] }
                     : prev))}
-                >
-                  Add
-                </button>
+                />
               ) : null}
 
               <h2 className={styles.sofSectionTitle}>
@@ -879,9 +871,8 @@ export default function AgentSofPage() {
                         </td>
                         <td>
                           {!locked ? (
-                            <button
-                              type="button"
-                              className={styles.iconDanger}
+                            <RowDelButton
+                              title="Remove port activity row"
                               onClick={() => setForm((prev) => {
                                 if (!prev) return prev;
                                 const next = prev.portActivities.filter((_, i) => i !== index);
@@ -890,9 +881,7 @@ export default function AgentSofPage() {
                                   portActivities: next.length ? next : [emptyActivityRow()],
                                 };
                               })}
-                            >
-                              ×
-                            </button>
+                            />
                           ) : null}
                         </td>
                       </tr>
@@ -901,15 +890,14 @@ export default function AgentSofPage() {
                 </table>
               </div>
               {!locked ? (
-                <button
-                  type="button"
-                  className={`${styles.btnMini} ${styles.btnOutline}`}
+                <RowAddButton
+                  className={styles.sofAddRow}
+                  label="Add"
+                  title="Add port activity row"
                   onClick={() => setForm((prev) => (prev
                     ? { ...prev, portActivities: [...prev.portActivities, emptyActivityRow()] }
                     : prev))}
-                >
-                  Add
-                </button>
+                />
               ) : null}
 
               <h2 className={styles.sofSectionTitle}>
@@ -935,9 +923,7 @@ export default function AgentSofPage() {
                       {file}
                     </a>
                     {!locked ? (
-                      <button type="button" className={styles.iconDanger} onClick={() => removeUpload(file)}>
-                        ×
-                      </button>
+                      <RowDelButton title="Remove attachment" onClick={() => removeUpload(file)} />
                     ) : null}
                   </div>
                 ))}

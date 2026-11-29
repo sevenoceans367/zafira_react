@@ -455,18 +455,6 @@
   padding: 0;
 }
 
-.portIdxActions :global(.rowAdd),
-.portIdxActions :global(.rowDel) {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-}
-
-.portIdxActions :global(.rowAdd) svg,
-.portIdxActions :global(.rowDel) svg {
-  width: 11px;
-  height: 11px;
-}
 
 /* From/To Port — fixed width so leftover panel space cannot stretch them */
 .portCol,
@@ -741,36 +729,6 @@ th.robCol {
   color: #6b7280;
 }
 
-.rowRemove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border: none;
-  border-radius: 3px;
-  background: transparent;
-  color: #b42318;
-  font-size: 8px;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0;
-}
-
-.rowRemove:hover:not(:disabled) {
-  background: rgba(180, 35, 24, 0.1);
-  color: #912018;
-}
-
-.rowRemove:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.rowRemove i {
-  font-size: 8px;
-  line-height: 1;
-}
 
 .fetchBtn {
   border: 1px solid #f87171;
@@ -2406,48 +2364,6 @@ th.robCol {
   white-space: nowrap;
 }
 
-.khakiAdd,
-.khakiDel {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex: none;
-  padding: 0;
-  background: #fff;
-}
-
-.khakiAdd {
-  color: #3b82f6;
-  border: 1.5px solid #3b82f6;
-}
-
-.khakiAdd:hover {
-  background: #eaf1fe;
-}
-
-.khakiDel {
-  color: #ff3b30;
-  border: none;
-}
-
-.khakiDel:hover:not(:disabled) {
-  background: #ffeceb;
-}
-
-.khakiDel:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.khakiAdd svg,
-.khakiDel svg {
-  width: 12px;
-  height: 12px;
-}
 
 .gradeChip {
   display: inline-flex;
@@ -2620,15 +2536,3 @@ th.robCol {
   color: #454c54;
   font-size: 14px;
 }
-
-.bunkerEmptyAdd {
-  border: none;
-  background: transparent;
-  color: #3b82f6;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 4px 0;
-  font-family: inherit;
-}
-

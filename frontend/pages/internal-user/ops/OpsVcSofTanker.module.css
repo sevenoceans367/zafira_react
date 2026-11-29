@@ -756,42 +756,6 @@
   padding: 14px 20px 20px;
 }
 
-.btnAddRowBlue {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #3b82f6;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 7px 14px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  font-family: inherit;
-  transition: background 0.15s ease;
-}
-
-.btnAddRowBlue:hover:not(:disabled) {
-  background: #265dc7;
-}
-
-.btnAddRowBlue:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.btnAddRowBlue svg {
-  width: 13px;
-  height: 13px;
-  transition: transform 0.3s ease;
-}
-
-.btnAddRowBlue:hover:not(:disabled) svg {
-  transform: rotate(180deg);
-}
-
 .emptyTableRow td {
   padding: 18px 16px;
   text-align: center;

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  RowAddButton,
+  RowDelButton,
   Button,
   CardSelect,
   DmyDateInput,
@@ -322,10 +324,7 @@ function CertificatesEditor({ certificates, lookups, onChange, onAdd, onRemove }
               </td>
               <td>
                 {certificates.length > 1 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    label="Remove"
+                  <RowDelButton label="Remove"
                     onClick={() => onRemove(index)}
                   />
                 ) : null}
@@ -335,7 +334,7 @@ function CertificatesEditor({ certificates, lookups, onChange, onAdd, onRemove }
         </tbody>
       </table>
       <div className={styles.tableActions}>
-        <Button type="button" variant="outline" label="Add Certificate" onClick={onAdd} />
+        <RowAddButton label="Add Certificate" onClick={onAdd} />
       </div>
     </div>
   );

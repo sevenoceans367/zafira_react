@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AttachmentDropzone, Button, DmyDateInput, RowAddButton, RowDelButton, useAlert } from '@bainbridge/shared-ui';
+import { AttachmentDropzone, Button, DmyDateInput, RowAddButton, RowDelButton, RowActions, useAlert } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import PortSearchSelect from '../period-contract/PortSearchSelect.jsx';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
@@ -34,7 +34,6 @@ import {
 } from './estimateDetail.constants.js';
 import { formatDemurrageCostField, calcSeaDays, calcSeaDaysWithSeca, pickPassageSpeedKnots, buildBunkerSummaryRows, resolveNrtFromGnrt, classifyBunkerGradeName, formatDemurrageLoadPortLabel, formatDemurrageDischargePortLabel, formatDays, formatDistance, syncPortstayFromPassageDates } from './estimateCalculations.js';
 import CollapsiblePanel from './CollapsiblePanel.jsx';
-import RowRemoveButton from './RowRemoveButton.jsx';
 
 import DistanceFetchModal from './DistanceFetchModal.jsx';
 import TankerFreightModeSection from './TankerFreightModeSection.jsx';
@@ -109,46 +108,19 @@ function BunkerPriceInput({ value, readOnly, onCommit }) {
   );
 }
 
-function PassagePlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 5v14" />
-      <path d="M5 12h14" />
-    </svg>
-  );
-}
-
-function PassageTrashIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 7h16" />
-      <path d="M6 7V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3" />
-      <path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-    </svg>
-  );
-}
-
 function KhakiRowActions({ onAdd, onRemove, removeDisabled = false }) {
   return (
-    <div className={styles.khakiRowActions}>
-      <RowAddButton title="Add" onClick={onAdd}>
-        <PassagePlusIcon />
-      </RowAddButton>
-      <RowDelButton title="Remove" disabled={removeDisabled} onClick={onRemove}>
-        <PassageTrashIcon />
-      </RowDelButton>
-    </div>
+    <RowActions className={styles.khakiRowActions}>
+      <RowAddButton title="Add" onClick={onAdd} />
+      <RowDelButton title="Remove" disabled={removeDisabled} onClick={onRemove} />
+    </RowActions>
   );
 }
 
-function SecAddButton({ onClick, title = 'Add row' }) {
+function SecAddButton({ onClick, title }) {
   return (
     <div className={styles.panelActionGroup}>
-      <RowAddButton className={styles.secAddBtn} title={title} onClick={onClick}>
-        <PassagePlusIcon />
-      </RowAddButton>
+      <RowAddButton title={title} onClick={onClick} />
     </div>
   );
 }
@@ -1170,9 +1142,7 @@ export default function EstimateDetailSections({
                             title="Delete leg"
                             onClick={() => removeRow('portLegs', leg.id)}
                             disabled={(form.portLegs || []).length <= 1}
-                          >
-                            <PassageTrashIcon />
-                          </RowDelButton>
+                          />
                         </div>
                       ) : null}
                     </td>
@@ -1565,7 +1535,7 @@ export default function EstimateDetailSections({
         onOpenChange={setOpexOpen}
         bodyClassName={`${styles.panelBodyFlush} ${styles.compactFields}`}
         actions={editable ? (
-          <SecAddButton onClick={addOpexRow} />
+          <SecAddButton title="Add OPEX row" onClick={addOpexRow} />
         ) : null}
       >
         <div className={`${styles.tableWrap} ${styles.flushTableWrap}`}>
@@ -1649,6 +1619,7 @@ export default function EstimateDetailSections({
           bodyClassName={styles.panelBodyFlush}
           actions={editable ? (
             <SecAddButton
+              title="Add bunker consumption row"
               onClick={() => addRow('bunkerActivityRows', () => createEmptyBunkerActivityRow({
                 price: lookups.marketPrices?.vlsfo || '',
               }))}
@@ -1672,7 +1643,7 @@ export default function EstimateDetailSections({
                   <tr key={row.id}>
                     {editable ? (
                       <td>
-                        <RowRemoveButton onClick={() => removeRow('bunkerActivityRows', row.id)} />
+                        <RowDelButton title="Remove" onClick={() => removeRow('bunkerActivityRows', row.id)} />
                       </td>
                     ) : null}
                     <td>
@@ -1923,7 +1894,7 @@ export default function EstimateDetailSections({
         onOpenChange={setOtherIncomeOpen}
         bodyClassName={`${styles.panelBodyFlush} ${styles.compactFields}`}
         actions={editable ? (
-          <SecAddButton onClick={addOtherIncomeRow} />
+          <SecAddButton title="Add other income row" onClick={addOtherIncomeRow} />
         ) : null}
       >
         <div className={`${styles.tableWrap} ${styles.flushTableWrap}`}>
@@ -2488,9 +2459,7 @@ export default function EstimateDetailSections({
                           <RowAddButton
                             title="Add"
                             onClick={() => addRow('profitSharingRows', createEmptyProfitSharingRow)}
-                          >
-                            <PassagePlusIcon />
-                          </RowAddButton>
+                          />
                         </div>
                       </td>
                     </tr>

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  RowAddButton,
+  RowDelButton,
   Button,
   DmyDateInput,
   Field,
@@ -53,14 +55,10 @@ function EtaRows({ rows, onChange, onAdd, onRemove, title }) {
       <h4 className={styles.sectionTitle}>{title}</h4>
       {(rows || []).map((row, index) => (
         <div key={`${title}-${index}`} className={styles.etaRow}>
-          <button
-            type="button"
-            className={styles.dangerIcon}
+          <RowDelButton
             title="Remove"
             onClick={() => onRemove(index)}
-          >
-            ×
-          </button>
+          />
           <TextInput
             value={row.text || ''}
             onChange={(e) => onChange(index, { text: e.target.value })}
@@ -73,7 +71,7 @@ function EtaRows({ rows, onChange, onAdd, onRemove, title }) {
           />
         </div>
       ))}
-      <Button variant="outline" label="Add" onClick={onAdd} />
+      <RowAddButton label="Add" onClick={onAdd} />
     </div>
   );
 }

@@ -1171,14 +1171,7 @@ export default function TcInHireRecapModal({
                 ))}
               </div>
               {!readOnly ? (
-                <button
-                  type="button"
-                  className={`${styles.tsecAddBtn} ${styles.addPeriodBtn}`}
-                  onClick={addPeriodExtension}
-                >
-                  <PlusIcon />
-                  Add Period (Extension)
-                </button>
+                <RowAddButton label="Add Period (Extension)" className={styles.addPeriodBtn} onClick={addPeriodExtension} />
               ) : null}
             </Accordion>
 

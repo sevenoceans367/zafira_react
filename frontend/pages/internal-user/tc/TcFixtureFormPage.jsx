@@ -2795,14 +2795,7 @@ export default function TcFixtureFormPage({
                   })}
                 </div>
                 {!readOnly ? (
-                  <button
-                    type="button"
-                    className={`${styles.tsecAddBtn} ${styles.addPeriodBtn}`}
-                    onClick={addTcPeriodExtension}
-                  >
-                    <PlusIcon />
-                    Add Period (Extension)
-                  </button>
+                  <RowAddButton label="Add Period (Extension)" className={styles.addPeriodBtn} onClick={addTcPeriodExtension} />
                 ) : null}
               </CollapsiblePanel>
               <CollapsiblePanel title="TC Expenses" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.expenses}>

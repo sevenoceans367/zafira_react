@@ -1385,25 +1385,6 @@
   flex-wrap: wrap;
 }
 
-.binBtn {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  border: none;
-  background: var(--hs-red-tint);
-  color: var(--hs-red-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-
-.binBtn svg {
-  width: 14px;
-  height: 14px;
-}
-
 .muted {
   margin: 6px 0 0;
   color: var(--hs-label-grey);

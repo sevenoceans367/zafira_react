@@ -529,55 +529,8 @@
   width: 36px;
 }
 
-.circleBtn {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1.5px solid #dfe2e7;
-  background: #fff;
-  color: #8a93a2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex: none;
-  padding: 0;
-}
-
-.circleBtn svg {
-  width: 12px;
-  height: 12px;
-}
-
-.circleBtn:hover {
-  background: #fdecea;
-  color: #e4483b;
-  border-color: #e4483b;
-}
-
-.addRowBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.addRowGap {
   margin-top: 10px;
-  background: #fff;
-  border: 1px dashed #dfe2e7;
-  color: #5b6472;
-  font-size: 12px;
-  font-weight: 700;
-  border-radius: 8px;
-  padding: 7px 12px;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.addRowBtn:hover {
-  background: #f1f2f4;
-}
-
-.addRowBtn svg {
-  width: 14px;
-  height: 14px;
 }
 
 .bunkWidget {

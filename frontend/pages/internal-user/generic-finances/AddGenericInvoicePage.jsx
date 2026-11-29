@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  RowAddButton,
+  RowDelButton,
   Button,
   CardSelect,
   DmyDateInput,
@@ -228,24 +230,14 @@ function AdjSide({ title, tag, tagClass, rows, onUpdate, onAdd, onRemove }) {
             placeholder="Amount"
             onChange={(e) => onUpdate(row.id, { amount: e.target.value })}
           />
-          <button
-            type="button"
-            className={styles.adjRowX}
+          <RowDelButton
             title="Remove"
             aria-label="Remove row"
             onClick={() => onRemove(row.id)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
+          />
         </div>
       ))}
-      <button type="button" className={styles.adjRowAdd} title="Add row" aria-label="Add row" onClick={onAdd}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </button>
+      <RowAddButton title="Add row" aria-label="Add row" onClick={onAdd} />
     </div>
   );
 }

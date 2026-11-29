@@ -441,37 +441,6 @@
   text-decoration: underline;
 }
 
-.circleBtn {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid #dfe2e7;
-  background: #fff;
-  color: #8a93a2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex: none;
-  padding: 0;
-}
-
-.circleBtn svg {
-  width: 12px;
-  height: 12px;
-}
-
-.circleBtnDel:hover {
-  background: #fdecea;
-  color: #e4483b;
-  border-color: #e4483b;
-}
-
-.circleBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .invoiceGroup {
   margin-bottom: 6px;
 }

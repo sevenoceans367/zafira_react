@@ -530,13 +530,7 @@ export default function TcPeriodBlock({
                     </div>
                   ) : null}
                   {!readOnly ? (
-                    <button
-                      type="button"
-                      className={`${styles.tsecAddBtn} ${styles.tsecAddBtnSlate}`}
-                      onClick={() => onAddOffBunkers(index)}
-                    >
-                      + Add Bunkers
-                    </button>
+                    <RowAddButton label="Add Bunkers" onClick={() => onAddOffBunkers(index)} />
                   ) : null}
                 </div>
               </div>
@@ -552,13 +546,7 @@ export default function TcPeriodBlock({
           )}
         </div>
         {!readOnly && !isTcIn ? (
-          <button
-            type="button"
-            className={`${styles.tsecAddBtn} ${styles.tsecAddBtnNavy}`}
-            onClick={onAddOff}
-          >
-            + Add Reason
-          </button>
+          <RowAddButton label="Add Reason" onClick={onAddOff} />
         ) : null}
       </TsecCard>
     </div>

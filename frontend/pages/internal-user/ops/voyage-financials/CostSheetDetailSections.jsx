@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { DmyDateInput, RowAddButton, RowDelButton, useAlert } from '@bainbridge/shared-ui';
+import { DmyDateInput, RowAddButton, RowDelButton, RowActions, useAlert } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import PortSearchSelect from '../../period-contract/PortSearchSelect.jsx';
 import CountryMultiSelect from '../../masters/port-cost-type/CountryMultiSelect.jsx';
@@ -34,7 +34,6 @@ import {
 } from '../../sopf/estimateDetail.constants.js';
 import { formatDemurrageCostField, calcSeaDays, calcSeaDaysWithSeca, pickPassageSpeedKnots, buildBunkerSummaryRows, resolveNrtFromGnrt, classifyBunkerGradeName, formatDemurrageLoadPortLabel, formatDemurrageDischargePortLabel, formatDays, formatDistance, syncPortstayFromPassageDates } from '../../sopf/estimateCalculations.js';
 import CollapsiblePanel from '../../sopf/CollapsiblePanel.jsx';
-import { EstimateTrashIcon } from '../../sopf/RowRemoveButton.jsx';
 import DistanceFetchModal from '../../sopf/DistanceFetchModal.jsx';
 import TankerFreightModeSection from '../../sopf/TankerFreightModeSection.jsx';
 import { DryFreightModeSection, GasFreightModeSection } from '../../sopf/EstimateTypeCargoFreight.jsx';
@@ -101,10 +100,10 @@ function createStemRowFromLast(bunkerRows = [], passagePorts = []) {
 function KhakiRowActions({ onAdd, onRemove, canRemove = true, readOnly = false }) {
   if (readOnly) return null;
   return (
-    <div className="rowActions">
+    <RowActions>
       <RowAddButton title="Add row" onClick={onAdd} />
       <RowDelButton title="Delete row" onClick={onRemove} disabled={!canRemove} />
-    </div>
+    </RowActions>
   );
 }
 
@@ -1287,9 +1286,7 @@ export default function EstimateDetailSections({
                             title="Delete leg"
                             onClick={() => removeRow('portLegs', leg.id)}
                             disabled={(form.portLegs || []).length <= 1}
-                          >
-                            <EstimateTrashIcon />
-                          </RowDelButton>
+                          />
                         </div>
                       ) : null}
                     </td>

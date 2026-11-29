@@ -230,15 +230,6 @@
   box-sizing: border-box;
 }
 
-.removeButton {
-  border: none;
-  background: transparent;
-  color: #842029;
-  cursor: pointer;
-  padding: 4px;
-  font-size: 14px;
-}
-
 .formActions {
   display: flex;
   flex-wrap: wrap;

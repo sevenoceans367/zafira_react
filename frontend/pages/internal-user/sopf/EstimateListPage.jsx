@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  RowDelButton,
   ActionButtonStack,
   Button,
   GridDownloadMenu,
@@ -730,13 +731,9 @@ export default function EstimateListPage() {
                                 href={`/internal-user/sopf/updateestimate?id=${row.id}&estimatetype=${estimateType}&selBType=${businessType}`}
                                 ariaLabel={`Edit ${row.sheetName}`}
                               />
-                              <Button
-                                variant="link"
-                                size="sm"
-                                icon="trash"
-                                className={`${styles.iconBtn} ${styles.iconDanger}`}
+                              <RowDelButton
                                 onClick={() => handleDelete(row.id)}
-                                ariaLabel={`Delete ${row.sheetName}`}
+                                aria-label={`Delete ${row.sheetName}`}
                               />
                             </>
                           ) : (

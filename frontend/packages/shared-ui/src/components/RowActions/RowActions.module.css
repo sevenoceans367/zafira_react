@@ -55,3 +55,17 @@
   width: 13px;
   height: 13px;
 }
+
+.labeled {
+  width: auto;
+  min-width: 26px;
+  aspect-ratio: auto;
+  gap: 4px;
+  padding-inline: 6px;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.labeled svg {
+  flex: none;
+}

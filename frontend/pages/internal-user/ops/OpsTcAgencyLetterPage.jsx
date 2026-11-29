@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  RowDelButton,
   Button,
   DmyDateInput,
   Field,
@@ -342,14 +343,10 @@ export default function OpsTcAgencyLetterPage() {
                       <a href={pdfHref(record)} title="Pdf">PDA Request Letter</a>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className={styles.dangerIcon}
+                      <RowDelButton
                         title="Delete Entry"
                         onClick={() => handleDelete(record)}
-                      >
-                        <i className="bi bi-x-lg" aria-hidden />
-                      </button>
+                      />
                     </td>
                   </tr>
                 ))}

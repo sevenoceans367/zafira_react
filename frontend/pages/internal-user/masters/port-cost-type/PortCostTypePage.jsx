@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFlashState } from '../../../../hooks/useTimedFlash.js';
-import { Button, LoadingOverlay, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
+import { RowAddButton, RowDelButton, Button, LoadingOverlay, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
 import {
   createPortCostTypes,
   fetchPortCostType,
@@ -248,12 +248,9 @@ export default function PortCostTypePage() {
                       onChange={(e) => handleNameRowChange(index, e.target.value)}
                     />
                     {index === 0 ? (
-                      <Button type="button" variant="primary" label="Add" onClick={addNameRow} />
+                      <RowAddButton label="Add" onClick={addNameRow} />
                     ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        label="Remove"
+                      <RowDelButton label="Remove"
                         onClick={() => removeNameRow(index)}
                       />
                     )}

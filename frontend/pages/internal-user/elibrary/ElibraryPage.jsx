@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, LoadingOverlay, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
+import { RowDelButton, Button, LoadingOverlay, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
 import useDebouncedValue from '../../../hooks/useDebouncedValue.js';
 import { useElibraryModule } from '../../../hooks/useElibraryModule.js';
 import { elibraryBasePath } from '../../../constants/elibraryModule.js';
@@ -209,15 +209,7 @@ export default function ElibraryPage() {
                   >
                     <EditRecapIcon size={13} />
                   </button>
-                  <button
-                    type="button"
-                    className={`${styles.actionIcon} ${styles.actionDanger}`}
-                    title="Delete"
-                    aria-label="Delete"
-                    onClick={() => handleDelete(row)}
-                  >
-                    <i className="bi bi-x-lg" aria-hidden />
-                  </button>
+                  <RowDelButton title="Delete" onClick={() => handleDelete(row)} />
                 </td>
               </tr>
             ))}

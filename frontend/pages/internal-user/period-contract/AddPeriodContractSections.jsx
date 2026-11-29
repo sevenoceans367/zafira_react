@@ -715,9 +715,8 @@ function PeriodDetailsPanel({
         </div>
       </div>
       {!disabled ? (
-        <button
-          type="button"
-          className={styles.addRowBtn}
+        <RowAddButton
+          label="Add Notice"
           onClick={() => {
             const last = notices[notices.length - 1];
             if (!last?.notice || !last?.dateTime) {
@@ -729,9 +728,7 @@ function PeriodDetailsPanel({
               deliveryNotices: [...notices, EMPTY_DELIVERY_NOTICE()],
             });
           }}
-        >
-          <span className={styles.plus}>+</span> Add Notice
-        </button>
+        />
       ) : null}
     </PeriodCard>
   );
@@ -1022,9 +1019,9 @@ function OffHirePanel({ form, lookups, bunkers = [], defaultGradeId = '', update
                 </div>
               </div>
               {!disabled ? (
-                <button
-                  type="button"
-                  className={`${styles.addRowBtn} ${styles.offHireAddBunkersBtn}`}
+                <RowAddButton
+                  label="Add Bunkers"
+                  className={styles.offHireAddBunkersBtn}
                   onClick={() => {
                     const last = offHire.bunkers[offHire.bunkers.length - 1];
                     if (last && (!last.gradeId || !last.qty || !last.price)) {
@@ -1035,9 +1032,7 @@ function OffHirePanel({ form, lookups, bunkers = [], defaultGradeId = '', update
                       bunkers: [...offHire.bunkers, { ...EMPTY_OFF_HIRE_BUNKER(), gradeId: defaultGradeId }],
                     });
                   }}
-                >
-                  <span className={styles.plus}>+</span> Add Bunkers
-                </button>
+                />
               ) : null}
             </div>
           </div>
@@ -1055,9 +1050,8 @@ function OffHirePanel({ form, lookups, bunkers = [], defaultGradeId = '', update
         </span>
       </div>
       {!disabled ? (
-        <button
-          type="button"
-          className={styles.addRowBtn}
+        <RowAddButton
+          label="Add Reason"
           onClick={() => {
             const last = offHires[offHires.length - 1];
             if (!last?.reason || ((!last?.from || !last?.to) && !last?.days)) {
@@ -1072,9 +1066,7 @@ function OffHirePanel({ form, lookups, bunkers = [], defaultGradeId = '', update
               }],
             });
           }}
-        >
-          <span className={styles.plus}>+</span> Add Reason
-        </button>
+        />
       ) : null}
     </PeriodCard>
   );

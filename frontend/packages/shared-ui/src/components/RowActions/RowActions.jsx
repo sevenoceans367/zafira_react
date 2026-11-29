@@ -27,7 +27,8 @@ function joinClasses(...values) {
 export function RowAddButton({
   type = 'button',
   className = '',
-  title = 'Add row',
+  label,
+  title = label || 'Add row',
   'aria-label': ariaLabel,
   children,
   ...props
@@ -35,12 +36,13 @@ export function RowAddButton({
   return (
     <button
       type={type}
-      className={joinClasses(styles.rowAdd, className)}
+      className={joinClasses(styles.rowAdd, label && styles.labeled, className)}
       title={title}
       aria-label={ariaLabel || title}
       {...props}
     >
       {children || <PlusIcon />}
+      {label && <span>{label}</span>}
     </button>
   );
 }
@@ -51,7 +53,8 @@ export function RowAddButton({
 export function RowDelButton({
   type = 'button',
   className = '',
-  title = 'Delete row',
+  label,
+  title = label || 'Delete row',
   'aria-label': ariaLabel,
   children,
   ...props
@@ -59,12 +62,13 @@ export function RowDelButton({
   return (
     <button
       type={type}
-      className={joinClasses(styles.rowDel, className)}
+      className={joinClasses(styles.rowDel, label && styles.labeled, className)}
       title={title}
       aria-label={ariaLabel || title}
       {...props}
     >
       {children || <XIcon />}
+      {label && <span>{label}</span>}
     </button>
   );
 }

@@ -1,22 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { RowDelButton } from '../RowActions/RowActions.jsx';
 import styles from './AttachmentDropzone.module.css';
-
-function DeleteButton({ onClick, disabled = false }) {
-  return (
-    <button
-      type="button"
-      className={`${styles.circleBtn} ${styles.circleBtnDel}`}
-      title="Remove"
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-        <path d="M18 6 6 18" />
-        <path d="M6 6l12 12" />
-      </svg>
-    </button>
-  );
-}
 
 function PendingFileRow({ file, onRemove, canRemove }) {
   const href = useMemo(() => URL.createObjectURL(file), [file]);
@@ -33,7 +17,7 @@ function PendingFileRow({ file, onRemove, canRemove }) {
       >
         {file.name}
       </a>
-      {canRemove ? <DeleteButton onClick={onRemove} /> : null}
+      {canRemove ? <RowDelButton title="Remove attachment" onClick={onRemove} /> : null}
     </div>
   );
 }
@@ -155,7 +139,7 @@ export default function AttachmentDropzone({
                   <span className={styles.fileName}>{label}</span>
                 )}
                 {canEdit && onRemoveExisting ? (
-                  <DeleteButton onClick={() => onRemoveExisting(item, index)} />
+                  <RowDelButton title="Remove attachment" onClick={() => onRemoveExisting(item, index)} />
                 ) : null}
               </div>
             );

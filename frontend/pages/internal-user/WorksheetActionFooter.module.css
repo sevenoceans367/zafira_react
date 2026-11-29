@@ -1,3 +1,9 @@
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 45;
+}
+
 .bar {
   background: #fff;
   border-top: 1px solid #dfe2e7;

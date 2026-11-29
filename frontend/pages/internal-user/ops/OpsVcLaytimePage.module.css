@@ -1378,9 +1378,7 @@
 }
 
 .ltBottomDock {
-  position: sticky;
-  bottom: 0;
-  z-index: 45;
+  composes: dock from "../WorksheetActionFooter.module.css";
 }
 
 .sofFooterBar {

@@ -37,6 +37,7 @@ export default function UpdateEstimatePage() {
   const estimateType = searchParams.get('estimatetype') || '2';
   const businessType = searchParams.get('selBType') || estimateType;
   const variant = searchParams.get('variant') === 'vc-in' ? 'vc-in' : '';
+  const isSpot = variant !== 'vc-in';
   // Ops VC Voyage Financials (updatecost_sheet_tci) returns to In Ops / Post Ops / History
   const returnToRaw = searchParams.get('returnTo') || '';
   const returnTo = (() => {
@@ -360,7 +361,7 @@ export default function UpdateEstimatePage() {
   }
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page}${isSpot ? ` ${styles.spotWorksheet}` : ''}`}>
       {variant === 'vc-in' ? (
         <EstimateVcInHeading
           voyageNo={form.voyageNo || detail?.voyageNo || ''}
@@ -382,7 +383,7 @@ export default function UpdateEstimatePage() {
       {error ? <p className={styles.error}>{error}</p> : null}
 
       {!loading && detail ? (
-        <form id={ESTIMATE_FORM_ID} onSubmit={handleSubmit}>
+        <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
           <EstimateDetailSections
             detail={detail}
             form={form}
@@ -395,7 +396,7 @@ export default function UpdateEstimatePage() {
             onApplyPatch={handleApplyPatch}
             variant={variant}
           />
-          <EstimateDetailFooterActions listHref={listHref} disabled={saving} />
+          <EstimateDetailFooterActions listHref={listHref} disabled={saving} spot={isSpot} />
         </form>
       ) : null}
 

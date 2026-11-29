@@ -1,0 +1,22 @@
+.bar {
+  background: #fff;
+  border-top: 1px solid #dfe2e7;
+  box-shadow: 0 -6px 18px rgba(20, 30, 50, 0.08);
+  padding: 12px 16px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.actions :is(button, a) {
+  white-space: nowrap;
+  min-width: 100px;
+}

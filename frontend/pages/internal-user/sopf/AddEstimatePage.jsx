@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
+import { Button, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import {
   checkVoyageNoExists,
@@ -27,6 +27,7 @@ import { validateEstimateForm, focusEstimateValidationField } from './estimateVa
 import { sanitizeFieldDecimal, sanitizeEstimatePatch, ESTIMATE_DECIMAL_FIELDS } from './estimateInputSanitize.js';
 import { buildAddEstimateTestForm } from './addEstimateTestData.js';
 import styles from './UpdateEstimatePage.module.css';
+import footerStyles from '../WorksheetActionFooter.module.css';
 
 export default function AddEstimatePage() {
   const navigate = useNavigate();
@@ -480,7 +481,16 @@ export default function AddEstimatePage() {
             onRecalc={handleRecalc}
             onApplyPatch={handleApplyPatch}
           />
-          <EstimateDetailFooterActions listHref={listHref} disabled={saving} />
+          {periodId || coaId ? (
+            <EstimateDetailFooterActions listHref={listHref} disabled={saving} />
+          ) : (
+            <div className={`${footerStyles.bar} ${styles.spotActionFooter}`}>
+              <div className={`${footerStyles.actions} ${styles.spotActionFooterButtons}`}>
+                <Button type="submit" variant="saveOutline" label="Save" disabled={saving} />
+                <Button variant="saveOutline" icon="lock" label="Close" href={listHref} disabled={saving} />
+              </div>
+            </div>
+          )}
         </form>
       ) : (
         <p className={styles.loading}>Loading estimate form…</p>

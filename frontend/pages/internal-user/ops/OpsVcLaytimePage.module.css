@@ -1384,15 +1384,7 @@
 }
 
 .sofFooterBar {
-  background: #fff;
-  border-top: 1px solid #dfe2e7;
-  box-shadow: 0 -6px 18px rgba(20, 30, 50, 0.08);
-  padding: 12px 16px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  composes: bar from "../WorksheetActionFooter.module.css";
 }
 
 .ltSummaryFloat {
@@ -1426,14 +1418,7 @@
 .sofFooterNote svg { width: 14px; height: 14px; flex: none; }
 
 .sofFooterActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sofFooterActions :global(button) {
-  white-space: nowrap;
-  min-width: 100px;
+  composes: actions from "../WorksheetActionFooter.module.css";
 }
 
 /* Floating summary FAB — lives in ltSummaryFloat; not part of footer flow. */

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  RowAddButton,
+  RowDelButton,
   Button,
   CardSelect,
   DmyDateInput,
@@ -340,10 +342,7 @@ export default function CommercialParametersPage() {
                   <tr key={row.key}>
                     <td>
                       {bunkersAtSea.length > 1 ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          label="Remove"
+                        <RowDelButton label="Remove"
                           onClick={() => removeRow(setBunkersAtSea, index, bunkersAtSea)}
                         />
                       ) : null}
@@ -374,10 +373,7 @@ export default function CommercialParametersPage() {
             </table>
           </div>
           <div className={styles.tableActions}>
-            <Button
-              type="button"
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setBunkersAtSea((rows) => [...rows, emptyAtSeaRow()])}
             />
           </div>
@@ -405,10 +401,7 @@ export default function CommercialParametersPage() {
                   <tr key={row.key}>
                     <td>
                       {bunkersInPort.length > 1 ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          label="Remove"
+                        <RowDelButton label="Remove"
                           onClick={() => removeRow(setBunkersInPort, index, bunkersInPort)}
                         />
                       ) : null}
@@ -437,10 +430,7 @@ export default function CommercialParametersPage() {
             </table>
           </div>
           <div className={styles.tableActions}>
-            <Button
-              type="button"
-              variant="outline"
-              label="Add"
+            <RowAddButton label="Add"
               onClick={() => setBunkersInPort((rows) => [...rows, emptyInPortRow()])}
             />
           </div>
@@ -471,10 +461,7 @@ export default function CommercialParametersPage() {
                     <tr key={row.key}>
                       <td>
                         {bunkersVarious.length > 1 ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            label="Remove"
+                          <RowDelButton label="Remove"
                             onClick={() => removeRow(setBunkersVarious, index, bunkersVarious)}
                           />
                         ) : null}
@@ -505,10 +492,7 @@ export default function CommercialParametersPage() {
               </table>
             </div>
             <div className={styles.tableActions}>
-              <Button
-                type="button"
-                variant="outline"
-                label="Add"
+              <RowAddButton label="Add"
                 onClick={() => setBunkersVarious((rows) => [...rows, emptyVariousRow()])}
               />
             </div>

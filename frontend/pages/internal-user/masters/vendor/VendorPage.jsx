@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFlashState } from '../../../../hooks/useTimedFlash.js';
-import { Button, LoadingOverlay, EditRecapIcon } from '@bainbridge/shared-ui';
+import { RowAddButton, RowDelButton, Button, LoadingOverlay, EditRecapIcon } from '@bainbridge/shared-ui';
 import {
   createVendor,
   fetchVendor,
@@ -484,14 +484,10 @@ export default function VendorPage() {
                         />
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className={styles.removeButton}
+                        <RowDelButton
                           title="Remove row"
                           onClick={() => removeBankRow(index)}
-                        >
-                          <i className="bi bi-trash" aria-hidden />
-                        </button>
+                        />
                       </td>
                     </tr>
                   ))}
@@ -499,7 +495,7 @@ export default function VendorPage() {
               </table>
             </div>
             <div className={styles.bankActions}>
-              <Button type="button" variant="outline" label="Add row" onClick={addBankRow} />
+              <RowAddButton label="Add row" onClick={addBankRow} />
             </div>
           </div>
 

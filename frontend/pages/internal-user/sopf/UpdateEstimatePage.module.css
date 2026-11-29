@@ -2323,6 +2323,14 @@
   font-size: 11px;
 }
 
+.spotActionFooter {
+  margin-top: 20px;
+}
+
+.spotActionFooterButtons {
+  margin-inline-start: auto;
+}
+
 .actions {
   display: flex;
   justify-content: center;

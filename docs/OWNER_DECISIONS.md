@@ -15,9 +15,10 @@ negative calculated amount. The commercial treatment of that crossover still
 needs confirmation.
 
 Dry also blocks a financial save when there is counted time with zero allowance,
-or a recorded activity with zero counted time and positive allowance. Legacy
+or a counting activity with zero counted time and positive allowance. Legacy
 can show different time and money in these cases. Blank allowance remains
-unknown, and a worksheet with no activity keeps the existing empty-list rule.
+unknown. A worksheet whose activities are all explicitly LT(NC) uses the
+existing empty-list rule when actual time is zero.
 
 ## Nego Dialogues
 

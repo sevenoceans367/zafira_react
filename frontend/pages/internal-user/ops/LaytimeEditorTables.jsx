@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Textarea, TextInput, Toggle } from '@bainbridge/shared-ui';
+import { Textarea, TextInput } from '@bainbridge/shared-ui';
+import LaytimeCountToggle from './LaytimeCountToggle.jsx';
 import SectionHeadRight from './LaytimeSectionHeadRight.jsx';
 import { TableRowActions, usePagedSearch } from './LaytimeTableControls.jsx';
 import NegoDialogues from './NegoDialogues.jsx';
@@ -13,22 +14,6 @@ import styles from './OpsVcLaytimePage.module.css';
 
 function rowDateInvalid(row) {
   return !validateDateRangeOrder(row.start, row.end, { allowIncomplete: true }).ok;
-}
-
-function LtToggle({ counting, disabled, onToggle }) {
-  return (
-    <div className={styles.ltToggleWrap}>
-      <span className={counting ? styles.ltToggleActiveLabel : styles.ltToggleLbl} aria-hidden>C</span>
-      <Toggle
-        checked={counting}
-        onChange={(event) => onToggle(event.target.checked)}
-        disabled={disabled}
-        aria-label="Count toward laytime"
-        className={styles.ltCountSwitch}
-      />
-      <span className={counting ? styles.ltToggleLbl : styles.ltToggleActiveLabel} aria-hidden>NC</span>
-    </div>
-  );
 }
 
 export default function LaytimeEditorTables({
@@ -171,7 +156,7 @@ export default function LaytimeEditorTables({
                     />
                   </td>
                   <td>
-                    <LtToggle
+                    <LaytimeCountToggle
                       counting={counting}
                       disabled={locked}
                       onToggle={(nextCounting) => {

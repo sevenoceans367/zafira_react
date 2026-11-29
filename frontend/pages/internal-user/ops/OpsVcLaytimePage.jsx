@@ -18,7 +18,7 @@ import LaytimeEditorLayout from './LaytimeEditorLayout.jsx';
 import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import { PortTabLabel } from './portTabLabel.jsx';
-import { calcDryLaytimeAllowed, calcLaytimeAllowed, recomputePortDraft } from './laytimeCalculations.js';
+import { calcDryLaytimeAllowed, calcLaytimeAllowed, laytimeActivityCountDefaults, recomputePortDraft } from './laytimeCalculations.js';
 import {
   resolveLaytimeEstimateType,
   usesTankerLaytimeLayout,
@@ -467,13 +467,14 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     entityRows: (port.entityRows || []).map((row) => ({ ...row })),
     activities: (port.activities?.length ? port.activities : [emptyActivityRow()])
       .map((row) => {
+        const useCountDefaults = (tanker || dryLaytime) && !port.locked;
+        const activity = useCountDefaults ? { ...row, ...laytimeActivityCountDefaults(row) } : row;
         const hasCountFlag = Boolean(row.ltCounts) || Boolean(row.ltNoCounts);
         const isSofSynced = Boolean(row.sofLoadPortId);
-        // SOF-synced without C/NC flags: unset (non-counting, blank partial).
-        // Manual rows without flags: counting default.
-        const ltCounts = dryLaytime || hasCountFlag || isSofSynced ? Boolean(row.ltCounts) : true;
-        const ltNoCounts = Boolean(row.ltNoCounts);
-        const storedPartial = row.ltPartial;
+        const ltCounts = useCountDefaults || tanker || dryLaytime || hasCountFlag || isSofSynced
+          ? Boolean(activity.ltCounts) : true;
+        const ltNoCounts = Boolean(activity.ltNoCounts);
+        const storedPartial = activity.ltPartial;
         const blankPartial = storedPartial == null || String(storedPartial).trim() === '';
         let ltPartial;
         if (tanker) {

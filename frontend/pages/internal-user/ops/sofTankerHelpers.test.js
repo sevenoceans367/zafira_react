@@ -337,6 +337,24 @@ describe('sofTankerHelpers', () => {
     assert.equal(Object.hasOwn(payload, 'portActivities'), false);
   });
 
+  it('counts an SOF activity with unset flags and saves an explicit NC choice', () => {
+    for (const rateUnit of ['hours', 'days']) {
+      const port = { portType: 'LP', portId: '10', randomId: '101', laytimeAllowed: '48', rateUnit,
+        laytimeActivityVersion: 'existing', portActivities: [{
+          activity: 'Loading', from: '10-04-2026 10:00', to: '10-04-2026 22:00', duration: '12',
+          layTimeCount: false, portTimeCount: false, ltPartial: '',
+        }] };
+      const draft = draftFromPort(port);
+      assert.equal(recomputeSofActivityRows(port, draft.portActivities)[0].cumulative, rateUnit === 'hours' ? '36.0000' : '47.5000');
+      const build = () => buildSofSavePayload({ comId: '42', activePort: port, draft, submitId: 1 });
+      assert.equal(Object.hasOwn(build(), 'portActivities'), false);
+      draft.portActivities = [applyLtCountToggle(draft.portActivities[0], false)];
+      const saved = build();
+      assert.equal(saved.expectedLaytimeActivityVersion, 'existing');
+      assert.equal(draftFromPort({ ...port, portActivities: saved.portActivities }).portActivities[0].portTimeCount, true);
+    }
+  });
+
   it('preserves saved C/0% on reload without dirtying unrelated Save', () => {
     const port = {
       key: 'LP-10-101',

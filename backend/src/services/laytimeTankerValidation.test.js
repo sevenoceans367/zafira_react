@@ -27,6 +27,16 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const defaulted = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '' }], deductions, 'hours');
   assert.equal(defaulted.actualLaytime, result.actualLaytime);
   assert.equal(defaulted.activities[0].ltPartial, '100');
+  for (const [unit, dryLaytime] of [['hours', false], ['days', true]]) {
+    const unmarked = { activity: 'Loading', duration: '24', ltCounts: false, ltNoCounts: false };
+    const fields = { laytimeAllowed: '12' };
+    const counted = calculateLaytimeForSave(fields, [unmarked], [], unit, { dryLaytime });
+    assert.equal(counted.activities[0].ltCounts, true);
+    assert.equal(counted.activities[0].ltPartial, '100');
+    const excluded = calculateLaytimeForSave(fields, [{ ...unmarked, ltNoCounts: true }], [], unit, { dryLaytime });
+    assert.equal(excluded.activities[0].ltNoCounts, true);
+    assert.equal(excluded.actualLaytime, '0.0000');
+  }
   const zero = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '0' }], [], 'hours');
   assert.equal(zero.actualLaytime, '0.0000');
   assert.equal(zero.activities[0].ltPartial, '0');

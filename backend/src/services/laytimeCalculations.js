@@ -74,6 +74,12 @@ export function countingActivityPartial(row) {
   return row.ltCounts && !row.ltNoCounts && !String(row.ltPartial ?? '').trim() ? '100' : row.ltPartial;
 }
 
+export function laytimeActivityCountDefaults(row) {
+  const ltNoCounts = Number(row.ltNoCounts) === 1;
+  const flags = { ltCounts: !ltNoCounts, ltNoCounts };
+  return { ...flags, ltPartial: countingActivityPartial({ ...flags, ltPartial: row.ltPartial }) };
+}
+
 export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = false, deductFromActual = !dryLaytime, editor = false } = {}) {
   const divider = rateUnit === 'hours' ? 1 : 24;
   const divider1 = rateUnit === 'hours' ? 24 : 1;
@@ -113,7 +119,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     const duration = durationForRow(row);
     if (duration === '') return { ...row, duration, cumulative: '' };
     const durationNum = num(duration);
-    const partialPct = num(editor && !dryLaytime ? countingActivityPartial(row) : row.ltPartial);
+    const partialPct = num(editor ? countingActivityPartial(row) : row.ltPartial);
     const weighted = (durationNum * partialPct) / 100;
     let cumulative = '0.00';
     if (row.ltCounts) {
@@ -139,7 +145,9 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   let timeToDemurrage = '00.00';
   let timeToDespatch = '00.00';
 
+  // Explicit NC rows use the empty-list result when Dry has no actual time.
   const hasActivity = editor ? (draft.activities || []).some((row) => !rowIsEmpty(row)
+    && !(dryLaytime && actualLaytime === 0 && Number(row.ltNoCounts) === 1)
     && (String(row.start || '').trim() === '') === (String(row.end || '').trim() === '')) : activities.length > 0;
   const dryZeroBoundary = dryLaytime && allowanceKnown && (
     (laytimeAllowed === 0 && actualLaytime > 0)

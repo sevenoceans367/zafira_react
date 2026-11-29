@@ -1305,7 +1305,8 @@
   transform: scaleX(-1);
 }
 
-.ltCountSwitch,
+.ltCountSwitch { --color-primary-hover: #3b82f6; }
+
 .ltOption {
   --color-primary-hover: var(--lt-cobalt);
 }

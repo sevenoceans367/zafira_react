@@ -1,4 +1,4 @@
-import { countingActivityPartial, hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
+import { hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 
 export { hoursBetweenDmy, parseDmyDateTimeMs };
 
@@ -275,10 +275,7 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
     demurrageRate: fields.demurrageRate,
     despatchRate: fields.despatchRate,
     actualLaytimeExtra: options.actualLaytimeExtra,
-    activities: calculateRows(activities).map((row) => {
-      const activity = { ...row, ltCounts: Number(row.ltCounts) === 1, ltNoCounts: Number(row.ltNoCounts) === 1 };
-      return options.dryLaytime ? activity : { ...activity, ltPartial: countingActivityPartial(activity) };
-    }),
+    activities: calculateRows(activities).map((row) => ({ ...row, ...laytimeActivityCountDefaults(row) })),
     deductions: calculateRows(deductions),
   }, rateUnit, { editor: true, dryLaytime: options.dryLaytime, deductFromActual: false });
   if (result.calcError) {

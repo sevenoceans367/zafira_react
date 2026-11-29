@@ -1,4 +1,4 @@
-import { recomputePortDraft } from './laytimeCalculations.js';
+import { laytimeActivityCountDefaults, recomputePortDraft } from './laytimeCalculations.js';
 
 export const SOF_ROW_SIZE_OPTIONS = [5, 10, 25];
 export const DEFAULT_SOF_ROW_SIZE = 5;
@@ -97,6 +97,14 @@ export function isLtCounting(row = {}) {
   return row.layTimeCount === true || Number(row.layTimeCount) === 1;
 }
 
+function sofActivityCountDefaults(row) {
+  const { ltCounts, ltNoCounts, ltPartial } = laytimeActivityCountDefaults({
+    ltNoCounts: row.portTimeCount,
+    ltPartial: row.ltPartial,
+  });
+  return { layTimeCount: ltCounts, portTimeCount: ltNoCounts, ltPartial };
+}
+
 /** True when From/To are both set (SOF Duration is derived from the range). */
 export function hasActivityTimeRange(row = {}) {
   return Boolean(String(row.from || '').trim() && String(row.to || '').trim());
@@ -177,13 +185,14 @@ export function isMeaningfulActivityRow(row = {}) {
 }
 
 function normalizeActivityForSave(row = {}) {
+  const flags = sofActivityCountDefaults(row);
   return [
     String(row.activity || ''),
     String(row.from || ''),
     String(row.to || ''),
-    row.layTimeCount === true || Number(row.layTimeCount) === 1,
-    row.portTimeCount === true || Number(row.portTimeCount) === 1,
-    String(row.ltPartial ?? ''),
+    flags.layTimeCount,
+    flags.portTimeCount,
+    String(flags.ltPartial ?? ''),
     String(row.notes || ''),
   ];
 }
@@ -432,7 +441,7 @@ export function draftFromPort(port = {}, { isDry = false } = {}) {
   // Duration stays in hours for Laytime sync (recomputePortDraft divider math).
   // Dry UI converts to Days for display via computeActivityDurationDays / hoursDurationToDays.
   // New placeholder rows use emptyPortActivityRow() defaults (C/100).
-  // Loaded rows keep stored flags/partial — do not silently rewrite C/0% or neither.
+  // Preserve the stored values on a locked call.
   const hourDecimals = 4;
   const portActivities = (port.portActivities?.length ? port.portActivities : [emptyPortActivityRow()])
     .map((row) => ({
@@ -443,6 +452,7 @@ export function draftFromPort(port = {}, { isDry = false } = {}) {
       layTimeCount: row.layTimeCount === true || Number(row.layTimeCount) === 1,
       portTimeCount: row.portTimeCount === true || Number(row.portTimeCount) === 1,
       ltPartial: row.ltPartial == null ? '' : String(row.ltPartial),
+      ...(!port.locked && !port.laytimeLocked ? sofActivityCountDefaults(row) : {}),
       cumulative: row.cumulative || '',
       laytimeActivityId: row.laytimeActivityId || '',
       notes: row.notes || '',

@@ -75,6 +75,11 @@ test('Dry distinguishes unresolved zero-time claims, an empty worksheet, and unk
     assert.equal(draft.ttlDemurrage, '');
     assert.equal(draft.ttlDespatch, '');
   }
+  const excluded = calculate('1', [{ ...activity, ltCounts: false, ltNoCounts: true, ltPartial: '0' }]);
+  assert.equal(excluded.calcUnavailable, false);
+  assert.equal(excluded.actualLaytime, '0.0000');
+  assert.equal(Number(excluded.timeToDespatch), 1);
+  assert.equal(excluded.ttlDespatch, '5000.00');
   for (const rows of [[], [{ ltCounts: true, ltPartial: '100' }]]) {
     const empty = calculate('1', rows);
     assert.equal(Number(empty.timeToDespatch), 1);

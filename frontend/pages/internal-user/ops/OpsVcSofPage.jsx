@@ -17,6 +17,7 @@ import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
 import { fetchSofForm, saveSof } from '../../../services/opsVc.js';
 import OpsVcSofHeaderActions from './OpsVcSofHeaderActions.jsx';
 import OpsVcSofLegacyPage from './OpsVcSofLegacyPage.jsx';
+import LaytimeCountToggle from './LaytimeCountToggle.jsx';
 import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import { PortTabLabel } from './portTabLabel.jsx';
@@ -41,6 +42,7 @@ import {
   isBlankKeyOp,
   insertDeductionRowAfter,
   isDrySofEstimate,
+  isLtCounting,
   isReversedSofInterval,
   pageForIndex,
   paginateRows,
@@ -774,7 +776,7 @@ export default function OpsVcSofPage() {
                     </div>
 
                     <div className={styles.tableWrap}>
-                      <table className={`${styles.cfTable} ${styles.activityDeductionTable}${isDry ? ` ${styles.activityDeductionTableDry}` : ''}`}>
+                      <table className={`${styles.cfTable} ${styles.activityDeductionTable} ${styles.activityCountTable}${isDry ? ` ${styles.activityDeductionTableDry}` : ''}`}>
                         <thead>
                           <tr>
                             <th />
@@ -782,6 +784,7 @@ export default function OpsVcSofPage() {
                             <th>Date / Time – Start</th>
                             <th>Date / Time – Finish</th>
                             <th>{`Duration (${durationUnitLabel})`}</th>
+                            <th>LT</th>
                             <th>Notes</th>
                           </tr>
                         </thead>
@@ -841,6 +844,13 @@ export default function OpsVcSofPage() {
                                   placeholder="Auto"
                                   readOnly
                                   aria-label={`Activity duration ${durationUnitLabel.toLowerCase()}, row ${index + 1}`}
+                                />
+                              </td>
+                              <td>
+                                <LaytimeCountToggle
+                                  counting={isLtCounting(row)}
+                                  disabled={activityDisabled}
+                                  onToggle={(layTimeCount) => updatePortActivityRow(index, { layTimeCount })}
                                 />
                               </td>
                               <td>

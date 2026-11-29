@@ -6,6 +6,8 @@ import {
   CardSelect,
   DmyDateInput,
   LoadingOverlay,
+  RowAddButton,
+  RowDelButton,
   TextInput,
   useAlert,
 } from '@bainbridge/shared-ui';
@@ -1035,20 +1037,14 @@ export default function OpsVcAgencyLetterPage() {
                               <tr key={`bunker-${index}`}>
                                 <td>
                                   {!activePort.locked ? (
-                                    <button
-                                      type="button"
-                                      className={`${styles.circleBtn} ${styles.circleBtnDel}`}
+                                    <RowDelButton
                                       title="Remove"
                                       onClick={() => patchDraft({
                                         bunkers: draft.bunkers.filter((_, i) => i !== index).length
                                           ? draft.bunkers.filter((_, i) => i !== index)
                                           : [emptyBunker()],
                                       })}
-                                    >
-                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                                        <path d="M6 6l12 12M18 6L6 18" />
-                                      </svg>
-                                    </button>
+                                    />
                                   ) : '—'}
                                 </td>
                                 <td>
@@ -1103,12 +1099,12 @@ export default function OpsVcAgencyLetterPage() {
                           </tbody>
                         </table>
                         {!activePort.locked ? (
-                          <button type="button" className={styles.addRowBtn} onClick={addBunker}>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-                              <path d="M12 5v14M5 12h14" />
-                            </svg>
-                            Add
-                          </button>
+                          <RowAddButton
+                            className={styles.addRowGap}
+                            label="Add"
+                            title="Add bunker nomination row"
+                            onClick={addBunker}
+                          />
                         ) : null}
                       </>
                     ) : null}

@@ -1,6 +1,6 @@
 ﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AttachmentDropzone, DmyDateInput, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
+import { AttachmentDropzone, DmyDateInput, LoadingOverlay, RowAddButton, RowDelButton, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { fetchVcBusinessTypes } from '../../../services/vcDashboard.js';
 import { fetchCommercialParameters } from '../../../services/commercialParameters.js';
 import { useCoaModule } from '../../../hooks/useCoaModule.js';
@@ -68,14 +68,6 @@ async function nextReletNo({ standalone, businessTypeId, coaId }) {
     ? await fetchNextStandaloneCargoReletNo(params)
     : await fetchNextCargoReletNo(params);
   return data?.reletNo || `${String(businessTypeId) === '3' ? 'D' : String(businessTypeId) === '1' ? 'G' : 'T'}1`;
-}
-
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
 }
 
 function ReletIcon() {
@@ -806,29 +798,22 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
                 </td>
               ))}
               <td>
-                <button
-                  type="button"
-                  className={styles.actionIcon}
+                <RowDelButton
                   title="Remove row"
                   disabled={(form[key] || []).length <= 1}
                   onClick={() => removeTableRow(key, index)}
-                >
-                  <i className="bi bi-x-lg" aria-hidden />
-                </button>
+                />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className={styles.addRow}>
-        <button
-          type="button"
-          className={styles.dashedAdd}
+        <RowAddButton
+          label="Add"
+          title="Add party row"
           onClick={() => addTableRow(key)}
-        >
-          <PlusIcon />
-          Add
-        </button>
+        />
       </div>
     </div>
   );
@@ -866,29 +851,22 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
                 />
               </td>
               <td>
-                <button
-                  type="button"
-                  className={styles.actionIcon}
+                <RowDelButton
                   title="Remove row"
                   disabled={(form[key] || []).length <= 1}
                   onClick={() => removeTableRow(key, index)}
-                >
-                  <i className="bi bi-x-lg" aria-hidden />
-                </button>
+                />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className={styles.addRow}>
-        <button
-          type="button"
-          className={styles.dashedAdd}
+        <RowAddButton
+          label="Add"
+          title={`Add ${heading === 'Dis Port' ? 'discharge port' : 'load port'} row`}
           onClick={() => addTableRow(key)}
-        >
-          <PlusIcon />
-          Add
-        </button>
+        />
       </div>
     </div>
   );

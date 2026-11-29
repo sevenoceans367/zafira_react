@@ -6,6 +6,8 @@ import {
   DmyDateInput,
   DownloadIcon,
   LoadingOverlay,
+  RowAddButton,
+  RowDelButton,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
@@ -166,31 +168,12 @@ function SofInfoPopup() {
 
 function AddRowButton({ onClick, disabled, label = 'Add' }) {
   if (disabled) return null;
-  return (
-    <button type="button" className={styles.addRowBtn} onClick={onClick}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-      {label}
-    </button>
-  );
+  return <RowAddButton label={label} title={label} onClick={onClick} />;
 }
 
 function CircleDeleteButton({ onClick, disabled }) {
   if (disabled) return null;
-  return (
-    <button
-      type="button"
-      className={`${styles.circleBtn} ${styles.circleBtnDel}`}
-      title="Remove row"
-      onClick={onClick}
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-        <path d="M18 6 6 18" />
-        <path d="M6 6l12 12" />
-      </svg>
-    </button>
-  );
+  return <RowDelButton title="Remove row" onClick={onClick} />;
 }
 
 function isRobActivity(activity) {

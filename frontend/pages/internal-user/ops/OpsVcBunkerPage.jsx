@@ -6,6 +6,8 @@ import {
   DmyDateInput,
   Field,
   LoadingOverlay,
+  RowAddButton,
+  RowDelButton,
   TextInput,
   useAlert,
   useConfirm,
@@ -539,34 +541,23 @@ export default function OpsVcBunkerPage() {
                     />
                   </td>
                   <td className={styles.deleteCell}>
-                    <button
-                      type="button"
-                      className={styles.circleBtn}
+                    <RowDelButton
                       title="Remove row"
                       disabled={rows.length <= 1}
                       onClick={() => removePortRow(portIndex, side, rowIndex)}
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                        <path d="M18 6 6 18" />
-                        <path d="M6 6l12 12" />
-                      </svg>
-                    </button>
+                    />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <button
-          type="button"
-          className={styles.addRowBtn}
+        <RowAddButton
+          className={styles.addRowGap}
+          label="Add"
+          title="Add bunker row"
           onClick={() => addPortRow(portIndex, side)}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Add
-        </button>
+        />
       </div>
     );
   };

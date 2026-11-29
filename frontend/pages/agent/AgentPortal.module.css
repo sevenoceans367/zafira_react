@@ -1182,14 +1182,8 @@ a.btnMini {
   resize: vertical;
 }
 
-.iconDanger {
-  border: none;
-  background: transparent;
-  color: #b42318;
-  font-size: 18px;
-  font-weight: 700;
-  cursor: pointer;
-  line-height: 1;
+.sofAddRow {
+  margin-top: 8px;
 }
 
 .uploadList {

@@ -4,6 +4,7 @@ import {
   CardSelect,
   DmyDateInput,
   LoadingOverlay,
+  RowAddButton,
   RowDelButton,
   useAlert,
   useConfirm,
@@ -716,12 +717,12 @@ export default function AddGroupPaymentPage() {
                   </tfoot>
                 </table>
               </div>
-              <button type="button" className={styles.addRow} onClick={addLine}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                Add Cost Line
-              </button>
+              <RowAddButton
+                className={styles.addRowGap}
+                label="Add Cost Line"
+                title="Add Cost Line"
+                onClick={addLine}
+              />
             </div>
           </section>
 

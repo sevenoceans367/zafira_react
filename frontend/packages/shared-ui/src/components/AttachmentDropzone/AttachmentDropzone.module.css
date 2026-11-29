@@ -89,37 +89,6 @@ a.fileName:hover {
   display: none;
 }
 
-.circleBtn {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1.5px solid #dfe2e7;
-  background: #fff;
-  color: #8a93a2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex: none;
-  padding: 0;
-}
-
-.circleBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.circleBtn svg {
-  width: 13px;
-  height: 13px;
-}
-
-.circleBtnDel:hover:not(:disabled) {
-  background: #fdecea;
-  color: #e4483b;
-  border-color: #e4483b;
-}
-
 .empty {
   color: #8a93a2;
   font-size: 12px;

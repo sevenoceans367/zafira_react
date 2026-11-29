@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  RowDelButton,
   Button,
   CardSelect,
   Field,
@@ -264,14 +265,10 @@ export default function ElibraryFormPage() {
                 >
                   {item.name}
                 </a>
-                <button
-                  type="button"
-                  className={styles.removeAttachment}
+                <RowDelButton
                   title="Remove attachment"
                   onClick={() => removeExistingAttachment(item.file)}
-                >
-                  <i className="bi bi-x-lg" aria-hidden />
-                </button>
+                />
               </div>
             ))}
           </div>

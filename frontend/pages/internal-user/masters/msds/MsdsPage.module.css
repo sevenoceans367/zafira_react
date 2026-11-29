@@ -137,15 +137,6 @@
   display: block;
 }
 
-.deleteButton {
-  border: none;
-  background: transparent;
-  color: #b42318;
-  cursor: pointer;
-  padding: 0;
-  font-size: 16px;
-}
-
 .actionSep {
   margin: 0 8px;
   color: #9ca3af;

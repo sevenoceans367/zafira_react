@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFlashState } from '../../../../hooks/useTimedFlash.js';
-import { Button, LoadingOverlay, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
+import { RowDelButton, Button, LoadingOverlay, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
 import {
   createPortData,
   deletePortData,
@@ -320,14 +320,10 @@ export default function PortDataPage() {
                         >
                           {item.name}
                         </a>
-                        <button
-                          type="button"
-                          className={styles.removeButton}
+                        <RowDelButton
                           title="Delete upload"
                           onClick={() => removeExistingAttachment(item.file)}
-                        >
-                          <i className="bi bi-x-lg" aria-hidden />
-                        </button>
+                        />
                       </div>
                     ))}
                   </div>
@@ -423,15 +419,11 @@ export default function PortDataPage() {
                     <EditRecapIcon size={13} />
                   </button>
                   <span className={styles.actionSep}>|</span>
-                  <button
-                    type="button"
-                    className={styles.deleteButton}
+                  <RowDelButton
                     title="Delete Link"
                     onClick={() => handleDelete(row)}
                     disabled={saving}
-                  >
-                    <i className="bi bi-x-lg" aria-hidden />
-                  </button>
+                  />
                 </td>
               </tr>
             ))}

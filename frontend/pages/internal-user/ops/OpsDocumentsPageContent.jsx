@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { LoadingOverlay, useConfirm } from '@bainbridge/shared-ui';
+import { RowDelButton, LoadingOverlay, useConfirm } from '@bainbridge/shared-ui';
 import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
 import styles from './OpsDocumentsPage.module.css';
 
@@ -30,22 +30,6 @@ function UploadIcon() {
   );
 }
 
-function CircleDeleteButton({ onClick, disabled, title = 'Remove' }) {
-  return (
-    <button
-      type="button"
-      className={`${styles.circleBtn} ${styles.circleBtnDel}`}
-      title={title}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-        <path d="M18 6 6 18" />
-        <path d="M6 6l12 12" />
-      </svg>
-    </button>
-  );
-}
 
 function Dropzone({
   inputRef,

@@ -67,7 +67,19 @@ export default function EstimateDetailHeaderActions({
 export function EstimateDetailFooterActions({
   listHref,
   disabled = false,
+  spot = false,
 }) {
+  if (spot) {
+    return (
+      <div className={styles.spotActionFooter}>
+        <div className={styles.spotActionFooterButtons}>
+          <Button type="submit" variant="saveOutline" label="Save" disabled={disabled} />
+          <Button variant="saveOutline" icon="lock" label="Close" href={listHref} disabled={disabled} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.actions}>
       <Button variant="close" label="Cancel" href={listHref} ariaLabel="Cancel" disabled={disabled} />

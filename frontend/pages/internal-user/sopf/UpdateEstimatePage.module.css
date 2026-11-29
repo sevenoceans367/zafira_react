@@ -2323,11 +2323,29 @@
   font-size: 11px;
 }
 
+.page.spotWorksheet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.spotWorksheetForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .spotActionFooter {
-  margin-top: 20px;
+  composes: dock bar from "../WorksheetActionFooter.module.css";
+  margin-top: auto;
 }
 
 .spotActionFooterButtons {
+  composes: actions from "../WorksheetActionFooter.module.css";
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-inline-start: auto;
 }
 

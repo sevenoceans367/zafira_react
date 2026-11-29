@@ -1348,9 +1348,8 @@ export async function dbSaveLaytime(payload = {}, user) {
   const portType = str(payload.portType || payload.port);
   const portId = str(payload.portId || payload.portid);
   const randomId = str(payload.randomId ?? payload.randomid);
-  const action = String(payload.action || 'save').toLowerCase();
-  let submitId = Number(payload.submitId ?? payload.submitid ?? 0);
-  if (action === 'open') submitId = 0;
+  const action = String(payload.action ?? 'save').toLowerCase();
+  const requestedSubmitId = payload.submitId ?? payload.submitid ?? 0;
 
   if (!comId || !portType || !portId || !randomId) {
     const error = new Error('comId, portType, portId and randomId are required.');
@@ -1387,6 +1386,17 @@ export async function dbSaveLaytime(payload = {}, user) {
   if (usesEditor && !userId) {
     throw Object.assign(new Error('An authorized internal user is required to change Laytime.'), { status: user ? 403 : 401 });
   }
+  if (usesEditor) {
+    if ((payload.action != null && typeof payload.action !== 'string') || !['save', 'open'].includes(action)) {
+      throw Object.assign(new Error('Unsupported Laytime action.'), { status: 400 });
+    }
+    // The editor offers Save, Send for Approval, and Close. Legacy approval stages
+    // still determine who can edit an existing record.
+    if (action === 'save' && ![0, 1, 5, '0', '1', '5'].includes(requestedSubmitId)) {
+      throw Object.assign(new Error('Use Save, Send for Approval, or Close Laytime.'), { status: 400 });
+    }
+  }
+  const submitId = action === 'open' ? 0 : Number(requestedSubmitId);
   if (negotiations && !usesEditor) {
     throw Object.assign(new Error('Negotiations are available for Tanker and Dry Laytime.'), { status: 400 });
   }
@@ -1407,6 +1417,9 @@ export async function dbSaveLaytime(payload = {}, user) {
         const error = new Error('Laytime record not found to open.');
         error.status = 404;
         throw error;
+      }
+      if (usesEditor && Number(existing.SUBMITID) !== 5) {
+        throw Object.assign(new Error('Only closed Laytime can be reopened.'), { status: 409 });
       }
       await connection.query(
         `UPDATE laytime_master SET SUBMITID = 0 WHERE LAYTIME_ID = ?`,

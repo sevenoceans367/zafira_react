@@ -325,7 +325,9 @@ export default function LaytimeEditorLayout({
               </div>
               {modeConflict ? (
                 <p className={styles.ltModeHint} role="alert">
-                  Both Detention and Reversible are on. Turn one off to choose a single mode before recalculating or saving.
+                  {activePort.locked
+                    ? 'Both Detention and Reversible were saved. This closed port shows its stored totals.'
+                    : 'Both Detention and Reversible are on. Turn one off to choose a single mode before recalculating or saving.'}
                 </p>
               ) : !isDry ? (
                 <p className={styles.ltModeHint}>Tanker Detention and Reversible are unavailable pending confirmation of their billing rules. Existing active options can be turned off.</p>

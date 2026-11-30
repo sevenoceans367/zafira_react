@@ -441,11 +441,18 @@ async function loadPortTabs(pool, fcaId, comId = null, isDry = false) {
   return tabs;
 }
 
-export function previousDryWorksheetCall(tabs, current) {
-  const calls = tabs.filter((tab) => tab.worksheetCall && ['LP', 'DP'].includes(tab.portType));
-  const index = calls.findIndex((tab) => tab.portType === current.portType
+function dryWorksheetCalls(tabs) {
+  return tabs.filter((tab) => tab.worksheetCall && ['LP', 'DP'].includes(tab.portType));
+}
+
+function worksheetCallIndex(calls, current) {
+  return calls.findIndex((tab) => tab.portType === current.portType
     && tab.portId === current.portId && tab.randomId === current.randomId);
-  return calls[index - 1];
+}
+
+export function previousDryWorksheetCall(tabs, current) {
+  const calls = dryWorksheetCalls(tabs);
+  return calls[worksheetCallIndex(calls, current) - 1];
 }
 
 const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
@@ -494,7 +501,32 @@ async function readDryCarry(tabs, current, readRecord, readActivities) {
     const activities = Number(record.SUBMITID) === 5 ? [] : await readActivities(previous, record);
     carry = dryCarryFromRecord(record, carry, activities);
   }
-  return carry;
+  return !carry.carryError && chain.some(({ record }) => Number(record.SUBMITID) !== 5)
+    ? { ...carry, hasOpenPredecessor: true }
+    : carry;
+}
+
+// Call only under the nomination lock. Without carry provenance on old rows,
+// a closed successor on the chain must be reopened before changing its inputs.
+async function assertNoClosedDrySuccessor(tabs, current, readRecord) {
+  const calls = dryWorksheetCalls(tabs);
+  const index = worksheetCallIndex(calls, current);
+  if (index < 0) return;
+  for (const next of calls.slice(index + 1)) {
+    const record = await readRecord(next);
+    if (Number(record?.SUBMITID) === 5) {
+      throw Object.assign(new Error('A downstream Dry Laytime port is closed. Reopen that port before changing or reopening its reversible predecessor.'), { status: 409 });
+    }
+    if (!usesReversibleCarry(record)) break;
+  }
+}
+
+async function loadLaytimeWriteTabs(connection, fcaId, comId, isDry, nomination) {
+  const tabs = await loadPortTabs(connection, fcaId, comId, isDry);
+  if (!tabs.length && nomination.FCAID && String(fcaId) !== String(nomination.FCAID)) {
+    return loadPortTabs(connection, nomination.FCAID, comId, isDry);
+  }
+  return tabs;
 }
 
 async function loadLaytimeRecord(pool, comId, portType, portId, randomId, forUpdate = false) {
@@ -1456,7 +1488,7 @@ export async function dbSaveLaytime(payload = {}, user) {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      await lockSofLaytimeNomination(connection, comId, MODULE_ID, COMPANY_ID);
+      const nomination = await lockSofLaytimeNomination(connection, comId, MODULE_ID, COMPANY_ID);
       if (usesEditor && Number((await loadLaytimeAuthority(connection, userId)).LAYTIME_CHK_OPEN) !== 1) {
         throw Object.assign(new Error('You do not have permission to reopen Laytime.'), { status: 403 });
       }
@@ -1468,6 +1500,11 @@ export async function dbSaveLaytime(payload = {}, user) {
       }
       if (usesEditor && Number(existing.SUBMITID) !== 5) {
         throw Object.assign(new Error('Only closed Laytime can be reopened.'), { status: 409 });
+      }
+      if (dryLaytime && usesReversibleCarry(existing)) {
+        const tabs = await loadLaytimeWriteTabs(connection, fcaId, comId, true, nomination);
+        await assertNoClosedDrySuccessor(tabs, { portType, portId, randomId }, (next) =>
+          loadLaytimeRecord(connection, comId, next.portType, next.portId, next.randomId, true));
       }
       await connection.query(
         `UPDATE laytime_master SET SUBMITID = 0 WHERE LAYTIME_ID = ?`,
@@ -1580,18 +1617,16 @@ export async function dbSaveLaytime(payload = {}, user) {
 
     let tabs;
     if (usesEditor && (!existing || dryLaytime)) {
-      tabs = await loadPortTabs(connection, fcaId, comId, dryLaytime);
-      if (!tabs.length && nomination.FCAID && String(fcaId) !== String(nomination.FCAID)) {
-        tabs = await loadPortTabs(connection, nomination.FCAID, comId, dryLaytime);
-      }
+      tabs = await loadLaytimeWriteTabs(connection, fcaId, comId, dryLaytime, nomination);
       if (!existing && !tabs.some((tab) => tab.portType === portType && tab.portId === portId && tab.randomId === randomId)) {
         throw Object.assign(new Error('Laytime port call not found.'), { status: 404 });
       }
     }
 
     if (usesEditor) {
-      const carry = dryLaytime ? await readDryCarry(tabs, { portType, portId, randomId },
-        (previous) => loadLaytimeRecord(connection, comId, previous.portType, previous.portId, previous.randomId, true),
+      const current = { portType, portId, randomId };
+      const readRecord = (tab) => loadLaytimeRecord(connection, comId, tab.portType, tab.portId, tab.randomId, true);
+      const carry = dryLaytime ? await readDryCarry(tabs, current, readRecord,
         async (previous, record) => {
           const linkedSof = await loadSofRecord(connection, comId, previous.portType, previous.portId, previous.randomId);
           return loadActivities(connection, record.LAYTIME_ID, linkedSof?.SOFID, { usesEditor: true, isDry: true });
@@ -1602,6 +1637,12 @@ export async function dbSaveLaytime(payload = {}, user) {
         if (!Object.hasOwn(payload, 'ttlDemurrageManual')) fields.ttlDemurrageManual = strOrNull(existing?.TTL_DEMURRAGE_MANUAL);
       }
       const calculated = calculateLaytimeForSave(fields, activities, deductions, dryLaytime ? 'days' : 'hours', { ...carry, dryLaytime });
+      if (submitId === 5 && carry.hasOpenPredecessor) {
+        throw Object.assign(new Error('Close every preceding reversible Dry Laytime port in this chain before closing this port.'), { status: 409 });
+      }
+      if (dryLaytime && (usesReversibleCarry(existing) || fields.reversible === '1')) {
+        await assertNoClosedDrySuccessor(tabs, current, readRecord);
+      }
       ({ activities, deductions } = calculated);
       for (const key of ['laytimeAllowed', 'actualLaytime', 'timeToDemurrage', 'timeToDespatch', 'ttlDemurrage', 'ttlDespatch']) {
         fields[key] = calculated[key];

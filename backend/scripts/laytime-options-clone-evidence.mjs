@@ -49,9 +49,15 @@ try{
    ...overrides,
  }});
  const report=(id,p)=>request(portPath+'/pdf?comid='+id+(p?'&portType='+p.portType+'&portId='+p.portId+'&randomId='+p.randomId:''),{token,pdf:true});
+ const reopen=(id,p,expect=200)=>request(portPath+'/open',{token,expect,body:{
+   comId:id,portType:p.portType,portId:p.portId,randomId:p.randomId,
+ }});
  const totals=(p)=>[p.laytimeAllowed,p.actualLaytime,p.ttlDemurrage,p.ttlDespatch].map(Number);
  const id=9;
  let [a,b]=await get(id);
+ if (b.locked) await reopen(id,b);
+ if (a.locked) await reopen(id,a);
+ [a,b]=await get(id);
  await save(id,a,{loadedQty:'3000',reversible:1});
  [a,b]=await get(id);
  assert.deepEqual(totals(a),[3,2,0,600]);
@@ -63,6 +69,39 @@ try{
  const detentionAfterA=await save(id,b,{detention:1,submitId:5,activities:[row(30)]},422);
  assert.match(detentionAfterA.error,/after a reversible port/i);
  console.log('PASS Dry Detention after Reversible is blocked on Close.');
+ const earlyClose=await save(id,b,{submitId:5,activities:[row(30)]},409);
+ assert.match(earlyClose.error,/Close every preceding reversible/i);
+ // Simulate a legacy early Close. Production no longer permits creating this state.
+ const [earlySnapshot]=await db.query("UPDATE laytime_master SET SUBMITID=5 WHERE COMID=? AND LAYTIME_ID=? AND MODULEID=6 AND MCOMPANYID=1",[id,b.laytimeId]);
+ assert.equal(earlySnapshot.affectedRows,1);
+ [a,b]=await get(id);
+ for(const submitId of [0,5]) {
+  const upstreamChange=await save(id,a,{loadedQty:'3000',reversible:0,submitId},409);
+  assert.match(upstreamChange.error,/downstream Dry Laytime port is closed/i);
+ }
+ [a,b]=await get(id);
+ assert.equal(a.reversible,'1');
+ assert.equal(a.locked,false);
+ assert.equal(b.locked,true);
+ assert.deepEqual(totals(b),[4,3.25,0,450]);
+ await reopen(id,b);
+ [a,b]=await get(id);
+ await save(id,a,{loadedQty:'3000',reversible:1,submitId:5});
+ const staleClosingB=await save(id,b,{submitId:5,activities:[row(30)]},409);
+ assert.match(staleClosingB.error,/Laytime changed/i);
+ [a,b]=await get(id);
+ await save(id,b,{submitId:5,activities:[row(30)]});
+ [a,b]=await get(id);
+ const blockedReopen=await reopen(id,a,409);
+ assert.match(blockedReopen.error,/downstream Dry Laytime port is closed/i);
+ const pooledInvoice=await request('/api/internal-user/vc/ops/freight-invoice?comid='+id,{token});
+ const portAmount=(port)=>Number(pooledInvoice.demurrageRows.find(r=>r.port===port.portType && String(r.portId)===String(port.portId))?.amount||0);
+ assert.equal(portAmount(a),0);
+ assert.equal(portAmount(b),-450);
+ console.log('PASS Dry Close requires settled upstream carry. A legacy early Close blocks upstream Save/Close. A proper B Close blocks reopening A and invoices only the USD 450 credit.');
+ await reopen(id,b);
+ await reopen(id,a);
+ [a,b]=await get(id);
  const staleB=b;
  await save(id,a,{loadedQty:'3000'});
  await save(id,staleB,{activities:[row(30)]},409);
@@ -90,6 +129,16 @@ try{
   if(p===undefined) assert.ok(/preceding reversible port also has Detention/.test(plain),'Missing consolidated successor warning');
  }
  console.log('PASS conflicting historical predecessor blocks GET/Save calculation; port and consolidated PDFs keep stored figures and warning.');
+ const [lockedConflict]=await db.query("UPDATE laytime_master SET SUBMITID=5 WHERE COMID=? AND LAYTIME_ID=? AND MODULEID=6 AND MCOMPANYID=1",[id,a.laytimeId]);
+ assert.equal(lockedConflict.affectedRows,1);
+ [a,b]=await get(id);
+ assert.equal(a.locked,true);
+ assert.equal(a.canEdit,false);
+ assert.deepEqual([a.detention,a.reversible,...totals(a)],['1','1',3,2,0,600]);
+ const lockedPdf=(await report(id,a)).replace(/\s+/g,' ');
+ assert.ok(/both Detention and Reversible/i.test(lockedPdf),'Locked conflict warning missing');
+ assert.ok(/USD 0(?:\.00)?\s*\/\s*600(?:\.00)?/.test(lockedPdf),'Locked conflict figures missing');
+ console.log('PASS locked historical conflict stays read-only and keeps both saved amounts on GET and PDF.');
  const dry=10;
  let [d]=await get(dry);
  if (d.locked) {

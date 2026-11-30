@@ -4,7 +4,7 @@
 
 import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
-import { laytimeBillingBlock, validateLaytimeEditorMode } from './laytimeOptions.js';
+import { laytimeBillingBlock, laytimeModeConflict, validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export const TANKER_MANDATORY_OPERATIONAL_FIELDS = [
   { key: 'norTendered', label: 'NOR TENDERED' },
@@ -261,10 +261,13 @@ function markRowsDurationOnly(rows) {
  * Invalid stored values → do not invent zero/fake financials; mark unavailable.
  * Durations still refresh from strict dates so the Duration column stays truthful.
  */
-export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime = false } = {}) {
+export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime = false, locked = false } = {}) {
   if (!draft) return draft;
-  const blocked = laytimeBillingBlock(draft, { dryLaytime });
+  const blocked = locked
+    ? laytimeModeConflict(draft.detention, draft.reversible) && 'This closed port has both Detention and Reversible on.'
+    : laytimeBillingBlock(draft, { dryLaytime });
   if (blocked) return { ...draft, calcUnavailable: true, calcError: blocked, historicalFinancials: true };
+  if (locked) return draft;
   const check = tankerCalcInputsValid(draft, { dryLaytime });
   const next = check.ok ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false }) : draft;
   const calcError = check.ok ? next.calcError : '';

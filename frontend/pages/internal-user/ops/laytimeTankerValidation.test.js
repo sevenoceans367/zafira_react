@@ -314,3 +314,18 @@ it('validates Save for a reloaded row with dates and a stored duration', () => {
   assert.equal(validateTankerLaytimeDraft(baseDraft({ activities: [activity] })).ok, true);
   assert.equal(validateTankerLaytimeDraft(baseDraft({ activities: [{ ...activity, duration: '49.0000' }] })).ok, false);
 });
+
+it('labels a closed mode conflict as historical and keeps the full saved figures', () => {
+  for (const [rateUnit, dryLaytime] of [['hours', false], ['days', true]]) {
+    const closed = baseDraft({
+      detention: true, reversible: true, norTendered: 'legacy date',
+      actualLaytime: '9', ttlDemurrage: '1200', ttlDespatch: '50',
+      ttlDemurrageManual: '1150', ttlDespatchManual: '45',
+    });
+    const view = recomputeTankerPortDraft(closed, rateUnit, { dryLaytime, locked: true });
+    assert.deepEqual(view, { ...closed, historicalFinancials: true, calcUnavailable: true,
+      calcError: 'This closed port has both Detention and Reversible on.' });
+    const standard = { ...closed, detention: false, reversible: false };
+    assert.equal(recomputeTankerPortDraft(standard, rateUnit, { dryLaytime, locked: true }), standard);
+  }
+});

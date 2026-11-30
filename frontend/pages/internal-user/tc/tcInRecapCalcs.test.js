@@ -7,6 +7,10 @@ import {
   calcTcInGrossHireExpense,
   calcTcInFinalHireage,
   buildTcInRecapDraft,
+  isRetainedTcInRecap,
+  resolveLoadedTcInRecapSource,
+  shouldIncludeTcInInPayload,
+  TC_IN_RECAP_SOURCE,
 } from './tcInRecapCalcs.js';
 
 /** Mimic patchTerms: prior normalized terms + explicit primary clear. */
@@ -349,5 +353,182 @@ describe('legacy snapshot hydration and partial periods', () => {
     assert.equal(draft.ilohc, '');
     assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '220000.00');
     assert.equal(calcTcInFinalHireage(draft).finalHireage, '220000.00');
+  });
+});
+
+const TWO_LEG_PARENT = {
+  laycanFrom: '01-11-2026 00:00',
+  laycanTo: '05-11-2026 00:00',
+  delDate: '10-11-2026 08:00',
+  reDelDate: '20-11-2026 18:00',
+  durFixPer: '10.4167',
+  hireFixPer: '21500',
+  addComm: '2.5',
+  hirePeriods: [
+    {
+      delDate: '10-11-2026 08:00',
+      reDelDate: '20-11-2026 18:00',
+      days: '10.4167',
+      hireRate: '21500',
+    },
+    {
+      delDate: '21-11-2026 00:00',
+      reDelDate: '30-11-2026 12:00',
+      days: '9.5',
+      hireRate: '22000',
+    },
+  ],
+};
+
+/** Mimic fixture emptyTcIn(detail) — can copy parent dates + Hire ($/day). */
+function syntheticEmptyTcIn(detail = {}) {
+  return {
+    recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC,
+    hires: [{
+      deliveryDate: detail.delDate || '',
+      redeliveryDate: detail.reDelDate || '',
+      dailyHire: detail.hireFixPer || '',
+      voyageDays: detail.durFixPer || '',
+    }],
+  };
+}
+
+describe('TC In Hire Recap provenance and date seeding', () => {
+  it('treats synthetic emptyTcIn as not retained even when dates/hire are populated', () => {
+    const synthetic = syntheticEmptyTcIn(TWO_LEG_PARENT);
+    assert.equal(isRetainedTcInRecap(synthetic), false);
+    assert.equal(shouldIncludeTcInInPayload(synthetic), false);
+    assert.equal(resolveLoadedTcInRecapSource(synthetic), TC_IN_RECAP_SOURCE.SYNTHETIC);
+  });
+
+  it('seeds laycan + all trip legs with blank Hire on fresh/no-recap open', () => {
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, null);
+    assert.equal(draft.terms.laycanFrom, '01-11-2026 00:00');
+    assert.equal(draft.terms.laycanTo, '05-11-2026 00:00');
+    assert.equal(draft.periods[0].terms.laycanFrom, '01-11-2026 00:00');
+    assert.equal(draft.hires.length, 2);
+    assert.equal(draft.hires[0].deliveryDate, '10-11-2026 08:00');
+    assert.equal(draft.hires[0].redeliveryDate, '20-11-2026 18:00');
+    assert.equal(draft.hires[1].deliveryDate, '21-11-2026 00:00');
+    assert.equal(draft.hires[1].redeliveryDate, '30-11-2026 12:00');
+    assert.equal(draft.hires[0].dailyHire, '');
+    assert.equal(draft.hires[1].dailyHire, '');
+    assert.ok(Number(draft.hires[0].voyageDays) > 0);
+    assert.ok(Number(draft.hires[1].voyageDays) > 0);
+  });
+
+  it('ignores synthetic emptyTcIn placeholder so two parent legs are not erased', () => {
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, syntheticEmptyTcIn(TWO_LEG_PARENT));
+    assert.equal(draft.hires.length, 2);
+    assert.equal(draft.hires[0].deliveryDate, '10-11-2026 08:00');
+    assert.equal(draft.hires[1].deliveryDate, '21-11-2026 00:00');
+    assert.equal(draft.hires[0].dailyHire, '');
+    assert.equal(draft.terms.laycanFrom, '01-11-2026 00:00');
+  });
+
+  it('preserves applied snapshot dates, hire, and deliberate clears on reopen', () => {
+    const saved = {
+      recapSource: TC_IN_RECAP_SOURCE.SNAPSHOT,
+      recapProvenance: 'edited',
+      recapVersion: 1,
+      terms: {
+        laycanFrom: '02-11-2026 00:00',
+        laycanTo: '',
+      },
+      periods: [{
+        terms: {
+          laycanFrom: '02-11-2026 00:00',
+          laycanTo: '',
+        },
+        hires: [{
+          deliveryDate: '12-11-2026 08:00',
+          redeliveryDate: '18-11-2026 18:00',
+          voyageDays: '6.4167',
+          dailyHire: '19000',
+          hireage: '121917.30',
+        }],
+        offHires: [],
+      }],
+      hires: [{
+        deliveryDate: '12-11-2026 08:00',
+        redeliveryDate: '18-11-2026 18:00',
+        voyageDays: '6.4167',
+        dailyHire: '19000',
+        hireage: '121917.30',
+      }],
+    };
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, saved);
+    assert.equal(draft.terms.laycanFrom, '02-11-2026 00:00');
+    assert.equal(draft.terms.laycanTo, '');
+    assert.equal(draft.hires.length, 1);
+    assert.equal(draft.hires[0].deliveryDate, '12-11-2026 08:00');
+    assert.equal(draft.hires[0].dailyHire, '19000');
+    assert.equal(isRetainedTcInRecap(saved), true);
+    assert.equal(shouldIncludeTcInInPayload(saved), true);
+  });
+
+  it('keeps authentic legacy slave rows and does not blank Hire from parent', () => {
+    const legacy = {
+      recapSource: TC_IN_RECAP_SOURCE.LEGACY,
+      hires: [{
+        deliveryDate: '15-11-2026 00:00',
+        redeliveryDate: '25-11-2026 00:00',
+        voyageDays: '10',
+        dailyHire: '18000',
+        nettHireage: '180000',
+        randomId: 'slave-1',
+      }],
+      deliveryBunkers: [],
+      redeliveryBunkers: [],
+      offHires: [],
+    };
+    assert.equal(isRetainedTcInRecap(legacy), true);
+    assert.equal(shouldIncludeTcInInPayload(legacy), true);
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, legacy);
+    assert.equal(draft.hires.length, 1);
+    assert.equal(draft.hires[0].deliveryDate, '15-11-2026 00:00');
+    assert.equal(draft.hires[0].dailyHire, '18000');
+    assert.equal(draft.hires[0].randomId, 'slave-1');
+  });
+
+  it('keeps linked period contract rows via provenance', () => {
+    const period = {
+      recapSource: TC_IN_RECAP_SOURCE.PERIOD,
+      hires: [{
+        deliveryDate: '01-12-2026 00:00',
+        redeliveryDate: '31-12-2026 00:00',
+        voyageDays: '30',
+        dailyHire: '20000',
+      }],
+    };
+    assert.equal(resolveLoadedTcInRecapSource(period), TC_IN_RECAP_SOURCE.PERIOD);
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, period);
+    assert.equal(draft.hires[0].deliveryDate, '01-12-2026 00:00');
+    assert.equal(draft.hires[0].dailyHire, '20000');
+  });
+
+  it('resolveLoadedTcInRecapSource maps untagged API snapshots and slaves', () => {
+    assert.equal(
+      resolveLoadedTcInRecapSource({ recapVersion: 1, hires: [] }),
+      TC_IN_RECAP_SOURCE.SNAPSHOT,
+    );
+    assert.equal(
+      resolveLoadedTcInRecapSource({ hires: [{ randomId: 'x' }] }),
+      TC_IN_RECAP_SOURCE.LEGACY,
+    );
+  });
+
+  it('legacy shell with empty hires keeps parent trip legs and blank Hire', () => {
+    const legacyShell = {
+      recapSource: TC_IN_RECAP_SOURCE.LEGACY,
+      hires: [],
+      deliveryBunkers: [{ bunkerId: '1', qty: '10', price: '100' }],
+    };
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, legacyShell);
+    assert.equal(draft.hires.length, 2);
+    assert.equal(draft.hires[0].deliveryDate, '10-11-2026 08:00');
+    assert.equal(draft.hires[1].deliveryDate, '21-11-2026 00:00');
+    assert.equal(draft.hires[0].dailyHire, '');
+    assert.equal(draft.terms.laycanFrom, '01-11-2026 00:00');
   });
 });

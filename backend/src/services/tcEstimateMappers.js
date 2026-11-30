@@ -298,10 +298,15 @@ export function tcInRecapHasSignal(obj) {
 /**
  * Authoritative Hire Recap edit — NOT merely "has hires array" (emptyTcIn seeds that).
  * True when client marks provenance, sends explicit finalHireage (incl. 0), or has saved signal.
+ * Synthetic fixture fallback is never authoritative, even if mislabeled edited.
  */
 export function isAuthoritativeTcInEdit(obj) {
   if (!obj || typeof obj !== 'object' || !Array.isArray(obj.hires)) return false;
+  if (obj.recapSource === 'synthetic') return false;
   if (obj.recapProvenance === 'edited' || obj.recapVersion) return true;
+  if (obj.recapSource === 'snapshot' || obj.recapSource === 'legacy' || obj.recapSource === 'period') {
+    return true;
+  }
   if (isExplicitNumber(obj.finalHireage)) return true;
   return tcInRecapHasSignal(obj);
 }

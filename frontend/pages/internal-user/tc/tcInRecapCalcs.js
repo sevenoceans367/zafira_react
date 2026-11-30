@@ -457,8 +457,47 @@ export function syncPeriodOneToLegacy(tcIn = {}) {
   };
 }
 
+/** Provenance at the fixture → Hire Recap modal boundary (not content heuristics). */
+export const TC_IN_RECAP_SOURCE = {
+  SYNTHETIC: 'synthetic',
+  SNAPSHOT: 'snapshot',
+  LEGACY: 'legacy',
+  PERIOD: 'period',
+};
+
+export function resolveLoadedTcInRecapSource(tcIn) {
+  if (!tcIn || typeof tcIn !== 'object') return TC_IN_RECAP_SOURCE.SYNTHETIC;
+  if (tcIn.recapSource) return tcIn.recapSource;
+  if (tcIn.recapProvenance === 'edited' || tcIn.recapVersion || tcIn.identifiers || tcIn.periods) {
+    return TC_IN_RECAP_SOURCE.SNAPSHOT;
+  }
+  return TC_IN_RECAP_SOURCE.LEGACY;
+}
+
+/** Saved/applied snapshot, Legacy slave rows, or linked Period Contract — not emptyTcIn. */
+export function isRetainedTcInRecap(tcIn) {
+  if (!tcIn || typeof tcIn !== 'object') return false;
+  const source = resolveLoadedTcInRecapSource(tcIn);
+  if (source === TC_IN_RECAP_SOURCE.SYNTHETIC) return false;
+  return source === TC_IN_RECAP_SOURCE.SNAPSHOT
+    || source === TC_IN_RECAP_SOURCE.LEGACY
+    || source === TC_IN_RECAP_SOURCE.PERIOD
+    || tcIn.recapProvenance === 'edited'
+    || Boolean(tcIn.recapVersion)
+    || Boolean(tcIn.identifiers)
+    || Boolean(tcIn.periods);
+}
+
+/** Untouched synthetic emptyTcIn must not persist as a user-applied recap. */
+export function shouldIncludeTcInInPayload(tcIn) {
+  if (!tcIn || typeof tcIn !== 'object') return false;
+  return isRetainedTcInRecap(tcIn);
+}
+
 export function hasSavedTcInRecap(tcIn) {
   if (!tcIn) return false;
+  if (resolveLoadedTcInRecapSource(tcIn) === TC_IN_RECAP_SOURCE.SYNTHETIC) return false;
+  if (isRetainedTcInRecap(tcIn)) return true;
   if (tcIn.recapVersion) return true;
   if (tcIn.identifiers || tcIn.terms || tcIn.periods || tcIn.expenses || tcIn.preTc) return true;
   return Boolean(tcIn?.hires?.some((row) => (
@@ -566,9 +605,14 @@ export function mergeVesselParticulars(saved = {}, detail = {}) {
   return out;
 }
 
-/** Build modal draft: prefer saved recap; else prefill from parent TC Out. */
+/** Build modal draft: prefer retained recap; else prefill from parent TC Out. */
 export function buildTcInRecapDraft(detail = {}, existing = null) {
-  if (existing?.recapVersion || existing?.identifiers || existing?.periods) {
+  const retained = isRetainedTcInRecap(existing);
+  const hasSnapshotShape = Boolean(
+    existing?.recapVersion || existing?.identifiers || existing?.periods,
+  );
+
+  if (retained && hasSnapshotShape) {
     // Primary period keeps raw terms so syncPeriodOneToLegacy can tell absent vs explicit clear.
     // Extension periods normalize immediately (sync only reads period 0).
     const periods = existing.periods?.length
@@ -602,7 +646,11 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
         : [{ ...EMPTY_TC_IN_BUNKER }],
       vesselParticulars: mergeVesselParticulars(existing.vesselParticulars, detail),
     });
-    return { recapVersion: 1, ...synced };
+    return {
+      recapVersion: 1,
+      recapSource: existing.recapSource || TC_IN_RECAP_SOURCE.SNAPSHOT,
+      ...synced,
+    };
   }
 
   const hirePeriods = detail.hirePeriods?.length
@@ -614,7 +662,7 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
       hireRate: detail.hireFixPer || '',
     }];
 
-  // Copy trip schedule from parent TC Out; leave Hire ($/day) blank by design.
+  // Copy trip schedule from parent TC Out; leave Hire ($/day) blank for manual entry.
   const hires = hirePeriods.map((row) => resolveHireRow({
     ...EMPTY_TC_IN_HIRE,
     deliveryDate: row.delDate || row.deliveryDate || '',
@@ -687,10 +735,10 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     }))
     : copyDeliveryBunkersToRedelivery(deliveryBunkers, reDelDate);
 
-  // Copy TC Terms from parent TC Out except Laycan + Brokerage Paid By (blank by design).
+  // Prefill TC Terms from parent TC Out; Laycan repeats TC Out; Brokerage Paid By stays blank.
   const terms = normalizeTcInTerms({
-    laycanFrom: '',
-    laycanTo: '',
+    laycanFrom: detail.laycanFrom || '',
+    laycanTo: detail.laycanTo || '',
     exchangeCurrency: detail.exchangeCurrency || detail.hireCurrency || 'USD',
     exchangeRate: detail.exchangeRate || detail.xrate || '1',
     delRangePort: detail.delRangePort || '',
@@ -751,17 +799,27 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     contractRef: '',
     deliveryPort: terms.delPort,
     redeliveryPort: terms.reDelPort,
-    offHireCveMonth: existing?.offHireCveMonth || '',
-    bunkerOnOwner: existing?.bunkerOnOwner || '',
+    offHireCveMonth: retained ? (existing?.offHireCveMonth || '') : '',
+    bunkerOnOwner: retained ? (existing?.bunkerOnOwner || '') : '',
     ilohc: terms.ilohc,
-    awrpCost: existing?.awrpCost || '',
-    finalVendor: existing?.finalVendor || '',
-    finalHireage: existing?.finalHireage || '0.00',
+    awrpCost: retained ? (existing?.awrpCost || '') : '',
+    finalVendor: retained ? (existing?.finalVendor || '') : '',
+    finalHireage: retained ? (existing?.finalHireage || '0.00') : '0.00',
   };
 
-  // Legacy slave-only existing without recapVersion: merge hire/bunker/offhire
-  if (existing?.hires?.length && !existing.recapVersion) {
-    draft.hires = existing.hires.map((r) => ({ ...EMPTY_TC_IN_HIRE, ...r }));
+  // Legacy / period without full snapshot shape: merge retained hire/bunker/offhire.
+  // Synthetic emptyTcIn must not overwrite parent trip-leg prefill.
+  // Empty placeholder hire rows (no dates/rate/id) are not retained trip data.
+  const retainedHires = (existing?.hires || []).filter((row) => (
+    (row.deliveryDate != null && String(row.deliveryDate).trim() !== '')
+    || (row.redeliveryDate != null && String(row.redeliveryDate).trim() !== '')
+    || (row.dailyHire != null && String(row.dailyHire).trim() !== '')
+    || (row.hireRate != null && String(row.hireRate).trim() !== '')
+    || (row.randomId != null && String(row.randomId).trim() !== '')
+    || (row.hireage != null && String(row.hireage).trim() !== '' && Number(row.hireage) !== 0)
+  ));
+  if (retained && retainedHires.length && !existing.recapVersion) {
+    draft.hires = retainedHires.map((r) => ({ ...EMPTY_TC_IN_HIRE, ...r }));
     draft.periods[0].hires = draft.hires;
     draft.deliveryBunkers = existing.deliveryBunkers?.length
       ? existing.deliveryBunkers.map((r) => ({ ...EMPTY_TC_IN_BUNKER, ...r }))
@@ -780,6 +838,7 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     draft.ilohc = existing.ilohc || draft.ilohc;
     draft.awrpCost = existing.awrpCost || '';
     draft.finalVendor = existing.finalVendor || '';
+    draft.recapSource = existing.recapSource || resolveLoadedTcInRecapSource(existing);
   }
 
   return draft;

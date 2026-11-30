@@ -827,6 +827,8 @@ export default function TcInHireRecapModal({
       grossHireExpense: gross.grossHireExpense,
       netHireExpense: gross.netHireExpense,
       recapVersion: 1,
+      recapSource: 'snapshot',
+      recapProvenance: 'edited',
     });
   };
 

@@ -467,6 +467,28 @@ describe('tcEstimateMappers', () => {
     assert.deepEqual(resolveTcInExpensesForWrite({ bodyTcIn: undefined, dormantJson: dormant }), dormant);
   });
 
+  it('rejects synthetic emptyTcIn even when mistakenly labeled edited', () => {
+    const synthetic = {
+      recapSource: 'synthetic',
+      recapProvenance: 'edited',
+      hires: [{ deliveryDate: '10-11-2026', dailyHire: '21500' }],
+    };
+    const dormant = { finalHireage: '5000', hires: [{ nettHireage: '5000', randomId: 'a' }] };
+    assert.equal(isAuthoritativeTcInEdit(synthetic), false);
+    assert.deepEqual(
+      resolveTcInExpensesForWrite({ bodyTcIn: synthetic, dormantJson: dormant }),
+      { ...dormant, ...synthetic },
+    );
+    assert.equal(isAuthoritativeTcInEdit({
+      recapSource: 'legacy',
+      hires: [{ nettHireage: '100', randomId: '1' }],
+    }), true);
+    assert.equal(isAuthoritativeTcInEdit({
+      recapSource: 'period',
+      hires: [{ deliveryDate: '01-12-2026' }],
+    }), true);
+  });
+
   it('canonicalizes mismatched finalHireage before JSON persist', () => {
     const mismatched = {
       finalHireage: '3568500',

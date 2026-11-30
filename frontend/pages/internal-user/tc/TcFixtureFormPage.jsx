@@ -37,6 +37,11 @@ import TcInHireRecapModal, {
   EMPTY_TC_IN_OFF,
   calcTcInFinalHireage,
 } from './TcInHireRecapModal.jsx';
+import {
+  resolveLoadedTcInRecapSource,
+  shouldIncludeTcInInPayload,
+  TC_IN_RECAP_SOURCE,
+} from './tcInRecapCalcs.js';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import styles from './TcPages.module.css';
 
@@ -758,6 +763,7 @@ function mergeOffHiresForCalc(offHires, offHireBunkers) {
 
 function emptyTcIn(detail = {}, calc = {}) {
   return {
+    recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC,
     cpDate: calc.tcCpDate || detail.cpDate || '',
     contractRef: calc.tcCpNumber || detail.tcNo || '',
     deliveryPort: calc.tcDeliveryPort || detail.delRangePort || '',
@@ -809,6 +815,7 @@ function applyPeriodTcIn(baseTcIn, periodData) {
   const offHires = (periodData.offHires || []).map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }));
   return {
     ...baseTcIn,
+    recapSource: TC_IN_RECAP_SOURCE.PERIOD,
     hires: hires.length ? hires : baseTcIn.hires,
     deliveryBunkers: deliveryBunkers.length ? deliveryBunkers : baseTcIn.deliveryBunkers,
     redeliveryBunkers: redeliveryBunkers.length ? redeliveryBunkers : baseTcIn.redeliveryBunkers,
@@ -883,24 +890,31 @@ function normalizeCapexFields(detail = {}) {
         })
     )),
     offHireBunkers: [],
-    tcInExpenses: detail.tcInExpenses
-      ? {
-          ...emptyTcIn(detail, calc),
-          ...detail.tcInExpenses,
-          hires: detail.tcInExpenses.hires?.length
-            ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
-            : emptyTcIn(detail, calc).hires,
-          deliveryBunkers: detail.tcInExpenses.deliveryBunkers?.length
-            ? detail.tcInExpenses.deliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
-            : [{ ...EMPTY_TC_IN_BUNKER }],
-          redeliveryBunkers: detail.tcInExpenses.redeliveryBunkers?.length
-            ? detail.tcInExpenses.redeliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
-            : [{ ...EMPTY_TC_IN_BUNKER }],
-          offHires: detail.tcInExpenses.offHires?.length
-            ? detail.tcInExpenses.offHires.map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }))
-            : [{ ...EMPTY_TC_IN_OFF }],
-        }
-      : emptyTcIn(detail, calc),
+    tcInExpenses: (() => {
+      if (!detail.tcInExpenses) return emptyTcIn(detail, calc);
+      const seeded = emptyTcIn(detail, calc);
+      const recapSource = resolveLoadedTcInRecapSource(detail.tcInExpenses);
+      // Retained legacy/period/snapshot with no hire rows must not inherit emptyTcIn's
+      // parent-rate seed — that looked "saved" and wiped TC Out trip prefill.
+      const hires = detail.tcInExpenses.hires?.length
+        ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
+        : (recapSource === TC_IN_RECAP_SOURCE.SYNTHETIC ? seeded.hires : []);
+      return {
+        ...seeded,
+        ...detail.tcInExpenses,
+        hires,
+        deliveryBunkers: detail.tcInExpenses.deliveryBunkers?.length
+          ? detail.tcInExpenses.deliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
+          : [{ ...EMPTY_TC_IN_BUNKER }],
+        redeliveryBunkers: detail.tcInExpenses.redeliveryBunkers?.length
+          ? detail.tcInExpenses.redeliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
+          : [{ ...EMPTY_TC_IN_BUNKER }],
+        offHires: detail.tcInExpenses.offHires?.length
+          ? detail.tcInExpenses.offHires.map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }))
+          : [{ ...EMPTY_TC_IN_OFF }],
+        recapSource,
+      };
+    })(),
   };
 }
 
@@ -1903,11 +1917,14 @@ export default function TcFixtureFormPage({
         keepAttachment: attachments.map((item) => item.file).filter(Boolean).join(','),
         keepAttachmentName: attachments.map((item) => item.name || item.file).filter(Boolean).join(','),
       };
-      // Keep dormant Hire Recap JSON when TC Out — never send null to clear the column.
-      if (showSubCharter || hasSavedTcInHires(form.tcInExpenses)) {
+      // Keep dormant / retained Hire Recap; never persist untouched synthetic emptyTcIn as edited.
+      if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
         payload.tcInExpenses = {
           ...form.tcInExpenses,
-          recapProvenance: 'edited',
+          recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
+            || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
+            ? 'edited'
+            : (form.tcInExpenses.recapProvenance || form.tcInExpenses.recapSource),
         };
       } else {
         delete payload.tcInExpenses;
@@ -1969,10 +1986,13 @@ export default function TcFixtureFormPage({
         itinerary: form.itinerary,
         itineraryExpenses: form.itineraryExpenses,
       };
-      if (showSubCharter || hasSavedTcInHires(form.tcInExpenses)) {
+      if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
         calcPayload.tcInExpenses = {
           ...form.tcInExpenses,
-          recapProvenance: 'edited',
+          recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
+            || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
+            ? 'edited'
+            : (form.tcInExpenses.recapProvenance || form.tcInExpenses.recapSource),
         };
       }
       await saveTcCalculation(savedId, calcPayload);

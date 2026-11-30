@@ -18,6 +18,11 @@ import TcInHireRecapModal, {
   EMPTY_TC_IN_OFF,
   calcTcInFinalHireage,
 } from './TcInHireRecapModal.jsx';
+import {
+  resolveLoadedTcInRecapSource,
+  shouldIncludeTcInInPayload,
+  TC_IN_RECAP_SOURCE,
+} from './tcInRecapCalcs.js';
 import styles from './TcPages.module.css';
 
 const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
@@ -29,6 +34,7 @@ const EMPTY_ITIN_EXP = { expenseType: '', description: '', amount: '', notes: ''
 
 function emptyTcIn(detail = {}, calc = {}) {
   return {
+    recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC,
     cpDate: calc.tcCpDate || detail.cpDate || '',
     contractRef: calc.tcCpNumber || detail.tcNo || '',
     deliveryPort: calc.tcDeliveryPort || detail.delRangePort || '',
@@ -80,6 +86,7 @@ function applyPeriodTcIn(baseTcIn, periodData) {
   const offHires = (periodData.offHires || []).map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }));
   return {
     ...baseTcIn,
+    recapSource: TC_IN_RECAP_SOURCE.PERIOD,
     hires: hires.length ? hires : baseTcIn.hires,
     deliveryBunkers: deliveryBunkers.length ? deliveryBunkers : baseTcIn.deliveryBunkers,
     redeliveryBunkers: redeliveryBunkers.length ? redeliveryBunkers : baseTcIn.redeliveryBunkers,
@@ -200,24 +207,29 @@ function initFromDetail(detail) {
       || ((detail?.periodId && String(detail.periodId) !== '0') || hasSavedTcInHires(detail?.tcInExpenses)
         ? 'tcinout'
         : 'tcout'),
-    tcInExpenses: detail?.tcInExpenses
-      ? {
-          ...emptyTcIn(detail, base),
-          ...detail.tcInExpenses,
-          hires: detail.tcInExpenses.hires?.length
-            ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
-            : emptyTcIn(detail, base).hires,
-          deliveryBunkers: detail.tcInExpenses.deliveryBunkers?.length
-            ? detail.tcInExpenses.deliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
-            : [{ ...EMPTY_TC_IN_BUNKER }],
-          redeliveryBunkers: detail.tcInExpenses.redeliveryBunkers?.length
-            ? detail.tcInExpenses.redeliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
-            : [{ ...EMPTY_TC_IN_BUNKER }],
-          offHires: detail.tcInExpenses.offHires?.length
-            ? detail.tcInExpenses.offHires.map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }))
-            : [{ ...EMPTY_TC_IN_OFF }],
-        }
-      : emptyTcIn(detail, base),
+    tcInExpenses: (() => {
+      if (!detail?.tcInExpenses) return emptyTcIn(detail, base);
+      const seeded = emptyTcIn(detail, base);
+      const recapSource = resolveLoadedTcInRecapSource(detail.tcInExpenses);
+      const hires = detail.tcInExpenses.hires?.length
+        ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
+        : (recapSource === TC_IN_RECAP_SOURCE.SYNTHETIC ? seeded.hires : []);
+      return {
+        ...seeded,
+        ...detail.tcInExpenses,
+        hires,
+        deliveryBunkers: detail.tcInExpenses.deliveryBunkers?.length
+          ? detail.tcInExpenses.deliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
+          : [{ ...EMPTY_TC_IN_BUNKER }],
+        redeliveryBunkers: detail.tcInExpenses.redeliveryBunkers?.length
+          ? detail.tcInExpenses.redeliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
+          : [{ ...EMPTY_TC_IN_BUNKER }],
+        offHires: detail.tcInExpenses.offHires?.length
+          ? detail.tcInExpenses.offHires.map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }))
+          : [{ ...EMPTY_TC_IN_OFF }],
+        recapSource,
+      };
+    })(),
   };
 }
 
@@ -449,10 +461,13 @@ export default function TcCalculatePage({
       form,
       detail,
     };
-    if (isTcInOut || hasSavedTcInHires(form.tcInExpenses)) {
+    if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
       payload.tcInExpenses = {
         ...form.tcInExpenses,
-        recapProvenance: 'edited',
+        recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
+          || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
+          ? 'edited'
+          : (form.tcInExpenses.recapProvenance || form.tcInExpenses.recapSource),
       };
     }
     return payload;

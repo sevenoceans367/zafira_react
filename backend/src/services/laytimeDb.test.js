@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord } from './laytimeDb.js';
+import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord, tankerOwnAllowance, tankerOwnOnlyProven } from './laytimeDb.js';
 import { loadPortTabs as loadSofPortTabs, loadSofRecord } from './sofDb.js';
 
 it('appends uploads to retained attachments unless the keep list is explicit', () => {
@@ -187,6 +187,18 @@ describe('SOF port tab rules', () => {
     const activity = { activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' };
     assert.match(reversibleCarryFromRecord(saved, prior, [activity], { isDry: true }).carryError, /stale actual time/);
     assert.equal(reversibleCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
+  });
+  it('reconstructs Tanker own allowance without a new column and never adopts pooled silently', () => {
+    const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, carry), '24.0000');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30' }, {}, { firstCall: true }), '96');
+    const rows = [{ activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' }];
+    const ownOnly = { LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30.0000' };
+    assert.equal(tankerOwnOnlyProven(ownOnly, rows), true);
+    assert.equal(tankerOwnAllowance(ownOnly, {}, { firstCall: false, savedActivities: rows }), '96');
+    const pooled = { LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' };
+    assert.equal(tankerOwnOnlyProven(pooled, rows), false);
+    assert.equal(tankerOwnAllowance(pooled, {}, { firstCall: false, savedActivities: rows }), '');
   });
 
   it('preserves Dry ports and available rates on an older worksheet schema', async () => {

@@ -14,8 +14,8 @@ import {
   pickOrdinaryNominationLetter,
   validateTankerLaytimePayload,
 } from './laytimeTankerValidation.js';
-import { laytimeBillingBlock, laytimeModeConflict, REVERSIBLE_SUCCESSOR_REQUIRED } from './laytimeOptions.js';
-import { calcDryLaytimeAllowed, calcTankerLaytimeAllowed, recomputePortDraft, weightedDeductionHours } from './laytimeCalculations.js';
+import { laytimeBillingBlock, laytimeModeConflict, REVERSIBLE_SUCCESSOR_REQUIRED, TANKER_OWN_ALLOWANCE_REQUIRED } from './laytimeOptions.js';
+import { calcDryLaytimeAllowed, calcTankerLaytimeAllowed, laytimeActivityCountDefaults, recomputePortDraft, rowIsEmpty, weightedDeductionHours } from './laytimeCalculations.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -463,10 +463,34 @@ function hasReversibleSuccessor(tabs, current) {
 
 const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
 
-function tankerOwnAllowance(record, carry) {
-  if (record?.LAYTIME_ALLOWED_OWN != null) return str(record.LAYTIME_ALLOWED_OWN);
-  // Older pooled records did not distinguish this call's input from the prior allowance.
-  return carry.predecessorLaytimeId || carry.carryError ? '' : str(record?.LAYTIME_ALLOWED);
+// Tanker own allowance without a new column. Legacy stores only the pooled
+// LAYTIME_ALLOWED, so own hours are reconstructed: pooled minus the incoming
+// reversible carry. When there is no carry and this port cannot be proven to
+// be own-only (a non-first call whose saved actual differs from its locally
+// recomputed actual), own stays blank and the save path requires explicit
+// input instead of silently adopting the pooled total (P1).
+export function tankerOwnOnlyProven(record, savedActivities) {
+  const stored = String(record?.ACTUAL_LAYTIME ?? '').trim();
+  if (!stored || !Number.isFinite(Number(stored))) return false;
+  const local = recomputePortDraft({
+    activities: (savedActivities || [])
+      .filter((row) => !rowIsEmpty(row))
+      .map((row) => ({ ...row, ...laytimeActivityCountDefaults(row) })),
+  }, 'hours', { editor: true, dryLaytime: false, deductFromActual: false });
+  return Math.abs(Number(local.actualLaytime) - Number(stored)) < 0.001;
+}
+
+export function tankerOwnAllowance(record, carry, { firstCall = false, savedActivities = [] } = {}) {
+  if (carry.predecessorLaytimeId || carry.carryError) {
+    const pooled = str(record?.LAYTIME_ALLOWED).trim();
+    const extra = str(carry.laytimeAllowedExtra).trim();
+    if (pooled && extra && Number.isFinite(Number(pooled)) && Number.isFinite(Number(extra))) {
+      return (Number(pooled) - Number(extra)).toFixed(4);
+    }
+    return '';
+  }
+  if (firstCall) return str(record?.LAYTIME_ALLOWED);
+  return tankerOwnOnlyProven(record, savedActivities) ? str(record?.LAYTIME_ALLOWED) : '';
 }
 
 export function reversibleCarryFromRecord(record, incoming = {}, activities = [], { isDry, deductions = [] } = {}) {
@@ -484,7 +508,7 @@ export function reversibleCarryFromRecord(record, incoming = {}, activities = []
     const expected = isDry ? calcDryLaytimeAllowed({
       loadedQty: record.LOADED_QTY, loadedRate: record.LOADED_RATE, turnTimeToAdd: record.TURN_TIME_TO_ADD,
       laytimeAllowedExtra: incoming.laytimeAllowedExtra,
-    }) : calcTankerLaytimeAllowed(tankerOwnAllowance(record, incoming), incoming.laytimeAllowedExtra);
+    }) : calcTankerLaytimeAllowed(tankerOwnAllowance(record, incoming, { firstCall: !incoming.predecessorLaytimeId }), incoming.laytimeAllowedExtra);
     if (!expected && !isDry && incoming.predecessorLaytimeId) {
       return { carryError: 'Enter and save the preceding reversible port’s own allowance before calculating this port.' };
     }
@@ -1204,7 +1228,7 @@ async function readLaytimeForm(pool, comId, actorId) {
       readDeductions: (previous) => deductionsByTab.get(previous),
       isDry,
     }) : {};
-    if (tanker) fields.laytimeAllowedOwn = tankerOwnAllowance(record, carry);
+    if (tanker) fields.laytimeAllowedOwn = tankerOwnAllowance(record, carry, { firstCall: worksheetCallIndex(cargoWorksheetCalls(portTabs), tab) < 1, savedActivities: activities });
     if (editor && !locked && !laytimeBillingBlock({ ...fields, ...carry })) {
       fields.laytimeAllowed = isDry ? calcDryLaytimeAllowed({ ...fields, ...carry })
         : calcTankerLaytimeAllowed(fields.laytimeAllowedOwn, carry.laytimeAllowedExtra);
@@ -1669,9 +1693,22 @@ export async function dbSaveLaytime(payload = {}, user) {
         throw Object.assign(new Error(REVERSIBLE_SUCCESSOR_REQUIRED), { status: 422 });
       }
       if (!dryLaytime) {
-        fields.laytimeAllowedOwn = Object.hasOwn(payload, 'laytimeAllowedOwn')
-          ? strOrNull(payload.laytimeAllowedOwn)
-          : carry.predecessorLaytimeId ? strOrNull(existing?.LAYTIME_ALLOWED_OWN) : fields.laytimeAllowed;
+        const explicitOwn = Object.hasOwn(payload, 'laytimeAllowedOwn') ? str(payload.laytimeAllowedOwn).trim() : '';
+        if (explicitOwn) {
+          fields.laytimeAllowedOwn = strOrNull(payload.laytimeAllowedOwn);
+        } else if (carry.predecessorLaytimeId || carry.carryError) {
+          fields.laytimeAllowedOwn = tankerOwnAllowance(existing, carry, { firstCall: false });
+        } else {
+          const firstCall = worksheetCallIndex(cargoWorksheetCalls(tabs), current) < 1;
+          const savedRows = existing
+            ? await loadActivities(connection, existing.LAYTIME_ID, sof?.SOFID, { usesEditor: true, isDry: false })
+            : [];
+          if (firstCall || tankerOwnOnlyProven(existing, savedRows)) {
+            fields.laytimeAllowedOwn = fields.laytimeAllowed;
+          } else {
+            throw Object.assign(new Error(TANKER_OWN_ALLOWANCE_REQUIRED), { status: 422, field: 'laytimeAllowed' });
+          }
+        }
       }
       if (fields.detention === '1') {
         if (!Object.hasOwn(payload, 'ttlDespatchManual')) fields.ttlDespatchManual = strOrNull(existing?.TTL_DESPATCH_MANUAL);
@@ -1712,10 +1749,6 @@ export async function dbSaveLaytime(payload = {}, user) {
       throw error;
     }
 
-    if (usesEditor && !dryLaytime) {
-      await connection.query('UPDATE laytime_master SET LAYTIME_ALLOWED_OWN = ? WHERE LAYTIME_ID = ?',
-        [fields.laytimeAllowedOwn, laytimeId]);
-    }
     await replaceActivities(connection, laytimeId, activities, { failClosed: usesEditor });
     await replaceDeductions(connection, laytimeId, deductions, { failClosed: usesEditor });
     await replaceEntityRows(connection, laytimeId, entityRows, usesEditor);

@@ -11,6 +11,20 @@ Dry and Tanker have one mode per port. Detention and Reversible are mutually exc
 For example, with 72 h allowed and 48 h counted at the first port and 24 h allowed and 30 h counted at the next, the pool has 96 h allowed and 78 h counted. A Standard settlement gives 18 h despatch, or USD 450 at USD 600/day. A Detention settlement with 6 h of weighted deductions gives 72 chargeable hours, or USD 3,600 at USD 1,200/day.
 
 The Legacy Dry Out and SOPF `laytime_calculation.php` worksheets carry the preceding reversible call's stored allowance and actual. Their live Tanker tab handlers disagree on the allowance, so the shared pool rule above applies on both modern editors. The Legacy SOPF `allPdf.php` displays the detention rate per day. That unit applies throughout the editor, server and PDF.
+## Tanker own-allowance persistence (existing schema)
+
+No new `laytime_master` column or migration. Legacy stores only the pooled
+`LAYTIME_ALLOWED` per port: Dry Out and SOPF `updationLaytimeRecords`
+write the posted pooled value, and the tab-switch handlers copy the
+predecessor's stored allowance/actual into the next port before Save
+overwrites that port's pooled total. The modern editor therefore reconstructs
+this port's own hours as pooled minus the incoming reversible carry, and
+treats a first cargo call (or a non-first call whose saved actual equals its
+locally recomputed actual) as proven own-only. When reconstruction is
+impossible — e.g. a legacy pooled total whose reversible carry was later
+removed — Save requires the port's own hours explicitly and never silently
+adopts the pooled total as the individual allowance. Freight invoice and SOA
+keep their existing selection paths.
 
 ## Deduction application (demurrage)
 

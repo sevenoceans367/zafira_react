@@ -125,6 +125,7 @@ it('pools Tanker allowances in hours and keeps the port allowance separate', () 
   assert.equal(result.laytimeAllowed, '96.0000');
   assert.equal(result.actualLaytime, '78.0000');
   assert.equal(result.ttlDespatch, '450.00');
+  assert.equal(result.activities[0].cumulative, '18.0000');
   const over = calculateLaytimeForSave(fields, [{ activity: 'Discharge', duration: '60', ltCounts: true }], [], 'hours', options);
   assert.equal(over.timeToDemurrage, '10.0000');
   assert.equal(over.ttlDemurrage, '500.00');
@@ -143,6 +144,7 @@ it('pools Dry reversible carry into saved actual and allowance totals', () => {
   assert.equal(portB.actualLaytime, '3.2500');
   assert.equal(portB.timeToDespatch, '0.7500');
   assert.equal(portB.ttlDespatch, '450.00');
+  assert.equal(portB.activities[0].cumulative, '0.7500');
 });
 
 describe('backend tanker validation', () => {

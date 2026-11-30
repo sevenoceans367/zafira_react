@@ -14,7 +14,6 @@ import {
   runLaytimeNegotiationMigration,
 } from './migrations/laytimeNegotiationMigration.js';
 import { getPool } from './db.js';
-import { runLaytimeOwnAllowanceMigration } from './migrations/laytimeOwnAllowanceMigration.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -46,7 +45,6 @@ async function start() {
       console.error('[boot] CONTRACT_TYPE migration failed — refusing to listen.');
       process.exit(1);
     }
-    await runLaytimeOwnAllowanceMigration(getPool());
     const negotiation = await runLaytimeNegotiationMigration(getPool());
     console.log(`[migration] laytime_negotiation: ${negotiation.state}${negotiation.detail ? ` (${negotiation.detail})` : ''}`);
   } else {

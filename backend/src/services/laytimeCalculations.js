@@ -154,7 +154,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
       if (!allowanceKnown) {
         cumulative = '';
       } else {
-        const remaining = laytimeAllowed - (sum / divider);
+        const remaining = laytimeAllowed - (num(draft.actualLaytimeExtra) + sum / divider);
         cumulative = Number.isFinite(remaining) ? remaining.toFixed(4) : '';
       }
     }

@@ -89,18 +89,24 @@ it('rejects both Detention and Reversible on save and charges Detention from act
   assert.match(conflict.message, /both Detention and Reversible/i);
 
   const dryDetention = calculateLaytimeForSave({
-    laytimeAllowed: '3', demurrageRate: '1200', despatchRate: '600', detention: '1',
+    loadedQty: '3000', loadedRate: '1000', laytimeAllowed: '3', demurrageRate: '1200', despatchRate: '600', detention: '1',
   }, [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], [], 'days', { dryLaytime: true });
   assert.equal(dryDetention.actualLaytime, '2.0000');
   assert.equal(dryDetention.ttlDemurrage, '2400.00');
   assert.equal(dryDetention.ttlDespatch, '0.00');
   assert.equal(dryDetention.timeToDespatch, '00.00');
 
-  const tankerDetention = calculateLaytimeForSave({
-    laytimeAllowed: '72', demurrageRate: '1200', despatchRate: '600', detention: 1,
-  }, [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], [], 'hours');
-  assert.equal(tankerDetention.actualLaytime, '48.0000');
-  assert.equal(tankerDetention.ttlDemurrage, '2400.00');
+  for (const flags of [{ detention: 1 }, { reversible: 1 }]) {
+    assert.throws(() => calculateLaytimeForSave({ ...flags, laytimeAllowed: '72' }, [], [], 'hours'), /Tanker.*unavailable/);
+  }
+  const fields = { loadedQty: '3000', loadedRate: '1000', demurrageRate: '1200', detention: 1 };
+  const act = [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }];
+  assert.throws(() => calculateLaytimeForSave(fields, act, [{ activity: 'Weather', duration: '6', ltPartial: '100' }],
+    'days', { dryLaytime: true }), /weighted deductions/);
+  assert.throws(() => calculateLaytimeForSave(fields, act, [], 'days',
+    { dryLaytime: true, laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.0000' }), /after a reversible port/);
+  assert.throws(() => calculateLaytimeForSave({ ...fields, ttlDespatchManual: '600.00' }, act, [], 'days',
+    { dryLaytime: true }), /manual despatch/);
   assert.throws(
     () => calculateLaytimeForSave({ detention: '1', reversible: '1', laytimeAllowed: '1' }, [], [], 'hours'),
     { status: 422 },
@@ -110,11 +116,12 @@ it('rejects both Detention and Reversible on save and charges Detention from act
 it('pools Dry reversible carry into saved actual and allowance totals', () => {
   // A 72h/48h (3d/2d) reversible → B 24h/30h (1d/1.25d) pools to 96h/78h → 18h spare.
   const portB = calculateLaytimeForSave({
-    laytimeAllowed: '4.0000', demurrageRate: '1200', despatchRate: '600',
+    loadedQty: '1000', loadedRate: '1000', laytimeAllowed: '999', demurrageRate: '1200', despatchRate: '600',
   }, [{ activity: 'Disc', duration: '30', ltCounts: true, ltPartial: '100' }], [], 'days', {
     dryLaytime: true,
-    actualLaytimeExtra: '2.0000',
+    actualLaytimeExtra: '2.0000', laytimeAllowedExtra: '3.0000',
   });
+  assert.equal(portB.laytimeAllowed, '4.0000');
   assert.equal(portB.actualLaytime, '3.2500');
   assert.equal(portB.timeToDespatch, '0.7500');
   assert.equal(portB.ttlDespatch, '450.00');

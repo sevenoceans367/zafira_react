@@ -311,14 +311,14 @@ export default function LaytimeEditorLayout({
                     id="laytimeDetention"
                     label="Detention"
                     checked={Boolean(draft.detention)}
-                    disabled={locked || (reversibleOn && !modeConflict)}
+                    disabled={locked || (!isDry && !draft.detention) || (reversibleOn && !modeConflict)}
                     onChange={(event) => setMode({ detention: event.target.checked })}
                   />
                   <LaytimeOption
                     id="laytimeReversible"
                     label="Reversible"
                     checked={Boolean(draft.reversible)}
-                    disabled={locked || (detentionOn && !modeConflict)}
+                    disabled={locked || (!isDry && !draft.reversible) || (detentionOn && !modeConflict)}
                     onChange={(event) => setMode({ reversible: event.target.checked })}
                   />
                 </div>
@@ -327,10 +327,15 @@ export default function LaytimeEditorLayout({
                 <p className={styles.ltModeHint} role="alert">
                   Both Detention and Reversible are on. Turn one off to choose a single mode before recalculating or saving.
                 </p>
+              ) : !isDry ? (
+                <p className={styles.ltModeHint}>Tanker Detention and Reversible are unavailable pending confirmation of their billing rules. Existing active options can be turned off.</p>
               ) : detentionOn ? (
                 <p className={styles.ltModeHint}>Detention mode. Turn Detention off to enable Reversible.</p>
               ) : reversibleOn ? (
                 <p className={styles.ltModeHint}>Reversible mode. Turn Reversible off to enable Detention.</p>
+              ) : null}
+              {!modeConflict && (draft.carryError || (detentionOn && draft.calcError)) ? (
+                <p className={styles.ltModeHint} role="alert">{draft.carryError || draft.calcError}</p>
               ) : null}
             </div>
           </div>

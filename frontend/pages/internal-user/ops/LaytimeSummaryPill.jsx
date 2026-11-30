@@ -35,7 +35,7 @@ function MetricLabel({ label, icon, tone = 'Navy' }) {
   );
 }
 
-function summaryMetrics(detention) {
+function summaryMetrics(detention, historical) {
   const rateLabel = detention ? 'Detention Rate' : 'Demurrage Rate';
   const timeLabel = detention ? 'Time on Detention' : 'Time to Demm';
   const amountLabel = detention ? 'Detention (USD)' : 'Demm (USD)';
@@ -48,6 +48,8 @@ function summaryMetrics(detention) {
     { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true, hidden: detention },
     { key: 'ttlDemurrage', label: amountLabel, icon: 'dollar', tone: 'Red' },
     { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green', hidden: detention },
+    { key: 'ttlDemurrageManual', label: historical ? 'Stored Manual Demurrage (USD)' : 'Manual Detention (USD)', icon: 'dollar', tone: 'Red', editable: detention, hidden: !detention && !historical },
+    { key: 'ttlDespatchManual', label: 'Manual Despatch (USD)', icon: 'dollar', tone: 'Green', editable: detention, hidden: !detention && !historical },
   ];
 }
 
@@ -109,16 +111,18 @@ export default function LaytimeSummaryPill({
       .map((id) => ({ id, name: id })),
   ];
   const unavailable = draft.calcUnavailable;
-  const detention = truthyLaytimeFlag(draft.detention);
-  const metrics = summaryMetrics(detention);
+  const historical = draft.historicalFinancials;
+  const detention = !historical && truthyLaytimeFlag(draft.detention);
+  const metrics = summaryMetrics(detention, historical);
   const unit = unitShort === 'hrs' ? 'HR' : unitShort === 'days' ? 'DAYS' : '—';
-  const computed = (key) => unavailable || (draft.financialUnknown && key !== 'actualLaytime')
+  const computed = (key) => historical ? draft[key] || '—'
+    : unavailable || (draft.financialUnknown && key !== 'actualLaytime')
     ? '—' : draft[key] || (key === 'actualLaytime' ? '—' : '0');
   const finalDemurrage = draft.negotiations
     ? formatNegotiationTotal(draft.negotiations.rows).replace(/\.00$/, '')
     : '—';
   const hasFinalDemurrage = finalDemurrage !== '—' && finalDemurrage !== '0';
-  const summaryValues = [
+  const summaryValues = historical ? [['Stored', 'Review']] : [
     ['Allowed', draft.laytimeAllowed || '—'],
     ['Actual', computed('actualLaytime')],
     [detention ? (isDry ? 'Det Days' : 'Det Hrs') : (isDry ? 'Demm Days' : 'Demm Hrs'), computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
@@ -188,6 +192,7 @@ export default function LaytimeSummaryPill({
         <div>
           <div className={styles.ltSummaryHeadTitle}>Summary</div>
           <div className={styles.ltSummaryHeadSub}>
+            {historical ? 'Stored values, not recalculated. ' : ''}
             {draft.calcError || (unavailable ? 'Calculations unavailable. Correct the highlighted fields.' : 'Laytime calculation results')}
           </div>
         </div>
@@ -198,7 +203,7 @@ export default function LaytimeSummaryPill({
           {metrics.filter((metric) => !metric.hidden).map((metric) => {
             const { key } = metric;
             const isDryAllowance = isDry && key === 'laytimeAllowed';
-            const editable = metric.editable && !isDryAllowance;
+            const editable = metric.editable && !isDryAllowance && !historical;
             const value = isDryAllowance ? draft.laytimeAllowed || '—' : computed(key);
             return (
               <SummaryMetric

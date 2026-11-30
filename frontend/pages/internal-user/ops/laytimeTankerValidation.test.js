@@ -275,13 +275,14 @@ it('formats calculated demurrage to two decimals', () => {
   assert.equal(formatMoneyDisplay(0), '0.00');
 });
 
-it('rejects both-true mode and charges Tanker Detention at USD/day from actual hours', () => {
+it('blocks unresolved Tanker modes and preserves both-true stored amounts despite invalid dates', () => {
   const conflict = validateTankerLaytimeDraft(baseDraft({ detention: true, reversible: true }));
   assert.equal(conflict.ok, false);
   assert.match(conflict.message, /both Detention and Reversible/i);
 
   const detention = recomputeTankerPortDraft(baseDraft({
     detention: true,
+    actualLaytime: '48.0000', ttlDemurrage: '789.00',
     laytimeAllowed: '72',
     demurrageRate: '1200',
     despatchRate: '600',
@@ -291,6 +292,25 @@ it('rejects both-true mode and charges Tanker Detention at USD/day from actual h
     }],
   }));
   assert.equal(detention.actualLaytime, '48.0000');
-  assert.equal(detention.ttlDemurrage, '2400.00');
-  assert.equal(detention.ttlDespatch, '0.00');
+  assert.equal(detention.ttlDemurrage, '789.00');
+  assert.match(detention.calcError, /Tanker Detention is unavailable/);
+  assert.equal(detention.historicalFinancials, true);
+  const historical = recomputeTankerPortDraft(baseDraft({ detention: true, reversible: true,
+    demurrageRate: 'malformed', norTendered: 'bad date', actualLaytime: '48.0000', ttlDemurrage: '900.00' }));
+  assert.equal(historical.ttlDemurrage, '900.00');
+  assert.equal(historical.actualLaytime, '48.0000');
+  assert.match(historical.calcError, /both Detention and Reversible/i);
+});
+
+it('validates Save for a reloaded row with dates and a stored duration', () => {
+  const activity = {
+    activity: 'Loading',
+    start: '01-01-2026 00:00',
+    end: '03-01-2026 00:00',
+    duration: '48.0000',
+    ltCounts: true,
+    ltPartial: '100',
+  };
+  assert.equal(validateTankerLaytimeDraft(baseDraft({ activities: [activity] })).ok, true);
+  assert.equal(validateTankerLaytimeDraft(baseDraft({ activities: [{ ...activity, duration: '49.0000' }] })).ok, false);
 });

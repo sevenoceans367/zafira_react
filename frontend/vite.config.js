@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function backendProxy() {
   return {
-    target: 'http://localhost:3000',
+    target: process.env.VITE_API_PROXY || 'http://localhost:3000',
     changeOrigin: true,
     configure: (proxy) => {
       proxy.on('error', (_err, _req, res) => {
@@ -27,7 +27,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     fs: {
-      allow: [__dirname, path.resolve(__dirname, '../backend/src/services/laytimeCalculations.js')],
+      allow: [
+        __dirname,
+        path.resolve(__dirname, '../backend/src/services/laytimeCalculations.js'),
+        path.resolve(__dirname, '../backend/src/services/laytimeOptions.js'),
+      ],
     },
     proxy: {
       '/api': backendProxy(),

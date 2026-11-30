@@ -164,18 +164,29 @@ describe('SOF port tab rules', () => {
     assert.equal(previousDryWorksheetCall(tabs, transit), undefined);
     assert.deepEqual(dryCarryFromRecord(null), {});
     assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: 0, ACTUAL_LAYTIME: '1.25' }),
-      { laytimeAllowedExtra: '0', actualLaytimeExtra: '1.25' });
+      { laytimeAllowedExtra: '0', actualLaytimeExtra: '1.25', predecessorLaytimeId: '' });
     // Non-reversible and Detention predecessors break the chain (no carry).
     assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 0, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' }), {});
-    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, DETENTION: 1, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' }),
-      { laytimeAllowedExtra: '3', actualLaytimeExtra: '2' });
+    const conflict = dryCarryFromRecord({ REVERSIBLE: 1, DETENTION: 1, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' });
+    assert.match(conflict.carryError, /preceding reversible port also has Detention/);
+    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1 }, conflict), conflict);
     // A 72h/48h reversible totals carry into B as days (3.0000 / 2.0000).
     assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: '3.0000', ACTUAL_LAYTIME: '2.0000' }),
-      { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.0000' });
+      { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.0000', predecessorLaytimeId: '' });
     // Same-port revisit and third call still use immediate predecessor only.
     const revisit = { portType: 'LP', portId: '1', randomId: '99', worksheetCall: true };
     assert.equal(previousDryWorksheetCall([first, second, revisit], revisit), second);
     assert.equal(previousDryWorksheetCall([first, second, third], third), second);
+  });
+
+  it('blocks downstream carry from a stale reversible draft and keeps a closed snapshot', () => {
+    const saved = { REVERSIBLE: 1, LOADED_QTY: '1000', LOADED_RATE: '1000',
+      LAYTIME_ALLOWED: '4.0000', ACTUAL_LAYTIME: '3.2500' };
+    assert.match(dryCarryFromRecord(saved).carryError, /stale allowance/);
+    const prior = { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.5000' };
+    const activity = { activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' };
+    assert.match(dryCarryFromRecord(saved, prior, [activity]).carryError, /stale actual time/);
+    assert.equal(dryCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
   });
 
   it('preserves Dry ports and available rates on an older worksheet schema', async () => {

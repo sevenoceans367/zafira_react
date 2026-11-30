@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { getLaytimeForm } from './laytimeService.js';
 import { calculateLaytimeForSave, validateTankerLaytimePayload } from './laytimeTankerValidation.js';
+import { laytimeBillingBlock, laytimeModeConflict } from './laytimeOptions.js';
 
 export function computePdfActivityTimeUsed(row, { isDays = false } = {}) {
   const duration = Number(row?.duration) || 0;
@@ -14,7 +15,12 @@ export function computePdfActivityTimeUsed(row, { isDays = false } = {}) {
 
 export function draftLaytimePdfPort(port, estimateType) {
   const dryLaytime = Number(estimateType) === 3;
-  if (port.locked || (!dryLaytime && Number(estimateType) !== 2)) return port;
+  if (!dryLaytime && Number(estimateType) !== 2) return port;
+  const blocked = port.locked
+    ? laytimeModeConflict(port.detention, port.reversible) && 'Stored port has both Detention and Reversible on.'
+    : laytimeBillingBlock(port, { dryLaytime });
+  if (blocked) return { ...port, historicalFinancials: true, calculationNote: blocked };
+  if (port.locked) return port;
 
   const draft = { ...port, draftSummary: true, actualLaytime: '', timeToDemurrage: '', timeToDespatch: '', ttlDemurrage: '', ttlDespatch: '' };
   const validation = validateTankerLaytimePayload({ ...port, submitId: 0 }, { dryLaytime });
@@ -22,7 +28,8 @@ export function draftLaytimePdfPort(port, estimateType) {
 
   try {
     const calculated = calculateLaytimeForSave(draft, port.activities, port.deductions, dryLaytime ? 'days' : 'hours', {
-      dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra,
+      dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra, laytimeAllowedExtra: port.laytimeAllowedExtra,
+      carryError: port.carryError,
     });
     return {
       ...draft,
@@ -35,7 +42,9 @@ export function draftLaytimePdfPort(port, estimateType) {
     };
   } catch (error) {
     if (error.status !== 422) throw error;
-    return { ...draft, calculationNote: error.message };
+    return String(port.detention) === '1'
+      ? { ...port, historicalFinancials: true, calculationNote: error.message }
+      : { ...draft, calculationNote: error.message };
   }
 }
 
@@ -63,7 +72,7 @@ function dash(value) {
 /** Manual amount wins when nonzero and nonblank (Legacy allPdf.php). */
 function manualAmount(manual, calculated) {
   const raw = String(manual ?? '').trim();
-  if (raw !== '' && raw !== '0.00' && Number(raw) !== 0) return raw;
+  if (raw && Number.isFinite(Number(raw)) && Number(raw) !== 0) return raw;
   return calculated;
 }
 
@@ -283,7 +292,20 @@ function renderPort(doc, form, port) {
     ], deductionScale));
   }
 
-  if (String(port.reversible) !== '1') {
+  if (port.calculationNote) {
+    ensureSpace(doc, port.historicalFinancials ? 75 : 35);
+    doc.moveDown(0.4).font('Helvetica-Bold').fontSize(9).fillColor(TEXT)
+      .text(port.calculationNote, doc.page.margins.left, doc.y, { align: 'left' });
+    if (port.historicalFinancials) {
+      doc.font('Helvetica').fontSize(8).text('Stored totals (historical, not recalculated)');
+      doc.text('Allowed / used: ' + dash(port.laytimeAllowed) + ' / ' + dash(port.actualLaytime) + ' ' + rateUnit);
+      doc.text('Stored demurrage / despatch: USD ' + dash(port.ttlDemurrage) + ' / ' + dash(port.ttlDespatch));
+      doc.text('Stored manual demurrage / despatch: USD ' + dash(port.ttlDemurrageManual) + ' / ' + dash(port.ttlDespatchManual));
+    }
+    doc.moveDown(0.5);
+  }
+
+  if (!port.historicalFinancials && String(port.reversible) !== '1') {
     ensureSpace(doc, 90);
     const boxLeft = doc.page.margins.left + 20;
     const boxWidth = 220;
@@ -296,21 +318,23 @@ function renderPort(doc, form, port) {
       ['Laytime Allowed', dash(port.laytimeAllowed), rateUnit],
       ['Laytime Used', dash(port.actualLaytime), rateUnit],
     ];
-    if (!isDetention && Number(port.timeToDespatch) > 0) {
+    const estimateType = Number(form.vesselParticulars?.estimateType ?? form.estimateType);
+    const editor = estimateType === 2 || estimateType === 3;
+    const rateCurrency = editor ? 'USD / Day' : '';
+    const amountCurrency = editor ? 'USD' : '';
+    if ((!editor || !isDetention) && Number(port.timeToDespatch) > 0) {
       summary.push(['Time on Despatch', dash(port.timeToDespatch), rateUnit]);
-      summary.push(['Despatch Rate', num(port.despatchRate), 'USD / Day']);
-      const despatchAmount = manualAmount(port.ttlDespatchManual, port.ttlDespatch);
-      summary.push(['Despatch Amount', dash(despatchAmount), 'USD']);
+      summary.push(['Despatch Rate', num(port.despatchRate), rateCurrency]);
+      const despatchAmount = editor ? manualAmount(port.ttlDespatchManual, port.ttlDespatch) : port.ttlDespatchManual || port.ttlDespatch;
+      summary.push([editor ? 'Despatch Amount' : 'TTL Despatch', dash(despatchAmount), amountCurrency]);
     }
-    // Detention amount can be positive while ordinary demurrage time is zero.
-    const demurrageAmount = manualAmount(port.ttlDemurrageManual, port.ttlDemurrage);
-    if (Number(port.timeToDemurrage) > 0 || (isDetention && Number(demurrageAmount) > 0)) {
-      if (Number(port.timeToDemurrage) > 0 || isDetention) {
-        summary.push([isDetention ? 'Time on Detention' : 'Time on Demurrage', dash(port.timeToDemurrage), rateUnit]);
-      }
-      summary.push([isDetention ? 'Detention Rate' : 'Demurrage Rate', num(port.demurrageRate), 'USD / Day']);
-      if (Number(demurrageAmount) > 0) {
-        summary.push([isDetention ? 'Detention Amount' : 'Demurrage Amount', dash(demurrageAmount), 'USD']);
+    const demurrageAmount = editor ? manualAmount(port.ttlDemurrageManual, port.ttlDemurrage) : port.ttlDemurrageManual || port.ttlDemurrage;
+    if (Number(port.timeToDemurrage) > 0 || (editor && isDetention && Number(demurrageAmount) > 0)) {
+      summary.push([isDetention ? 'Time on Detention' : 'Time on Demurrage', dash(port.timeToDemurrage), rateUnit]);
+      const charge = isDetention ? 'Detention' : 'Demurrage';
+      summary.push([`${charge} Rate`, num(port.demurrageRate), rateCurrency]);
+      if (!editor || Number(demurrageAmount) > 0) {
+        summary.push([editor ? `${charge} Amount` : `TTL ${charge}`, dash(demurrageAmount), amountCurrency]);
       }
     }
 
@@ -320,7 +344,6 @@ function renderPort(doc, form, port) {
       doc.text(`${value}${unit ? `  ${unit}` : ''}`, boxLeft + 95, doc.y - 10, { width: 120 });
       doc.moveDown(0.25);
     });
-    if (port.calculationNote) doc.text(port.calculationNote, boxLeft, doc.y, { width: boxWidth });
   }
 
   if (port.remarks) {

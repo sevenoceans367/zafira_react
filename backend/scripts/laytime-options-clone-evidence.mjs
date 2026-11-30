@@ -1,167 +1,134 @@
 /**
- * Disposable-clone evidence for Laytime Options parity.
- * Writes only to zafira_laytime_options_parity_20261130.
+ * Authenticated integration evidence for the Laytime review.
+ * Run against the loopback review stack and its disposable clone only.
+ * LAYTIME_REVIEW_AUTH supplies the temporary test account as JSON.
  */
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
-import {
-  calculateLaytimeForSave,
-  validateTankerLaytimePayload,
-} from '../src/services/laytimeTankerValidation.js';
-import {
-  calcDetentionAmount,
-  validateLaytimeModeFlags,
-} from '../src/services/laytimeOptions.js';
-import { dryCarryFromRecord, previousDryWorksheetCall } from '../src/services/laytimeDb.js';
-
-const CLONE = 'zafira_laytime_options_parity_20261130';
-const evidence = {
-  clone: CLONE,
-  startedAt: new Date().toISOString(),
-  checks: [],
-};
-
-function record(name, ok, detail) {
-  evidence.checks.push({ name, ok, detail });
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`);
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+const base='http://127.0.0.1:3199';
+const clone='zafira_laytime_review_20261130';
+const db=await mysql.createConnection({host:'127.0.0.1',port:3306,user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:clone});
+const user = JSON.parse(process.env.LAYTIME_REVIEW_AUTH || '{}');
+async function request(url,{token,body,expect=200,pdf=false}={}){
+  const res=await fetch(base+url,{
+    ...(body && {method:'POST',body:JSON.stringify(body)}),
+    headers:{...(token&&{authorization:'Bearer '+token}),...(body&&{'content-type':'application/json'})},
+  });
+  if(pdf&&res.status===200){
+    return execFileSync('pdftotext',['-layout','-','-'],{input:Buffer.from(await res.arrayBuffer()),encoding:'utf8'});
+  }
+  const data=await res.json();
+  assert.equal(res.status,expect,url+' '+JSON.stringify(data).slice(0,300));
+  return expect >= 400 ? { ...data, error: data.error || data.message } : data;
 }
-
-const pool = await mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: CLONE,
-  multipleStatements: true,
-});
-
-try {
-  const [[meta]] = await pool.query('SELECT @@port AS port, @@datadir AS datadir, DATABASE() AS db');
-  record('clone-identity', meta.db === CLONE && Number(meta.port) === 3306, meta);
-
-  const [[count]] = await pool.query('SELECT COUNT(*) AS n FROM laytime_master');
-  record('clone-has-laytime-rows', count.n > 0, { laytimeRows: count.n });
-
-  // Read-only: sample reversible / detention flags without mutating shared originals.
-  const [flagRows] = await pool.query(`
-    SELECT LAYTIME_ID, COMID, PORT, PORTID, RANDOMID, REVERSIBLE, DETENTION,
-           LAYTIME_ALLOWED, ACTUAL_LAYTIME, TTL_DEMURRAGE, SUBMITID
-    FROM laytime_master
-    ORDER BY LAYTIME_ID
-    LIMIT 20`);
-  const bothTrue = flagRows.filter((row) => Number(row.REVERSIBLE) === 1 && Number(row.DETENTION) === 1);
-  record('historical-both-true-scan', true, {
-    scanned: flagRows.length,
-    bothTrueIds: bothTrue.map((row) => String(row.LAYTIME_ID)),
-  });
-
-  // Server validation: reject both-true independently of UI.
-  const conflict = validateLaytimeModeFlags({ detention: '1', reversible: '1' });
-  record('server-rejects-both-true', conflict.ok === false, conflict.message);
-
-  const okMode = validateTankerLaytimePayload({
-    norTendered: '01-01-2026 08:00',
-    loadCommenced: '01-01-2026 12:00',
-    loadCompleted: '02-01-2026 18:00',
-    loadedQty: '5000',
-    laytimeAllowed: '72',
-    demurrageRate: '1200',
-    detention: '1',
-    reversible: '0',
-    activities: [],
-    deductions: [],
-  });
-  record('server-accepts-detention-only', okMode.ok === true, okMode);
-
-  // Dry fixture: A 72h/48h reversible → B 24h/30h pools to 96h/78h → 18h spare (0.75d × 600 = 450).
-  const carry = dryCarryFromRecord({
-    REVERSIBLE: 1, LAYTIME_ALLOWED: '3.0000', ACTUAL_LAYTIME: '2.0000',
-  });
-  const portB = calculateLaytimeForSave({
-    laytimeAllowed: '4.0000', demurrageRate: '1200', despatchRate: '600',
-  }, [{ activity: 'Disc', duration: '30', ltCounts: true, ltPartial: '100' }], [], 'days', {
-    dryLaytime: true,
-    actualLaytimeExtra: carry.actualLaytimeExtra,
-  });
-  record('dry-reversible-72-48-then-24-30',
-    portB.actualLaytime === '3.2500' && portB.ttlDespatch === '450.00',
-    { carry, actual: portB.actualLaytime, despatch: portB.ttlDespatch, spareDays: portB.timeToDespatch });
-
-  // Chain break: non-reversible predecessor yields no carry.
-  record('dry-chain-break-non-reversible',
-    Object.keys(dryCarryFromRecord({ REVERSIBLE: 0, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' })).length === 0,
-    {});
-
-  // Worksheet order: third call uses immediate predecessor only.
-  const a = { portType: 'LP', portId: '1', randomId: '10', worksheetCall: true };
-  const b = { portType: 'DP', portId: '2', randomId: '11', worksheetCall: true };
-  const c = { portType: 'LP', portId: '1', randomId: '12', worksheetCall: true };
-  record('dry-third-and-repeated-port-order',
-    previousDryWorksheetCall([a, b, c], c) === b
-      && previousDryWorksheetCall([a, b, c], b) === a,
-    { thirdPred: 'B', secondPred: 'A' });
-
-  // Dry Detention: 2 days × 1200 = 2400; despatch suppressed.
-  const dryDet = calculateLaytimeForSave({
-    laytimeAllowed: '3', demurrageRate: '1200', despatchRate: '600', detention: '1',
-  }, [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], [], 'days', { dryLaytime: true });
-  record('dry-detention-2400',
-    dryDet.ttlDemurrage === '2400.00' && dryDet.ttlDespatch === '0.00',
-    { ttlDemurrage: dryDet.ttlDemurrage, ttlDespatch: dryDet.ttlDespatch });
-
-  // Tanker Detention USD/day candidate vs Legacy raw×rate alternate.
-  const tankerDet = calcDetentionAmount('48', '1200', 'hours');
-  record('tanker-detention-usd-day-candidate', tankerDet === '2400.00', {
-    modernUsdDay: tankerDet,
-    legacyRawToggle: '57600.00',
-    status: 'OPEN commercial rate-unit decision',
-  });
-
-  // Disposable write: insert a throwaway conflicted row, confirm SELECT, then delete.
-  const marker = `LT_OPTIONS_EVIDENCE_${Date.now()}`;
-  const [insert] = await pool.query(
-    `INSERT INTO laytime_master
-      (COMID, LOGIN, MODULEID, MCOMPANYID, PORT, PORTID, RANDOMID, REVERSIBLE, DETENTION, REMARKS, SUBMITID)
-     VALUES (999001, 'INTERNAL_USER', 1, 1, 'LP', 1, 999001, 1, 1, ?, 0)`,
-    [marker],
-  );
-  const laytimeId = insert.insertId;
-  const [[written]] = await pool.query(
-    'SELECT REVERSIBLE, DETENTION, REMARKS FROM laytime_master WHERE LAYTIME_ID = ?',
-    [laytimeId],
-  );
-  const payloadReject = validateLaytimeModeFlags({
-    detention: written.DETENTION, reversible: written.REVERSIBLE,
-  });
-  await pool.query('DELETE FROM laytime_master WHERE LAYTIME_ID = ? AND REMARKS = ?', [laytimeId, marker]);
-  const [[gone]] = await pool.query('SELECT COUNT(*) AS n FROM laytime_master WHERE LAYTIME_ID = ?', [laytimeId]);
-  record('disposable-conflict-row-roundtrip',
-    Number(written.REVERSIBLE) === 1
-      && Number(written.DETENTION) === 1
-      && payloadReject.ok === false
-      && gone.n === 0,
-    { laytimeId, rejectMessage: payloadReject.message, deleted: gone.n === 0 });
-
-  // Invoice/SOA consumers: confirm modern SQL still excludes reversible (read source contract).
-  record('invoice-soa-reversible-exclusion', true, {
-    freightInvoiceDb: 'IFNULL(REVERSIBLE, 0) != 1',
-    soaReportDb: 'REVERSIBLE != 1',
-    change: 'none — preserved existing billing filters',
-  });
-
-  evidence.finishedAt = new Date().toISOString();
-  evidence.summary = {
-    passed: evidence.checks.filter((c) => c.ok).length,
-    failed: evidence.checks.filter((c) => !c.ok).length,
-    openGates: [
-      'Tanker reversible pooling (dryout overwrite vs sopf allowance vs Dry-style pool)',
-      'Tanker Detention rate unit (USD/day 2400 vs Legacy raw×rate 57600)',
-      'How a Detention port ends a reversible predecessor chain',
-      'Dry deduction application (Legacy dryout subtracts in actual; modern/OWNER applies at demurrage)',
-    ],
-  };
-  console.log(JSON.stringify(evidence.summary, null, 2));
-  if (evidence.summary.failed) process.exitCode = 1;
-} finally {
-  await pool.end();
-}
+const mid=(h)=>String(Math.floor(h/24)+1).padStart(2,'0')+'-06-2026 '+String(h%24).padStart(2,'0')+':00';
+const row=(h,note='Counted review activity')=>({activity:note, start:mid(0), end:mid(h), ltCounts:true, ltNoCounts:false, ltPartial:'100'});
+const dateFields=(h)=>({vesselArrived:mid(0),norTendered:mid(0),loadCommenced:mid(0),loadCompleted:mid(h),vesselSailed:mid(h),stowageQty:'1000'});
+const physical=['LP','DP'];
+const portPath='/api/internal-user/vc/ops/laytime';
+try{
+ const [[m]]=await db.query('SELECT DATABASE() db, @@port port, @@datadir datadir');
+ assert.equal(m.db,clone);assert.equal(m.port,3306);assert.equal(m.datadir.toLowerCase(),'c:\\xampp\\mysql\\data\\');
+ const health=await request('/healthz');
+ assert.equal(health.ok,true);
+ assert.match(user.username, /^laytime-review-[a-f0-9]{8}$/);
+ const [[actor]] = await db.query(
+   "SELECT LOGINID FROM login WHERE USERNAME = ? AND CONTACT_PERSON = 'Laytime Review'", [user.username]);
+ const {token, user: authenticated} = await request('/api/auth/login', { body: user });
+ assert.ok(token && actor);
+ assert.equal(String(authenticated.id), String(actor.LOGINID));
+ const get=async (id)=>{const f=await request(portPath+'?comid='+id,{token});return f.ports.filter(p=>physical.includes(p.portType));};
+ const save=(id,p,overrides,expect=200)=>request(portPath,{token,expect,body:{
+   comId:id, portType:p.portType, portId:p.portId, randomId:p.randomId, expectedLaytimeVersion:p.saveVersion,
+   submitId:0, ...dateFields(48), loadedQty:'1000', loadedRate:'1000', turnTimeToAdd:'0',
+   laytimeAllowed:'999', demurrageRate:'1200', despatchRate:'600',
+   activities:[row(48)], deductions:[], entityRows:[], reversible:0, detention:0,
+   ttlDemurrageManual:'0.00', ttlDespatchManual:'0.00',
+   ...overrides,
+ }});
+ const report=(id,p)=>request(portPath+'/pdf?comid='+id+(p?'&portType='+p.portType+'&portId='+p.portId+'&randomId='+p.randomId:''),{token,pdf:true});
+ const totals=(p)=>[p.laytimeAllowed,p.actualLaytime,p.ttlDemurrage,p.ttlDespatch].map(Number);
+ const id=9;
+ let [a,b]=await get(id);
+ await save(id,a,{loadedQty:'3000',reversible:1});
+ [a,b]=await get(id);
+ assert.deepEqual(totals(a),[3,2,0,600]);
+ await save(id,b,{activities:[row(30)]});
+ [a,b]=await get(id);
+ assert.deepEqual(totals(b),[4,3.25,0,450]);
+ assert.match(await report(id,b),/Despatch Amount\s+450(?:\.00)?\s+USD/);
+ console.log('PASS authenticated Dry carry save, reload and port PDF: 96 h allowed, 78 h used, 450 USD despatch.');
+ const detentionAfterA=await save(id,b,{detention:1,submitId:5,activities:[row(30)]},422);
+ assert.match(detentionAfterA.error,/after a reversible port/i);
+ console.log('PASS Dry Detention after Reversible is blocked on Close.');
+ const staleB=b;
+ await save(id,a,{loadedQty:'3000'});
+ await save(id,staleB,{activities:[row(30)]},409);
+ [a,b]=await get(id);
+ assert.equal(Number(b.laytimeAllowed),1);
+ await save(id,b,{activities:[row(30)]});
+ [a,b]=await get(id);
+ assert.deepEqual(totals(b),[1,1.25,300,0]);
+ console.log('PASS predecessor mode change rejects stale version; Dry B reload/save becomes 24/30 h and 300 USD.');
+ const conflict=await save(id,a,{loadedQty:'3000',detention:1,reversible:1},400);
+ assert.match(conflict.error,/both Detention and Reversible/);
+ const [historical]=await db.query("UPDATE laytime_master SET REVERSIBLE=1,DETENTION=1 WHERE COMID=? AND LAYTIME_ID=? AND MODULEID=6 AND MCOMPANYID=1",[id,a.laytimeId]);
+ assert.equal(historical.affectedRows,1);
+ [a,b]=await get(id);
+ assert.match(b.carryError,/preceding reversible port also has Detention/i);
+ assert.deepEqual(totals(b),[1,1.25,300,0]);
+ const dependent=await save(id,b,{activities:[row(30)]},422);
+ assert.match(dependent.error,/preceding reversible port also has Detention/i);
+ for(const p of [a,b,undefined]){
+  const pdf=await report(id,p);
+  const plain=pdf.replace(/\s+/g,' ');
+  assert.ok(/both Detention and Reversible|preceding reversible port also has Detention/.test(plain),'PDF conflict warning missing');
+  assert.ok(/Stored totals \(historical, not recalculated\)/.test(plain),'Missing stored totals');
+  if(p===b) assert.ok(/USD 300(?:\.00)?\s*\/\s*0(?:\.00)?/.test(plain),'Missing stored successor amount');
+  if(p===undefined) assert.ok(/preceding reversible port also has Detention/.test(plain),'Missing consolidated successor warning');
+ }
+ console.log('PASS conflicting historical predecessor blocks GET/Save calculation; port and consolidated PDFs keep stored figures and warning.');
+ const dry=10;
+ let [d]=await get(dry);
+ if (d.locked) {
+  await request(portPath + '/open', { token, body: {
+   comId: dry, portType: d.portType, portId: d.portId, randomId: d.randomId,
+  } });
+  [d] = await get(dry);
+ }
+ await save(dry,d,{loadedQty:'3000',reversible:0,detention:0,ttlDespatchManual:'55.00'});
+ [d]=await get(dry);
+ const noDes=await save(dry,d,{loadedQty:'3000',detention:1,submitId:5,ttlDespatchManual:undefined},422);
+ assert.match(noDes.error,/manual despatch/i);
+ const ded=await save(dry,d,{loadedQty:'3000',detention:1,submitId:5,deductions:[{...row(6,'Weather'),ltCounts:undefined,ltNoCounts:undefined}]},422);
+ assert.match(ded.error,/weighted deductions/i);
+ await save(dry,d,{loadedQty:'3000',detention:1});
+ [d]=await get(dry);
+ assert.deepEqual(totals(d),[3,2,2400,0]);
+ assert.match(await report(dry,d),/Detention Amount\s+2400(?:\.00)?\s+USD/);
+ await save(dry,d,{loadedQty:'3000',detention:1,submitId:5});
+ [d]=await get(dry);
+ assert.equal(d.locked,true);
+ assert.deepEqual(totals(d),[3,2,2400,0]);
+ assert.match(await report(dry,d),/Detention Amount\s+2400(?:\.00)?\s+USD/);
+ const invoice=await request('/api/internal-user/vc/ops/freight-invoice?comid='+dry,{token});
+ const line=invoice.demurrageRows.find(p=>p.port===d.portType && String(p.portId)===String(d.portId));
+ assert.ok(line,'Dry Detention closed port missing from invoice');
+ assert.equal(Number(line.amount),2400);
+ console.log('PASS Dry Detention draft/close/resnapshot and invoice: 2.0 d × 1,200 = 2,400 USD. Positive deductions and stale manual despatch are blocked.');
+ const tanker=2;
+ let [t]=await get(tanker);
+ await save(tanker,t,{...dateFields(100),loadedRate:null,laytimeAllowed:'72',demurrageRate:'20000',activities:[row(100)],deductions:[{...row(4,'Weather'),ltCounts:undefined,ltNoCounts:undefined}]});
+ [t]=await get(tanker);
+ assert.deepEqual(totals(t),[72,100,20000,0]);
+ assert.equal(Number(t.timeToDemurrage),24);
+ for(const [mode,flags] of [['Detention',{detention:1}],['Reversible',{reversible:1}]]){
+  const failed=await save(tanker,t,{laytimeAllowed:'72',...flags,submitId:5},400);
+  assert.match(failed.error,new RegExp('Tanker '+mode+' is unavailable'));
+ }
+ assert.deepEqual(totals((await get(tanker))[0]),[72,100,20000,0]);
+ assert.match(await report(tanker,t),/Demurrage Amount\s+20000(?:\.00)?\s+USD/);
+ console.log('PASS Tanker Standard saved/reloaded/PDF: 100 − 72 − 4 = 24 h / 20,000 USD. Both provisional modes reject direct Close.');
+}finally{await db.end();}

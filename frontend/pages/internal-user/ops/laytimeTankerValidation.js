@@ -4,7 +4,7 @@
 
 import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
-import { validateLaytimeModeFlags } from './laytimeOptions.js';
+import { laytimeBillingBlock, validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export const TANKER_MANDATORY_OPERATIONAL_FIELDS = [
   { key: 'norTendered', label: 'NOR TENDERED' },
@@ -180,7 +180,7 @@ export function verifyRowDurations(rows, kindLabel) {
     const start = String(row.start || '').trim();
     const end = String(row.end || '').trim();
     if (!start || !end) continue;
-    const expected = hoursBetweenStrict(start, end);
+    const expected = hoursBetweenDmy(start, end);
     if (expected == null) continue;
     const rawDur = String(row.duration ?? '').trim();
     if (rawDur === '') continue;
@@ -263,13 +263,11 @@ function markRowsDurationOnly(rows) {
  */
 export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime = false } = {}) {
   if (!draft) return draft;
+  const blocked = laytimeBillingBlock(draft, { dryLaytime });
+  if (blocked) return { ...draft, calcUnavailable: true, calcError: blocked, historicalFinancials: true };
   const check = tankerCalcInputsValid(draft, { dryLaytime });
   const next = check.ok ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false }) : draft;
   const calcError = check.ok ? next.calcError : '';
-  // Mode conflict: keep historical stored financials; only block fresh calc/save.
-  if (check.ok && next.calcUnavailable && /both Detention and Reversible/i.test(calcError || '')) {
-    return { ...next, calcUnavailable: true, calcError };
-  }
   if (!check.ok || calcError) {
     return {
       ...next,
@@ -293,6 +291,7 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   }
   return {
     ...next,
+    historicalFinancials: false,
     calcUnavailable: false,
     calcError: '',
   };
@@ -306,7 +305,7 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   if (!draft) {
     return { ok: false, field: '', message: 'Laytime draft is missing.' };
   }
-  const mode = validateLaytimeModeFlags(draft);
+  const mode = validateLaytimeEditorMode(draft, { dryLaytime });
   if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
 

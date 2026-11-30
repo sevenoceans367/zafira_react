@@ -521,14 +521,17 @@ describe('TC In Hire Recap provenance and date seeding', () => {
   });
 
   it('treats untagged date/rate-only JSON as synthetic, not retained legacy', () => {
-    const phantom = {
-      hires: [{ deliveryDate: '10-11-2026', dailyHire: '21500' }],
+    const dateRateOnly = {
+      hires: [{ deliveryDate: '10-11-2026', dailyHire: '21500', voyageDays: '10' }],
+      ilohc: '50',
     };
-    assert.equal(hasTcInRecapSignal(phantom), false);
-    assert.equal(resolveLoadedTcInRecapSource(phantom), TC_IN_RECAP_SOURCE.SYNTHETIC);
-    assert.equal(isRetainedTcInRecap(phantom), false);
-    assert.equal(shouldIncludeTcInInPayload(phantom), false);
-    assert.equal(hasSavedTcInRecap(phantom), false);
+    assert.equal(hasTcInRecapSignal(dateRateOnly), false);
+    assert.equal(resolveLoadedTcInRecapSource(dateRateOnly), TC_IN_RECAP_SOURCE.SYNTHETIC);
+    assert.equal(isRetainedTcInRecap(dateRateOnly), false);
+    assert.equal(shouldIncludeTcInInPayload(dateRateOnly), false);
+    assert.equal(hasSavedTcInRecap(dateRateOnly), false);
+    // Live calc may still produce a non-zero figure from days×rate; save must gate on shouldInclude.
+    assert.ok(Number(calcTcInFinalHireage(dateRateOnly).finalHireage) > 0);
   });
 
   it('bare legacy shell without signal is not retained and shows Add', () => {
@@ -552,5 +555,36 @@ describe('TC In Hire Recap provenance and date seeding', () => {
     assert.equal(draft.hires[1].deliveryDate, '21-11-2026 00:00');
     assert.equal(draft.hires[0].dailyHire, '');
     assert.equal(draft.terms.laycanFrom, '01-11-2026 00:00');
+    // Bunker-only retained data must survive even when hire rows are empty.
+    assert.equal(draft.deliveryBunkers.length, 1);
+    assert.equal(draft.deliveryBunkers[0].qty, '10');
+    assert.equal(draft.deliveryBunkers[0].price, '100');
+  });
+
+  it('preserves off-hire-only legacy shells without requiring hire rows', () => {
+    const offHireOnly = {
+      recapSource: TC_IN_RECAP_SOURCE.LEGACY,
+      hires: [],
+      offHires: [{ from: '12-11-2026 00:00', to: '13-11-2026 00:00', amount: '500' }],
+    };
+    assert.equal(isRetainedTcInRecap(offHireOnly), true);
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, offHireOnly);
+    assert.equal(draft.hires.length, 2);
+    assert.equal(draft.hires[0].dailyHire, '');
+    assert.equal(draft.offHires.length, 1);
+    assert.equal(draft.offHires[0].from, '12-11-2026 00:00');
+    assert.equal(draft.offHires[0].amount, '500');
+  });
+
+  it('period bunker-only shells keep bunkers when hire rows are empty', () => {
+    const periodShell = {
+      recapSource: TC_IN_RECAP_SOURCE.PERIOD,
+      hires: [],
+      redeliveryBunkers: [{ bunkerId: '2', qty: '5', price: '200', amount: '1000' }],
+    };
+    const draft = buildTcInRecapDraft(TWO_LEG_PARENT, periodShell);
+    assert.equal(draft.hires.length, 2);
+    assert.equal(draft.redeliveryBunkers[0].qty, '5');
+    assert.equal(draft.redeliveryBunkers[0].amount, '1000');
   });
 });

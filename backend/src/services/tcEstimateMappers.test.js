@@ -475,9 +475,14 @@ describe('tcEstimateMappers', () => {
     };
     const dormant = { finalHireage: '5000', hires: [{ nettHireage: '5000', randomId: 'a' }] };
     assert.equal(isAuthoritativeTcInEdit(synthetic), false);
+    // Explicit synthetic must not merge over dormant — leave dormant unchanged.
     assert.deepEqual(
       resolveTcInExpensesForWrite({ bodyTcIn: synthetic, dormantJson: dormant }),
-      { ...dormant, ...synthetic },
+      dormant,
+    );
+    assert.equal(
+      resolveTcInExpensesForWrite({ bodyTcIn: synthetic, dormantJson: null }),
+      null,
     );
     assert.equal(isAuthoritativeTcInEdit({
       recapSource: 'legacy',
@@ -495,6 +500,18 @@ describe('tcEstimateMappers', () => {
       recapSource: 'period',
       hires: [{ deliveryDate: '01-12-2026' }],
     }), true);
+  });
+
+  it('does not activate synthetic payloads via resolveActiveTcInHireage fallback', () => {
+    assert.equal(resolveActiveTcInHireage({
+      isTcInOut: true,
+      calcFinalHireage: '999',
+      tcInExpenses: {
+        recapSource: 'synthetic',
+        hires: [{ voyageDays: '10', dailyHire: '21500', hireage: '215000' }],
+        ilohc: '50',
+      },
+    }), 999);
   });
 
   it('canonicalizes mismatched finalHireage before JSON persist', () => {

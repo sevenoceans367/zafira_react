@@ -829,9 +829,9 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     finalHireage: retained ? (existing?.finalHireage || '0.00') : '0.00',
   };
 
-  // Legacy / period without full snapshot shape: merge retained hire/bunker/offhire.
+  // Legacy / period without full snapshot shape: merge retained sections independently.
+  // Hire fallback must not gate bunker/off-hire preservation (bunker-only shells).
   // Synthetic emptyTcIn must not overwrite parent trip-leg prefill.
-  // Empty placeholder hire rows (no dates/rate/id) are not retained trip data.
   const retainedHires = (existing?.hires || []).filter((row) => (
     (row.deliveryDate != null && String(row.deliveryDate).trim() !== '')
     || (row.redeliveryDate != null && String(row.redeliveryDate).trim() !== '')
@@ -840,26 +840,28 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     || (row.randomId != null && String(row.randomId).trim() !== '')
     || (row.hireage != null && String(row.hireage).trim() !== '' && Number(row.hireage) !== 0)
   ));
-  if (retained && retainedHires.length && !existing.recapVersion) {
-    draft.hires = retainedHires.map((r) => ({ ...EMPTY_TC_IN_HIRE, ...r }));
-    draft.periods[0].hires = draft.hires;
-    draft.deliveryBunkers = existing.deliveryBunkers?.length
-      ? existing.deliveryBunkers.map((r) => ({ ...EMPTY_TC_IN_BUNKER, ...r }))
-      : draft.deliveryBunkers;
-    draft.redeliveryBunkers = existing.redeliveryBunkers?.length
-      ? existing.redeliveryBunkers.map((r) => ({ ...EMPTY_TC_IN_BUNKER, ...r }))
-      : draft.redeliveryBunkers;
-    draft.offHires = existing.offHires?.length
-      ? existing.offHires.map((r) => ({ ...EMPTY_TC_IN_OFF, ...r }))
-      : draft.offHires;
-    draft.periods[0].offHires = draft.offHires;
-    draft.cpDate = existing.cpDate || '';
-    draft.contractRef = existing.contractRef || '';
-    draft.offHireCveMonth = existing.offHireCveMonth || '';
-    draft.bunkerOnOwner = existing.bunkerOnOwner || '';
+  if (retained && !existing.recapVersion) {
+    if (retainedHires.length) {
+      draft.hires = retainedHires.map((r) => ({ ...EMPTY_TC_IN_HIRE, ...r }));
+      draft.periods[0].hires = draft.hires;
+    }
+    if (existing.deliveryBunkers?.length) {
+      draft.deliveryBunkers = existing.deliveryBunkers.map((r) => ({ ...EMPTY_TC_IN_BUNKER, ...r }));
+    }
+    if (existing.redeliveryBunkers?.length) {
+      draft.redeliveryBunkers = existing.redeliveryBunkers.map((r) => ({ ...EMPTY_TC_IN_BUNKER, ...r }));
+    }
+    if (existing.offHires?.length) {
+      draft.offHires = existing.offHires.map((r) => ({ ...EMPTY_TC_IN_OFF, ...r }));
+      draft.periods[0].offHires = draft.offHires;
+    }
+    draft.cpDate = existing.cpDate || draft.cpDate || '';
+    draft.contractRef = existing.contractRef || draft.contractRef || '';
+    draft.offHireCveMonth = existing.offHireCveMonth || draft.offHireCveMonth || '';
+    draft.bunkerOnOwner = existing.bunkerOnOwner || draft.bunkerOnOwner || '';
     draft.ilohc = existing.ilohc || draft.ilohc;
-    draft.awrpCost = existing.awrpCost || '';
-    draft.finalVendor = existing.finalVendor || '';
+    draft.awrpCost = existing.awrpCost || draft.awrpCost || '';
+    draft.finalVendor = existing.finalVendor || draft.finalVendor || '';
     draft.recapSource = existing.recapSource || resolveLoadedTcInRecapSource(existing);
   }
 

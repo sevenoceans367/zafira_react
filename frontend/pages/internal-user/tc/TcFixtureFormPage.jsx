@@ -39,6 +39,7 @@ import TcInHireRecapModal, {
 } from './TcInHireRecapModal.jsx';
 import {
   hasTcInRecapSignal,
+  isRetainedTcInRecap,
   resolveLoadedTcInRecapSource,
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
@@ -876,18 +877,21 @@ function normalizeCapexFields(detail = {}) {
     )),
     offHireBunkers: [],
     tcInExpenses: (() => {
-      if (!detail.tcInExpenses) return emptyTcIn(detail, calc);
       const seeded = emptyTcIn(detail, calc);
+      if (!detail.tcInExpenses) return seeded;
       const recapSource = resolveLoadedTcInRecapSource(detail.tcInExpenses);
+      const tagged = { ...detail.tcInExpenses, recapSource };
+      // Date/rate-only phantoms resolve synthetic — drop them so form calc cannot
+      // invent Final Hireage / ILOHC expense without a genuine applied recap.
+      if (!isRetainedTcInRecap(tagged)) return seeded;
       // Retained legacy/period/snapshot with no hire rows must not inherit emptyTcIn's
       // parent-rate seed — that looked "saved" and wiped TC Out trip prefill.
-      const hires = detail.tcInExpenses.hires?.length
-        ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
-        : (recapSource === TC_IN_RECAP_SOURCE.SYNTHETIC ? seeded.hires : []);
       return {
         ...seeded,
         ...detail.tcInExpenses,
-        hires,
+        hires: detail.tcInExpenses.hires?.length
+          ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
+          : [],
         deliveryBunkers: detail.tcInExpenses.deliveryBunkers?.length
           ? detail.tcInExpenses.deliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
           : [{ ...EMPTY_TC_IN_BUNKER }],
@@ -1407,12 +1411,11 @@ export default function TcFixtureFormPage({
   const tcInFinalHireage = useMemo(() => {
     // PHP Final TC In Hireage only applies when TC In section is in play.
     if (!showSubCharter) return 0;
-    if (!form.tcInExpenses) {
-      return Number(form.calc?.tcFinalHireage) || 0;
-    }
+    // Synthetic / phantom shells must not invent expense (even with date/rate rows).
+    if (!shouldIncludeTcInInPayload(form.tcInExpenses)) return 0;
     // Always trust the live TC In calc — including 0 (do not fall back to stale slave1).
     return Number(calcTcInFinalHireage(form.tcInExpenses).finalHireage) || 0;
-  }, [form.tcInExpenses, form.calc?.tcFinalHireage, showSubCharter]);
+  }, [form.tcInExpenses, showSubCharter]);
 
   const tcResults = useMemo(() => {
     const calc = form.calc || {};
@@ -1951,16 +1954,28 @@ export default function TcFixtureFormPage({
           totalExp: String(expensePartyTotals.tcAddToTotal + calcTcInHireage),
           deliveryBunkers: form.deliveryBunkers,
           redeliveryBunkers: form.redeliveryBunkers,
-          tcCpDate: form.tcInExpenses?.cpDate || '',
-          tcCpNumber: form.tcInExpenses?.contractRef || form.tcNo || '',
-          tcDeliveryPort: form.tcInExpenses?.deliveryPort || form.delRangePort || '',
-          tcRedeliveryPort: form.tcInExpenses?.redeliveryPort || form.reDelRange || '',
-          tcFinalVendor: showSubCharter ? (form.tcInExpenses?.finalVendor || '') : '',
-          tcFinalHireage: showSubCharter ? String(tcInFinalHireage) : '0',
-          tcOffHireCveMonth: showSubCharter ? (form.tcInExpenses?.offHireCveMonth || '') : '',
-          tcBunkerOnOwner: showSubCharter ? (form.tcInExpenses?.bunkerOnOwner || '') : '',
-          tcIlohc: showSubCharter ? (form.tcInExpenses?.ilohc || '') : '',
-          awrpCost: showSubCharter ? (form.tcInExpenses?.awrpCost || '') : '',
+          tcCpDate: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.cpDate || '') : '',
+          tcCpNumber: shouldIncludeTcInInPayload(form.tcInExpenses)
+            ? (form.tcInExpenses?.contractRef || form.tcNo || '')
+            : (form.tcNo || ''),
+          tcDeliveryPort: shouldIncludeTcInInPayload(form.tcInExpenses)
+            ? (form.tcInExpenses?.deliveryPort || form.delRangePort || '')
+            : (form.delRangePort || ''),
+          tcRedeliveryPort: shouldIncludeTcInInPayload(form.tcInExpenses)
+            ? (form.tcInExpenses?.redeliveryPort || form.reDelRange || '')
+            : (form.reDelRange || ''),
+          tcFinalVendor: shouldIncludeTcInInPayload(form.tcInExpenses)
+            ? (form.tcInExpenses?.finalVendor || '')
+            : '',
+          tcFinalHireage: shouldIncludeTcInInPayload(form.tcInExpenses) ? String(tcInFinalHireage) : '0',
+          tcOffHireCveMonth: shouldIncludeTcInInPayload(form.tcInExpenses)
+            ? (form.tcInExpenses?.offHireCveMonth || '')
+            : '',
+          tcBunkerOnOwner: shouldIncludeTcInInPayload(form.tcInExpenses)
+            ? (form.tcInExpenses?.bunkerOnOwner || '')
+            : '',
+          tcIlohc: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.ilohc || '') : '',
+          awrpCost: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.awrpCost || '') : '',
         },
         hirePeriods,
         deliveryBunkers: form.deliveryBunkers,

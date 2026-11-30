@@ -231,9 +231,10 @@ export function resolveActiveTcInHireage({
     return 0;
   }
   // Restoration path: prefer retained JSON / snapshot components over stale calc '0'.
+  // Never activate a known synthetic fixture payload.
   const fromJson = toFiniteNumber(jsonFinalHireage);
   if (fromJson != null) return fromJson;
-  if (tcInExpenses && typeof tcInExpenses === 'object') {
+  if (tcInExpenses && typeof tcInExpenses === 'object' && tcInExpenses.recapSource !== 'synthetic') {
     const computed = computeTcInFinalHireage(tcInExpenses);
     const n = toFiniteNumber(computed.finalHireage);
     if (n != null) return n;
@@ -315,12 +316,15 @@ export function isAuthoritativeTcInEdit(obj) {
 /**
  * Resolve which Hire Recap object to persist/activate.
  * - Authoritative body edit wins outright (including zero/reduced hireage).
+ * - Explicit synthetic fixture is ignored (keep dormant, or null if none).
  * - Omitted body → dormant JSON (restore).
  * - Seeded/partial body without signal → fill from dormant (do not wipe).
  */
 export function resolveTcInExpensesForWrite({ bodyTcIn, dormantJson } = {}) {
   if (bodyTcIn === undefined) return dormantJson || null;
   if (bodyTcIn === null) return dormantJson || null;
+  // Never merge synthetic emptyTcIn over dormant — ignore body entirely.
+  if (bodyTcIn?.recapSource === 'synthetic') return dormantJson || null;
   if (isAuthoritativeTcInEdit(bodyTcIn)) return bodyTcIn;
   if (dormantJson && typeof dormantJson === 'object') {
     return { ...dormantJson, ...bodyTcIn };

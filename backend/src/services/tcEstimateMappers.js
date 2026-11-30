@@ -210,6 +210,7 @@ export function withCanonicalTcInFinalHireage(tcIn, canonicalHireage = null) {
  * Authoritative edits: compute from components when present (server protection);
  * otherwise explicit body scalar (incl. 0 / negative empty edits).
  * Restoration: dormant JSON / snapshot components before stale calc scalars.
+ * Rejected synthetic bodies must not supply bodyFinalHireage; phantoms must not activate.
  */
 export function resolveActiveTcInHireage({
   isTcInOut = false,
@@ -218,6 +219,7 @@ export function resolveActiveTcInHireage({
   jsonFinalHireage,
   tcInExpenses = null,
   authoritativeEdit = false,
+  ignoreBodyFinalHireage = false,
 } = {}) {
   if (!isTcInOut) return 0;
   if (authoritativeEdit) {
@@ -230,17 +232,24 @@ export function resolveActiveTcInHireage({
     if (fromBody != null) return fromBody;
     return 0;
   }
-  // Restoration path: prefer retained JSON / snapshot components over stale calc '0'.
-  // Never activate a known synthetic fixture payload.
-  const fromJson = toFiniteNumber(jsonFinalHireage);
-  if (fromJson != null) return fromJson;
-  if (tcInExpenses && typeof tcInExpenses === 'object' && tcInExpenses.recapSource !== 'synthetic') {
-    const computed = computeTcInFinalHireage(tcInExpenses);
-    const n = toFiniteNumber(computed.finalHireage);
-    if (n != null) return n;
+  // Restoration path: skip known synthetic / date-rate phantoms; scalars alone still restore.
+  const phantom = tcInExpenses && typeof tcInExpenses === 'object' && isNonRetainedTcInRecap(tcInExpenses);
+  if (!phantom) {
+    const fromJson = toFiniteNumber(jsonFinalHireage);
+    if (fromJson != null) return fromJson;
+    if (tcInExpenses && typeof tcInExpenses === 'object') {
+      const fromRetainedScalar = toFiniteNumber(tcInExpenses.finalHireage);
+      if (fromRetainedScalar != null) return fromRetainedScalar;
+      if (tcInHasHireageComponents(tcInExpenses)) {
+        const n = toFiniteNumber(computeTcInFinalHireage(tcInExpenses).finalHireage);
+        if (n != null) return n;
+      }
+    }
   }
-  const fromBody = toFiniteNumber(bodyFinalHireage);
-  if (fromBody != null) return fromBody;
+  if (!ignoreBodyFinalHireage) {
+    const fromBody = toFiniteNumber(bodyFinalHireage);
+    if (fromBody != null) return fromBody;
+  }
   const fromCalc = toFiniteNumber(calcFinalHireage);
   if (fromCalc != null) return fromCalc;
   return 0;
@@ -297,6 +306,21 @@ export function tcInRecapHasSignal(obj) {
 }
 
 /**
+ * Synthetic fixture or untagged date/rate-only phantom — not a genuine retained recap.
+ * Aligns with frontend isRetainedTcInRecap (inverse).
+ */
+export function isNonRetainedTcInRecap(obj) {
+  if (!obj || typeof obj !== 'object') return true;
+  if (obj.recapSource === 'synthetic') return true;
+  if (obj.recapProvenance === 'edited' || obj.recapVersion || obj.identifiers || obj.periods) {
+    return false;
+  }
+  if (obj.recapSource === 'snapshot' || obj.recapSource === 'period') return false;
+  if (obj.recapSource === 'legacy') return !tcInRecapHasSignal(obj);
+  return !tcInRecapHasSignal(obj);
+}
+
+/**
  * Authoritative Hire Recap edit — NOT merely "has hires array" (emptyTcIn seeds that).
  * True when client marks provenance, sends explicit finalHireage (incl. 0), or has saved signal.
  * Synthetic fixture fallback is never authoritative, even if mislabeled edited.
@@ -316,18 +340,24 @@ export function isAuthoritativeTcInEdit(obj) {
 /**
  * Resolve which Hire Recap object to persist/activate.
  * - Authoritative body edit wins outright (including zero/reduced hireage).
- * - Explicit synthetic fixture is ignored (keep dormant, or null if none).
- * - Omitted body → dormant JSON (restore).
- * - Seeded/partial body without signal → fill from dormant (do not wipe).
+ * - Explicit synthetic / date-rate phantoms are ignored (keep retained dormant, or null).
+ * - Omitted body → retained dormant JSON only (phantoms do not restore).
+ * - Seeded/partial body without signal → fill from retained dormant (do not wipe).
  */
 export function resolveTcInExpensesForWrite({ bodyTcIn, dormantJson } = {}) {
-  if (bodyTcIn === undefined) return dormantJson || null;
-  if (bodyTcIn === null) return dormantJson || null;
-  // Never merge synthetic emptyTcIn over dormant — ignore body entirely.
-  if (bodyTcIn?.recapSource === 'synthetic') return dormantJson || null;
+  const safeDormant = (dormantJson && typeof dormantJson === 'object' && !isNonRetainedTcInRecap(dormantJson))
+    ? dormantJson
+    : null;
+  if (bodyTcIn === undefined) return safeDormant;
+  if (bodyTcIn === null) return safeDormant;
+  // Explicit synthetic first — even if mislabeled edited / carrying a scalar.
+  if (bodyTcIn?.recapSource === 'synthetic') return safeDormant;
+  // Authoritative empty edits (e.g. finalHireage '0') win before phantom checks.
   if (isAuthoritativeTcInEdit(bodyTcIn)) return bodyTcIn;
-  if (dormantJson && typeof dormantJson === 'object') {
-    return { ...dormantJson, ...bodyTcIn };
+  // Untagged date/rate phantoms must not merge or restore.
+  if (isNonRetainedTcInRecap(bodyTcIn)) return safeDormant;
+  if (safeDormant) {
+    return { ...safeDormant, ...bodyTcIn };
   }
   return bodyTcIn;
 }

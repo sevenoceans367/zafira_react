@@ -10,6 +10,7 @@ import {
   mapTcListRow,
   normalizeContractType,
   isAuthoritativeTcInEdit,
+  isNonRetainedTcInRecap,
   mapOtherIncomeRow,
   resolveActiveTcInHireage,
   resolveContractTypeForWrite,
@@ -512,6 +513,54 @@ describe('tcEstimateMappers', () => {
         ilohc: '50',
       },
     }), 999);
+  });
+
+  it('ignores rejected synthetic body scalar when resolved recap is null', () => {
+    const synthetic = {
+      recapSource: 'synthetic',
+      hires: [],
+      finalHireage: '215000',
+    };
+    assert.equal(resolveTcInExpensesForWrite({ bodyTcIn: synthetic, dormantJson: null }), null);
+    assert.equal(resolveActiveTcInHireage({
+      isTcInOut: true,
+      bodyFinalHireage: synthetic.finalHireage,
+      ignoreBodyFinalHireage: true,
+      calcFinalHireage: '0',
+      jsonFinalHireage: undefined,
+      tcInExpenses: null,
+      authoritativeEdit: false,
+    }), 0);
+  });
+
+  it('does not restore untagged date/rate-only phantom dormant (ilohc-only expense)', () => {
+    const phantom = {
+      hires: [{ deliveryDate: '10-11-2026', dailyHire: '21500', voyageDays: '10' }],
+      ilohc: '50',
+    };
+    assert.equal(isNonRetainedTcInRecap(phantom), true);
+    assert.equal(resolveTcInExpensesForWrite({ bodyTcIn: undefined, dormantJson: phantom }), null);
+    assert.equal(resolveActiveTcInHireage({
+      isTcInOut: true,
+      calcFinalHireage: '0',
+      jsonFinalHireage: phantom.finalHireage,
+      tcInExpenses: resolveTcInExpensesForWrite({ bodyTcIn: undefined, dormantJson: phantom }),
+      authoritativeEdit: false,
+    }), 0);
+    // Legitimate dormant still restores.
+    const dormant = { finalHireage: '5000', hires: [{ nettHireage: '5000', randomId: 'a' }] };
+    assert.equal(isNonRetainedTcInRecap(dormant), false);
+    assert.deepEqual(
+      resolveTcInExpensesForWrite({ bodyTcIn: undefined, dormantJson: dormant }),
+      dormant,
+    );
+    assert.equal(resolveActiveTcInHireage({
+      isTcInOut: true,
+      calcFinalHireage: '0',
+      jsonFinalHireage: dormant.finalHireage,
+      tcInExpenses: dormant,
+      authoritativeEdit: false,
+    }), 5000);
   });
 
   it('canonicalizes mismatched finalHireage before JSON persist', () => {

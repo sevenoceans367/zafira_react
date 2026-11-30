@@ -18,6 +18,7 @@ import {
   computeVoyageExpenseTotal,
   sumChartererOtherIncome,
   isAuthoritativeTcInEdit,
+  isNonRetainedTcInRecap,
   resolveTcInExpensesForWrite,
   shouldPreserveStoredDormantJson,
   mapOtherIncomeRow,
@@ -1756,6 +1757,14 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
         dormantJson: snapshotSource,
       });
     }
+    // Rejected synthetic / phantom body must not feed hireage via raw scalar.
+    const ignoreBodyFinalHireage = bodyHasTcInKey && (
+      body.tcInExpenses?.recapSource === 'synthetic'
+      || (!authoritativeEdit && isNonRetainedTcInRecap(body.tcInExpenses))
+    );
+    const retainedSnapshot = snapshotSource && !isNonRetainedTcInRecap(snapshotSource)
+      ? snapshotSource
+      : null;
 
     // Effective expense/income arrays: omitted keys keep stored rows for totals.
     let effectiveOtherIncome = Array.isArray(body.otherIncome) ? body.otherIncome : null;
@@ -1773,9 +1782,11 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
     const activeTcInHireage = resolveActiveTcInHireage({
       isTcInOut,
       bodyFinalHireage: body.tcInExpenses?.finalHireage,
+      ignoreBodyFinalHireage,
       calcFinalHireage: calcInput.tcFinalHireage,
-      jsonFinalHireage: snapshotSource?.finalHireage,
-      tcInExpenses: resolvedTcInExpenses || snapshotSource,
+      jsonFinalHireage: retainedSnapshot?.finalHireage,
+      // Do not fall back to phantom snapshotSource when resolve returned null.
+      tcInExpenses: resolvedTcInExpenses,
       authoritativeEdit,
     });
     calcInput.tcFinalHireage = String(activeTcInHireage);
@@ -1916,9 +1927,10 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
         dormantTcIn = resolveTcInExpensesForWrite({
           bodyTcIn: bodyHasTcInKey ? body.tcInExpenses : undefined,
           dormantJson: snapshotSource,
-        }) || snapshotSource;
+        });
       }
-      if (dormantTcIn != null) {
+      // Do not canonicalize date/rate phantoms into a signalful finalHireage snapshot.
+      if (dormantTcIn != null && !isNonRetainedTcInRecap(dormantTcIn)) {
         const dormantCanonical = withCanonicalTcInFinalHireage(dormantTcIn);
         const ok = await persistTcInRecapJson(connection, tcOutId, dormantCanonical);
         if (!ok) throw new Error('Failed to persist dormant TC In Hire Recap JSON before deactivating.');

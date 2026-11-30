@@ -14,6 +14,8 @@ import {
   pickOrdinaryNominationLetter,
   validateTankerLaytimePayload,
 } from './laytimeTankerValidation.js';
+import { laytimeBillingBlock, laytimeModeConflict } from './laytimeOptions.js';
+import { calcDryLaytimeAllowed, recomputePortDraft } from './laytimeCalculations.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -439,19 +441,92 @@ async function loadPortTabs(pool, fcaId, comId = null, isDry = false) {
   return tabs;
 }
 
-export function previousDryWorksheetCall(tabs, current) {
-  const calls = tabs.filter((tab) => tab.worksheetCall && ['LP', 'DP'].includes(tab.portType));
-  const index = calls.findIndex((tab) => tab.portType === current.portType
-    && tab.portId === current.portId && tab.randomId === current.randomId);
-  return calls[index - 1];
+function dryWorksheetCalls(tabs) {
+  return tabs.filter((tab) => tab.worksheetCall && ['LP', 'DP'].includes(tab.portType));
 }
 
-export function dryCarryFromRecord(record) {
-  if (Number(record?.REVERSIBLE ?? record?.REVERSIABLE) !== 1) return {};
-  return {
-    laytimeAllowedExtra: str(record.LAYTIME_ALLOWED),
-    actualLaytimeExtra: str(record.ACTUAL_LAYTIME),
-  };
+function worksheetCallIndex(calls, current) {
+  return calls.findIndex((tab) => tab.portType === current.portType
+    && tab.portId === current.portId && tab.randomId === current.randomId);
+}
+
+export function previousDryWorksheetCall(tabs, current) {
+  const calls = dryWorksheetCalls(tabs);
+  return calls[worksheetCallIndex(calls, current) - 1];
+}
+
+const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
+
+export function dryCarryFromRecord(record, incoming = {}, activities = []) {
+  if (!usesReversibleCarry(record)) return {};
+  if (laytimeModeConflict(record.DETENTION, '1')) {
+    return { carryError: 'A preceding reversible port also has Detention on. Resolve its mode before calculating this port.' };
+  }
+  if (incoming.carryError) return incoming;
+  const laytimeAllowedExtra = str(record.LAYTIME_ALLOWED);
+  const actualLaytimeExtra = str(record.ACTUAL_LAYTIME);
+  if (![laytimeAllowedExtra, actualLaytimeExtra].every((v) => v.trim() && Number.isFinite(Number(v)))) {
+    return { carryError: 'Save the preceding reversible port with valid allowance and actual time before calculating this port.' };
+  }
+  if (Number(record.SUBMITID) !== 5) {
+    const expected = calcDryLaytimeAllowed({
+      loadedQty: record.LOADED_QTY, loadedRate: record.LOADED_RATE, turnTimeToAdd: record.TURN_TIME_TO_ADD,
+      laytimeAllowedExtra: incoming.laytimeAllowedExtra,
+    });
+    if (expected && Number(expected) !== Number(laytimeAllowedExtra)) {
+      return { carryError: 'The preceding reversible port has a stale allowance. Recalculate and save that port first.' };
+    }
+    if (activities.length) {
+      const actual = recomputePortDraft({ activities, actualLaytimeExtra: incoming.actualLaytimeExtra }, 'days',
+        { dryLaytime: true, editor: true }).actualLaytime;
+      if (Number(actual) !== Number(actualLaytimeExtra)) {
+        return { carryError: 'The preceding reversible port has stale actual time. Recalculate and save that port first.' };
+      }
+    }
+  }
+  return { laytimeAllowedExtra, actualLaytimeExtra, predecessorLaytimeId: str(record.LAYTIME_ID) };
+}
+
+// Resolve explicitly saved predecessors in worksheet order. An ordinary port ends the chain.
+async function readDryCarry(tabs, current, readRecord, readActivities) {
+  const chain = [];
+  for (let previous = previousDryWorksheetCall(tabs, current); previous; previous = previousDryWorksheetCall(tabs, previous)) {
+    const record = await readRecord(previous);
+    if (!usesReversibleCarry(record)) break;
+    chain.push({ record, previous });
+  }
+  let carry = {};
+  for (const { record, previous } of chain.reverse()) {
+    if (carry.carryError) break;
+    const activities = Number(record.SUBMITID) === 5 ? [] : await readActivities(previous, record);
+    carry = dryCarryFromRecord(record, carry, activities);
+  }
+  return !carry.carryError && chain.some(({ record }) => Number(record.SUBMITID) !== 5)
+    ? { ...carry, hasOpenPredecessor: true }
+    : carry;
+}
+
+// Call only under the nomination lock. Without carry provenance on old rows,
+// a closed successor on the chain must be reopened before changing its inputs.
+async function assertNoClosedDrySuccessor(tabs, current, readRecord) {
+  const calls = dryWorksheetCalls(tabs);
+  const index = worksheetCallIndex(calls, current);
+  if (index < 0) return;
+  for (const next of calls.slice(index + 1)) {
+    const record = await readRecord(next);
+    if (Number(record?.SUBMITID) === 5) {
+      throw Object.assign(new Error('A downstream Dry Laytime port is closed. Reopen that port before changing or reopening its reversible predecessor.'), { status: 409 });
+    }
+    if (!usesReversibleCarry(record)) break;
+  }
+}
+
+async function loadLaytimeWriteTabs(connection, fcaId, comId, isDry, nomination) {
+  const tabs = await loadPortTabs(connection, fcaId, comId, isDry);
+  if (!tabs.length && nomination.FCAID && String(fcaId) !== String(nomination.FCAID)) {
+    return loadPortTabs(connection, nomination.FCAID, comId, isDry);
+  }
+  return tabs;
 }
 
 async function loadLaytimeRecord(pool, comId, portType, portId, randomId, forUpdate = false) {
@@ -1075,6 +1150,7 @@ async function readLaytimeForm(pool, comId, actorId) {
   const hasLpDp = editor && portTabs.length > 0 && await agencyLetterHasColumn(pool, 'LP_DP');
   const ports = [];
   const records = new Map();
+  const activitiesByTab = new Map();
   for (const tab of portTabs) {
     const record = await loadLaytimeRecord(pool, comId, tab.portType, tab.portId, tab.randomId);
     records.set(tab, record);
@@ -1087,6 +1163,7 @@ async function readLaytimeForm(pool, comId, actorId) {
     const sofDerived = await loadSofDerivedMilestones(pool, sofId);
     const fields = mapMasterFields(record, sof, tab.defaults, sofDerived);
     const activities = await loadActivities(pool, laytimeId, sofId, sources);
+    if (isDry) activitiesByTab.set(tab, activities);
     const deductions = await loadDeductions(pool, laytimeId);
     const entityRows = await loadEntityRows(pool, laytimeId, sofId, sources);
     const operation = tab.portType === 'LP' ? 'Loading' : tab.portType === 'DP' ? 'Discharging' : 'Transit';
@@ -1100,7 +1177,10 @@ async function readLaytimeForm(pool, comId, actorId) {
       }) }
       : {};
 
-    const carry = isDry ? dryCarryFromRecord(records.get(previousDryWorksheetCall(portTabs, tab))) : {};
+    const carry = isDry ? await readDryCarry(portTabs, tab, (previous) => records.get(previous), (previous) => activitiesByTab.get(previous)) : {};
+    if (isDry && !locked && !laytimeBillingBlock({ ...fields, ...carry }, { dryLaytime: true })) {
+      fields.laytimeAllowed = calcDryLaytimeAllowed({ ...fields, ...carry });
+    }
 
     ports.push({
       ...carry,
@@ -1408,7 +1488,7 @@ export async function dbSaveLaytime(payload = {}, user) {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      await lockSofLaytimeNomination(connection, comId, MODULE_ID, COMPANY_ID);
+      const nomination = await lockSofLaytimeNomination(connection, comId, MODULE_ID, COMPANY_ID);
       if (usesEditor && Number((await loadLaytimeAuthority(connection, userId)).LAYTIME_CHK_OPEN) !== 1) {
         throw Object.assign(new Error('You do not have permission to reopen Laytime.'), { status: 403 });
       }
@@ -1420,6 +1500,11 @@ export async function dbSaveLaytime(payload = {}, user) {
       }
       if (usesEditor && Number(existing.SUBMITID) !== 5) {
         throw Object.assign(new Error('Only closed Laytime can be reopened.'), { status: 409 });
+      }
+      if (dryLaytime && usesReversibleCarry(existing)) {
+        const tabs = await loadLaytimeWriteTabs(connection, fcaId, comId, true, nomination);
+        await assertNoClosedDrySuccessor(tabs, { portType, portId, randomId }, (next) =>
+          loadLaytimeRecord(connection, comId, next.portType, next.portId, next.randomId, true));
       }
       await connection.query(
         `UPDATE laytime_master SET SUBMITID = 0 WHERE LAYTIME_ID = ?`,
@@ -1532,25 +1617,34 @@ export async function dbSaveLaytime(payload = {}, user) {
 
     let tabs;
     if (usesEditor && (!existing || dryLaytime)) {
-      tabs = await loadPortTabs(connection, fcaId, comId, dryLaytime);
-      if (!tabs.length && nomination.FCAID && String(fcaId) !== String(nomination.FCAID)) {
-        tabs = await loadPortTabs(connection, nomination.FCAID, comId, dryLaytime);
-      }
+      tabs = await loadLaytimeWriteTabs(connection, fcaId, comId, dryLaytime, nomination);
       if (!existing && !tabs.some((tab) => tab.portType === portType && tab.portId === portId && tab.randomId === randomId)) {
         throw Object.assign(new Error('Laytime port call not found.'), { status: 404 });
       }
     }
 
     if (usesEditor) {
-      let carry = {};
-      if (dryLaytime) {
-        const previous = previousDryWorksheetCall(tabs, { portType, portId, randomId });
-        if (previous) carry = dryCarryFromRecord(await loadLaytimeRecord(connection, comId, previous.portType, previous.portId, previous.randomId));
-      }
+      const current = { portType, portId, randomId };
+      const readRecord = (tab) => loadLaytimeRecord(connection, comId, tab.portType, tab.portId, tab.randomId, true);
+      const carry = dryLaytime ? await readDryCarry(tabs, current, readRecord,
+        async (previous, record) => {
+          const linkedSof = await loadSofRecord(connection, comId, previous.portType, previous.portId, previous.randomId);
+          return loadActivities(connection, record.LAYTIME_ID, linkedSof?.SOFID, { usesEditor: true, isDry: true });
+        }) : {};
       await assertLaytimeSaveVersion(connection, expectedVersion, existing, { sof, carry });
+      if (dryLaytime && fields.detention === '1') {
+        if (!Object.hasOwn(payload, 'ttlDespatchManual')) fields.ttlDespatchManual = strOrNull(existing?.TTL_DESPATCH_MANUAL);
+        if (!Object.hasOwn(payload, 'ttlDemurrageManual')) fields.ttlDemurrageManual = strOrNull(existing?.TTL_DEMURRAGE_MANUAL);
+      }
       const calculated = calculateLaytimeForSave(fields, activities, deductions, dryLaytime ? 'days' : 'hours', { ...carry, dryLaytime });
+      if (submitId === 5 && carry.hasOpenPredecessor) {
+        throw Object.assign(new Error('Close every preceding reversible Dry Laytime port in this chain before closing this port.'), { status: 409 });
+      }
+      if (dryLaytime && (usesReversibleCarry(existing) || fields.reversible === '1')) {
+        await assertNoClosedDrySuccessor(tabs, current, readRecord);
+      }
       ({ activities, deductions } = calculated);
-      for (const key of ['actualLaytime', 'timeToDemurrage', 'timeToDespatch', 'ttlDemurrage', 'ttlDespatch']) {
+      for (const key of ['laytimeAllowed', 'actualLaytime', 'timeToDemurrage', 'timeToDespatch', 'ttlDemurrage', 'ttlDespatch']) {
         fields[key] = calculated[key];
       }
     }

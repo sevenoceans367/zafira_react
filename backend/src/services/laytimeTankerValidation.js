@@ -1,4 +1,5 @@
-import { hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
+import { calcDryLaytimeAllowed, hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
+import { validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export { hoursBetweenDmy, parseDmyDateTimeMs };
 
@@ -269,11 +270,22 @@ export function verifyRowDurations(rows, kindLabel) {
 }
 
 export function calculateLaytimeForSave(fields, activities, deductions, rateUnit, options = {}) {
+  const { dryLaytime = false } = options;
+  const mode = validateLaytimeEditorMode({ ...fields, ...options }, { dryLaytime });
+  if (!mode.ok) {
+    throw Object.assign(new Error(mode.message), { status: 422, field: mode.field });
+  }
   const calculateRows = (rows) => rows.filter((row) => !rowIsEmpty(row));
+  const laytimeAllowed = dryLaytime
+    ? calcDryLaytimeAllowed({ ...fields, laytimeAllowedExtra: options.laytimeAllowedExtra }) || null
+    : fields.laytimeAllowed;
   const result = recomputePortDraft({
-    laytimeAllowed: fields.laytimeAllowed,
+    laytimeAllowed,
+    laytimeAllowedExtra: options.laytimeAllowedExtra,
     demurrageRate: fields.demurrageRate,
     despatchRate: fields.despatchRate,
+    detention: fields.detention,
+    reversible: fields.reversible,
     actualLaytimeExtra: options.actualLaytimeExtra,
     activities: calculateRows(activities).map((row) => ({ ...row, ...laytimeActivityCountDefaults(row) })),
     deductions: calculateRows(deductions),
@@ -291,6 +303,8 @@ export function validateTankerLaytimePayload(payload = {}, { dryLaytime = false 
   if (['activities', 'deductions', 'entityRows'].some((key) => payload[key] != null && !Array.isArray(payload[key]))) {
     return { ok: false, message: 'Invalid Laytime rows.' };
   }
+  const mode = validateLaytimeEditorMode(payload, { dryLaytime });
+  if (!mode.ok) return mode;
   for (const { key, label } of TANKER_MANDATORY_OPERATIONAL_FIELDS) {
     const raw = String(payload[key] ?? '').trim();
     if (!raw) {

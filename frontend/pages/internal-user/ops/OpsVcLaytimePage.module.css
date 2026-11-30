@@ -1121,6 +1121,17 @@
   gap: 8px;
 }
 
+.ltModeHint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5b6472;
+}
+
+.ltModeHint[role='alert'] {
+  color: #9a3412;
+}
+
 /* Port tabs: reuse OpsVcSofTanker.module.css .portTab / .portTabActive (no local LP/DP fills). */
 
 /* HTML mockup: 3×2 Details, 4×2 Timing; wrap only at breakpoints. */

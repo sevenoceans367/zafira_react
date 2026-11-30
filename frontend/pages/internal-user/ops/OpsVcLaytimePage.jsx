@@ -26,6 +26,7 @@ import {
   usesTankerLaytimeLayout,
 } from './laytimeTankerHelpers.js';
 import { recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
+import { laytimeBillingBlock } from './laytimeOptions.js';
 import pageStyles from './OpsPages.module.css';
 import sofStyles from './OpsVcSofPage.module.css';
 import styles from './OpsVcLaytimePage.module.css';
@@ -444,6 +445,7 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     turnTimeToAdd: port.turnTimeToAdd ?? '',
     laytimeAllowed: port.laytimeAllowed ?? '',
     actualLaytime: port.actualLaytime ?? '',
+    carryError: port.carryError,
     actualLaytimeExtra: port.actualLaytimeExtra ?? '',
     laytimeAllowedExtra: port.laytimeAllowedExtra ?? '',
     turnTime: port.turnTime ?? '',
@@ -510,14 +512,14 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     ...extractLaytimeKeepFiles(port.uploads),
   };
   // Unknown unit: keep stored values verbatim — never invent day/hour math or blank for save.
-  if (!recompute || ((tanker || dryLaytime) && port.locked) || (rateUnit !== 'hours' && rateUnit !== 'days')) {
+  if ((tanker || dryLaytime) && port.locked) {
+    return recomputeTankerPortDraft(draft, rateUnit, { dryLaytime, locked: true });
+  }
+  if (!recompute || (rateUnit !== 'hours' && rateUnit !== 'days')) {
     return draft;
   }
   if (dryLaytime) {
-    if (!String(draft.laytimeAllowed ?? '').trim()) {
-      const allowed = calcDryLaytimeAllowed(draft);
-      if (allowed !== '') draft.laytimeAllowed = allowed;
-    }
+    if (!laytimeBillingBlock(draft, { dryLaytime })) draft.laytimeAllowed = calcDryLaytimeAllowed(draft);
     return recomputeTankerPortDraft(draft, rateUnit, { dryLaytime });
   }
   if (!String(draft.laytimeAllowed || '').trim()) {
@@ -641,8 +643,8 @@ export default function OpsVcLaytimePage() {
       if (unitUnknown) {
         return { ...current, [activeKey]: base };
       }
-      if (refreshAllowed && isDryLayout) {
-        base.laytimeAllowed = calcDryLaytimeAllowed(base);
+      if (isDryLayout && (recompute || refreshAllowed)) {
+        if (!laytimeBillingBlock(base, { dryLaytime: true })) base.laytimeAllowed = calcDryLaytimeAllowed(base);
       } else if (refreshAllowed) {
         const allowed = calcLaytimeAllowed(
           base.loadedQty,

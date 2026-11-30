@@ -4,6 +4,7 @@
 
 import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
+import { laytimeBillingBlock, laytimeModeConflict, validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export const TANKER_MANDATORY_OPERATIONAL_FIELDS = [
   { key: 'norTendered', label: 'NOR TENDERED' },
@@ -179,7 +180,7 @@ export function verifyRowDurations(rows, kindLabel) {
     const start = String(row.start || '').trim();
     const end = String(row.end || '').trim();
     if (!start || !end) continue;
-    const expected = hoursBetweenStrict(start, end);
+    const expected = hoursBetweenDmy(start, end);
     if (expected == null) continue;
     const rawDur = String(row.duration ?? '').trim();
     if (rawDur === '') continue;
@@ -260,8 +261,13 @@ function markRowsDurationOnly(rows) {
  * Invalid stored values → do not invent zero/fake financials; mark unavailable.
  * Durations still refresh from strict dates so the Duration column stays truthful.
  */
-export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime = false } = {}) {
+export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime = false, locked = false } = {}) {
   if (!draft) return draft;
+  const blocked = locked
+    ? laytimeModeConflict(draft.detention, draft.reversible) && 'This closed port has both Detention and Reversible on.'
+    : laytimeBillingBlock(draft, { dryLaytime });
+  if (blocked) return { ...draft, calcUnavailable: true, calcError: blocked, historicalFinancials: true };
+  if (locked) return draft;
   const check = tankerCalcInputsValid(draft, { dryLaytime });
   const next = check.ok ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false }) : draft;
   const calcError = check.ok ? next.calcError : '';
@@ -288,6 +294,7 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   }
   return {
     ...next,
+    historicalFinancials: false,
     calcUnavailable: false,
     calcError: '',
   };
@@ -301,6 +308,8 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   if (!draft) {
     return { ok: false, field: '', message: 'Laytime draft is missing.' };
   }
+  const mode = validateLaytimeEditorMode(draft, { dryLaytime });
+  if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
 
   for (const { key, label } of TANKER_MANDATORY_OPERATIONAL_FIELDS) {

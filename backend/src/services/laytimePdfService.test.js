@@ -38,3 +38,31 @@ it('uses synced rows for a draft PDF and keeps closed and classic reports on sto
   assert.match(unresolved.calculationNote, /contractual treatment/);
   assert.equal(unresolved.ttlDemurrage, '');
 });
+
+it('draft Detention PDF charges from actual below allowance and keeps manual override source', () => {
+  const port = {
+    norTendered: '01-01-2026 00:00', loadCommenced: '01-01-2026 01:00', loadCompleted: '01-01-2026 04:00',
+    detention: '1', laytimeAllowed: '3', loadedQty: '3000', loadedRate: '1000', demurrageRate: '1200', despatchRate: '600',
+    stowageQty: '3000', vesselArrived: '01-01-2026 00:00', vesselSailed: '03-01-2026 00:00',
+    actualLaytime: '48.0000', timeToDemurrage: '0', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '2500.00',
+    activities: [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], deductions: [],
+  };
+  const draft = draftLaytimePdfPort(port, 3);
+  assert.equal(draft.detention, '1');
+  assert.equal(draft.actualLaytime, '2.0000');
+  assert.equal(draft.ttlDemurrage, '2400.00');
+  assert.equal(draft.ttlDespatch, '0.00');
+  assert.equal(draft.ttlDemurrageManual, '2500.00');
+  const tanker = draftLaytimePdfPort(port, 2);
+  assert.match(tanker.calculationNote, /Tanker Detention is unavailable/);
+  assert.equal(tanker.ttlDemurrage, port.ttlDemurrage);
+  const conflicted = draftLaytimePdfPort({ ...port, reversible: '1', norTendered: 'malformed' }, 3);
+  assert.match(conflicted.calculationNote, /both Detention and Reversible/i);
+  assert.equal(conflicted.actualLaytime, port.actualLaytime);
+  assert.equal(conflicted.ttlDemurrageManual, port.ttlDemurrageManual);
+  assert.equal(conflicted.historicalFinancials, true);
+  const successor = draftLaytimePdfPort({ ...port, detention: '0', carryError: 'Resolve preceding port' }, 3);
+  assert.equal(successor.calculationNote, 'Resolve preceding port');
+  assert.equal(successor.ttlDemurrage, port.ttlDemurrage);
+});

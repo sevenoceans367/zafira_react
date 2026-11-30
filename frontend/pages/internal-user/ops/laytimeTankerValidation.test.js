@@ -274,3 +274,58 @@ it('formats calculated demurrage to two decimals', () => {
   assert.equal(formatMoneyDisplay(0.75), '0.75');
   assert.equal(formatMoneyDisplay(0), '0.00');
 });
+
+it('blocks unresolved Tanker modes and preserves both-true stored amounts despite invalid dates', () => {
+  const conflict = validateTankerLaytimeDraft(baseDraft({ detention: true, reversible: true }));
+  assert.equal(conflict.ok, false);
+  assert.match(conflict.message, /both Detention and Reversible/i);
+
+  const detention = recomputeTankerPortDraft(baseDraft({
+    detention: true,
+    actualLaytime: '48.0000', ttlDemurrage: '789.00',
+    laytimeAllowed: '72',
+    demurrageRate: '1200',
+    despatchRate: '600',
+    activities: [{
+      activity: 'Loading', start: '01-01-2026 00:00', end: '03-01-2026 00:00',
+      ltCounts: true, ltPartial: '100',
+    }],
+  }));
+  assert.equal(detention.actualLaytime, '48.0000');
+  assert.equal(detention.ttlDemurrage, '789.00');
+  assert.match(detention.calcError, /Tanker Detention is unavailable/);
+  assert.equal(detention.historicalFinancials, true);
+  const historical = recomputeTankerPortDraft(baseDraft({ detention: true, reversible: true,
+    demurrageRate: 'malformed', norTendered: 'bad date', actualLaytime: '48.0000', ttlDemurrage: '900.00' }));
+  assert.equal(historical.ttlDemurrage, '900.00');
+  assert.equal(historical.actualLaytime, '48.0000');
+  assert.match(historical.calcError, /both Detention and Reversible/i);
+});
+
+it('validates Save for a reloaded row with dates and a stored duration', () => {
+  const activity = {
+    activity: 'Loading',
+    start: '01-01-2026 00:00',
+    end: '03-01-2026 00:00',
+    duration: '48.0000',
+    ltCounts: true,
+    ltPartial: '100',
+  };
+  assert.equal(validateTankerLaytimeDraft(baseDraft({ activities: [activity] })).ok, true);
+  assert.equal(validateTankerLaytimeDraft(baseDraft({ activities: [{ ...activity, duration: '49.0000' }] })).ok, false);
+});
+
+it('labels a closed mode conflict as historical and keeps the full saved figures', () => {
+  for (const [rateUnit, dryLaytime] of [['hours', false], ['days', true]]) {
+    const closed = baseDraft({
+      detention: true, reversible: true, norTendered: 'legacy date',
+      actualLaytime: '9', ttlDemurrage: '1200', ttlDespatch: '50',
+      ttlDemurrageManual: '1150', ttlDespatchManual: '45',
+    });
+    const view = recomputeTankerPortDraft(closed, rateUnit, { dryLaytime, locked: true });
+    assert.deepEqual(view, { ...closed, historicalFinancials: true, calcUnavailable: true,
+      calcError: 'This closed port has both Detention and Reversible on.' });
+    const standard = { ...closed, detention: false, reversible: false };
+    assert.equal(recomputeTankerPortDraft(standard, rateUnit, { dryLaytime, locked: true }), standard);
+  }
+});

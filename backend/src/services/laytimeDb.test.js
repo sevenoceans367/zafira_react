@@ -165,6 +165,17 @@ describe('SOF port tab rules', () => {
     assert.deepEqual(dryCarryFromRecord(null), {});
     assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: 0, ACTUAL_LAYTIME: '1.25' }),
       { laytimeAllowedExtra: '0', actualLaytimeExtra: '1.25' });
+    // Non-reversible and Detention predecessors break the chain (no carry).
+    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 0, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' }), {});
+    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, DETENTION: 1, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' }),
+      { laytimeAllowedExtra: '3', actualLaytimeExtra: '2' });
+    // A 72h/48h reversible totals carry into B as days (3.0000 / 2.0000).
+    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: '3.0000', ACTUAL_LAYTIME: '2.0000' }),
+      { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.0000' });
+    // Same-port revisit and third call still use immediate predecessor only.
+    const revisit = { portType: 'LP', portId: '1', randomId: '99', worksheetCall: true };
+    assert.equal(previousDryWorksheetCall([first, second, revisit], revisit), second);
+    assert.equal(previousDryWorksheetCall([first, second, third], third), second);
   });
 
   it('preserves Dry ports and available rates on an older worksheet schema', async () => {

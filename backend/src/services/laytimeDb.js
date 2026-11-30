@@ -14,6 +14,7 @@ import {
   pickOrdinaryNominationLetter,
   validateTankerLaytimePayload,
 } from './laytimeTankerValidation.js';
+import { validateLaytimeModeFlags } from './laytimeOptions.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -1482,6 +1483,13 @@ export async function dbSaveLaytime(payload = {}, user) {
   let activities = payload.activities || [];
   let deductions = payload.deductions || [];
   const entityRows = payload.entityRows || [];
+
+  {
+    const mode = validateLaytimeModeFlags(fields);
+    if (!mode.ok) {
+      throw Object.assign(new Error(mode.message), { status: 400, field: mode.field });
+    }
+  }
 
   if (usesEditor) {
     const check = validateTankerLaytimePayload({

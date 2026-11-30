@@ -9,6 +9,7 @@ import {
   setTankerEntityValue,
 } from './laytimeTankerHelpers.js';
 import { isBlankOrFiniteNumber, parseStrictDisplayDateTime, validateNamedEntityDates } from './laytimeTankerValidation.js';
+import { patchLaytimeMode, resolveLaytimeMode } from './laytimeOptions.js';
 import { PortTabLabel } from './portTabLabel.jsx';
 import sofStyles from './OpsVcSofTanker.module.css';
 import styles from './OpsVcLaytimePage.module.css';
@@ -104,6 +105,11 @@ export default function LaytimeEditorLayout({
   const agentName = activePort?.agentName || '';
   const invalidEntity = validateNamedEntityDates(draft?.entityRows).field;
   const invalidQty = !isBlankOrFiniteNumber(draft?.loadedQty);
+  const mode = resolveLaytimeMode(draft?.detention, draft?.reversible);
+  const modeConflict = mode === 'conflict';
+  const detentionOn = mode === 'detention';
+  const reversibleOn = mode === 'reversible';
+  const setMode = (patch) => patchDraft(patchLaytimeMode(draft, patch), { recompute: true });
 
   return (
     <div className={styles.ltTankerRoot}>
@@ -305,18 +311,27 @@ export default function LaytimeEditorLayout({
                     id="laytimeDetention"
                     label="Detention"
                     checked={Boolean(draft.detention)}
-                    disabled={locked}
-                    onChange={(event) => patchDraft({ detention: event.target.checked })}
+                    disabled={locked || (reversibleOn && !modeConflict)}
+                    onChange={(event) => setMode({ detention: event.target.checked })}
                   />
                   <LaytimeOption
                     id="laytimeReversible"
                     label="Reversible"
                     checked={Boolean(draft.reversible)}
-                    disabled={locked}
-                    onChange={(event) => patchDraft({ reversible: event.target.checked })}
+                    disabled={locked || (detentionOn && !modeConflict)}
+                    onChange={(event) => setMode({ reversible: event.target.checked })}
                   />
                 </div>
               </div>
+              {modeConflict ? (
+                <p className={styles.ltModeHint} role="alert">
+                  Both Detention and Reversible are on. Turn one off to choose a single mode before recalculating or saving.
+                </p>
+              ) : detentionOn ? (
+                <p className={styles.ltModeHint}>Detention mode. Turn Detention off to enable Reversible.</p>
+              ) : reversibleOn ? (
+                <p className={styles.ltModeHint}>Reversible mode. Turn Reversible off to enable Detention.</p>
+              ) : null}
             </div>
           </div>
 

@@ -38,3 +38,21 @@ it('uses synced rows for a draft PDF and keeps closed and classic reports on sto
   assert.match(unresolved.calculationNote, /contractual treatment/);
   assert.equal(unresolved.ttlDemurrage, '');
 });
+
+it('draft Detention PDF charges from actual below allowance and keeps manual override source', () => {
+  const port = {
+    norTendered: '01-01-2026 00:00', loadCommenced: '01-01-2026 01:00', loadCompleted: '01-01-2026 04:00',
+    detention: '1', laytimeAllowed: '72', demurrageRate: '1200', despatchRate: '600',
+    actualLaytime: '48.0000', timeToDemurrage: '0', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '2500.00',
+    activities: [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], deductions: [],
+  };
+  const draft = draftLaytimePdfPort(port, 2);
+  assert.equal(draft.detention, '1');
+  assert.equal(draft.actualLaytime, '48.0000');
+  assert.equal(draft.ttlDemurrage, '2400.00');
+  assert.equal(draft.ttlDespatch, '0.00');
+  assert.equal(draft.ttlDemurrageManual, '2500.00');
+  const conflicted = draftLaytimePdfPort({ ...port, reversible: '1' }, 2);
+  assert.match(conflicted.calculationNote, /both Detention and Reversible|Calculated totals are unavailable/i);
+});

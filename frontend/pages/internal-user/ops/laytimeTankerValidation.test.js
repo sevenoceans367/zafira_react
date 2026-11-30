@@ -274,3 +274,23 @@ it('formats calculated demurrage to two decimals', () => {
   assert.equal(formatMoneyDisplay(0.75), '0.75');
   assert.equal(formatMoneyDisplay(0), '0.00');
 });
+
+it('rejects both-true mode and charges Tanker Detention at USD/day from actual hours', () => {
+  const conflict = validateTankerLaytimeDraft(baseDraft({ detention: true, reversible: true }));
+  assert.equal(conflict.ok, false);
+  assert.match(conflict.message, /both Detention and Reversible/i);
+
+  const detention = recomputeTankerPortDraft(baseDraft({
+    detention: true,
+    laytimeAllowed: '72',
+    demurrageRate: '1200',
+    despatchRate: '600',
+    activities: [{
+      activity: 'Loading', start: '01-01-2026 00:00', end: '03-01-2026 00:00',
+      ltCounts: true, ltPartial: '100',
+    }],
+  }));
+  assert.equal(detention.actualLaytime, '48.0000');
+  assert.equal(detention.ttlDemurrage, '2400.00');
+  assert.equal(detention.ttlDespatch, '0.00');
+});

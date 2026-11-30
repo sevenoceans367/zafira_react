@@ -24,7 +24,15 @@ export function draftLaytimePdfPort(port, estimateType) {
     const calculated = calculateLaytimeForSave(draft, port.activities, port.deductions, dryLaytime ? 'days' : 'hours', {
       dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra,
     });
-    return { ...draft, ...calculated };
+    return {
+      ...draft,
+      ...calculated,
+      detention: port.detention,
+      reversible: port.reversible,
+      ttlDemurrageManual: port.ttlDemurrageManual,
+      ttlDespatchManual: port.ttlDespatchManual,
+      portNameManual: port.portNameManual,
+    };
   } catch (error) {
     if (error.status !== 422) throw error;
     return { ...draft, calculationNote: error.message };
@@ -50,6 +58,13 @@ function num(value, digits = 2) {
 function dash(value) {
   const s = String(value ?? '').trim();
   return s || '-';
+}
+
+/** Manual amount wins when nonzero and nonblank (Legacy allPdf.php). */
+function manualAmount(manual, calculated) {
+  const raw = String(manual ?? '').trim();
+  if (raw !== '' && raw !== '0.00' && Number(raw) !== 0) return raw;
+  return calculated;
 }
 
 function createDocument(title) {
@@ -281,15 +296,22 @@ function renderPort(doc, form, port) {
       ['Laytime Allowed', dash(port.laytimeAllowed), rateUnit],
       ['Laytime Used', dash(port.actualLaytime), rateUnit],
     ];
-    if (Number(port.timeToDespatch) > 0) {
+    if (!isDetention && Number(port.timeToDespatch) > 0) {
       summary.push(['Time on Despatch', dash(port.timeToDespatch), rateUnit]);
-      summary.push(['Despatch Rate', num(port.despatchRate), '']);
-      summary.push(['TTL Despatch', dash(port.ttlDespatchManual || port.ttlDespatch), '']);
+      summary.push(['Despatch Rate', num(port.despatchRate), 'USD / Day']);
+      const despatchAmount = manualAmount(port.ttlDespatchManual, port.ttlDespatch);
+      summary.push(['Despatch Amount', dash(despatchAmount), 'USD']);
     }
-    if (Number(port.timeToDemurrage) > 0) {
-      summary.push([isDetention ? 'Time on Detention' : 'Time on Demurrage', dash(port.timeToDemurrage), rateUnit]);
-      summary.push([isDetention ? 'Detention Rate' : 'Demurrage Rate', num(port.demurrageRate), '']);
-      summary.push([isDetention ? 'TTL Detention' : 'TTL Demurrage', dash(port.ttlDemurrageManual || port.ttlDemurrage), '']);
+    // Detention amount can be positive while ordinary demurrage time is zero.
+    const demurrageAmount = manualAmount(port.ttlDemurrageManual, port.ttlDemurrage);
+    if (Number(port.timeToDemurrage) > 0 || (isDetention && Number(demurrageAmount) > 0)) {
+      if (Number(port.timeToDemurrage) > 0 || isDetention) {
+        summary.push([isDetention ? 'Time on Detention' : 'Time on Demurrage', dash(port.timeToDemurrage), rateUnit]);
+      }
+      summary.push([isDetention ? 'Detention Rate' : 'Demurrage Rate', num(port.demurrageRate), 'USD / Day']);
+      if (Number(demurrageAmount) > 0) {
+        summary.push([isDetention ? 'Detention Amount' : 'Demurrage Amount', dash(demurrageAmount), 'USD']);
+      }
     }
 
     summary.forEach(([label, value, unit]) => {

@@ -4,6 +4,7 @@
 
 import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
+import { validateLaytimeModeFlags } from './laytimeOptions.js';
 
 export const TANKER_MANDATORY_OPERATIONAL_FIELDS = [
   { key: 'norTendered', label: 'NOR TENDERED' },
@@ -265,6 +266,10 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   const check = tankerCalcInputsValid(draft, { dryLaytime });
   const next = check.ok ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false }) : draft;
   const calcError = check.ok ? next.calcError : '';
+  // Mode conflict: keep historical stored financials; only block fresh calc/save.
+  if (check.ok && next.calcUnavailable && /both Detention and Reversible/i.test(calcError || '')) {
+    return { ...next, calcUnavailable: true, calcError };
+  }
   if (!check.ok || calcError) {
     return {
       ...next,
@@ -301,6 +306,8 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   if (!draft) {
     return { ok: false, field: '', message: 'Laytime draft is missing.' };
   }
+  const mode = validateLaytimeModeFlags(draft);
+  if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
 
   for (const { key, label } of TANKER_MANDATORY_OPERATIONAL_FIELDS) {

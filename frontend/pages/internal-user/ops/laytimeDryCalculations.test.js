@@ -143,3 +143,51 @@ test('a row with an invalid entered date still makes Dry calculations unavailabl
   }, 'days', { dryLaytime: true });
   assert.equal(result.calcUnavailable, true);
 });
+
+test('Dry reversible A 72h/48h then B 24h/30h pools to 96h/78h and 18h spare', () => {
+  const portB = recomputeTankerPortDraft({
+    laytimeAllowed: '4.0000',
+    actualLaytimeExtra: '2.0000',
+    demurrageRate: '1200',
+    despatchRate: '600',
+    activities: [{
+      activity: 'Disc', start: '01-01-2026 00:00', end: '02-01-2026 06:00',
+      ltCounts: true, ltPartial: '100',
+    }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(portB.actualLaytime, '3.2500');
+  assert.equal(portB.timeToDespatch, '0.7500');
+  assert.equal(portB.ttlDespatch, '450.00');
+});
+
+test('Dry Detention charges actual days and suppresses despatch', () => {
+  const result = recomputeTankerPortDraft({
+    detention: true,
+    laytimeAllowed: '3',
+    demurrageRate: '1200',
+    despatchRate: '600',
+    activities: [{
+      activity: 'Loading', start: '01-01-2026 00:00', end: '03-01-2026 00:00',
+      ltCounts: true, ltPartial: '100',
+    }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.actualLaytime, '2.0000');
+  assert.equal(result.ttlDemurrage, '2400.00');
+  assert.equal(result.ttlDespatch, '0.00');
+  assert.equal(result.timeToDespatch, '00.00');
+});
+
+test('both Detention and Reversible keep stored totals and block recalculation', () => {
+  const result = recomputeTankerPortDraft({
+    detention: true,
+    reversible: true,
+    laytimeAllowed: '3',
+    actualLaytime: '2.0000',
+    ttlDemurrage: '999.00',
+    demurrageRate: '1200',
+    activities: [activity],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.calcUnavailable, true);
+  assert.match(result.calcError, /both Detention and Reversible/i);
+  assert.equal(result.ttlDemurrage, '999.00');
+});

@@ -26,6 +26,7 @@ import {
   usesTankerLaytimeLayout,
 } from './laytimeTankerHelpers.js';
 import { recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
+import { patchLaytimeMode, resolveLaytimeMode, validateLaytimeModeFlags } from './laytimeOptions.js';
 import pageStyles from './OpsPages.module.css';
 import sofStyles from './OpsVcSofPage.module.css';
 import styles from './OpsVcLaytimePage.module.css';
@@ -746,6 +747,11 @@ export default function OpsVcLaytimePage() {
         return;
       }
     } else {
+      const mode = validateLaytimeModeFlags(draft);
+      if (!mode.ok) {
+        await alertThenFocus(alert, { title: 'Alert', message: mode.message }, mode.field);
+        return;
+      }
       const missingMandatory = LAYTIME_MANDATORY_FIELDS.filter(
         ({ key }) => !String(draft[key] || '').trim(),
       );
@@ -1213,19 +1219,30 @@ export default function OpsVcLaytimePage() {
                           <div className={styles.ltPillgroup}>
                             <PillOption
                               active={Boolean(draft.detention)}
-                              disabled={locked}
-                              onClick={() => patchDraft({ detention: !draft.detention })}
+                              disabled={locked || (resolveLaytimeMode(draft.detention, draft.reversible) === 'reversible')}
+                              onClick={() => patchDraft(
+                                patchLaytimeMode(draft, { detention: !draft.detention }),
+                                { recompute: true },
+                              )}
                             >
                               Detention
                             </PillOption>
                             <PillOption
                               active={Boolean(draft.reversible)}
-                              disabled={locked}
-                              onClick={() => patchDraft({ reversible: !draft.reversible })}
+                              disabled={locked || (resolveLaytimeMode(draft.detention, draft.reversible) === 'detention')}
+                              onClick={() => patchDraft(
+                                patchLaytimeMode(draft, { reversible: !draft.reversible }),
+                                { recompute: true },
+                              )}
                             >
                               Reversible
                             </PillOption>
                           </div>
+                          {resolveLaytimeMode(draft.detention, draft.reversible) === 'conflict' ? (
+                            <p className={styles.ltModeHint} role="alert">
+                              Both Detention and Reversible are on. Turn one off before saving.
+                            </p>
+                          ) : null}
                         </div>
                       </div>
                     </div>

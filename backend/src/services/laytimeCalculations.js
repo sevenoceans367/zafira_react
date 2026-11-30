@@ -1,5 +1,7 @@
 /** Port of PHP laytime_calculation.php getFinalCalculation / getLaytime_Allowed. */
 
+import { calcDetentionAmount, laytimeModeConflict, truthyLaytimeFlag } from './laytimeOptions.js';
+
 function num(value) {
   const n = parseFloat(value);
   return Number.isFinite(n) ? n : 0;
@@ -81,8 +83,19 @@ export function laytimeActivityCountDefaults(row) {
 }
 
 export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = false, deductFromActual = !dryLaytime, editor = false } = {}) {
+  if (laytimeModeConflict(draft.detention, draft.reversible)) {
+    // Keep stored financials for historical both-true rows; block fresh calc/save.
+    return {
+      ...draft,
+      calcUnavailable: true,
+      calcError: 'This port has both Detention and Reversible. Turn one off to choose a single mode before recalculating or saving.',
+      financialUnknown: false,
+    };
+  }
+
   const divider = rateUnit === 'hours' ? 1 : 24;
   const divider1 = rateUnit === 'hours' ? 24 : 1;
+  const detentionMode = truthyLaytimeFlag(draft.detention);
   const durationForRow = (row) => {
     const hasStart = Boolean(String(row.start || '').trim());
     const hasEnd = Boolean(String(row.end || '').trim());
@@ -188,10 +201,19 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     ttlDespatch = ((laytimeAllowed / divider1) * despatchRate).toFixed(2);
   }
 
+  // Detention: charge actual recorded laytime at the daily rate; suppress despatch.
+  // Tanker hour path uses ÷24 (PDF USD/day). Legacy toggle raw hours×rate remains open.
+  if (detentionMode) {
+    timeToDemurrage = actualLaytime.toFixed(4);
+    timeToDespatch = '00.00';
+    ttlDemurrage = calcDetentionAmount(actualLaytime, demRate, rateUnit);
+    ttlDespatch = '0.00';
+  }
+
   const financialUnknown = dryLaytime && !allowanceKnown;
   const calcError = dryZeroBoundary
     ? 'Dry Laytime has zero allowance or zero counted time. Confirm the contractual treatment before saving.'
-    : editor && Number(timeToDemurrage) < 0 ? DEDUCTION_CROSSOVER_MESSAGE : '';
+    : editor && !detentionMode && Number(timeToDemurrage) < 0 ? DEDUCTION_CROSSOVER_MESSAGE : '';
   return {
     ...draft,
     activities,

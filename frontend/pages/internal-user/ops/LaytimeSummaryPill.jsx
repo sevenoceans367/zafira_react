@@ -3,6 +3,7 @@ import { Button, TextInput } from '@bainbridge/shared-ui';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import { formatNegotiationTotal } from './laytimeNegotiations.js';
 import { isBlankOrFiniteNumber } from './laytimeTankerValidation.js';
+import { truthyLaytimeFlag } from './laytimeOptions.js';
 import styles from './OpsVcLaytimePage.module.css';
 
 const iconPaths = {
@@ -34,16 +35,21 @@ function MetricLabel({ label, icon, tone = 'Navy' }) {
   );
 }
 
-const metrics = [
-  { key: 'laytimeAllowed', label: 'Laytime Allowed', icon: 'clock', time: true, editable: true },
-  { key: 'actualLaytime', label: 'Actual Laytime', icon: 'hourglass', time: true },
-  { key: 'demurrageRate', label: 'Demurrage Rate', icon: 'warning', tone: 'Red', editable: true },
-  { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true },
-  { key: 'timeToDemurrage', label: 'Time to Demm', icon: 'warning', tone: 'Red', time: true },
-  { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true },
-  { key: 'ttlDemurrage', label: 'Demm (USD)', icon: 'dollar', tone: 'Red' },
-  { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green' },
-];
+function summaryMetrics(detention) {
+  const rateLabel = detention ? 'Detention Rate' : 'Demurrage Rate';
+  const timeLabel = detention ? 'Time on Detention' : 'Time to Demm';
+  const amountLabel = detention ? 'Detention (USD)' : 'Demm (USD)';
+  return [
+    { key: 'laytimeAllowed', label: 'Laytime Allowed', icon: 'clock', time: true, editable: true },
+    { key: 'actualLaytime', label: 'Actual Laytime', icon: 'hourglass', time: true },
+    { key: 'demurrageRate', label: rateLabel, icon: 'warning', tone: 'Red', editable: true },
+    { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true, hidden: detention },
+    { key: 'timeToDemurrage', label: timeLabel, icon: 'warning', tone: 'Red', time: true },
+    { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true, hidden: detention },
+    { key: 'ttlDemurrage', label: amountLabel, icon: 'dollar', tone: 'Red' },
+    { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green', hidden: detention },
+  ];
+}
 
 function SummaryMetric({ metric, value, unit, disabled, onChange }) {
   const { key, label, icon, tone, time, editable } = metric;
@@ -103,6 +109,8 @@ export default function LaytimeSummaryPill({
       .map((id) => ({ id, name: id })),
   ];
   const unavailable = draft.calcUnavailable;
+  const detention = truthyLaytimeFlag(draft.detention);
+  const metrics = summaryMetrics(detention);
   const unit = unitShort === 'hrs' ? 'HR' : unitShort === 'days' ? 'DAYS' : '—';
   const computed = (key) => unavailable || (draft.financialUnknown && key !== 'actualLaytime')
     ? '—' : draft[key] || (key === 'actualLaytime' ? '—' : '0');
@@ -113,7 +121,7 @@ export default function LaytimeSummaryPill({
   const summaryValues = [
     ['Allowed', draft.laytimeAllowed || '—'],
     ['Actual', computed('actualLaytime')],
-    [isDry ? 'Demm Days' : 'Demm Hrs', computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
+    [detention ? (isDry ? 'Det Days' : 'Det Hrs') : (isDry ? 'Demm Days' : 'Demm Hrs'), computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
     ['Final Demm', finalDemurrage === '—' ? finalDemurrage : `$${finalDemurrage}`, hasFinalDemurrage],
   ];
 
@@ -187,7 +195,7 @@ export default function LaytimeSummaryPill({
       </div>
       <div className={styles.ltSummaryBody}>
         <div className={styles.ltSumGrid}>
-          {metrics.map((metric) => {
+          {metrics.filter((metric) => !metric.hidden).map((metric) => {
             const { key } = metric;
             const isDryAllowance = isDry && key === 'laytimeAllowed';
             const editable = metric.editable && !isDryAllowance;

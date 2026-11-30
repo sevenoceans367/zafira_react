@@ -304,9 +304,10 @@ export function isAuthoritativeTcInEdit(obj) {
   if (!obj || typeof obj !== 'object' || !Array.isArray(obj.hires)) return false;
   if (obj.recapSource === 'synthetic') return false;
   if (obj.recapProvenance === 'edited' || obj.recapVersion) return true;
-  if (obj.recapSource === 'snapshot' || obj.recapSource === 'legacy' || obj.recapSource === 'period') {
-    return true;
-  }
+  // Snapshot / period provenance is enough; bare legacy tags need a real signal
+  // so date/rate-only phantoms cannot rewrite dormant JSON.
+  if (obj.recapSource === 'snapshot' || obj.recapSource === 'period') return true;
+  if (obj.recapSource === 'legacy') return tcInRecapHasSignal(obj);
   if (isExplicitNumber(obj.finalHireage)) return true;
   return tcInRecapHasSignal(obj);
 }

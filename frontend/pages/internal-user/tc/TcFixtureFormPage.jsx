@@ -38,6 +38,7 @@ import TcInHireRecapModal, {
   calcTcInFinalHireage,
 } from './TcInHireRecapModal.jsx';
 import {
+  hasTcInRecapSignal,
   resolveLoadedTcInRecapSource,
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
@@ -772,7 +773,8 @@ function emptyTcIn(detail = {}, calc = {}) {
       ...EMPTY_TC_IN_HIRE,
       deliveryDate: detail.delDate || '',
       redeliveryDate: detail.reDelDate || '',
-      dailyHire: detail.hireFixPer || '',
+      // Hire stays blank until the user enters it in Hire Recap (modal seeds blank too).
+      dailyHire: '',
       addCommPct: detail.addComm || '',
     }],
     deliveryBunkers: [{ ...EMPTY_TC_IN_BUNKER }],
@@ -788,24 +790,7 @@ function emptyTcIn(detail = {}, calc = {}) {
 }
 
 /** True only for persisted/user Hire Recap — not fixture-seeded emptyTcIn defaults. */
-function hasSavedTcInHires(tcIn) {
-  if (!tcIn || typeof tcIn !== 'object') return false;
-  const hireHits = (tcIn.hires || []).some((row) => (
-    (row.hireage != null && String(row.hireage).trim() !== '' && Number(row.hireage) !== 0)
-    || (row.nettHireage != null && String(row.nettHireage).trim() !== '' && Number(row.nettHireage) !== 0)
-    || (row.grossHireage != null && String(row.grossHireage).trim() !== '' && Number(row.grossHireage) !== 0)
-    || (row.randomId != null && String(row.randomId).trim() !== '')
-  ));
-  if (hireHits) return true;
-  const bunkerHits = [...(tcIn.deliveryBunkers || []), ...(tcIn.redeliveryBunkers || [])]
-    .some((row) => (row.qty != null && String(row.qty).trim() !== '')
-      || (row.amount != null && String(row.amount).trim() !== '' && Number(row.amount) !== 0));
-  if (bunkerHits) return true;
-  return (tcIn.offHires || []).some((row) => (
-    (row.amount != null && String(row.amount).trim() !== '' && Number(row.amount) !== 0)
-    || (row.from != null && String(row.from).trim() !== '')
-  ));
-}
+const hasSavedTcInHires = hasTcInRecapSignal;
 
 function applyPeriodTcIn(baseTcIn, periodData) {
   if (!periodData) return baseTcIn;

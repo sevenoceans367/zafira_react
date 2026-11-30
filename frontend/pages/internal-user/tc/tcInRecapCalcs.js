@@ -465,24 +465,49 @@ export const TC_IN_RECAP_SOURCE = {
   PERIOD: 'period',
 };
 
+/**
+ * Persisted Hire Recap signal — ignore fixture seeds (deliveryDate / dailyHire only).
+ * Aligns with backend tcInRecapHasSignal / local hasSavedTcInHires.
+ */
+export function hasTcInRecapSignal(tcIn) {
+  if (!tcIn || typeof tcIn !== 'object') return false;
+  const fh = Number(tcIn.finalHireage);
+  if (Number.isFinite(fh) && fh !== 0) return true;
+  const hireHits = (tcIn.hires || []).some((row) => (
+    (row.hireage != null && String(row.hireage).trim() !== '' && Number(row.hireage) !== 0)
+    || (row.nettHireage != null && String(row.nettHireage).trim() !== '' && Number(row.nettHireage) !== 0)
+    || (row.grossHireage != null && String(row.grossHireage).trim() !== '' && Number(row.grossHireage) !== 0)
+    || (row.randomId != null && String(row.randomId).trim() !== '')
+  ));
+  if (hireHits) return true;
+  const bunkerHits = [...(tcIn.deliveryBunkers || []), ...(tcIn.redeliveryBunkers || [])]
+    .some((row) => (row.qty != null && String(row.qty).trim() !== '')
+      || (row.amount != null && String(row.amount).trim() !== '' && Number(row.amount) !== 0));
+  if (bunkerHits) return true;
+  return (tcIn.offHires || []).some((row) => (
+    (row.amount != null && String(row.amount).trim() !== '' && Number(row.amount) !== 0)
+    || (row.from != null && String(row.from).trim() !== '')
+  ));
+}
+
 export function resolveLoadedTcInRecapSource(tcIn) {
   if (!tcIn || typeof tcIn !== 'object') return TC_IN_RECAP_SOURCE.SYNTHETIC;
   if (tcIn.recapSource) return tcIn.recapSource;
   if (tcIn.recapProvenance === 'edited' || tcIn.recapVersion || tcIn.identifiers || tcIn.periods) {
     return TC_IN_RECAP_SOURCE.SNAPSHOT;
   }
-  return TC_IN_RECAP_SOURCE.LEGACY;
+  // Untagged date/rate-only shells match emptyTcIn — not Legacy slaves.
+  return hasTcInRecapSignal(tcIn) ? TC_IN_RECAP_SOURCE.LEGACY : TC_IN_RECAP_SOURCE.SYNTHETIC;
 }
 
-/** Saved/applied snapshot, Legacy slave rows, or linked Period Contract — not emptyTcIn. */
+/** Saved/applied snapshot, signalful Legacy, or linked Period — not emptyTcIn phantoms. */
 export function isRetainedTcInRecap(tcIn) {
   if (!tcIn || typeof tcIn !== 'object') return false;
   const source = resolveLoadedTcInRecapSource(tcIn);
   if (source === TC_IN_RECAP_SOURCE.SYNTHETIC) return false;
-  return source === TC_IN_RECAP_SOURCE.SNAPSHOT
-    || source === TC_IN_RECAP_SOURCE.LEGACY
-    || source === TC_IN_RECAP_SOURCE.PERIOD
-    || tcIn.recapProvenance === 'edited'
+  if (source === TC_IN_RECAP_SOURCE.SNAPSHOT || source === TC_IN_RECAP_SOURCE.PERIOD) return true;
+  if (source === TC_IN_RECAP_SOURCE.LEGACY) return hasTcInRecapSignal(tcIn);
+  return tcIn.recapProvenance === 'edited'
     || Boolean(tcIn.recapVersion)
     || Boolean(tcIn.identifiers)
     || Boolean(tcIn.periods);
@@ -497,14 +522,11 @@ export function shouldIncludeTcInInPayload(tcIn) {
 export function hasSavedTcInRecap(tcIn) {
   if (!tcIn) return false;
   if (resolveLoadedTcInRecapSource(tcIn) === TC_IN_RECAP_SOURCE.SYNTHETIC) return false;
+  // Bare legacy shells without signal show Add, not Edit.
   if (isRetainedTcInRecap(tcIn)) return true;
   if (tcIn.recapVersion) return true;
   if (tcIn.identifiers || tcIn.terms || tcIn.periods || tcIn.expenses || tcIn.preTc) return true;
-  return Boolean(tcIn?.hires?.some((row) => (
-    (row.dailyHire != null && String(row.dailyHire).trim() !== '')
-    || (row.deliveryDate != null && String(row.deliveryDate).trim() !== '')
-    || (row.hireage != null && String(row.hireage).trim() !== '' && Number(row.hireage) !== 0)
-  )));
+  return hasTcInRecapSignal(tcIn);
 }
 
 function copyParentVoyageTerms(detail = {}) {

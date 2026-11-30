@@ -484,6 +484,14 @@ describe('tcEstimateMappers', () => {
       hires: [{ nettHireage: '100', randomId: '1' }],
     }), true);
     assert.equal(isAuthoritativeTcInEdit({
+      recapSource: 'legacy',
+      hires: [{ deliveryDate: '10-11-2026', dailyHire: '21500' }],
+    }), false);
+    assert.equal(isAuthoritativeTcInEdit({
+      recapSource: 'legacy',
+      hires: [],
+    }), false);
+    assert.equal(isAuthoritativeTcInEdit({
       recapSource: 'period',
       hires: [{ deliveryDate: '01-12-2026' }],
     }), true);

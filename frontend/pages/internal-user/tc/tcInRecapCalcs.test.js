@@ -7,6 +7,8 @@ import {
   calcTcInGrossHireExpense,
   calcTcInFinalHireage,
   buildTcInRecapDraft,
+  hasSavedTcInRecap,
+  hasTcInRecapSignal,
   isRetainedTcInRecap,
   resolveLoadedTcInRecapSource,
   shouldIncludeTcInInPayload,
@@ -518,12 +520,32 @@ describe('TC In Hire Recap provenance and date seeding', () => {
     );
   });
 
+  it('treats untagged date/rate-only JSON as synthetic, not retained legacy', () => {
+    const phantom = {
+      hires: [{ deliveryDate: '10-11-2026', dailyHire: '21500' }],
+    };
+    assert.equal(hasTcInRecapSignal(phantom), false);
+    assert.equal(resolveLoadedTcInRecapSource(phantom), TC_IN_RECAP_SOURCE.SYNTHETIC);
+    assert.equal(isRetainedTcInRecap(phantom), false);
+    assert.equal(shouldIncludeTcInInPayload(phantom), false);
+    assert.equal(hasSavedTcInRecap(phantom), false);
+  });
+
+  it('bare legacy shell without signal is not retained and shows Add', () => {
+    const bare = { recapSource: TC_IN_RECAP_SOURCE.LEGACY, hires: [] };
+    assert.equal(isRetainedTcInRecap(bare), false);
+    assert.equal(shouldIncludeTcInInPayload(bare), false);
+    assert.equal(hasSavedTcInRecap(bare), false);
+  });
+
   it('legacy shell with empty hires keeps parent trip legs and blank Hire', () => {
     const legacyShell = {
       recapSource: TC_IN_RECAP_SOURCE.LEGACY,
       hires: [],
       deliveryBunkers: [{ bunkerId: '1', qty: '10', price: '100' }],
     };
+    assert.equal(isRetainedTcInRecap(legacyShell), true);
+    assert.equal(hasSavedTcInRecap(legacyShell), true);
     const draft = buildTcInRecapDraft(TWO_LEG_PARENT, legacyShell);
     assert.equal(draft.hires.length, 2);
     assert.equal(draft.hires[0].deliveryDate, '10-11-2026 08:00');

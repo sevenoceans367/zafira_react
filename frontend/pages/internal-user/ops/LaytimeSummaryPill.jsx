@@ -106,15 +106,15 @@ export default function LaytimeSummaryPill({
   const unit = unitShort === 'hrs' ? 'HR' : unitShort === 'days' ? 'DAYS' : '—';
   const computed = (key) => unavailable || (draft.financialUnknown && key !== 'actualLaytime')
     ? '—' : draft[key] || (key === 'actualLaytime' ? '—' : '0');
-  const dialogueTotal = draft.negotiations
+  const finalDemurrage = draft.negotiations
     ? formatNegotiationTotal(draft.negotiations.rows).replace(/\.00$/, '')
     : '—';
-  const hasDialogueAmount = dialogueTotal !== '—' && dialogueTotal !== '0';
+  const hasFinalDemurrage = finalDemurrage !== '—' && finalDemurrage !== '0';
   const summaryValues = [
     ['Allowed', draft.laytimeAllowed || '—'],
     ['Actual', computed('actualLaytime')],
     [isDry ? 'Demm Days' : 'Demm Hrs', computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
-    ['Dialogue Total', dialogueTotal === '—' ? dialogueTotal : `$${dialogueTotal}`, hasDialogueAmount],
+    ['Final Demm', finalDemurrage === '—' ? finalDemurrage : `$${finalDemurrage}`, hasFinalDemurrage],
   ];
 
   useEffect(() => {
@@ -206,9 +206,9 @@ export default function LaytimeSummaryPill({
         </div>
         {draft.negotiations && (
           <div className={styles.ltSumFinalRow}>
-            <MetricLabel label="Dialogue total (USD, all statuses)" icon="dollar" />
-            <div className={`${styles.ltSumComputed} ${styles.ltSumFinalVal} ${hasDialogueAmount ? styles.ltSumNegative : ''}`}>
-              {dialogueTotal}
+            <MetricLabel label="Final Demurrage (USD)" icon="dollar" />
+            <div className={`${styles.ltSumComputed} ${styles.ltSumFinalVal} ${hasFinalDemurrage ? styles.ltSumNegative : ''}`}>
+              {finalDemurrage}
             </div>
           </div>
         )}

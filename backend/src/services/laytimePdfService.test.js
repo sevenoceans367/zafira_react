@@ -55,8 +55,8 @@ it('draft Detention PDF charges from actual below allowance and keeps manual ove
   assert.equal(draft.ttlDespatch, '0.00');
   assert.equal(draft.ttlDemurrageManual, '2500.00');
   const tanker = draftLaytimePdfPort(port, 2);
-  assert.match(tanker.calculationNote, /Tanker Detention is unavailable/);
-  assert.equal(tanker.ttlDemurrage, port.ttlDemurrage);
+  assert.equal(tanker.timeToDemurrage, '48.0000');
+  assert.equal(tanker.ttlDemurrage, '2400.00');
   const conflicted = draftLaytimePdfPort({ ...port, reversible: '1', norTendered: 'malformed' }, 3);
   assert.match(conflicted.calculationNote, /both Detention and Reversible/i);
   assert.equal(conflicted.actualLaytime, port.actualLaytime);

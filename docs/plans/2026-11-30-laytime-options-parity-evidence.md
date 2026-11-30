@@ -1,5 +1,7 @@
 # Laytime options review evidence
 
+This document records the PR #28 review. The follow-up enables the previously gated cases under the [Detention and Reversible rules](../OWNER_DECISIONS.md#detention-and-reversible).
+
 ## Scope and outcome
 
 - Dry and Tanker use a single mode per port. Both switches off is standard. Historical conflicts keep their saved values and must be resolved explicitly before recalculation or save.

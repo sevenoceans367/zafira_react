@@ -18,7 +18,7 @@ export function draftLaytimePdfPort(port, estimateType) {
   if (!dryLaytime && Number(estimateType) !== 2) return port;
   const blocked = port.locked
     ? laytimeModeConflict(port.detention, port.reversible) && 'Stored port has both Detention and Reversible on.'
-    : laytimeBillingBlock(port, { dryLaytime });
+    : laytimeBillingBlock(port);
   if (blocked) return { ...port, historicalFinancials: true, calculationNote: blocked };
   if (port.locked) return port;
 
@@ -29,7 +29,7 @@ export function draftLaytimePdfPort(port, estimateType) {
   try {
     const calculated = calculateLaytimeForSave(draft, port.activities, port.deductions, dryLaytime ? 'days' : 'hours', {
       dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra, laytimeAllowedExtra: port.laytimeAllowedExtra,
-      carryError: port.carryError,
+      deductionHoursExtra: port.deductionHoursExtra, carryError: port.carryError,
     });
     return {
       ...draft,

@@ -36,7 +36,7 @@ function MetricLabel({ label, icon, tone = 'Navy' }) {
 }
 
 function summaryMetrics(detention, historical) {
-  const rateLabel = detention ? 'Detention Rate' : 'Demurrage Rate';
+  const rateLabel = detention ? 'Detention Rate (USD/day)' : 'Demurrage Rate';
   const timeLabel = detention ? 'Time on Detention' : 'Time to Demm';
   const amountLabel = detention ? 'Detention (USD)' : 'Demm (USD)';
   return [
@@ -114,6 +114,10 @@ export default function LaytimeSummaryPill({
   const historical = draft.historicalFinancials;
   const detention = !historical && truthyLaytimeFlag(draft.detention);
   const metrics = summaryMetrics(detention, historical);
+  const hasCarry = Boolean(String(draft.laytimeAllowedExtra ?? '').trim());
+  if (!isDry && !locked && !historical && hasCarry) {
+    metrics.splice(1, 0, { key: 'pooledAllowance', label: 'Pooled Laytime Allowed', icon: 'clock', time: true });
+  }
   const unit = unitShort === 'hrs' ? 'HR' : unitShort === 'days' ? 'DAYS' : '—';
   const computed = (key) => historical ? draft[key] || '—'
     : unavailable || (draft.financialUnknown && key !== 'actualLaytime')
@@ -202,17 +206,19 @@ export default function LaytimeSummaryPill({
         <div className={styles.ltSumGrid}>
           {metrics.filter((metric) => !metric.hidden).map((metric) => {
             const { key } = metric;
-            const isDryAllowance = isDry && key === 'laytimeAllowed';
-            const editable = metric.editable && !isDryAllowance && !historical;
-            const value = isDryAllowance ? draft.laytimeAllowed || '—' : computed(key);
+            const isAllowance = key === 'laytimeAllowed';
+            const editable = metric.editable && !(isDry && isAllowance) && !historical;
+            const useOwnAllowance = isAllowance && editable && !locked && Object.hasOwn(draft, 'laytimeAllowedOwn');
+            const value = isAllowance || key === 'pooledAllowance' ? draft.laytimeAllowed || '—' : computed(key);
+            const inputKey = useOwnAllowance ? 'laytimeAllowedOwn' : key;
             return (
               <SummaryMetric
                 key={key}
-                metric={{ ...metric, editable }}
-                value={editable ? draft[key] ?? '' : value}
+                metric={{ ...metric, editable, label: useOwnAllowance && hasCarry ? 'This Port’s Laytime Allowed' : metric.label }}
+                value={editable ? draft[inputKey] ?? '' : value}
                 unit={unit}
                 disabled={locked}
-                onChange={(value) => onPatchDraft({ [key]: value }, { recompute: true })}
+                onChange={(value) => onPatchDraft({ [inputKey]: value }, { recompute: true })}
               />
             );
           })}

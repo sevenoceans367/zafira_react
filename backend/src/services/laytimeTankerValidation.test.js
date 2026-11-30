@@ -96,21 +96,39 @@ it('rejects both Detention and Reversible on save and charges Detention from act
   assert.equal(dryDetention.ttlDespatch, '0.00');
   assert.equal(dryDetention.timeToDespatch, '00.00');
 
-  for (const flags of [{ detention: 1 }, { reversible: 1 }]) {
-    assert.throws(() => calculateLaytimeForSave({ ...flags, laytimeAllowed: '72' }, [], [], 'hours'), /Tanker.*unavailable/);
-  }
   const fields = { loadedQty: '3000', loadedRate: '1000', demurrageRate: '1200', detention: 1 };
   const act = [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }];
-  assert.throws(() => calculateLaytimeForSave(fields, act, [{ activity: 'Weather', duration: '6', ltPartial: '100' }],
-    'days', { dryLaytime: true }), /weighted deductions/);
-  assert.throws(() => calculateLaytimeForSave(fields, act, [], 'days',
-    { dryLaytime: true, laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.0000' }), /after a reversible port/);
+  const deductions = [{ activity: 'Weather', duration: '8', ltPartial: '50' }];
+  const dry = calculateLaytimeForSave(fields, act, deductions, 'days', { dryLaytime: true });
+  assert.equal(dry.ttlDemurrage, '2200.00');
+  const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');
+  assert.equal(tanker.timeToDemurrage, '44.0000');
+  assert.equal(tanker.ttlDemurrage, '2200.00');
+  const pooled = calculateLaytimeForSave(fields, act, deductions, 'hours',
+    { laytimeAllowedExtra: '72', actualLaytimeExtra: '30', deductionHoursExtra: 2 });
+  assert.equal(pooled.actualLaytime, '78.0000');
+  assert.equal(pooled.timeToDemurrage, '72.0000');
+  assert.equal(pooled.ttlDemurrage, '3600.00');
+  assert.throws(() => calculateLaytimeForSave(fields, [], deductions, 'hours'), /Deductions exceed the counted time/);
   assert.throws(() => calculateLaytimeForSave({ ...fields, ttlDespatchManual: '600.00' }, act, [], 'days',
     { dryLaytime: true }), /manual despatch/);
   assert.throws(
     () => calculateLaytimeForSave({ detention: '1', reversible: '1', laytimeAllowed: '1' }, [], [], 'hours'),
     { status: 422 },
   );
+});
+
+it('pools Tanker allowances in hours and keeps the port allowance separate', () => {
+  const options = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', deductionHoursExtra: 2 };
+  const fields = { laytimeAllowed: '999', laytimeAllowedOwn: '24', demurrageRate: '1200', despatchRate: '600' };
+  const result = calculateLaytimeForSave(fields, [{ activity: 'Discharge', duration: '30', ltCounts: true }], [], 'hours', options);
+  assert.equal(result.laytimeAllowed, '96.0000');
+  assert.equal(result.actualLaytime, '78.0000');
+  assert.equal(result.ttlDespatch, '450.00');
+  const over = calculateLaytimeForSave(fields, [{ activity: 'Discharge', duration: '60', ltCounts: true }], [], 'hours', options);
+  assert.equal(over.timeToDemurrage, '10.0000');
+  assert.equal(over.ttlDemurrage, '500.00');
+  assert.throws(() => calculateLaytimeForSave({ ...fields, laytimeAllowedOwn: '' }, [], [], 'hours', options), /hours allowed for this port/);
 });
 
 it('pools Dry reversible carry into saved actual and allowance totals', () => {

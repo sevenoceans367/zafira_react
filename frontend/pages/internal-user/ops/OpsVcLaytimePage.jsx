@@ -444,10 +444,12 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     loadedRate: port.loadedRate ?? '',
     turnTimeToAdd: port.turnTimeToAdd ?? '',
     laytimeAllowed: port.laytimeAllowed ?? '',
+    ...(tanker && { laytimeAllowedOwn: port.laytimeAllowedOwn ?? port.laytimeAllowed ?? '' }),
     actualLaytime: port.actualLaytime ?? '',
     carryError: port.carryError,
     actualLaytimeExtra: port.actualLaytimeExtra ?? '',
     laytimeAllowedExtra: port.laytimeAllowedExtra ?? '',
+    deductionHoursExtra: port.deductionHoursExtra ?? 0,
     turnTime: port.turnTime ?? '',
     timeToDemurrage: port.timeToDemurrage ?? '',
     demurrageRate: port.demurrageRate ?? '',
@@ -519,10 +521,10 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     return draft;
   }
   if (dryLaytime) {
-    if (!laytimeBillingBlock(draft, { dryLaytime })) draft.laytimeAllowed = calcDryLaytimeAllowed(draft);
+    if (!laytimeBillingBlock(draft)) draft.laytimeAllowed = calcDryLaytimeAllowed(draft);
     return recomputeTankerPortDraft(draft, rateUnit, { dryLaytime });
   }
-  if (!String(draft.laytimeAllowed || '').trim()) {
+  if (!String(draft.laytimeAllowed || '').trim() && !tanker) {
     const allowed = calcLaytimeAllowed(
       draft.loadedQty,
       draft.loadedRate,
@@ -644,7 +646,7 @@ export default function OpsVcLaytimePage() {
         return { ...current, [activeKey]: base };
       }
       if (isDryLayout && (recompute || refreshAllowed)) {
-        if (!laytimeBillingBlock(base, { dryLaytime: true })) base.laytimeAllowed = calcDryLaytimeAllowed(base);
+        if (!laytimeBillingBlock(base)) base.laytimeAllowed = calcDryLaytimeAllowed(base);
       } else if (refreshAllowed) {
         const allowed = calcLaytimeAllowed(
           base.loadedQty,
@@ -652,7 +654,7 @@ export default function OpsVcLaytimePage() {
           base.turnTimeToAdd,
           rateUnit,
         );
-        if (allowed !== '') base = { ...base, laytimeAllowed: allowed };
+        if (allowed !== '') base = { ...base, [usesEditorLayout ? 'laytimeAllowedOwn' : 'laytimeAllowed']: allowed };
       }
       if (!(recompute || refreshAllowed)) {
         return { ...current, [activeKey]: base };

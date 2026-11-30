@@ -223,7 +223,7 @@ export function tankerCalcInputsValid(draft, { dryLaytime = false } = {}) {
   const dedDates = firstInvalidRowDate(draft.deductions, 'Deduction', { allowIncomplete: true });
   if (!dedDates.ok) return dedDates;
 
-  if (!isBlankOrFiniteNumber(draft.laytimeAllowed)) {
+  if (!isBlankOrFiniteNumber(draft.laytimeAllowed) || (!dryLaytime && !isBlankOrFiniteNumber(draft.laytimeAllowedOwn))) {
     return { ok: false, field: 'laytimeAllowed', message: 'Laytime Allowed must be blank or a valid number.' };
   }
   if (!isBlankOrFiniteNumber(draft.demurrageRate)) {
@@ -265,7 +265,7 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   if (!draft) return draft;
   const blocked = locked
     ? laytimeModeConflict(draft.detention, draft.reversible) && 'This closed port has both Detention and Reversible on.'
-    : laytimeBillingBlock(draft, { dryLaytime });
+    : laytimeBillingBlock(draft);
   if (blocked) return { ...draft, calcUnavailable: true, calcError: blocked, historicalFinancials: true };
   if (locked) return draft;
   const check = tankerCalcInputsValid(draft, { dryLaytime });
@@ -308,7 +308,7 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   if (!draft) {
     return { ok: false, field: '', message: 'Laytime draft is missing.' };
   }
-  const mode = validateLaytimeEditorMode(draft, { dryLaytime });
+  const mode = validateLaytimeEditorMode(draft);
   if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
 
@@ -379,7 +379,7 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   const dedDur = verifyRowDurations(draft.deductions, 'Deduction');
   if (!dedDur.ok) return dedDur;
 
-  if (!isBlankOrFiniteNumber(draft.laytimeAllowed)) {
+  if (!isBlankOrFiniteNumber(draft.laytimeAllowed) || (!dryLaytime && !isBlankOrFiniteNumber(draft.laytimeAllowedOwn))) {
     return { ok: false, field: 'laytimeAllowed', message: 'Laytime Allowed must be blank or a valid number.' };
   }
   if (!isBlankOrFiniteNumber(draft.demurrageRate)) {

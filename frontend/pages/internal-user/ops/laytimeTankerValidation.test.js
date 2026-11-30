@@ -275,7 +275,7 @@ it('formats calculated demurrage to two decimals', () => {
   assert.equal(formatMoneyDisplay(0), '0.00');
 });
 
-it('blocks unresolved Tanker modes and preserves both-true stored amounts despite invalid dates', () => {
+it('charges Tanker Detention at a daily rate and preserves both-true historical amounts', () => {
   const conflict = validateTankerLaytimeDraft(baseDraft({ detention: true, reversible: true }));
   assert.equal(conflict.ok, false);
   assert.match(conflict.message, /both Detention and Reversible/i);
@@ -292,9 +292,9 @@ it('blocks unresolved Tanker modes and preserves both-true stored amounts despit
     }],
   }));
   assert.equal(detention.actualLaytime, '48.0000');
-  assert.equal(detention.ttlDemurrage, '789.00');
-  assert.match(detention.calcError, /Tanker Detention is unavailable/);
-  assert.equal(detention.historicalFinancials, true);
+  assert.equal(detention.ttlDemurrage, '2400.00');
+  assert.equal(detention.calcError, '');
+  assert.equal(detention.historicalFinancials, false);
   const historical = recomputeTankerPortDraft(baseDraft({ detention: true, reversible: true,
     demurrageRate: 'malformed', norTendered: 'bad date', actualLaytime: '48.0000', ttlDemurrage: '900.00' }));
   assert.equal(historical.ttlDemurrage, '900.00');

@@ -7,8 +7,8 @@ import 'dotenv/config';
 import mysql from 'mysql2/promise';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-const base='http://127.0.0.1:3199';
-const clone='zafira_laytime_review_20261130';
+const base='http://127.0.0.1:3208';
+const clone='zafira_laytime_options_remediation';
 const db=await mysql.createConnection({host:'127.0.0.1',port:3306,user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:clone});
 const user = JSON.parse(process.env.LAYTIME_REVIEW_AUTH || '{}');
 async function request(url,{token,body,expect=200,pdf=false}={}){
@@ -66,9 +66,14 @@ try{
  assert.deepEqual(totals(b),[4,3.25,0,450]);
  assert.match(await report(id,b),/Despatch Amount\s+450(?:\.00)?\s+USD/);
  console.log('PASS authenticated Dry carry save, reload and port PDF: 96 h allowed, 78 h used, 450 USD despatch.');
- const detentionAfterA=await save(id,b,{detention:1,submitId:5,activities:[row(30)]},422);
- assert.match(detentionAfterA.error,/after a reversible port/i);
- console.log('PASS Dry Detention after Reversible is blocked on Close.');
+ await save(id,b,{detention:1,activities:[row(30)]});
+ [a,b]=await get(id);
+ assert.deepEqual(totals(b),[4,3.25,3900,0]);
+ const detentionAfterA=await save(id,b,{detention:1,submitId:5,activities:[row(30)]},409);
+ assert.match(detentionAfterA.error,/Close every preceding reversible/i);
+ await save(id,b,{activities:[row(30)]});
+ [a,b]=await get(id);
+ console.log('PASS Dry Detention draft charges pooled actual. Close waits for the reversible predecessor.');
  const earlyClose=await save(id,b,{submitId:5,activities:[row(30)]},409);
  assert.match(earlyClose.error,/Close every preceding reversible/i);
  // Simulate a legacy early Close. Production no longer permits creating this state.
@@ -77,7 +82,7 @@ try{
  [a,b]=await get(id);
  for(const submitId of [0,5]) {
   const upstreamChange=await save(id,a,{loadedQty:'3000',reversible:0,submitId},409);
-  assert.match(upstreamChange.error,/downstream Dry Laytime port is closed/i);
+  assert.match(upstreamChange.error,/downstream Laytime port is closed/i);
  }
  [a,b]=await get(id);
  assert.equal(a.reversible,'1');
@@ -93,7 +98,7 @@ try{
  await save(id,b,{submitId:5,activities:[row(30)]});
  [a,b]=await get(id);
  const blockedReopen=await reopen(id,a,409);
- assert.match(blockedReopen.error,/downstream Dry Laytime port is closed/i);
+ assert.match(blockedReopen.error,/downstream Laytime port is closed/i);
  const pooledInvoice=await request('/api/internal-user/vc/ops/freight-invoice?comid='+id,{token});
  const portAmount=(port)=>Number(pooledInvoice.demurrageRows.find(r=>r.port===port.portType && String(r.portId)===String(port.portId))?.amount||0);
  assert.equal(portAmount(a),0);
@@ -151,8 +156,10 @@ try{
  [d]=await get(dry);
  const noDes=await save(dry,d,{loadedQty:'3000',detention:1,submitId:5,ttlDespatchManual:undefined},422);
  assert.match(noDes.error,/manual despatch/i);
- const ded=await save(dry,d,{loadedQty:'3000',detention:1,submitId:5,deductions:[{...row(6,'Weather'),ltCounts:undefined,ltNoCounts:undefined}]},422);
- assert.match(ded.error,/weighted deductions/i);
+ await save(dry,d,{loadedQty:'3000',detention:1,deductions:[{...row(8,'Weather'),ltPartial:'50'}]});
+ [d]=await get(dry);
+ assert.deepEqual(totals(d),[3,2,2200,0]);
+ assert.equal(Number(d.timeToDemurrage),1.8333);
  await save(dry,d,{loadedQty:'3000',detention:1});
  [d]=await get(dry);
  assert.deepEqual(totals(d),[3,2,2400,0]);
@@ -166,18 +173,61 @@ try{
  const line=invoice.demurrageRows.find(p=>p.port===d.portType && String(p.portId)===String(d.portId));
  assert.ok(line,'Dry Detention closed port missing from invoice');
  assert.equal(Number(line.amount),2400);
- console.log('PASS Dry Detention draft/close/resnapshot and invoice: 2.0 d × 1,200 = 2,400 USD. Positive deductions and stale manual despatch are blocked.');
+ console.log('PASS Dry Detention draft, Close, PDF and invoice: 2,400 USD. A 4 h weighted deduction gives 2,200 USD. Stale manual despatch is blocked.');
  const tanker=2;
- let [t]=await get(tanker);
+ let [s,t]=await get(tanker);
+ if(t.locked) await reopen(tanker,t);
+ if(s.locked) await reopen(tanker,s);
+ [s,t]=await get(tanker);
+ t=s;
  await save(tanker,t,{...dateFields(100),loadedRate:null,laytimeAllowed:'72',demurrageRate:'20000',activities:[row(100)],deductions:[{...row(4,'Weather'),ltCounts:undefined,ltNoCounts:undefined}]});
  [t]=await get(tanker);
  assert.deepEqual(totals(t),[72,100,20000,0]);
  assert.equal(Number(t.timeToDemurrage),24);
- for(const [mode,flags] of [['Detention',{detention:1}],['Reversible',{reversible:1}]]){
-  const failed=await save(tanker,t,{laytimeAllowed:'72',...flags,submitId:5},400);
-  assert.match(failed.error,new RegExp('Tanker '+mode+' is unavailable'));
- }
- assert.deepEqual(totals((await get(tanker))[0]),[72,100,20000,0]);
  assert.match(await report(tanker,t),/Demurrage Amount\s+20000(?:\.00)?\s+USD/);
- console.log('PASS Tanker Standard saved/reloaded/PDF: 100 − 72 − 4 = 24 h / 20,000 USD. Both provisional modes reject direct Close.');
+ console.log('PASS Tanker Standard Save, reload and PDF: 100 − 72 − 4 = 24 h / 20,000 USD.');
+
+ await save(tanker,t,{detention:1,laytimeAllowedOwn:'72',submitId:5});
+ let [lp,dp]=await get(tanker);
+ assert.equal(lp.locked,true);
+ assert.deepEqual(totals(lp),[72,48,2400,0]);
+ assert.match(await report(tanker,lp),/Detention Amount\s+2400(?:\.00)?\s+USD/);
+ const invoiceAmount = async (port) => {
+  const form=await request('/api/internal-user/vc/ops/freight-invoice?comid='+tanker,{token});
+  return Number(form.demurrageRows.find(row=>row.port===port.portType && String(row.portId)===String(port.portId))?.amount);
+ };
+ assert.equal(await invoiceAmount(lp),2400);
+ await reopen(tanker,lp);
+ [lp,dp]=await get(tanker);
+ const terminal=await save(tanker,dp,{reversible:1,laytimeAllowedOwn:'24'},422);
+ assert.match(terminal.error,/following cargo port/i);
+ await save(tanker,lp,{reversible:1,laytimeAllowedOwn:'72',deductions:[{...row(4,'Weather'),ltPartial:'50'}]});
+ [lp,dp]=await get(tanker);
+ assert.equal(dp.reversibleAvailable,false);
+ assert.equal(lp.reversibleAvailable,true);
+ const dpFields={laytimeAllowedOwn:'24',activities:[row(30)]};
+ await save(tanker,dp,dpFields);
+ [lp,dp]=await get(tanker);
+ assert.deepEqual(totals(dp),[96,78,0,450]);
+ assert.equal(Number(dp.laytimeAllowedOwn),24);
+ assert.equal(Number(dp.deductionHoursExtra),2);
+ assert.match(await report(tanker,dp),/Despatch Amount\s+450(?:\.00)?\s+USD/);
+ await save(tanker,dp,{...dpFields,submitId:5},409);
+ await save(tanker,lp,{reversible:1,laytimeAllowedOwn:'72',deductions:[{...row(4,'Weather'),ltPartial:'50'}],submitId:5});
+ [lp,dp]=await get(tanker);
+ await save(tanker,dp,{...dpFields,submitId:5});
+ [lp,dp]=await get(tanker);
+ assert.equal(await invoiceAmount(lp),0);
+ assert.equal(await invoiceAmount(dp),-450);
+ await reopen(tanker,lp,409);
+ await reopen(tanker,dp);
+ [lp,dp]=await get(tanker);
+ await save(tanker,dp,{...dpFields,detention:1,submitId:5,deductions:[{...row(8,'Operations'),ltPartial:'50'}]});
+ [lp,dp]=await get(tanker);
+ assert.deepEqual(totals(dp),[96,78,3600,0]);
+ assert.equal(Number(dp.timeToDemurrage),72);
+ assert.equal(await invoiceAmount(lp),0);
+ assert.equal(await invoiceAmount(dp),3600);
+ assert.match(await report(tanker),/Detention Amount\s+3600(?:\.00)?\s+USD/);
+ console.log('PASS Tanker Detention invoices 2,400 USD. Tanker Reversible pools 96 h allowed / 78 h actual and credits 450 USD. Switching the receiving port to Detention after reopening charges 72 h / 3,600 USD exactly once.');
 }finally{await db.end();}

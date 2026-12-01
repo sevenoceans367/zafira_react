@@ -461,6 +461,19 @@
       </table>
     </article>
 
+    <article id="TC-01-midnight-default" data-appended="2026-12-02" aria-labelledby="TC-01-midnight-default-title">
+      <div><a class="id" href="#TC-01">TC-01</a><span class="badge">FOLLOW-UP</span></div>
+      <h3 id="TC-01-midnight-default-title">Show the default midnight time in both Trip Schedule text boxes</h3>
+      <p>Acceptance for <a href="#TC-01">the existing midnight issue</a>: once a schedule date exists, its text box must immediately show the full <code>DD-MM-YYYY HH:mm</code> value. If no time was supplied, show <code>00:00</code>, including on initial load, prefill, blur and reopen. Preserve any explicit non-midnight time. A row with no date stays empty.</p>
+      <table>
+        <tr><th>Confirmed: Edit TC Recap</th><td>SOPF &gt; Time Charter Business &gt; Edit TC Recap &gt; TC Details &gt; Trip Schedule. Use a saved recap with master delivery <code>2026-11-08 00:00:00</code>, redelivery <code>2026-11-30 00:00:00</code>, and no saved schedule rows. <strong>Delivery Date (From)</strong> and <strong>Redelivery Date (To)</strong> show <code>08-11-2026</code> and <code>30-11-2026</code>. Both still lack the time after blur. Expected <code>08-11-2026 00:00</code> and <code>30-11-2026 00:00</code>.</td></tr>
+        <tr><th>Confirmed: first TC In Recap open</th><td>On the same record, select <strong>TC In/TC Out</strong> and click <strong>Add TC In Hire Recap</strong>. In <strong>TC Details &gt; Trip Schedule</strong>, the two text boxes inherit the date-only values from the parent. A retained TC In draft containing date-only strings also needs this display normalization on reopen. An explicit saved <code>00:00</code> must remain midnight.</td></tr>
+        <tr><th>Source path: Calculate</th><td>From Edit TC Recap, open <strong>Calculate &gt; Estimates - Hire Periods</strong>. The <strong>Del Date/Time</strong> and <strong>Re Del Date/Time</strong> boxes use the same master fields when both saved hire periods and calculation timestamps are absent. Include this fallback in the fix.</td></tr>
+        <tr><th>Regression cases</th><td>Check both columns on saved or copied rows and on additional trips and extensions after a date is committed. Enter or select midnight, tab away, then reopen a disposable saved record. Confirm an explicit <code>09:05</code> survives and that blank or sentinel dates do not become real timestamps. The stored value must also remain at midnight, since the current date-only write fallback can substitute <code>08:00</code>.</td></tr>
+        <tr><th>Evidence</th><td>Source and Node fixture, modern <code>23a705a</code>, Zafira Legacy <code>93c44b4</code>. <code>tcEstimateMappers.js</code> uses date-only master fields, <code>TcFixtureFormPage.jsx</code> seeds the main row, <code>tcInRecapCalcs.js</code> copies the row, and <code>TcCalculatePage.jsx</code> has its own master fallback. The timed input keeps the supplied string. Zafira Legacy <code>internal-user/sopf/updatetcestimatecal.php:238-239,815-820,884-887</code> uses <code>d-m-Y H:i</code> for both sides. The fixture confirmed explicit midnight and <code>09:05</code> survive and an empty input stays empty. Browser and live save were not run for this follow-up.</td></tr>
+      </table>
+    </article>
+
   </main>
   <footer>
     <p>25 open entries. Next entry goes after SA-04, with the next free id for that page, today’s date, and <span class="mono">data-appended</span> set. Leave the entries above unchanged.</p>

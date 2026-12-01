@@ -82,4 +82,9 @@ it('keeps stored settlement on a draft PDF when Tanker own hours are blank', () 
   assert.match(draft.calculationNote, /hours allowed for this port/i);
   assert.equal(draft.ttlDespatch, '450.00');
   assert.equal(draft.actualLaytime, '78.0000');
+  // A non-first port without incoming carry is equally ambiguous.
+  const standalone = draftLaytimePdfPort({ ...port, firstCargoCall: false, laytimeAllowedExtra: '', actualLaytimeExtra: '', actualLaytime: '30.0000' }, 2);
+  assert.equal(standalone.historicalFinancials, true);
+  assert.match(standalone.calculationNote, /hours allowed for this port/i);
+  assert.equal(standalone.ttlDespatch, '450.00');
 });

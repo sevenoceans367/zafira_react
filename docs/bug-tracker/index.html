@@ -223,9 +223,177 @@
         <tr><th>Where</th><td>Legacy near line 1399. Modern <span class="mono">netPayableTax</span> near line 878.</td></tr>
       </table>
     </article>
+
+    <h2>COA cargo relet</h2>
+    <p class="muted">Appended 2 Dec 2026. Modern <span class="mono">cargoReletTotals.js</span> <span class="mono">calcCargoReletTotals</span>. Legacy <span class="mono">viewcoacargorelet.php</span> <span class="mono">getCalculation</span>.</p>
+
+    <article id="CR-01" data-appended="2026-12-02">
+      <div><span class="id">CR-01</span><span class="badge">OPEN</span></div>
+      <h3>The cargo-relet total rounds once instead of summing rounded lines</h3>
+      <p>Legacy writes each freight, add-comm, and brokerage line with <span class="mono">toFixed(2)</span>, then adds those stored values. Modern adds the unrounded products and rounds the total at the end.</p>
+      <table>
+        <tr><th>Input</th><td>Quantity 3. Freight $0.335. Add comm 1%. Brokerage 1%. Same figures on the OUT side.</td></tr>
+        <tr><th>Legacy</th><td>Freight 1.01, add comm 0.01, brokerage 0.01, total 0.99.</td></tr>
+        <tr><th>Modern</th><td>Freight 1.01, total 0.98.</td></tr>
+        <tr><th>Where</th><td>Legacy near line 1330. Modern <span class="mono">totalAmt</span> near line 65.</td></tr>
+      </table>
+    </article>
+
+    <h2>SOC hire statement</h2>
+    <p class="muted">Appended 2 Dec 2026. Modern <span class="mono">OpsVcHireStatementPage.jsx</span>. Legacy <span class="mono">invoice_hire.php</span> <span class="mono">getFullClaculation</span>.</p>
+
+    <article id="HS-01" data-appended="2026-12-02">
+      <div><span class="id">HS-01</span><span class="badge">OPEN</span></div>
+      <h3>One off-hire is taken off every hire period with the same rate</h3>
+      <p>Legacy walks each hire row and, when the daily rate matches the off-hire rate, subtracts the off-hire days from that row. The same off-hire is therefore removed from every matching period. Modern leaves the hire rows intact and subtracts the off-hire amount once at the end.</p>
+      <table>
+        <tr><th>Input</th><td>Two hire rows, each 5 days at $10,000. One off-hire of 2 days at $10,000 and 100%.</td></tr>
+        <tr><th>Legacy</th><td>Final hire $60,000. Each row keeps 3 days.</td></tr>
+        <tr><th>Modern</th><td>Final hire $80,000. $100,000 minus one $20,000 deduction.</td></tr>
+        <tr><th>Where</th><td>Legacy rate match near line 668. Modern final amount near line 866.</td></tr>
+      </table>
+    </article>
+
+    <article id="HS-02" data-appended="2026-12-02">
+      <div><span class="id">HS-02</span><span class="badge">OPEN</span></div>
+      <h3>CVE is charged on days before off-hire</h3>
+      <p>Legacy CVE uses the invoice days after matching off-hire has been removed. Modern multiplies CVE by the full utilised hire days.</p>
+      <table>
+        <tr><th>Input</th><td>10 hire days at $10,000. Off-hire 2 days at the same rate and 100%. CVE $3,650 per month. No commission.</td></tr>
+        <tr><th>Legacy</th><td>CVE on 8 days is $960. Final $80,960.</td></tr>
+        <tr><th>Modern</th><td>CVE on 10 days is $1,200. Final $81,200.</td></tr>
+        <tr><th>Where</th><td>Legacy CVE near line 742. Modern <span class="mono">cveAmt</span> near line 842.</td></tr>
+      </table>
+    </article>
+
+    <article id="HS-03" data-appended="2026-12-02">
+      <div><span class="id">HS-03</span><span class="badge">OPEN</span></div>
+      <h3>Address commission and brokerage use hire before off-hire</h3>
+      <p>Legacy percentages apply to the hire that remains after matching off-hire days are removed. Modern applies both percentages to the full hire, then subtracts the off-hire amount afterwards.</p>
+      <table>
+        <tr><th>Input</th><td>10 days at $10,000. Off-hire 2 days at the same rate. Address commission 3.75%. Brokerage 1.25%.</td></tr>
+        <tr><th>Legacy</th><td>Commission on $80,000 is $4,000. Final $76,000.</td></tr>
+        <tr><th>Modern</th><td>Commission on $100,000 is $5,000. Final $75,000.</td></tr>
+        <tr><th>Where</th><td>Legacy near line 752. Modern near line 845.</td></tr>
+      </table>
+    </article>
+
+    <article id="HS-04" data-appended="2026-12-02">
+      <div><span class="id">HS-04</span><span class="badge">OPEN</span></div>
+      <h3>An off-hire at a different daily rate still reduces the payable</h3>
+      <p>Legacy only shortens a hire row when its daily rate equals the off-hire rate. The off-hire dollar amount is shown on the row and is not a separate deduction in the final figure. Modern always subtracts the off-hire amount.</p>
+      <table>
+        <tr><th>Input</th><td>10 days at $10,000. Off-hire 2 days at $8,000 and 100%.</td></tr>
+        <tr><th>Legacy</th><td>Final $100,000.</td></tr>
+        <tr><th>Modern</th><td>Final $84,000.</td></tr>
+        <tr><th>Where</th><td>Legacy final amount near line 823 has no off-hire amount term. Modern subtracts <span class="mono">offhireAmt</span> near line 868.</td></tr>
+      </table>
+    </article>
+
+    <article id="HS-05" data-appended="2026-12-02">
+      <div><span class="id">HS-05</span><span class="badge">OPEN</span></div>
+      <h3>Off-hire bunker cost is not taken off the hire payable</h3>
+      <p>Legacy adds every off-hire bunker quantity times price into <span class="mono">ownersbunkercal</span> and subtracts that from the final amount. The modern total has delivery, redelivery, and over-consumption bunkers, and no off-hire bunker term.</p>
+      <table>
+        <tr><th>Input</th><td>Hire $100,000. Off-hire bunker 10 MT at $650. No other adjustments.</td></tr>
+        <tr><th>Legacy</th><td>Final $93,500.</td></tr>
+        <tr><th>Modern</th><td>Final $100,000.</td></tr>
+        <tr><th>Where</th><td>Legacy bunker loop near line 625 and the subtraction near line 823. Modern final amount near line 866.</td></tr>
+      </table>
+    </article>
+
+    <article id="HS-06" data-appended="2026-12-02">
+      <div><span class="id">HS-06</span><span class="badge">OPEN</span></div>
+      <h3>A blank off-hire percent is treated as 100%</h3>
+      <p>Legacy <span class="mono">parseFloat</span> of a blank percent is NaN, which is stored as 0, so the off-hire amount is 0 and the days are not removed from hire. Modern uses the typed percent or 100 when the value is blank.</p>
+      <table>
+        <tr><th>Input</th><td>2 off-hire days at $10,000 with the percent left blank.</td></tr>
+        <tr><th>Legacy</th><td>Off-hire amount $0.</td></tr>
+        <tr><th>Modern</th><td>Off-hire amount $20,000.</td></tr>
+        <tr><th>Where</th><td>Legacy near line 609. Modern <span class="mono">parseAmount(next.percent) || 100</span> near line 828.</td></tr>
+      </table>
+    </article>
+
+    <h2>SOC other invoice</h2>
+    <p class="muted">Appended 2 Dec 2026. Modern <span class="mono">OpsVcOtherInvoicePage.jsx</span>. Legacy <span class="mono">invoice_others.php</span>.</p>
+
+    <article id="OI-01" data-appended="2026-12-02">
+      <div><span class="id">OI-01</span><span class="badge">OPEN</span></div>
+      <h3>A new other invoice starts with tax switched off</h3>
+      <p>A new Legacy invoice checks GST/VAT Applicable = Yes. Modern starts <span class="mono">taxApplicable</span> at 2, and tax is added only when that value is 1.</p>
+      <table>
+        <tr><th>Input</th><td>New invoice. Net $100,000. SGST 9% and CGST 9%. Leave the tax control on its default.</td></tr>
+        <tr><th>Legacy</th><td>After tax $118,000.</td></tr>
+        <tr><th>Modern</th><td>After tax $100,000.</td></tr>
+        <tr><th>Where</th><td>Legacy radio default near line 1084 when the record count is 0. Modern default near line 454.</td></tr>
+      </table>
+    </article>
+
+    <article id="OI-02" data-appended="2026-12-02">
+      <div><span class="id">OI-02</span><span class="badge">OPEN</span></div>
+      <h3>SGST, CGST, and IGST can all be charged together</h3>
+      <p>Legacy clears SGST and CGST when IGST is greater than zero, and clears IGST when either SGST or CGST is greater than zero. Modern adds all three percentages that are filled in.</p>
+      <table>
+        <tr><th>Input</th><td>Tax on. Net $100,000. SGST 9%, CGST 9%, IGST 18%.</td></tr>
+        <tr><th>Legacy</th><td>After tax $118,000. SGST and CGST are zeroed once IGST is set.</td></tr>
+        <tr><th>Modern</th><td>After tax $136,000.</td></tr>
+        <tr><th>Where</th><td>Legacy <span class="mono">readonlytextbox</span> near line 239. Modern tax sum near line 383.</td></tr>
+      </table>
+    </article>
+
+    <h2>SOPF sensitivity analysis</h2>
+    <p class="muted">Appended 2 Dec 2026. Modern <span class="mono">sensitivityAnalysisCalculations.js</span> and <span class="mono">SensitivityAnalysisModal.jsx</span>. Legacy freight math is <span class="mono">addestimate.php</span> <span class="mono">getFinalCalculation</span>.</p>
+
+    <article id="SA-01" data-appended="2026-12-02">
+      <div><span class="id">SA-01</span><span class="badge">OPEN</span></div>
+      <h3>Sensitivity freight adjustments drop the distance ratio</h3>
+      <p>This is the same Worldscale formula as SOPF-01, on the sensitivity columns. Legacy multiplies by distance leg / total distance. <span class="mono">calculateFreightAdjustmentAmount</span> does not take those distances.</p>
+      <table>
+        <tr><th>Input</th><td>10,000 MT, flat rate 20, WS 100, distance leg 500, total distance 1,000.</td></tr>
+        <tr><th>Legacy</th><td>100,000.00</td></tr>
+        <tr><th>Modern</th><td>200,000.00</td></tr>
+        <tr><th>Where</th><td>Legacy near line 5414. Modern <span class="mono">calculateFreightAdjustmentAmount</span>.</td></tr>
+      </table>
+    </article>
+
+    <article id="SA-02" data-appended="2026-12-02">
+      <div><span class="id">SA-02</span><span class="badge">OPEN</span></div>
+      <h3>Editing the minimum flat rate rewrites the overage flat rate</h3>
+      <p>Legacy keeps the overage flat rate as its own field. Changing the minimum flat rate in a sensitivity column sets the overage flat rate to half of the new minimum.</p>
+      <table>
+        <tr><th>Input</th><td>Overage quantity 2,000 at flat rate 50 and WS 100. The user sets the minimum flat rate to 60.</td></tr>
+        <tr><th>Legacy</th><td>Overage flat stays 50. Overage amount 100,000.</td></tr>
+        <tr><th>Modern</th><td>Overage flat becomes 30. Overage amount 60,000.</td></tr>
+        <tr><th>Where</th><td>Modern <span class="mono">handleMinFlatRateChange</span> calls <span class="mono">calculateRatesFromFlatRate</span>.</td></tr>
+      </table>
+    </article>
+
+    <article id="SA-03" data-appended="2026-12-02">
+      <div><span class="id">SA-03</span><span class="badge">OPEN</span></div>
+      <h3>Editing the minimum Worldscale copies it onto the overage</h3>
+      <p>Legacy overage WS is independent. The sensitivity editor writes the new minimum WS into the overage WS on the same row.</p>
+      <table>
+        <tr><th>Input</th><td>Overage 5,000 MT at flat 15 and WS 120. The user sets minimum WS to 90.</td></tr>
+        <tr><th>Legacy</th><td>Overage WS stays 120. Amount 90,000.</td></tr>
+        <tr><th>Modern</th><td>Overage WS becomes 90. Amount 67,500.</td></tr>
+        <tr><th>Where</th><td>Modern <span class="mono">handleMinWSRateChange</span>.</td></tr>
+      </table>
+    </article>
+
+    <article id="SA-04" data-appended="2026-12-02">
+      <div><span class="id">SA-04</span><span class="badge">OPEN</span></div>
+      <h3>Zero voyage days makes daily profit zero</h3>
+      <p>Legacy uses 1 as the divisor when total days are 0, so daily profit equals the voyage result. Sensitivity daily profit is 0 whenever <span class="mono">totalDays</span> is not positive.</p>
+      <table>
+        <tr><th>Input</th><td>Profit $50,000. Total days 0.</td></tr>
+        <tr><th>Legacy</th><td>Daily profit 50,000.00</td></tr>
+        <tr><th>Modern</th><td>Daily profit 0</td></tr>
+        <tr><th>Where</th><td>Legacy day fallback near line 6035. Modern <span class="mono">nettDailyProfit</span> near line 144.</td></tr>
+      </table>
+    </article>
   </main>
   <footer>
-    <p>12 open entries. Next entry goes after SOC-03, with the next free id for that page, today’s date, and <span class="mono">data-appended</span> set. Leave the entries above unchanged.</p>
+    <p>25 open entries. Next entry goes after SA-04, with the next free id for that page, today’s date, and <span class="mono">data-appended</span> set. Leave the entries above unchanged.</p>
   </footer>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { CardSelect, DmyDateInput, RowAddButton, RowDelButton } from '@bainbridge/shared-ui';
+import { displayHireAmount } from './tcPeriodAmounts.js';
 import styles from './TcPages.module.css';
 
 function Field({ label, children, className = '', id }) {
@@ -319,7 +320,11 @@ export default function TcPeriodBlock({
                 </div>
                 <div className={styles.fgCell}>
                   <input
-                    value={resolved.amount || (isPrimary && !isTcIn ? dailyHireFallback : '')}
+                    value={displayHireAmount(
+                      resolved.amount,
+                      isPrimary && !isTcIn ? dailyHireFallback : '',
+                      { daysRaw: resolved.days ?? row.days, rateRaw: row.hireRate },
+                    )}
                     readOnly
                     className={styles.inputReadonly}
                     placeholder="0.00"

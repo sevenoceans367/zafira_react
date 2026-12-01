@@ -4,6 +4,7 @@ import {
   parseTcDate,
   resolveXRate,
 } from '../../../services/tcEstimates.js';
+import { formatDaysRateAmount, resolveBunkerProductAmount } from './tcPeriodAmounts.js';
 
 export { resolveXRate };
 
@@ -89,7 +90,11 @@ export function applyMatchedTripRatesToOffHires(offHires = [], hires = []) {
       ...row,
       hireRate: matched,
       days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-      amount: (days * (Number(matched) || 0)).toFixed(2),
+      amount: formatDaysRateAmount(days, matched, {
+        priorAmount: row.amount,
+        daysRaw: days ? String(Number(days.toFixed(4))) : row.days,
+        rateRaw: matched,
+      }),
     };
   });
 }
@@ -265,7 +270,7 @@ export function resolveHireRow(row = {}, opts = {}) {
 }
 
 export function bunkerAmount(row = {}) {
-  return (num(row.qty) * num(row.price)).toFixed(2);
+  return resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount });
 }
 
 export function bunkerRowHasValues(row = {}) {
@@ -286,7 +291,7 @@ export function copyDeliveryBunkersToRedelivery(deliveryRows = [], reDelDate = '
     gradeName: row.gradeName || '',
     qty: row.qty || '',
     price: row.price || '',
-    amount: row.amount || bunkerAmount(row),
+    amount: bunkerAmount(row),
     bunkerDate: reDelDate || '',
   }));
 }
@@ -740,7 +745,11 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
       ...row,
       hireRate,
       days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-      amount: (days * (Number(hireRate) || 0)).toFixed(2),
+      amount: formatDaysRateAmount(days, hireRate, {
+        priorAmount: row.amount,
+        daysRaw: days ? String(Number(days.toFixed(4))) : row.days,
+        rateRaw: hireRate,
+      }),
       bunkers,
       bunkersOpen: bunkers.length > 0 || Boolean(row.bunkersOpen),
     };

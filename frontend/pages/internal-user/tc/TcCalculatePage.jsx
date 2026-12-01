@@ -26,6 +26,11 @@ import {
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
 } from './tcInRecapCalcs.js';
+import {
+  displayHireAmount,
+  formatDaysRateAmount,
+  resolveBunkerProductAmount,
+} from './tcPeriodAmounts.js';
 import styles from './TcPages.module.css';
 
 const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
@@ -361,11 +366,24 @@ export default function TcCalculatePage({
       const row = next[index];
       if (row.delDate && row.reDelDate) {
         const days = daysBetween(row.reDelDate, row.delDate);
-        const amount = days * (Number(row.hireRate) || 0);
         next[index] = {
           ...row,
           days: days ? days.toFixed(4) : '',
-          amount: amount.toFixed(2),
+          amount: formatDaysRateAmount(days, row.hireRate, {
+            priorAmount: row.amount,
+            daysRaw: days ? days.toFixed(4) : row.days,
+            rateRaw: row.hireRate,
+          }),
+        };
+      } else {
+        const days = Number(row.days) || 0;
+        next[index] = {
+          ...row,
+          amount: formatDaysRateAmount(days, row.hireRate, {
+            priorAmount: row.amount,
+            daysRaw: row.days,
+            rateRaw: row.hireRate,
+          }),
         };
       }
       return { ...prev, hirePeriods: next };
@@ -377,8 +395,10 @@ export default function TcCalculatePage({
     setForm((prev) => {
       const next = updateRow(prev[key], index, patch);
       const row = next[index];
-      const amount = (Number(row.qty) || 0) * (Number(row.price) || 0);
-      next[index] = { ...row, amount: amount ? amount.toFixed(2) : '' };
+      next[index] = {
+        ...row,
+        amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
+      };
       return { ...prev, [key]: next };
     });
   };
@@ -392,11 +412,14 @@ export default function TcCalculatePage({
       if (hasFrom && row.to) {
         days = daysBetween(row.to, row.from);
       }
-      const amount = days * (Number(row.hireRate) || 0);
       next[index] = {
         ...row,
         days: days ? days.toFixed(4) : row.days,
-        amount: amount.toFixed(2),
+        amount: formatDaysRateAmount(days, row.hireRate, {
+          priorAmount: row.amount,
+          daysRaw: days ? days.toFixed(4) : row.days,
+          rateRaw: row.hireRate,
+        }),
       };
       return { ...prev, offHires: next };
     });
@@ -628,7 +651,11 @@ export default function TcCalculatePage({
                       onChange={(e) => patchHirePeriod(index, { hireRate: e.target.value })}
                     />
                   </td>
-                  <td><input className={styles.inputReadonly} readOnly value={row.amount || totals.hirePeriods?.[index]?.amount || ''} /></td>
+                  <td><input className={styles.inputReadonly} readOnly value={displayHireAmount(
+                    row.amount,
+                    totals.hirePeriods?.[index]?.amount || '',
+                    { daysRaw: row.days, rateRaw: row.hireRate },
+                  )} /></td>
                 </tr>
               ))}
             </tbody>

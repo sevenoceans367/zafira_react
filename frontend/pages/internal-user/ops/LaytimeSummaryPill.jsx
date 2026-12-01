@@ -3,13 +3,12 @@ import { Button, TextInput } from '@bainbridge/shared-ui';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import { formatNegotiationTotal } from './laytimeNegotiations.js';
 import { isBlankOrFiniteNumber } from './laytimeTankerValidation.js';
-import { truthyLaytimeFlag } from './laytimeOptions.js';
 import styles from './OpsVcLaytimePage.module.css';
 
 const iconPaths = {
   summary: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 9v12" /></>,
   clock: <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>,
-  hourglass: <path d="M5 4h14M5 20h14M7 4v2c0 2.5 2 4.5 5 6c-3 1.5-5 3.5-5 6v2M17 4v2c0 2.5-2 4.5-5 6c3 1.5 5 3.5 5 6v2" />,
+  hourglass: <><path d="M5 4h14" /><path d="M5 20h14" /><path d="M7 4v2c0 2.5 2 4.5 5 6c-3 1.5-5 3.5-5 6v2" /><path d="M17 4v2c0 2.5-2 4.5-5 6c3 1.5 5 3.5 5 6v2" /><path d="M2 12c0-1.5.5-2.5 1.5-3" /><path d="M22 12c0-1.5-.5-2.5-1.5-3" /><path d="M2 12c0 1.5.5 2.5 1.5 3" /><path d="M22 12c0 1.5-.5 2.5-1.5 3" /></>,
   warning: <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4m0 4h.01" />,
   check: <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4l-10 10-3-3" />,
   dollar: <path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
@@ -35,23 +34,16 @@ function MetricLabel({ label, icon, tone = 'Navy' }) {
   );
 }
 
-function summaryMetrics(detention, historical) {
-  const rateLabel = detention ? 'Detention Rate (USD/day)' : 'Demurrage Rate';
-  const timeLabel = detention ? 'Time on Detention' : 'Time to Demm';
-  const amountLabel = detention ? 'Detention (USD)' : 'Demm (USD)';
-  return [
-    { key: 'laytimeAllowed', label: 'Laytime Allowed', icon: 'clock', time: true, editable: true },
-    { key: 'actualLaytime', label: 'Actual Laytime', icon: 'hourglass', time: true },
-    { key: 'demurrageRate', label: rateLabel, icon: 'warning', tone: 'Red', editable: true },
-    { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true, hidden: detention },
-    { key: 'timeToDemurrage', label: timeLabel, icon: 'warning', tone: 'Red', time: true },
-    { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true, hidden: detention },
-    { key: 'ttlDemurrage', label: amountLabel, icon: 'dollar', tone: 'Red' },
-    { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green', hidden: detention },
-    { key: 'ttlDemurrageManual', label: historical ? 'Stored Manual Demurrage (USD)' : 'Manual Detention (USD)', icon: 'dollar', tone: 'Red', editable: detention, hidden: !detention && !historical },
-    { key: 'ttlDespatchManual', label: 'Manual Despatch (USD)', icon: 'dollar', tone: 'Green', editable: detention, hidden: !detention && !historical },
-  ];
-}
+const summaryMetrics = [
+  { key: 'laytimeAllowed', label: 'Laytime Allowed', icon: 'clock', time: true, editable: true },
+  { key: 'actualLaytime', label: 'Actual Laytime', icon: 'hourglass', time: true },
+  { key: 'demurrageRate', label: 'Demurrage Rate', icon: 'warning', tone: 'Red', editable: true },
+  { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true },
+  { key: 'timeToDemurrage', label: 'Time to Demm', icon: 'warning', tone: 'Red', time: true },
+  { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true },
+  { key: 'ttlDemurrage', label: 'Demm (USD)', icon: 'dollar', tone: 'Red' },
+  { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green' },
+];
 
 function SummaryMetric({ metric, value, unit, disabled, onChange }) {
   const { key, label, icon, tone, time, editable } = metric;
@@ -112,12 +104,7 @@ export default function LaytimeSummaryPill({
   ];
   const unavailable = draft.calcUnavailable;
   const historical = draft.historicalFinancials;
-  const detention = !historical && truthyLaytimeFlag(draft.detention);
-  const metrics = summaryMetrics(detention, historical);
-  const hasCarry = Boolean(String(draft.laytimeAllowedExtra ?? '').trim());
-  if (!isDry && !locked && !historical && hasCarry) {
-    metrics.splice(1, 0, { key: 'pooledAllowance', label: 'Pooled Laytime Allowed', icon: 'clock', time: true });
-  }
+  const allowanceInput = !isDry && !historical && !locked && Object.hasOwn(draft, 'laytimeAllowedOwn');
   const unit = unitShort === 'hrs' ? 'HR' : unitShort === 'days' ? 'DAYS' : '—';
   const computed = (key) => historical ? draft[key] || '—'
     : unavailable || (draft.financialUnknown && key !== 'actualLaytime')
@@ -126,10 +113,13 @@ export default function LaytimeSummaryPill({
     ? formatNegotiationTotal(draft.negotiations.rows).replace(/\.00$/, '')
     : '—';
   const hasFinalDemurrage = finalDemurrage !== '—' && finalDemurrage !== '0';
+  const allowanceDisplay = allowanceInput
+    ? (String(draft.laytimeAllowedOwn ?? '').trim() || '—')
+    : (draft.laytimeAllowed || '—');
   const summaryValues = historical ? [['Stored', 'Review']] : [
-    ['Allowed', draft.laytimeAllowed || '—'],
+    ['Allowed', allowanceDisplay],
     ['Actual', computed('actualLaytime')],
-    [detention ? (isDry ? 'Det Days' : 'Det Hrs') : (isDry ? 'Demm Days' : 'Demm Hrs'), computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
+    [isDry ? 'Demm Days' : 'Demm Hrs', computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
     ['Final Demm', finalDemurrage === '—' ? finalDemurrage : `$${finalDemurrage}`, hasFinalDemurrage],
   ];
 
@@ -204,21 +194,20 @@ export default function LaytimeSummaryPill({
       </div>
       <div className={styles.ltSummaryBody}>
         <div className={styles.ltSumGrid}>
-          {metrics.filter((metric) => !metric.hidden).map((metric) => {
+          {summaryMetrics.map((metric) => {
             const { key } = metric;
             const isAllowance = key === 'laytimeAllowed';
             const editable = metric.editable && !(isDry && isAllowance) && !historical;
-            const useOwnAllowance = isAllowance && editable && !locked && Object.hasOwn(draft, 'laytimeAllowedOwn');
-            const value = isAllowance || key === 'pooledAllowance' ? draft.laytimeAllowed || '—' : computed(key);
-            const inputKey = useOwnAllowance ? 'laytimeAllowedOwn' : key;
+            const inputKey = isAllowance && allowanceInput ? 'laytimeAllowedOwn' : key;
+            const value = isAllowance ? allowanceDisplay : computed(key);
             return (
               <SummaryMetric
                 key={key}
-                metric={{ ...metric, editable, label: useOwnAllowance && hasCarry ? 'This Port’s Laytime Allowed' : metric.label }}
+                metric={{ ...metric, editable }}
                 value={editable ? draft[inputKey] ?? '' : value}
                 unit={unit}
                 disabled={locked}
-                onChange={(value) => onPatchDraft({ [inputKey]: value }, { recompute: true })}
+                onChange={(next) => onPatchDraft({ [inputKey]: next }, { recompute: true })}
               />
             );
           })}

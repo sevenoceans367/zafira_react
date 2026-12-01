@@ -12,6 +12,7 @@ import {
   isRetainedTcInRecap,
   resolveLoadedTcInRecapSource,
   shouldIncludeTcInInPayload,
+  resolveNetHireInExpenseForContract,
   TC_IN_RECAP_SOURCE,
   resolveXRate,
 } from './tcInRecapCalcs.js';
@@ -701,5 +702,35 @@ describe('TC In X-RATE hire-currency multiplier', () => {
     });
     // hire currency * 0 + bunkers 100 + awrp 25
     assert.equal(atZero.finalHireage, '125.00');
+  });
+});
+
+describe('resolveNetHireInExpenseForContract (outer Expenses surface)', () => {
+  const retainedTcIn = {
+    recapSource: TC_IN_RECAP_SOURCE.SNAPSHOT,
+    periods: [{
+      terms: normalizeTcInTerms({ exchangeRate: '1' }),
+      hires: [{ voyageDays: '22', dailyHire: '10000', hireage: '220000' }],
+      offHires: [],
+    }],
+    hires: [{ voyageDays: '22', dailyHire: '10000', hireage: '220000' }],
+    offHires: [],
+  };
+
+  it('hides the row for TC out', () => {
+    assert.equal(resolveNetHireInExpenseForContract('tcout', retainedTcIn), null);
+  });
+
+  it('matches popup Net Hire Expense for TC in/TC out', () => {
+    const expected = calcTcInGrossHireExpense(retainedTcIn).netHireExpense;
+    assert.equal(resolveNetHireInExpenseForContract('tcinout', retainedTcIn), expected);
+    assert.equal(expected, '220000.00');
+  });
+
+  it('shows 0.00 for TC in/TC out when TC In recap is not retained', () => {
+    assert.equal(
+      resolveNetHireInExpenseForContract('tcinout', { recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC }),
+      '0.00',
+    );
   });
 });

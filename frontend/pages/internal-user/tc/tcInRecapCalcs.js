@@ -535,6 +535,17 @@ export function shouldIncludeTcInInPayload(tcIn) {
   return isRetainedTcInRecap(tcIn);
 }
 
+/**
+ * Outer TC Recap Expenses sidebar: surface popup Net Hire Expense as "Net Hire In Expense".
+ * Only for contract type TC in/TC out; returns null when the row must be hidden (TC out).
+ * Value matches calcTcInGrossHireExpense(...).netHireExpense — additional surface, not a move.
+ */
+export function resolveNetHireInExpenseForContract(contractType, tcInExpenses) {
+  if (String(contractType || '').toLowerCase() !== 'tcinout') return null;
+  if (!shouldIncludeTcInInPayload(tcInExpenses)) return '0.00';
+  return calcTcInGrossHireExpense(tcInExpenses).netHireExpense;
+}
+
 export function hasSavedTcInRecap(tcIn) {
   if (!tcIn) return false;
   if (resolveLoadedTcInRecapSource(tcIn) === TC_IN_RECAP_SOURCE.SYNTHETIC) return false;

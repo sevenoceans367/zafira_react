@@ -74,7 +74,7 @@ export function EstimateDetailFooterActions({
       <div className={styles.spotActionFooter}>
         <div className={styles.spotActionFooterButtons}>
           <Button type="submit" variant="saveOutline" label="Save" disabled={disabled} />
-          <Button variant="saveOutline" icon="lock" label="Close" href={listHref} disabled={disabled} />
+          <Button variant="saveOutline" icon="chevron-left" label="Back" href={listHref} disabled={disabled} />
         </div>
       </div>
     );

@@ -8,18 +8,21 @@
   background: #fff;
   border-top: 1px solid #dfe2e7;
   box-shadow: 0 -6px 18px rgba(20, 30, 50, 0.08);
-  padding: 12px 16px 14px;
+  /* Slightly tighter than SOF Tanker (14/28) while staying full-width wrap. */
+  padding: 10px 14px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
+  margin-inline-start: auto;
 }
 
 .actions :is(button, a) {

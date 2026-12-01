@@ -2340,13 +2340,14 @@
 .spotActionFooter {
   composes: dock bar from "../WorksheetActionFooter.module.css";
   margin-top: auto;
+  /* Bleed to content column edges (matches .page horizontal padding). */
+  margin-inline: -12px;
 }
 
 .spotActionFooterButtons {
   composes: actions from "../WorksheetActionFooter.module.css";
   flex-wrap: wrap;
   justify-content: flex-end;
-  margin-inline-start: auto;
 }
 
 .actions {

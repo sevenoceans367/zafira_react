@@ -642,7 +642,20 @@ export default function OpsVoyageStatusModal({
                         </div>
                         <div className={styles.routeLine} style={{ '--route-progress': `${progress}%` }}>
                           <div className={styles.here}>
-                            <span className={styles.pin} />
+                            <svg
+                              className={styles.routeShip}
+                              viewBox="0 7 64 28"
+                              fill="#fff5ef"
+                              stroke="currentColor"
+                              strokeWidth="2.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M10 20v-6h5v-4h8v10Z" />
+                              <path d="M19 10V7" />
+                              <path d="M5 20h38v-4h7l3-3h7l-6 11a5 5 0 0 1-4 3H11Z" />
+                            </svg>
                             <span className={styles.tag}>You Are Here</span>
                           </div>
                         </div>

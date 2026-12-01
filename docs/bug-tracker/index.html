@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOPF / SOC bug log</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c1915;
+      --muted: #5c564c;
+      --line: #e4ddd2;
+      --paper: #faf7f2;
+      --card: #fff;
+      --open: #8a3b12;
+      --open-bg: #fde8dc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.5 Georgia, "Iowan Old Style", serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    header, main { max-width: 920px; margin: 0 auto; padding: 32px 20px; }
+    header { padding-bottom: 0; }
+    h1 { font-size: 32px; line-height: 1.15; margin: 0 0 8px; }
+    h2 { font-size: 22px; margin: 36px 0 12px; }
+    p { margin: 0 0 12px; }
+    .muted { color: var(--muted); }
+    .rule {
+      background: #fff8e8;
+      border: 1px solid #e6d3a1;
+      padding: 12px 14px;
+      margin: 18px 0 8px;
+    }
+    article {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px 16px 12px;
+      margin: 0 0 12px;
+    }
+    .id { font-family: Consolas, monospace; font-size: 13px; letter-spacing: 0.02em; }
+    .badge {
+      display: inline-block;
+      background: var(--open-bg);
+      color: var(--open);
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      margin-left: 8px;
+    }
+    h3 { font-size: 18px; margin: 8px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; }
+    th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
+    th { width: 8.5rem; color: var(--muted); font-weight: normal; }
+    code, .mono { font-family: Consolas, monospace; font-size: 13px; }
+    footer { max-width: 920px; margin: 0 auto; padding: 0 20px 48px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SOPF / SOC bug log</h1>
+    <p class="muted">Append-only. Filed 1 Dec 2026 against modern <span class="mono">4ad5be9</span> (stacked on the TC recap fixes) and Legacy Bainbridge <span class="mono">d4dd2d5</span>.</p>
+    <div class="rule">
+      <strong>Do not edit or delete an entry once it is in this log.</strong>
+      A fix, a false alarm, or a better reproduction is a new entry at the bottom that names the earlier id. New pages get a new section at the end. Re-check open entries with <span class="mono">node docs/bug-tracker/validate-open-bugs.mjs</span>.
+    </div>
+    <p>Three pages were compared with their Legacy screens: Period Contract add/edit, the SOPF voyage estimate, and the SOC freight invoice. Only differences that were re-run against the current functions are listed. Layout and copy differences are not in this log.</p>
+  </header>
+  <main id="log">
+    <h2>Period Contract add / edit</h2>
+    <p class="muted">Modern <span class="mono">AddPeriodContractPage.jsx</span> and <span class="mono">periodContractCalculations.js</span>. Legacy <span class="mono">updateperiod_contract.php</span> and <span class="mono">options.php</span> <span class="mono">getDaysAfterDate</span> (case 86).</p>
+
+    <article id="PC-01" data-appended="2026-12-01">
+      <div><span class="id">PC-01</span><span class="badge">OPEN</span></div>
+      <h3>A saved month period is shortened by one month on edit</h3>
+      <p>Legacy builds the redelivery date as start plus N months, minus one day. The edit page then reads the period back from those dates and lands one month short, then writes that shorter period onto the form.</p>
+      <table>
+        <tr><th>Input</th><td>Delivery 01-01-2024. Legacy 3-month and 6-month redelivery dates 31-03-2024 and 30-06-2024.</td></tr>
+        <tr><th>Legacy</th><td>Period min 3, period max 6.</td></tr>
+        <tr><th>Modern</th><td>Period min 2, period max 5.</td></tr>
+        <tr><th>Where</th><td><span class="mono">calculatePeriodSpan</span> in <span class="mono">periodContractCalculations.js</span>, applied on every edit by <span class="mono">AddPeriodContractPage.jsx</span>.</td></tr>
+      </table>
+    </article>
+
+    <article id="PC-02" data-appended="2026-12-01">
+      <div><span class="id">PC-02</span><span class="badge">OPEN</span></div>
+      <h3>Off-hire dates without a time become full days</h3>
+      <p>Legacy <span class="mono">getTimeDiff</span> needs a time token. A date-only value is an invalid date, the difference is NaN, and the days are stored as 0. Modern treats a missing time as midnight and counts the calendar span.</p>
+      <table>
+        <tr><th>Input</th><td>Off-hire from 01-01-2024 to 05-01-2024, no clock time, rate $10,000/day.</td></tr>
+        <tr><th>Legacy</th><td>0.00 days, $0.00.</td></tr>
+        <tr><th>Modern</th><td>4.0000 days, $40,000.00.</td></tr>
+        <tr><th>Where</th><td><span class="mono">diffDays</span> in <span class="mono">periodContractCalculations.js</span>, used by <span class="mono">recalcHireAndOffHireRows</span> on the add/edit page. Legacy <span class="mono">getcalculatedays</span> in <span class="mono">updateperiod_contract.php</span>.</td></tr>
+      </table>
+    </article>
+
+    <article id="PC-03" data-appended="2026-12-01">
+      <div><span class="id">PC-03</span><span class="badge">OPEN</span></div>
+      <h3>Period length does not fill the redelivery dates</h3>
+      <p>Legacy posts the delivery date, period min, period max, and about-days to <span class="mono">options.php?id=86</span> and writes <span class="mono">redelmindate</span> / <span class="mono">redelmaxdate</span> into the date fields. About-days stay on the “−N days / +N days” labels and are not added into those stored dates. The modern page never calls <span class="mono">calculateRedeliveryDates</span>. Changing the period does not produce redelivery dates. The unused helper would also add the about-days into the stored dates, which Legacy does not do.</p>
+      <table>
+        <tr><th>Input</th><td>Delivery 01-01-2024, 3 to 6 months, about-days 15.</td></tr>
+        <tr><th>Legacy</th><td>Date fields 31-03-2024 and 30-06-2024. About-days shown only as labels.</td></tr>
+        <tr><th>Modern</th><td>Date fields stay blank. Period min/max are then overwritten from those blank dates.</td></tr>
+        <tr><th>Where</th><td><span class="mono">getcalculatePerioddays</span> in <span class="mono">updateperiod_contract.php</span>. <span class="mono">AddPeriodContractPage.jsx</span> imports <span class="mono">calculatePeriodSpan</span> only.</td></tr>
+      </table>
+    </article>
+
+    <h2>SOPF voyage estimate</h2>
+    <p class="muted">Modern <span class="mono">estimateCalculations.js</span> <span class="mono">computeEstimateTotals</span>. Legacy <span class="mono">internal-user/sopf/addestimate.php</span> <span class="mono">getFinalCalculation</span>.</p>
+
+    <article id="SOPF-01" data-appended="2026-12-01">
+      <div><span class="id">SOPF-01</span><span class="badge">OPEN</span></div>
+      <h3>Tanker Worldscale freight drops the distance ratio</h3>
+      <p>Legacy multiplies quantity × flat rate × WS / 100 by distance leg / total distance. The row still carries <span class="mono">minDisLeg</span> and <span class="mono">minDistance</span>. Modern multiplies quantity × flat rate × WS / 100 only.</p>
+      <table>
+        <tr><th>Input</th><td>10,000 MT, flat rate 20, WS 100, distance leg 500, total distance 1,000.</td></tr>
+        <tr><th>Legacy</th><td>100,000.00</td></tr>
+        <tr><th>Modern</th><td>200,000.00</td></tr>
+        <tr><th>Where</th><td>Legacy <span class="mono">cladata</span> near line 5414. Modern min amount near line 1184.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOPF-02" data-appended="2026-12-01">
+      <div><span class="id">SOPF-02</span><span class="badge">OPEN</span></div>
+      <h3>Blank Other Income add-comm percent keeps the whole amount</h3>
+      <p>A blank percent in Legacy becomes an empty string, <span class="mono">parseFloat</span> is NaN, and the net is forced to 0. Modern treats a blank percent as 0% commission, so the full amount stays in revenue.</p>
+      <table>
+        <tr><th>Input</th><td>Other income 25,000 with add-comm left blank.</td></tr>
+        <tr><th>Legacy</th><td>Net 0.00</td></tr>
+        <tr><th>Modern</th><td>Net 25000</td></tr>
+        <tr><th>Where</th><td>Legacy other-income loop near line 5808. Modern other-income map near line 1140.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOPF-03" data-appended="2026-12-01">
+      <div><span class="id">SOPF-03</span><span class="badge">OPEN</span></div>
+      <h3>Voyage Earnings includes demurrage</h3>
+      <p>Legacy <span class="mono">txtVoyageEarnings</span> is revenue minus expenses minus hireage CVE. Demurrage is not in that figure. It is added on the separate gross voyage-earning path. Modern adds demurrage revenue into Voyage Earnings. On the sample below the default demurrage commission from SOPF-04 is deducted as well, so the displayed figure is 48,750 rather than the full 50,000.</p>
+      <table>
+        <tr><th>Input</th><td>No freight. One load demurrage of 5 days × $10,000. Address commission 2.5%. Freight brokerage 1.25% with no freight rows.</td></tr>
+        <tr><th>Legacy</th><td>Voyage Earnings 0.00</td></tr>
+        <tr><th>Modern</th><td>Voyage Earnings 48750</td></tr>
+        <tr><th>Where</th><td>Legacy near line 6021 and 6033. Modern <span class="mono">voyageEarnings</span> near line 1897.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOPF-04" data-appended="2026-12-01">
+      <div><span class="id">SOPF-04</span><span class="badge">OPEN</span></div>
+      <h3>A blank demurrage commission percent is filled from address commission</h3>
+      <p>Legacy operational cost is the ORC rows plus freight brokerage. It does not add a demurrage commission. Modern, when Demm Comm (%) is blank or 0, uses brokerage percent plus address-commission percent, then adds that amount into operational expenses. With no freight rows the brokerage percent resolves to 0, so the fallback is the 2.5% address commission.</p>
+      <table>
+        <tr><th>Input</th><td>Demurrage revenue 50,000. Demm Comm (%) blank. Address commission 2.5%.</td></tr>
+        <tr><th>Legacy</th><td>Demurrage commission in operational cost 0.00</td></tr>
+        <tr><th>Modern</th><td>2.5% and 1,250.00 added into operational expenses.</td></tr>
+        <tr><th>Where</th><td>Legacy <span class="mono">txtTotalOperationalCost</span> near line 6011. Modern <span class="mono">demurrageBrokerPercent</span> near line 1463.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOPF-05" data-appended="2026-12-01">
+      <div><span class="id">SOPF-05</span><span class="badge">OPEN</span></div>
+      <h3>Demurrage net ignores ADD comm</h3>
+      <p>Legacy net demurrage is actual minus actual × ADD comm percent. Modern sets net equal to actual. The comment in the modern file says the ADD comm control is unused. The Legacy calculation still applies <span class="mono">txtLPADDComm</span>.</p>
+      <table>
+        <tr><th>Input</th><td>Actual demurrage 50,000. ADD comm 3.75%.</td></tr>
+        <tr><th>Legacy</th><td>Net 48,125.00</td></tr>
+        <tr><th>Modern</th><td>Net 50,000.00. The row has no ADD comm input, so the 3.75% never applies.</td></tr>
+        <tr><th>Where</th><td>Legacy near line 6525. Modern <span class="mono">ddcLpNett = ddcLpReal</span> near line 1473.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOPF-06" data-appended="2026-12-01">
+      <div><span class="id">SOPF-06</span><span class="badge">OPEN</span></div>
+      <h3>Laytime working days are rounded to 2 decimal places</h3>
+      <p>Legacy writes <span class="mono">txtWDays</span> with <span class="mono">toFixed(3)</span>. Modern rounds the same quantity / rate / term factor to 2 decimal places. The comment above the modern function says Legacy uses 2.</p>
+      <table>
+        <tr><th>Input</th><td>Quantity 100, rate 30 MT/hr, terms id 1 (factor 1), tanker divide-by 24.</td></tr>
+        <tr><th>Legacy</th><td>0.139 days</td></tr>
+        <tr><th>Modern</th><td>0.14 days</td></tr>
+        <tr><th>Where</th><td>Legacy near line 5290. Modern <span class="mono">calcLaytimeWorkingDays</span>.</td></tr>
+      </table>
+    </article>
+
+    <h2>SOC freight invoice</h2>
+    <p class="muted">SOC is the VC module. Modern <span class="mono">OpsVcFreightInvoicePage.jsx</span> totals. Legacy <span class="mono">internal-user/sopf/invoice.php</span> <span class="mono">getAmountThereOff</span>.</p>
+
+    <article id="SOC-01" data-appended="2026-12-01">
+      <div><span class="id">SOC-01</span><span class="badge">OPEN</span></div>
+      <h3>Checked demurrage is outside brokerage, add comm, and GST on brokerage</h3>
+      <p>Legacy adds brokerage percent and add-comm percent on each checked positive demurrage or dispatch amount, then calculates GST on that larger brokerage. Modern calculates all three from the gross freight only, then adds the demurrage principal afterwards.</p>
+      <table>
+        <tr><th>Input</th><td>Gross 100,000. There-of 100%. Brokerage 2.5%. Add comm 1.25%. GST on brokerage 18%. Checked demurrage 10,000.</td></tr>
+        <tr><th>Legacy</th><td>Amount payable 105,380.00. Brokerage 2,750, add comm 1,375, GST 495.</td></tr>
+        <tr><th>Modern</th><td>Amount payable 105,800.00. Brokerage 2,500, add comm 1,250, GST 450.</td></tr>
+        <tr><th>Where</th><td>Legacy demurrage commission loop near line 1317. Modern <span class="mono">totals</span> near line 853.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOC-02" data-appended="2026-12-01">
+      <div><span class="id">SOC-02</span><span class="badge">OPEN</span></div>
+      <h3>PA0001 adjustment rows change Amount Payable</h3>
+      <p>Legacy removes ORC code <span class="mono">PA0001</span> from the add and less adjustment totals used in the payable figure and shows that amount as a previous adjustment. Modern adds every adjustment row into the payable total. The row still has an <span class="mono">orcId</span>.</p>
+      <table>
+        <tr><th>Input</th><td>Gross 100,000. There-of 100%. No commissions. One add adjustment of 5,000 with ORC <span class="mono">PA0001</span>.</td></tr>
+        <tr><th>Legacy</th><td>Amount payable 100,000.00. Previous adjustment 5,000.</td></tr>
+        <tr><th>Modern</th><td>Amount payable 105,000.00.</td></tr>
+        <tr><th>Where</th><td>Legacy near line 1260. Modern <span class="mono">adjAddTotal</span> near line 850.</td></tr>
+      </table>
+    </article>
+
+    <article id="SOC-03" data-appended="2026-12-01">
+      <div><span class="id">SOC-03</span><span class="badge">OPEN</span></div>
+      <h3>Earlier approved invoice amounts stay inside the after-tax total</h3>
+      <p>Legacy computes GST on the payable amount, then subtracts the sum of prior <span class="mono">txtInvPAmt</span> rows, then adds that GST onto the reduced base for the after-tax amount and the exchange value. Modern has no prior-amount subtraction. Tax is added to the full payable figure.</p>
+      <table>
+        <tr><th>Input</th><td>Payable before tax 100,000. SGST 9% and CGST 9%. Prior approved amount 40,000.</td></tr>
+        <tr><th>Legacy</th><td>After tax 78,000.00. Tax was computed on 100,000, then 40,000 was removed, then the tax was added back.</td></tr>
+        <tr><th>Modern</th><td>After tax 118,000.00.</td></tr>
+        <tr><th>Where</th><td>Legacy near line 1399. Modern <span class="mono">netPayableTax</span> near line 878.</td></tr>
+      </table>
+    </article>
+  </main>
+  <footer>
+    <p>12 open entries. Next entry goes after SOC-03, with the next free id for that page, today’s date, and <span class="mono">data-appended</span> set. Leave the entries above unchanged.</p>
+  </footer>
+</body>
+</html>

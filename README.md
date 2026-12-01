@@ -47,3 +47,7 @@ npm run dev:frontend
 ```bash
 npm run build
 ```
+
+## Legacy parity bug tracker
+
+The [append-only SOPF/SOC bug log](docs/bug-tracker/index.html) records user journeys, reproductions, source revisions and expected results. Open the HTML file in a browser. Append new findings, corrections and resolutions using stable IDs. See the evidence notes in each section for the audited source and what was verified.

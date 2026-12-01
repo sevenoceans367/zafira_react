@@ -237,7 +237,7 @@ export function tankerCalcInputsValid(draft, { dryLaytime = false } = {}) {
   }
 
   if (dryLaytime) {
-    for (const [key, label] of [['loadedRate', 'Cargo Rate'], ['turnTimeToAdd', 'Turn Time to Add']]) {
+    for (const [key, label] of [['loadedRate', 'Cargo Rate'], ['turnTimeToAdd', 'Turn Time to Add'], ['totalDaysAtPort', 'Total Days at Port']]) {
       if (!isBlankOrFiniteNumber(draft[key])) {
         return { ok: false, field: key, message: `${label} must be blank or a valid number.` };
       }
@@ -284,13 +284,6 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
       ttlDemurrage: '',
       ttlDespatch: '',
     };
-  }
-  if (dryLaytime) {
-    const from = parseStrictDisplayDateTime(draft.vesselArrived);
-    const to = parseStrictDisplayDateTime(draft.vesselSailed);
-    next.totalDaysAtPort = from && to && to >= from
-      ? ((to - from) / 86400000).toFixed(4)
-      : '0.00';
   }
   return {
     ...next,

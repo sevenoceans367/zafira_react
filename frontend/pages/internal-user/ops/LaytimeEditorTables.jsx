@@ -9,7 +9,6 @@ import {
   isLaytimeActivityCounting,
 } from './laytimeTankerHelpers.js';
 import { isValidLtPartialPercent, validateDateRangeOrder } from './laytimeTankerValidation.js';
-import { hoursDurationToDays } from './sofTankerHelpers.js';
 import styles from './OpsVcLaytimePage.module.css';
 
 function rowDateInvalid(row) {
@@ -38,7 +37,6 @@ export default function LaytimeEditorTables({
   const dedPage = usePagedSearch(deductions, fields, portKey);
 
   const calcUnavailable = Boolean(draft?.calcUnavailable);
-  const durationUnit = isDry ? 'Days' : 'Hrs';
   const dedTotals = useMemo(() => {
     if (calcUnavailable) {
       return { dur: '—', net: '—' };
@@ -50,7 +48,7 @@ export default function LaytimeEditorTables({
       net += Number(row.cumulative) || 0;
     });
     return isDry
-      ? { dur: hoursDurationToDays(dur), net: hoursDurationToDays(net) }
+      ? { dur: dur.toFixed(4), net: net.toFixed(4) }
       : { dur: dur.toFixed(2), net: net.toFixed(2) };
   }, [deductions, calcUnavailable, isDry]);
 
@@ -92,7 +90,7 @@ export default function LaytimeEditorTables({
               <th style={{ minWidth: 136 }}>Activity in Port</th>
               <th style={{ minWidth: 158 }}>Date/Time – Start</th>
               <th style={{ minWidth: 158 }}>Date/Time – Finish</th>
-              <th style={{ width: 90 }}>Duration ({durationUnit})</th>
+              <th style={{ width: 90 }}>Duration (Hrs)</th>
               <th style={{ width: 72 }}>LT</th>
               <th style={{ width: 80 }}>LT Partial %</th>
               <th style={{ width: 100 }}>{isDry ? 'Cumulative (Days)' : 'Cumulative'}</th>
@@ -148,7 +146,7 @@ export default function LaytimeEditorTables({
                     <TextInput
                       className={styles.tableInput}
                       type="text"
-                      value={isDry ? hoursDurationToDays(row.duration) : row.duration}
+                      value={row.duration}
                       readOnly
                       disabled
                       placeholder="Auto"
@@ -248,9 +246,9 @@ export default function LaytimeEditorTables({
               <th style={{ minWidth: 136 }}>Deduction</th>
               <th style={{ minWidth: 158 }}>Date/Time – Start</th>
               <th style={{ minWidth: 158 }}>Date/Time – Finish</th>
-              <th style={{ width: 90 }}>Duration ({durationUnit})</th>
+              <th style={{ width: 90 }}>Duration (Hrs)</th>
               <th style={{ width: 80 }}>LT Partial %</th>
-              <th style={{ width: 100 }}>{isDry ? 'Net Duration (Days)' : 'Net Duration'}</th>
+              <th style={{ width: 100 }}>{isDry ? 'Net Duration (Hrs)' : 'Net Duration'}</th>
               <th style={{ minWidth: 116 }}>Notes</th>
             </tr>
           </thead>
@@ -298,7 +296,7 @@ export default function LaytimeEditorTables({
                   <TextInput
                     className={styles.tableInput}
                     type="text"
-                    value={isDry ? hoursDurationToDays(row.duration) : row.duration}
+                    value={row.duration}
                     readOnly
                     disabled
                     placeholder="Auto"
@@ -322,7 +320,7 @@ export default function LaytimeEditorTables({
                   <TextInput
                     className={styles.tableInput}
                     type="text"
-                    value={isDry ? hoursDurationToDays(row.cumulative) : (row.cumulative ?? '')}
+                    value={row.cumulative ?? ''}
                     readOnly
                     disabled
                     aria-label={`Deduction ${index + 1} net duration`}

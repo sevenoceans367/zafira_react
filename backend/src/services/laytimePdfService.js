@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { getLaytimeForm } from './laytimeService.js';
 import { calculateLaytimeForSave, validateTankerLaytimePayload } from './laytimeTankerValidation.js';
-import { laytimeBillingBlock, laytimeModeConflict, TANKER_ALLOWANCE_REQUIRED } from './laytimeOptions.js';
+import { laytimeBillingBlock, laytimeModeConflict, TANKER_ALLOWANCE_REQUIRED, truthyLaytimeFlag } from './laytimeOptions.js';
 
 export function computePdfActivityTimeUsed(row, { isDays = false } = {}) {
   const duration = Number(row?.duration) || 0;
@@ -20,7 +20,8 @@ export function draftLaytimePdfPort(port, estimateType) {
     ? laytimeModeConflict(port.detention, port.reversible) && 'Stored port has both Detention and Reversible on.'
     : laytimeBillingBlock(port);
   if (blocked) return { ...port, historicalFinancials: true, calculationNote: blocked };
-  if (port.locked) return port;
+  // The Dry Legacy report prints the saved amount, including the last Detention event.
+  if (port.locked || (dryLaytime && port.laytimeId && truthyLaytimeFlag(port.detention))) return port;
 
   const draft = { ...port, draftSummary: true, actualLaytime: '', timeToDemurrage: '', timeToDespatch: '', ttlDemurrage: '', ttlDespatch: '' };
   const validation = validateTankerLaytimePayload({ ...port, submitId: 0 }, { dryLaytime });

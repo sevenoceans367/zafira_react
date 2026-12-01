@@ -179,24 +179,22 @@ describe('SOF port tab rules', () => {
     assert.equal(previousCargoWorksheetCall([first, second, third], third), second);
   });
 
-  it('blocks downstream carry from a stale reversible draft and keeps a closed snapshot', () => {
+  it('carries saved Dry totals even when an older draft used a different formula', () => {
     const saved = { REVERSIBLE: 1, LOADED_QTY: '1000', LOADED_RATE: '1000',
       LAYTIME_ALLOWED: '4.0000', ACTUAL_LAYTIME: '3.2500' };
-    assert.match(reversibleCarryFromRecord(saved, {}, [], { isDry: true }).carryError, /stale allowance/);
     const prior = { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.5000' };
-    const activity = { activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' };
-    assert.match(reversibleCarryFromRecord(saved, prior, [activity], { isDry: true }).carryError, /stale actual time/);
-    assert.equal(reversibleCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
+    assert.deepEqual(reversibleCarryFromRecord(saved, prior), {
+      laytimeAllowedExtra: '4.0000', actualLaytimeExtra: '3.2500', predecessorLaytimeId: '',
+    });
   });
   it('carries the stored Tanker allowance and accumulated actual through a third port', () => {
     const previous = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
     const saved = { REVERSIBLE: 1, LAYTIME_ID: '10', LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '78' };
-    const activities = [{ activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' }];
-    assert.deepEqual(reversibleCarryFromRecord(saved, previous, activities), {
+    assert.deepEqual(reversibleCarryFromRecord(saved, previous), {
       laytimeAllowedExtra: '24', actualLaytimeExtra: '78', predecessorLaytimeId: '10',
     });
     const earlierSaved = { ...saved, ACTUAL_LAYTIME: '77' };
-    assert.equal(reversibleCarryFromRecord(earlierSaved, previous, activities).actualLaytimeExtra, '77');
+    assert.equal(reversibleCarryFromRecord(earlierSaved, previous).actualLaytimeExtra, '77');
     assert.equal(mapMasterFields(saved).laytimeAllowed, '24');
   });
 

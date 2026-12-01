@@ -84,24 +84,26 @@ it('validates Dry required timing, cargo rate, and detention on the save path', 
   assert.equal(validateTankerLaytimePayload({ ...payload, vesselSailed: payload.norTendered, vesselArrived: payload.loadCompleted }, dry).field, 'vesselSailed');
 });
 
-it('rejects conflicting modes and saves the Tanker checkbox result or the subsequent recalculation', () => {
+it('rejects conflicting modes and saves either the checkbox result or a later recalculation', () => {
   const conflict = validateTankerLaytimePayload(basePayload({ detention: '1', reversible: '1' }));
   assert.equal(conflict.ok, false);
   assert.match(conflict.message, /both Detention and Reversible/i);
 
   const dryDetention = calculateLaytimeForSave({
     loadedQty: '3000', loadedRate: '1000', laytimeAllowed: '3', demurrageRate: '1200', despatchRate: '600', detention: '1',
-  }, [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], [], 'days', { dryLaytime: true });
+  }, [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], [], 'days', { dryLaytime: true, legacyDetentionTogglePending: true });
   assert.equal(dryDetention.actualLaytime, '2.0000');
   assert.equal(dryDetention.ttlDemurrage, '2400.00');
+  assert.equal(dryDetention.despatchRate, '0');
   assert.equal(dryDetention.ttlDespatch, '0.00');
-  assert.equal(dryDetention.timeToDespatch, '00.00');
+  assert.equal(dryDetention.timeToDespatch, '1.0000');
 
   const fields = { loadedQty: '3000', loadedRate: '1000', laytimeAllowed: '72', demurrageRate: '1200', detention: 1 };
   const act = [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }];
   const deductions = [{ activity: 'Weather', duration: '8', ltPartial: '50' }];
   const dry = calculateLaytimeForSave(fields, act, deductions, 'days', { dryLaytime: true });
-  assert.equal(dry.ttlDemurrage, '2200.00');
+  assert.equal(dry.actualLaytime, '1.8300');
+  assert.equal(dry.ttlDemurrage, '0.00');
   const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');
   assert.equal(tanker.actualLaytime, '44.0000');
   assert.equal(tanker.ttlDemurrage, '0.00');
@@ -152,7 +154,7 @@ it('pools Dry reversible carry into saved actual and allowance totals', () => {
   assert.equal(portB.actualLaytime, '3.2500');
   assert.equal(portB.timeToDespatch, '0.7500');
   assert.equal(portB.ttlDespatch, '450.00');
-  assert.equal(portB.activities[0].cumulative, '0.7500');
+  assert.equal(portB.activities[0].cumulative, '2.7500');
 });
 
 describe('backend tanker validation', () => {

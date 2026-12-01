@@ -1,5 +1,5 @@
-import { applyLegacyTankerDetentionToggle, calcDryLaytimeAllowed, hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
-import { validateLaytimeEditorMode } from './laytimeOptions.js';
+import { applyLegacyDetentionToggle, calcDryLaytimeAllowed, hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
+import { validateLaytimeEditorMode, truthyLaytimeFlag } from './laytimeOptions.js';
 
 export { hoursBetweenDmy, parseDmyDateTimeMs };
 
@@ -277,7 +277,7 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
   }
   const calculateRows = (rows) => rows.filter((row) => !rowIsEmpty(row));
   const laytimeAllowed = dryLaytime
-    ? calcDryLaytimeAllowed({ ...fields, laytimeAllowedExtra: options.laytimeAllowedExtra }) || null
+    ? calcDryLaytimeAllowed({ ...fields, laytimeAllowedExtra: options.laytimeAllowedExtra }) || fields.laytimeAllowed || null
     : fields.laytimeAllowed;
   const result = recomputePortDraft({
     laytimeAllowed,
@@ -295,8 +295,11 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
   if (result.calcError) {
     throw Object.assign(new Error(result.calcError), { status: 422 });
   }
-  return !dryLaytime && rateUnit === 'hours' && options.legacyDetentionTogglePending === true
-    ? applyLegacyTankerDetentionToggle(result) : result;
+  const settled = (dryLaytime || rateUnit === 'hours') && options.legacyDetentionTogglePending === true
+    ? applyLegacyDetentionToggle(result) : result;
+  // Legacy omits the disabled despatch rate and amount when saving Dry Detention.
+  return dryLaytime && truthyLaytimeFlag(fields.detention)
+    ? { ...settled, despatchRate: '0', ttlDespatch: '0.00' } : settled;
 }
 
 /**
@@ -338,7 +341,7 @@ export function validateTankerLaytimePayload(payload = {}, { dryLaytime = false 
     if (sailed == null || sailed < arrived) {
       return { ok: false, field: 'vesselSailed', message: 'Please enter a valid VESSEL SAILED date on or after vessel arrival.' };
     }
-    for (const [key, label] of [['loadedRate', 'Cargo Rate'], ['turnTimeToAdd', 'Turn Time to Add']]) {
+    for (const [key, label] of [['loadedRate', 'Cargo Rate'], ['turnTimeToAdd', 'Turn Time to Add'], ['totalDaysAtPort', 'Total Days at Port']]) {
       if (!isBlankOrFiniteNumber(payload[key])) {
         return { ok: false, field: key, message: `${label} must be blank or a valid number.` };
       }

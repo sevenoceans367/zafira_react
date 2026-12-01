@@ -236,14 +236,11 @@ function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function resolveHireRow(row = {}, opts = {}) {
+export function resolveHireRow(row = {}, _opts = {}) {
   let voyageDays = num(row.voyageDays);
-  // When keepDays is set (user edited Days), preserve voyageDays even if dates exist.
-  if (
-    !opts.keepDays
-    && hasDateValue(row.deliveryDate)
-    && hasDateValue(row.redeliveryDate)
-  ) {
+  // PHP getFinalCalculation overwrites txtTCdays from the date pair. A stored day
+  // count cannot disagree with that span, including when a caller passes keepDays.
+  if (hasDateValue(row.deliveryDate) && hasDateValue(row.redeliveryDate)) {
     voyageDays = daysBetween(row.redeliveryDate, row.deliveryDate);
   }
   const dailyHire = num(row.dailyHire);

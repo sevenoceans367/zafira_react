@@ -14,6 +14,7 @@ import {
   shouldIncludeTcInInPayload,
   resolveNetHireInExpenseForContract,
   TC_IN_RECAP_SOURCE,
+  resolveHireRow,
   resolveXRate,
   syncRedeliveryFromDelivery,
 } from './tcInRecapCalcs.js';
@@ -791,5 +792,39 @@ describe('syncRedeliveryFromDelivery', () => {
     assert.equal(next[0].price, '500');
     assert.equal(next[0].amount, '5000.00');
     assert.equal(next[0].bunkerDate, '30-11-2026');
+  });
+});
+
+describe('dated trip days', () => {
+  it('uses the date span for hire and the sidebar when a different day count is stored', () => {
+    const row = resolveHireRow({
+      deliveryDate: '01-11-2026 00:00',
+      redeliveryDate: '23-11-2026 00:00',
+      voyageDays: '25',
+      dailyHire: '10000',
+    }, { keepDays: true });
+    assert.equal(row.voyageDays, '22');
+    assert.equal(row.hireage, '220000.00');
+
+    const gross = calcTcInGrossHireExpense({
+      periods: [{
+        ...EMPTY_TC_IN_PERIOD,
+        hires: [{
+          deliveryDate: '01-11-2026 00:00',
+          redeliveryDate: '23-11-2026 00:00',
+          voyageDays: '25',
+          dailyHire: '10000',
+        }],
+        offHires: [],
+      }],
+    });
+    assert.equal(gross.tripDays, '22');
+    assert.equal(gross.tripHireAmt, '220000.00');
+  });
+
+  it('keeps a manual day count when the trip has no date pair', () => {
+    const row = resolveHireRow({ voyageDays: '25', dailyHire: '10000' }, { keepDays: true });
+    assert.equal(row.voyageDays, '25');
+    assert.equal(row.hireage, '250000.00');
   });
 });

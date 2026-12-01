@@ -942,11 +942,14 @@
 .ltTankerRoot {
   --lt-cobalt: #3b82f6;
   min-width: 0;
-}
-
-/* Breathing room between LP/DP port pills and the Details card. */
-.ltPortTabs {
-  margin-bottom: 16px;
+  /*
+   * Port tabs + Details are nested here (one OpsPages.page child), so they miss
+   * the page flex gap SOF gets between portTabs and sofMain. Mirror that gap;
+   * SOF Tanker .portTabs still adds its own 2px margin-bottom (18 + 2 = SOF).
+   */
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .ltContent {

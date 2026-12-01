@@ -377,7 +377,6 @@ export default function UpdateEstimatePage() {
       <EstimateDetailHeaderActions
         listHref={listHref}
         disabled={saving || loading}
-        showSubmit
       />
 
       {error ? <p className={styles.error}>{error}</p> : null}

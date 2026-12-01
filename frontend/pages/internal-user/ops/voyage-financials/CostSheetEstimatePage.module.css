@@ -1545,6 +1545,33 @@ th.robCol {
   font-size: 11px;
 }
 
+.worksheetPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.worksheetForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.actionFooter {
+  composes: dock bar from "../../WorksheetActionFooter.module.css";
+  margin-top: auto;
+  /* Bleed to content column edges (matches .page horizontal padding). */
+  margin-inline: -12px;
+}
+
+.actionFooterButtons {
+  composes: actions from "../../WorksheetActionFooter.module.css";
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .actions {
   display: flex;
   justify-content: center;

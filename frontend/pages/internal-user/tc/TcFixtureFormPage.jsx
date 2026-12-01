@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AttachmentDropzone, CardSelect, DmyDateInput, LoadingOverlay, RowAddButton, RowDelButton, useAlert, useConfirm } from '@bainbridge/shared-ui';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AttachmentDropzone, Button, CardSelect, DmyDateInput, LoadingOverlay, RowAddButton, RowDelButton, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
 import { getUser } from '@bainbridge/shared-auth';
 import { useTcModule } from '../../../hooks/useTcModule.js';
@@ -25,7 +25,6 @@ import {
 import { fetchVesselEstimatePrefill } from '../../../services/estimateDetail.js';
 import { fetchPeriodContract } from '../../../services/periodContracts.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
-import saveIcon from '../../../assets/Save.png';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
 import VesselSearchSelect from '../sopf/VesselSearchSelect.jsx';
 import CollapsiblePanel from '../sopf/CollapsiblePanel.jsx';
@@ -52,14 +51,6 @@ import {
 } from './tcInRecapCalcs.js';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import styles from './TcPages.module.css';
-
-function CancelIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  );
-}
 
 const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
 const EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '', randomId: '' };
@@ -2545,7 +2536,7 @@ export default function TcFixtureFormPage({
     || (isDry ? 'Dry' : 'Tankers');
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       <TcFormHeaderActions
         listHref={listHref}
         disabled={saving || loading}
@@ -2564,7 +2555,7 @@ export default function TcFixtureFormPage({
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit}>
+      <form className={styles.worksheetForm} onSubmit={handleSubmit}>
           <div className={`${styles.estLayout} ${readOnly ? styles.viewModeLock : ''}`.trim()}>
             <div className={styles.estLhs}>
 
@@ -3337,32 +3328,34 @@ export default function TcFixtureFormPage({
             </aside>
           </div>
 
-          <div className={`${styles.formFooter} ${styles.viewModeAllow}`}>
-            <Link
-              to={listHref}
-              className={styles.btnCancel}
-              onClick={(e) => {
-                if (saving) e.preventDefault();
-              }}
-            >
-              <CancelIcon />
-              Cancel
-            </Link>
-            {mode === 'edit' ? (
-              <Link
-                to={tcPath(`${tcOutId}/calculate`)}
-                className={styles.btnCalculate}
-                aria-disabled={saving || undefined}
-              >
-                Calculate
-              </Link>
-            ) : null}
-            {!readOnly ? (
-              <button type="submit" className={styles.btnSave} disabled={saving}>
-                <img src={saveIcon} alt="" className={styles.btnSaveIcon} />
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-            ) : null}
+          <div className={`${styles.actionFooter} ${styles.viewModeAllow}`}>
+            <div className={styles.actionFooterButtons}>
+              {!readOnly ? (
+                <Button
+                  type="submit"
+                  variant="saveOutline"
+                  label={saving ? 'Saving…' : 'Save'}
+                  disabled={saving}
+                />
+              ) : null}
+              {mode === 'edit' ? (
+                <Button
+                  variant="saveOutline"
+                  icon="calculator"
+                  label="Calculate"
+                  href={tcPath(`${tcOutId}/calculate`)}
+                  disabled={saving}
+                />
+              ) : null}
+              <Button
+                variant="saveOutline"
+                icon="x-lg"
+                label="Cancel"
+                href={listHref}
+                disabled={saving}
+                ariaLabel="Cancel"
+              />
+            </div>
           </div>
       </form>
 

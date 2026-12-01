@@ -447,7 +447,7 @@ export default function CostSheetEstimatePage({
     : detail;
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       {variant === 'vc-in' ? (
         <EstimateVcInHeading
           voyageNo={voyageNo}
@@ -465,6 +465,7 @@ export default function CostSheetEstimatePage({
 
       {!loading && detail ? (
         <form
+          className={styles.worksheetForm}
           onSubmit={(event) => {
             event.preventDefault();
             // Closed sheets: Enter must not save; use Save to reopen.
@@ -484,35 +485,47 @@ export default function CostSheetEstimatePage({
             onApplyPatch={handleApplyPatch}
             variant={variant}
           />
-          <div className={styles.actions}>
-            {viewOnly ? null : isCostSheet ? (
-              <>
+          <div className={styles.actionFooter}>
+            <div className={styles.actionFooterButtons}>
+              {viewOnly || (isCostSheet && sheetClosed) ? null : isCostSheet ? (
                 <Button
                   type="button"
-                  variant={sheetClosed ? 'primary' : 'saveOutline'}
-                  label={sheetClosed ? 'Re-Open Worksheet' : 'Save'}
+                  variant="saveOutline"
+                  label="Save"
                   disabled={saving}
                   onClick={() => handleSubmit(null, 0)}
                 />
-                {!sheetClosed ? (
-                  <Button
-                    type="button"
-                    variant="submit"
-                    label="Submit"
-                    disabled={saving}
-                    onClick={() => handleSubmit(null, 1)}
-                  />
-                ) : null}
-              </>
-            ) : (
-              <Button type="submit" variant="submit" label="Submit" disabled={saving} />
-            )}
-            <Button
-              variant={viewOnly ? 'outline' : 'close'}
-              label={viewOnly ? 'Back' : 'Cancel'}
-              href={listHref}
-              ariaLabel={viewOnly ? 'Back' : 'Close'}
-            />
+              ) : null}
+              {viewOnly ? null : isCostSheet && sheetClosed ? (
+                <Button
+                  type="button"
+                  variant="saveOutline"
+                  label="Re-Open Worksheet"
+                  disabled={saving}
+                  onClick={() => handleSubmit(null, 0)}
+                />
+              ) : null}
+              {viewOnly ? null : isCostSheet && !sheetClosed ? (
+                <Button
+                  type="button"
+                  variant="submit"
+                  label="Submit"
+                  disabled={saving}
+                  onClick={() => handleSubmit(null, 1)}
+                />
+              ) : null}
+              {viewOnly || isCostSheet ? null : (
+                <Button type="submit" variant="submit" label="Submit" disabled={saving} />
+              )}
+              <Button
+                variant="saveOutline"
+                icon="chevron-left"
+                label="Back"
+                href={listHref}
+                ariaLabel="Back"
+                disabled={saving}
+              />
+            </div>
           </div>
         </form>
       ) : null}

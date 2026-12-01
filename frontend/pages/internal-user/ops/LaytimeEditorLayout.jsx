@@ -330,11 +330,13 @@ export default function LaytimeEditorLayout({
                     : 'Both Detention and Reversible are on. Turn one off to choose a single mode before recalculating or saving.'}
                 </p>
               ) : detentionOn ? (
-                <p className={styles.ltModeHint}>Detention charges counted time less weighted deductions at the daily rate.</p>
+                <p className={styles.ltModeHint}>{isDry
+                  ? 'Detention charges counted time less weighted deductions at the daily rate.'
+                  : 'The Legacy checkbox sets the amount. Editing a rate or time recalculates ordinary Laytime.'}</p>
               ) : reversibleOn ? (
                 <p className={styles.ltModeHint}>{isDry
                   ? 'Allowance and counted time carry to the next cargo port. Settlement occurs when the pool ends.'
-                  : 'The next cargo port starts with this allowance and includes this port’s counted time.'}</p>
+                  : 'The next cargo port starts with this port’s actual time as its allowance.'}</p>
               ) : activePort.reversibleAvailable === false ? (
                 <p className={styles.ltModeHint}>Reversible needs a following cargo port on this voyage.</p>
               ) : null}

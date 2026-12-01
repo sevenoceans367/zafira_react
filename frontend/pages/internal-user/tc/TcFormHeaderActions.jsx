@@ -48,7 +48,9 @@ export default function TcFormHeaderActions({
             ariaLabel={pdfLoading ? 'Generating PDF…' : 'Download PDF'}
           />
         ) : null}
-        <Button variant="back" label="Back" href={listHref} disabled={disabled} />
+        {listHref ? (
+          <Button variant="back" label="Back" href={listHref} disabled={disabled} />
+        ) : null}
       </HeaderFilterControls>
     </PageHeaderActions>
   );

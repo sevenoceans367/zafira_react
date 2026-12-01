@@ -463,41 +463,11 @@ function hasReversibleSuccessor(tabs, current) {
 
 const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
 
-// Tanker own allowance without a new column. Legacy stores only the pooled
-// LAYTIME_ALLOWED, so own hours are reconstructed as pooled minus the incoming
-// reversible carry — and only when that reconstruction is provably current.
-// Unprovable states leave own blank and Save/Close require explicit input
-// (422) instead of guessing: a stored pooled below the incoming carry predates
-// the carry (S2); a predecessor re-saved after this port settled makes the
-// stored pooled predate the current carry (S1, proven by child-row save
-// order); a non-first call with no carry at all may hide a removed
-// zero-counted carry (S3). First calls have no predecessor, so pooled is own.
-export async function isCarryStale(db, laytimeId, predecessorLaytimeId) {
-  if (!laytimeId || !predecessorLaytimeId) return false;
-  const [[mine]] = await db.query(
-    `SELECT (SELECT MAX(LAYTIME_LP_SLAVEID) FROM laytime_slave WHERE LAYTIME_ID = ?) AS slave,
-            (SELECT MAX(LAYTIME_LP_SLAVEID) FROM laytime_slave1 WHERE LAYTIME_ID = ?) AS slave1`,
-    [laytimeId, laytimeId]);
-  const [[prev]] = await db.query(
-    `SELECT (SELECT MAX(LAYTIME_LP_SLAVEID) FROM laytime_slave WHERE LAYTIME_ID = ?) AS slave,
-            (SELECT MAX(LAYTIME_LP_SLAVEID) FROM laytime_slave1 WHERE LAYTIME_ID = ?) AS slave1`,
-    [predecessorLaytimeId, predecessorLaytimeId]);
-  if (mine?.slave == null && mine?.slave1 == null) return true;
-  const newer = (a, b) => a != null && b != null && Number(a) > Number(b);
-  return newer(prev?.slave, mine?.slave) || newer(prev?.slave1, mine?.slave1);
-}
-
-export function tankerOwnAllowance(record, carry, { firstCall = false, carryStale = false } = {}) {
-  if (carry.predecessorLaytimeId || carry.carryError) {
-    const pooled = str(record?.LAYTIME_ALLOWED).trim();
-    const extra = str(carry.laytimeAllowedExtra).trim();
-    if (pooled && extra && Number.isFinite(Number(pooled)) && Number.isFinite(Number(extra))) {
-      if (Number(pooled) < Number(extra)) return '';
-      if (carryStale) return '';
-      return (Number(pooled) - Number(extra)).toFixed(4);
-    }
-    return '';
-  }
+// Tanker own allowance without a new column. Only a first cargo call is
+// proven own-only (no predecessor can exist), so it reconstructs pooled.
+// Every other Tanker port leaves own blank: Standard or Reversible Save/Close
+// require explicit input (422), while Detention never requires allowance.
+export function tankerOwnAllowance(record, carry, { firstCall = false } = {}) {
   if (firstCall) return str(record?.LAYTIME_ALLOWED);
   return '';
 }
@@ -1238,9 +1208,7 @@ async function readLaytimeForm(pool, comId, actorId) {
       isDry,
     }) : {};
     const firstCargoCall = worksheetCallIndex(cargoWorksheetCalls(portTabs), tab) < 1;
-    const carryStale = tanker && Boolean(carry.predecessorLaytimeId && laytimeId)
-      && await isCarryStale(pool, laytimeId, carry.predecessorLaytimeId);
-    if (tanker) fields.laytimeAllowedOwn = tankerOwnAllowance(record, carry, { firstCall: firstCargoCall, carryStale });
+    if (tanker) fields.laytimeAllowedOwn = tankerOwnAllowance(record, carry, { firstCall: firstCargoCall });
     if (editor && !locked && !laytimeBillingBlock({ ...fields, ...carry })) {
       fields.laytimeAllowed = isDry ? calcDryLaytimeAllowed({ ...fields, ...carry })
         : (calcTankerLaytimeAllowed(fields.laytimeAllowedOwn, carry.laytimeAllowedExtra) || str(record?.LAYTIME_ALLOWED));
@@ -1709,11 +1677,10 @@ export async function dbSaveLaytime(payload = {}, user) {
         const explicitOwn = Object.hasOwn(payload, 'laytimeAllowedOwn') ? str(payload.laytimeAllowedOwn).trim() : '';
         if (explicitOwn) {
           fields.laytimeAllowedOwn = strOrNull(payload.laytimeAllowedOwn);
-        } else if (carry.predecessorLaytimeId || carry.carryError) {
-          if (carry.predecessorLaytimeId && await isCarryStale(connection, existing?.LAYTIME_ID, carry.predecessorLaytimeId)) {
-            throw Object.assign(new Error(TANKER_OWN_ALLOWANCE_REQUIRED), { status: 422, field: 'laytimeAllowed' });
-          }
-          fields.laytimeAllowedOwn = tankerOwnAllowance(existing, carry, { firstCall: false });
+        } else if (fields.detention === '1') {
+          if (existing?.LAYTIME_ALLOWED != null) fields.laytimeAllowed = str(existing.LAYTIME_ALLOWED);
+          // Detention settles counted time, never allowance: pin pooled
+          // bookkeeping to stored and require nothing.
         } else if (worksheetCallIndex(cargoWorksheetCalls(tabs), current) < 1) {
           fields.laytimeAllowedOwn = fields.laytimeAllowed;
         } else {

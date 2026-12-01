@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord, tankerOwnAllowance, isCarryStale } from './laytimeDb.js';
+import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord, tankerOwnAllowance } from './laytimeDb.js';
 import { calcTankerLaytimeAllowed } from './laytimeCalculations.js';
 import { loadPortTabs as loadSofPortTabs, loadSofRecord } from './sofDb.js';
 
@@ -189,44 +189,18 @@ describe('SOF port tab rules', () => {
     assert.match(reversibleCarryFromRecord(saved, prior, [activity], { isDry: true }).carryError, /stale actual time/);
     assert.equal(reversibleCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
   });
-  it('requires explicit Tanker own hours whenever reconstruction is unprovable', () => {
+  it('requires explicit Tanker own hours on every non-first port', () => {
     const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
-    // Current carry and first calls still reconstruct.
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, carry), '24.0000');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, {}, { firstCall: true }), '96');
-    // A non-first call with no carry may hide a removed carry (S3): blank even
-    // when the stored actual matches the local count. Never pooled.
+    // First calls reconstruct pooled: no predecessor can exist.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '72' }, {}, { firstCall: true }), '72');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, carry, { firstCall: true }), '96');
+    // Non-first calls never reconstruct: S3 hides in an actual match, S2 hides
+    // a newly enabled carry, S1 hides an upstream change. All stay blank.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
     assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' }, {}, { firstCall: false }), '');
-    // A stale carry blanks even a numeric fit: no silent 12h (S1).
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' }, carry, { firstCall: false }), '');
     assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' },
-      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }, { carryStale: true }), '');
-  });
-  it('proves carry currency from child-row save order (S1)', async () => {
-    const dbFor = (a, b) => ({ async query(sql, params) {
-      const rows = { A: a, B: b };
-      return [[rows[params[0]] || { slave: null, slave1: null }]];
-    } });
-    // Predecessor re-saved after this port settled: stale.
-    assert.equal(await isCarryStale(dbFor({ slave: 103, slave1: null }, { slave: 102, slave1: null }), 'B', 'A'), true);
-    // This port saved last: current.
-    assert.equal(await isCarryStale(dbFor({ slave: 101, slave1: 5 }, { slave: 102, slave1: 6 }), 'B', 'A'), false);
-    // A deduction-only predecessor re-save also invalidates.
-    assert.equal(await isCarryStale(dbFor({ slave: 101, slave1: 60 }, { slave: 102, slave1: 50 }), 'B', 'A'), true);
-    // Rowless predecessor abstains; a rowless port cannot prove currency.
-    assert.equal(await isCarryStale(dbFor({ slave: null, slave1: null }, { slave: 102, slave1: null }), 'B', 'A'), false);
-    assert.equal(await isCarryStale(dbFor({ slave: 103, slave1: null }, { slave: null, slave1: null }), 'B', 'A'), true);
-    // Missing IDs never block.
-    assert.equal(await isCarryStale(dbFor({}, {}), null, 'A'), false);
-    assert.equal(await isCarryStale(dbFor({}, {}), 'B', ''), false);
-  });
-  it('blanks Tanker own when the stored pooled total predates the incoming carry (S2)', () => {
-    // Standalone 24/30 port, then carry 72/48 enabled: 24 < 72 proves the
-    // stored total cannot contain this carry. Guessing would give -48.
-    const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '7' };
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '30.0000' }, carry), '');
-    // Boundary: pooled equal to carry reconstructs zero, never negative.
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '72', ACTUAL_LAYTIME: '48.0000' }, carry), '0.0000');
+      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }, { firstCall: false }), '');
   });
   it('settles explicit Tanker own hours at exact pooled amounts', () => {
     // Explicit own is the only way out of an unprovable state: 24 + 72 carry

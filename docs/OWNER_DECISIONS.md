@@ -17,17 +17,16 @@ No new `laytime_master` column or migration. Legacy stores only the pooled
 `LAYTIME_ALLOWED` per port: Dry Out and SOPF `updationLaytimeRecords`
 write the posted pooled value, and the tab-switch handlers copy the
 predecessor's stored allowance/actual into the next port before Save
-overwrites that port's pooled total. The modern editor therefore reconstructs
-this port's own hours as pooled minus the incoming reversible carry - and
-only when that reconstruction is provably current. Only a first cargo call
-(no predecessor exists) is proven own-only. Every other unprovable state
-leaves own blank and both editor and server require explicit hours before
-Standard or Reversible Save/Close (422) instead of guessing: a stored pooled
-below the incoming carry predates the carry (S2); a predecessor re-saved
-after this port settled invalidates the stored pooled (S1, detected by
-child-row save order - every save replaces slave rows, so the last-saved
-port owns the highest slave IDs); a non-first call with no carry may hide a
-removed zero-counted carry (S3).
+overwrites that port's pooled total. Since pooled-minus-carry reconstruction
+cannot be proven current after upstream edits, the modern editor performs no
+reconstruction at all: only a first cargo call (no predecessor exists) uses
+the stored pooled value as its own hours. Every non-first Tanker port leaves
+own blank and both editor and server require explicit hours before Standard
+or Reversible Save/Close (422) instead of guessing. This covers every
+ambiguous history: a stored pooled below the incoming carry that predates
+the carry (S2), a predecessor re-saved after this port settled that
+invalidates the stored pooled (S1), and a non-first call with no carry that
+may hide a removed zero-counted carry (S3).
 Freight invoice and SOA
 keep their existing paths.
 

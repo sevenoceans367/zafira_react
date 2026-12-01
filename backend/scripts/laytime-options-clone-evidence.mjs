@@ -209,9 +209,11 @@ try{
  await save(tanker,dp,dpFields);
  [lp,dp]=await get(tanker);
  assert.deepEqual(totals(dp),[96,78,0,450]);
- assert.equal(Number(dp.laytimeAllowedOwn),24);
+ assert.equal(String(dp.laytimeAllowedOwn ?? ''), '');
  assert.equal(Number(dp.deductionHoursExtra),2);
- assert.match(await report(tanker,dp),/Despatch Amount\s+450(?:\.00)?\s+USD/);
+ const dpDraftPdf = await report(tanker,dp);
+ assert.match(dpDraftPdf,/hours allowed for this port/i);
+ assert.match(dpDraftPdf,/Stored demurrage \/ despatch: USD 0\.00 \/ 450\.00/);
  await save(tanker,dp,{...dpFields,submitId:5},409);
  await save(tanker,lp,{reversible:1,laytimeAllowedOwn:'72',deductions:[{...row(4,'Weather'),ltPartial:'50'}],submitId:5});
  [lp,dp]=await get(tanker);

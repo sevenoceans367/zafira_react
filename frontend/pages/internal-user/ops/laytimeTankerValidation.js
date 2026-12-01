@@ -311,7 +311,8 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   const mode = validateLaytimeEditorMode(draft);
   if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
-  if (!dryLaytime && !draft.firstCargoCall && !String(draft.laytimeAllowedOwn ?? '').trim()) {
+  const detentionOn = draft.detention === true || String(draft.detention ?? '') === '1';
+  if (!dryLaytime && !detentionOn && !draft.firstCargoCall && !String(draft.laytimeAllowedOwn ?? '').trim()) {
     return { ok: false, field: 'laytimeAllowed', message: TANKER_OWN_ALLOWANCE_REQUIRED };
   }
 

@@ -342,4 +342,6 @@ it('requires explicit own hours on non-first Tanker ports before Save/Close', ()
   assert.equal(allowed.ok, true);
   const firstBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: true, laytimeAllowedOwn: '' }));
   assert.equal(firstBlank.ok, true);
+  const detentionBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '', detention: true }));
+  assert.equal(detentionBlank.ok, true);
 });

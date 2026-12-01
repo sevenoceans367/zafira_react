@@ -1,4 +1,11 @@
-import { daysBetween, hasDateValue, parseTcDate } from '../../../services/tcEstimates.js';
+import {
+  daysBetween,
+  hasDateValue,
+  parseTcDate,
+  resolveXRate,
+} from '../../../services/tcEstimates.js';
+
+export { resolveXRate };
 
 export const EMPTY_TC_IN_HIRE = {
   deliveryDate: '',
@@ -285,6 +292,9 @@ export function copyDeliveryBunkersToRedelivery(deliveryRows = [], reDelDate = '
 }
 
 export function calcTcInFinalHireage(tcIn = {}) {
+  const period = (tcIn.periods && tcIn.periods[0]) || null;
+  const terms = period?.terms || tcIn.terms || {};
+  const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
   const hires = (tcIn.hires || []).map(resolveHireRow);
   const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
   const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
@@ -298,7 +308,7 @@ export function calcTcInFinalHireage(tcIn = {}) {
     if (hasFrom && hasTo) {
       days = daysBetween(row.to, row.from);
     }
-    const amount = days * num(row.hireRate);
+    const amount = days * num(row.hireRate) * xrate;
     if (hasFrom) offHireDays += days;
     offHireAmt += amount;
     if (!tcIn.bunkerOnOwner && Array.isArray(row.bunkers)) {
@@ -315,15 +325,15 @@ export function calcTcInFinalHireage(tcIn = {}) {
     };
   });
   const offHireCveMonth = num(tcIn.offHireCveMonth);
-  const offHireCveAmt = ((offHireCveMonth * 12) / 365) * offHireDays;
+  const offHireCveAmt = ((offHireCveMonth * 12) / 365) * offHireDays * xrate;
   const lessOffHire = offHireAmt + offHireCveAmt + ownerBunker;
-  const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0);
+  const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
   const finalHireage = nettPlusCve
     + num(tcIn.awrpCost)
     + delTotal
     - reDelTotal
     - lessOffHire
-    + num(tcIn.ilohc);
+    + (num(tcIn.ilohc) * xrate);
   return {
     hires,
     deliveryBunkers: (tcIn.deliveryBunkers || []).map((r) => ({ ...r, amount: bunkerAmount(r) })),
@@ -340,13 +350,14 @@ export function calcTcInFinalHireage(tcIn = {}) {
 export function calcTcInGrossHireExpense(tcIn = {}) {
   const period = (tcIn.periods && tcIn.periods[0]) || null;
   const terms = period?.terms || tcIn.terms || {};
+  const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? 1);
   const hires = (period?.hires || tcIn.hires || []).map(resolveHireRow);
   const offHires = (period?.offHires || tcIn.offHires || []).map((row) => {
     let days = num(row.days);
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
       days = daysBetween(row.to, row.from);
     }
-    const amount = days * num(row.hireRate);
+    const amount = days * num(row.hireRate) * xrate;
     let bunkerAmt = 0;
     for (const bunker of row.bunkers || []) {
       bunkerAmt += num(bunker.qty) * num(bunker.price) || num(bunker.amount);
@@ -359,12 +370,12 @@ export function calcTcInGrossHireExpense(tcIn = {}) {
     };
   });
 
-  const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0);
+  const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0) * xrate;
   const tripDays = hires.reduce((s, r) => s + num(r.voyageDays), 0);
   const totalHirePayable = tripHire
-    + num(terms.ballastBonus ?? tcIn.ballastBonus)
-    + num(terms.cveMonth ?? tcIn.cveMonth)
-    + num(terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc);
+    + (num(terms.ballastBonus ?? tcIn.ballastBonus) * xrate)
+    + (num(terms.cveMonth ?? tcIn.cveMonth) * xrate)
+    + (num(terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc) * xrate);
 
   const lessOffHire = offHires.reduce((s, r) => s + num(r.amount) + num(r.bunkerAmt), 0);
   const offHireDays = offHires.reduce((s, r) => s + num(r.days), 0);

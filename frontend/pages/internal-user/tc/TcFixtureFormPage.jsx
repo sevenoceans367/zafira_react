@@ -18,6 +18,7 @@ import {
   fetchTcLookups,
   hasDateValue,
   hireRateForOffHireEvent,
+  resolveXRate,
   saveTcCalculation,
   updateTcEstimate,
 } from '../../../services/tcEstimates.js';
@@ -627,13 +628,14 @@ function PeriodConnectSelect({
   );
 }
 
-function resolveHirePeriod(row = {}) {
+function resolveHirePeriod(row = {}, xrate = 1) {
   let days = Number(row.days) || 0;
   if (hasDateValue(row.delDate) && hasDateValue(row.reDelDate)) {
     days = daysBetween(row.reDelDate, row.delDate) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const amount = hireRate * days;
+  const rate = resolveXRate(xrate);
+  const amount = hireRate * days * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
@@ -641,13 +643,14 @@ function resolveHirePeriod(row = {}) {
   };
 }
 
-function resolveOffHire(row = {}) {
+function resolveOffHire(row = {}, xrate = 1) {
   let days = Number(row.days) || 0;
   if (hasDateValue(row.from) && hasDateValue(row.to)) {
     days = daysBetween(row.to, row.from) || days;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const amount = days * hireRate;
+  const rate = resolveXRate(xrate);
+  const amount = days * hireRate * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
@@ -655,8 +658,9 @@ function resolveOffHire(row = {}) {
   };
 }
 
-function summarizeHirePeriodRows(hirePeriods = []) {
-  const rows = (hirePeriods?.length ? hirePeriods : [{ ...EMPTY_HIRE }]).map(resolveHirePeriod);
+function summarizeHirePeriodRows(hirePeriods = [], xrate = 1) {
+  const rows = (hirePeriods?.length ? hirePeriods : [{ ...EMPTY_HIRE }])
+    .map((row) => resolveHirePeriod(row, xrate));
   const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
   const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
   return {
@@ -666,8 +670,9 @@ function summarizeHirePeriodRows(hirePeriods = []) {
   };
 }
 
-function summarizeOffHireRows(offHires = []) {
-  const rows = (offHires?.length ? offHires : [{ ...EMPTY_OFF }]).map(resolveOffHire);
+function summarizeOffHireRows(offHires = [], xrate = 1) {
+  const rows = (offHires?.length ? offHires : [{ ...EMPTY_OFF }])
+    .map((row) => resolveOffHire(row, xrate));
   const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
   const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
   return {
@@ -1377,7 +1382,8 @@ export default function TcFixtureFormPage({
   }, [form.itineraryExpenses, form.otherExpenses]);
 
   const hirePeriodTotals = useMemo(() => {
-    const rows = (form.hirePeriods || []).map(resolveHirePeriod);
+    const xrate = resolveXRate(form.exchangeRate);
+    const rows = (form.hirePeriods || []).map((row) => resolveHirePeriod(row, xrate));
     const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
     const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
     return {
@@ -1385,10 +1391,11 @@ export default function TcFixtureFormPage({
       totalDays: totalDays ? Number(totalDays.toFixed(4)) : 0,
       totalAmt: totalAmt.toFixed(2),
     };
-  }, [form.hirePeriods]);
+  }, [form.hirePeriods, form.exchangeRate]);
 
   const offHireTotals = useMemo(() => {
-    const rows = (form.offHires || []).map(resolveOffHire);
+    const xrate = resolveXRate(form.exchangeRate);
+    const rows = (form.offHires || []).map((row) => resolveOffHire(row, xrate));
     const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
     const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
     return {
@@ -1396,14 +1403,13 @@ export default function TcFixtureFormPage({
       totalDays: totalDays ? Number(totalDays.toFixed(4)) : 0,
       totalAmt: totalAmt.toFixed(2),
     };
-  }, [form.offHires]);
+  }, [form.offHires, form.exchangeRate]);
 
   const dailyHireUsd = useMemo(() => {
     if (hirePeriodTotals.rows[0]?.amount) return hirePeriodTotals.rows[0].amount;
     const hire = Number(form.hireFixPer) || 0;
     const days = Number(form.durFixPer) || 0;
-    const rate = Number(form.exchangeRate);
-    const exchange = Number.isFinite(rate) && rate !== 0 ? rate : 1;
+    const exchange = resolveXRate(form.exchangeRate);
     if (days > 0) return (hire * days * exchange).toFixed(2);
     return (hire * exchange).toFixed(2);
   }, [form.durFixPer, form.exchangeRate, form.hireFixPer, hirePeriodTotals.rows]);
@@ -1420,13 +1426,12 @@ export default function TcFixtureFormPage({
   const tcResults = useMemo(() => {
     const calc = form.calc || {};
     const hire = Number(form.hireFixPer) || 0;
-    const rate = Number(form.exchangeRate);
-    const exchange = Number.isFinite(rate) && rate !== 0 ? rate : 1;
+    const exchange = resolveXRate(form.exchangeRate);
     const dailyGrossHire = calc.dailyGrossHire || String((hire * exchange).toFixed(2));
     const cveMonth = form.cveMonth ?? calc.cveMonth ?? '';
 
     const hirePeriods = (form.hirePeriods?.length ? form.hirePeriods : [{ ...EMPTY_HIRE }]).map((row) => {
-      const resolved = resolveHirePeriod(row);
+      const resolved = resolveHirePeriod(row, exchange);
       const seeded = {
         ...resolved,
         delDate: hasDateValue(resolved.delDate) ? resolved.delDate : (form.delDate || ''),
@@ -1443,7 +1448,7 @@ export default function TcFixtureFormPage({
       ) {
         return resolved;
       }
-      return resolveHirePeriod(seeded);
+      return resolveHirePeriod(seeded, exchange);
     });
 
     // PHP Total Expenses = Add-to-TTL TC expenses + Final TC In Hireage (no Pre-TC).
@@ -1460,6 +1465,7 @@ export default function TcFixtureFormPage({
       reDelMgoMt: '',
       reDelMgoUsd: '',
       dailyGrossHire,
+      exchangeRate: form.exchangeRate,
       tcDays: form.durFixPer || calc.tcDays || '',
       addCommPct: form.addComm ?? calc.addCommPct,
       brokerCommPct: form.brokerComm ?? calc.brokerCommPct,
@@ -1468,7 +1474,8 @@ export default function TcFixtureFormPage({
       // PHP empty CVE/month → 0; do not reuse stale CVE_EST from calc spread.
       cve: 0,
       ilohcAmt: form.ilohcUsd ?? calc.ilohcAmt,
-      hirePeriods,
+      // Pass currency hireRate rows; calcTcTotals applies exchangeRate (avoid double multiply via amount).
+      hirePeriods: hirePeriods.map(({ amount: _amount, ...rest }) => rest),
       deliveryBunkers: form.deliveryBunkers,
       redeliveryBunkers: form.redeliveryBunkers,
       offHires: mergeOffHiresForCalc(form.offHires, form.offHireBunkers),
@@ -2752,8 +2759,8 @@ export default function TcFixtureFormPage({
                     onPatchOffBunker={patchOffHireNestedBunker}
                     onAddOffBunkers={addOffHireBunkers}
                     onRemoveOffBunker={removeOffHireBunker}
-                    resolveHirePeriod={resolveHirePeriod}
-                    resolveOffHire={resolveOffHire}
+                    resolveHirePeriod={(row) => resolveHirePeriod(row, form.exchangeRate)}
+                    resolveOffHire={(row) => resolveOffHire(row, form.exchangeRate)}
                     emptyHire={{ ...EMPTY_HIRE }}
                     emptyOff={{ ...EMPTY_OFF }}
                     emptyOffBunker={{ ...EMPTY_OFF_BUNKER }}
@@ -2766,8 +2773,9 @@ export default function TcFixtureFormPage({
                     readOnly={readOnly}
                   />
                   {(form.tcPeriodExtensions || []).map((period, extIndex) => {
-                    const hireTotalsExt = summarizeHirePeriodRows(period.hirePeriods);
-                    const offTotalsExt = summarizeOffHireRows(period.offHires);
+                    const extRate = period.terms?.exchangeRate ?? form.exchangeRate;
+                    const hireTotalsExt = summarizeHirePeriodRows(period.hirePeriods, extRate);
+                    const offTotalsExt = summarizeOffHireRows(period.offHires, extRate);
                     return (
                       <TcPeriodBlock
                         key={`tc-period-ext-${extIndex}`}
@@ -2798,8 +2806,8 @@ export default function TcFixtureFormPage({
                         onPatchOffBunker={(offIndex, bIndex, patch) => patchExtensionOffBunker(extIndex, offIndex, bIndex, patch)}
                         onAddOffBunkers={(offIndex) => addExtensionOffBunkers(extIndex, offIndex)}
                         onRemoveOffBunker={(offIndex, bIndex) => removeExtensionOffBunker(extIndex, offIndex, bIndex)}
-                        resolveHirePeriod={resolveHirePeriod}
-                        resolveOffHire={resolveOffHire}
+                        resolveHirePeriod={(row) => resolveHirePeriod(row, extRate)}
+                        resolveOffHire={(row) => resolveOffHire(row, extRate)}
                         emptyHire={{ ...EMPTY_HIRE }}
                         emptyOff={{ ...EMPTY_OFF }}
                         emptyOffBunker={{ ...EMPTY_OFF_BUNKER }}

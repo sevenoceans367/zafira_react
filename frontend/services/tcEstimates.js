@@ -274,11 +274,20 @@ function offHireBunkerTotal(row = {}) {
   }, 0);
 }
 
+/** Pure X-RATE multiplier: finite number as-is (incl. 0); blank/invalid → 0. */
+export function resolveXRate(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
 export function calcTcTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   };
+
+  // Omitted exchangeRate keeps legacy PHP parity (implicit 1). Explicit 0 / blank zeros hire-currency $.
+  const xrate = resolveXRate(input.exchangeRate ?? 1);
 
   let hireIncome = 0;
   let tcDays = 0;
@@ -292,7 +301,7 @@ export function calcTcTotals(input = {}) {
       days = daysBetween(period.reDelDate, period.delDate);
     }
     const hireRate = num(period.hireRate);
-    const amount = hireRate * days;
+    const amount = hireRate * days * xrate;
     hireIncome += amount;
     tcDays += days;
     return {
@@ -304,10 +313,11 @@ export function calcTcTotals(input = {}) {
 
   if (!hirePeriods.length) {
     tcDays = num(input.tcDays);
+    // dailyGrossHire is already USD (caller applied xrate); do not multiply again.
     hireIncome = num(input.dailyGrossHire) * tcDays;
   }
 
-  const ballastBonus = num(input.ballastBonus ?? input.ballastBonusAmt);
+  const ballastBonus = num(input.ballastBonus ?? input.ballastBonusAmt) * xrate;
   const commissionBase = hireIncome + ballastBonus;
   const addCommPct = num(input.addCommPct);
   const brokerCommPct = num(input.brokerCommPct);
@@ -347,7 +357,8 @@ export function calcTcTotals(input = {}) {
       }
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
-      lessOffHire += days * num(row.hireRate) + bunkerAmt;
+      // Hire portion is hire-currency; bunkers stay USD.
+      lessOffHire += (days * num(row.hireRate) * xrate) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -359,11 +370,12 @@ export function calcTcTotals(input = {}) {
   const netHirePerDay = netTcDays > 0 ? nettRev / netTcDays : 0;
   const hasCveMonth = input.cveMonth != null && String(input.cveMonth).trim() !== '';
   // PHP: empty txtCVEM → CVE amount 0 (do not keep a stale CVE_EST).
-  const cve = hasCveMonth
+  const cveRaw = hasCveMonth
     ? (num(input.cveMonth) / 30) * utilisationDays
     : (input.cveMonth != null ? 0 : num(input.cve));
+  const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
-  const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd);
+  const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
   const nettHireInvoice = nettRev - lessOffHire + cve + bunkerDiffAmt + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);

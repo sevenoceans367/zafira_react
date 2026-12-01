@@ -377,9 +377,16 @@ export function calcTcInGrossHireExpense(tcIn = {}) {
 
   const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0) * xrate;
   const tripDays = hires.reduce((s, r) => s + num(r.voyageDays), 0);
+  // PHP updatetcestimatecal.php: txtHireargeCVEAMT = (CVE/month * 12 / 365) * voyage days.
+  // The period CVE field the operator edits wins; per-leg cveAmt is only the legacy fallback.
+  const termsCveMonth = terms.cveMonth ?? tcIn.cveMonth;
+  const hasTermsCve = termsCveMonth != null && String(termsCveMonth).trim() !== '';
+  const cveUsd = (hasTermsCve
+    ? ((num(termsCveMonth) * 12) / 365) * tripDays
+    : hires.reduce((s, r) => s + num(r.cveAmt), 0)) * xrate;
   const totalHirePayable = tripHire
     + (num(terms.ballastBonus ?? tcIn.ballastBonus) * xrate)
-    + (num(terms.cveMonth ?? tcIn.cveMonth) * xrate)
+    + cveUsd
     + (num(terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc) * xrate);
 
   const lessOffHire = offHires.reduce((s, r) => s + num(r.amount) + num(r.bunkerAmt), 0);

@@ -626,13 +626,28 @@ describe('TC In X-RATE hire-currency multiplier', () => {
 
   it('defaults (rate 1) leave hire payable unchanged', () => {
     const gross = calcTcInGrossHireExpense(baseDraft);
-    // trip 100000 + ballast 1000 + cve 500 + ilohc 250
-    assert.equal(gross.totalHirePayable, '101750.00');
+    // PHP updatetcestimatecal.php: CVE = (month * 12 / 365) * voyage days, not the raw month.
+    const cve = ((500 * 12) / 365) * 10;
+    assert.equal(gross.totalHirePayable, (100000 + 1000 + cve + 250).toFixed(2));
     assert.equal(gross.tripHireAmt, '100000.00');
     // off-hire hire 20000 + bunker 100
     assert.equal(gross.lessOffHire, '20100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
+  });
+
+  it('prorates CVE/Month across voyage days instead of charging the flat month', () => {
+    const gross = calcTcInGrossHireExpense({
+      periods: [{
+        ...EMPTY_TC_IN_PERIOD,
+        terms: normalizeTcInTerms({ cveMonth: '3000', exchangeRate: '1' }),
+        hires: [{ voyageDays: '22', dailyHire: '10000' }],
+        offHires: [],
+      }],
+    });
+    const cve = ((3000 * 12) / 365) * 22;
+    assert.equal(gross.totalHirePayable, (220000 + cve).toFixed(2));
+    assert.notEqual(gross.totalHirePayable, '223000.00');
   });
 
   it('multiplies hire-currency USD fields by 1.5 and leaves bunkers/pre-tc/expenses', () => {
@@ -647,13 +662,15 @@ describe('TC In X-RATE hire-currency multiplier', () => {
       }],
     };
     const gross = calcTcInGrossHireExpense(draft);
-    assert.equal(gross.totalHirePayable, '152625.00'); // 101750 * 1.5
+    const cve = ((500 * 12) / 365) * 10 * 1.5;
+    const payable = 150000 + 1500 + cve + 375;
+    assert.equal(gross.totalHirePayable, payable.toFixed(2));
     assert.equal(gross.tripHireAmt, '150000.00');
     // off-hire hire 20000*1.5 + bunker 100
     assert.equal(gross.lessOffHire, '30100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
-    assert.equal(gross.netHireExpense, '122525.00'); // 152625 - 30100
+    assert.equal(gross.netHireExpense, (payable - 30100).toFixed(2));
   });
 
   it('zeros hire-currency USD fields when exchange rate is 0', () => {

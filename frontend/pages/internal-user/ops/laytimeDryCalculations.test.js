@@ -40,7 +40,7 @@ test('Dry applies the weighted deduction once to demurrage and keeps SOF row sto
   assert.equal(result.totalDaysAtPort, '2.5000');
   assert.equal(result.activities[0].duration, '48.0000');
   assert.equal(hoursDurationToDays(result.activities[0].duration), '2.0000');
-  assert.equal(result.activities[0].cumulative, '-0.5000');
+  assert.equal(result.activities[0].cumulative, '-0.6250');
   assert.equal(result.activities[1].cumulative, '0.00');
   assert.equal(result.deductions[0].cumulative, '6.0000');
   assert.equal(hoursDurationToDays(result.deductions[0].cumulative), '0.2500');

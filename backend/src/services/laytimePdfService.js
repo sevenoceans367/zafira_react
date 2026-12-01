@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { getLaytimeForm } from './laytimeService.js';
 import { calculateLaytimeForSave, validateTankerLaytimePayload } from './laytimeTankerValidation.js';
-import { laytimeBillingBlock, laytimeModeConflict } from './laytimeOptions.js';
+import { laytimeBillingBlock, laytimeModeConflict, TANKER_OWN_ALLOWANCE_REQUIRED } from './laytimeOptions.js';
 
 export function computePdfActivityTimeUsed(row, { isDays = false } = {}) {
   const duration = Number(row?.duration) || 0;
@@ -18,7 +18,7 @@ export function draftLaytimePdfPort(port, estimateType) {
   if (!dryLaytime && Number(estimateType) !== 2) return port;
   const blocked = port.locked
     ? laytimeModeConflict(port.detention, port.reversible) && 'Stored port has both Detention and Reversible on.'
-    : laytimeBillingBlock(port, { dryLaytime });
+    : laytimeBillingBlock(port);
   if (blocked) return { ...port, historicalFinancials: true, calculationNote: blocked };
   if (port.locked) return port;
 
@@ -29,7 +29,7 @@ export function draftLaytimePdfPort(port, estimateType) {
   try {
     const calculated = calculateLaytimeForSave(draft, port.activities, port.deductions, dryLaytime ? 'days' : 'hours', {
       dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra, laytimeAllowedExtra: port.laytimeAllowedExtra,
-      carryError: port.carryError,
+      deductionHoursExtra: port.deductionHoursExtra, carryError: port.carryError,
     });
     return {
       ...draft,
@@ -42,7 +42,7 @@ export function draftLaytimePdfPort(port, estimateType) {
     };
   } catch (error) {
     if (error.status !== 422) throw error;
-    return String(port.detention) === '1'
+    return String(port.detention) === '1' || error.message === TANKER_OWN_ALLOWANCE_REQUIRED
       ? { ...port, historicalFinancials: true, calculationNote: error.message }
       : { ...draft, calculationNote: error.message };
   }

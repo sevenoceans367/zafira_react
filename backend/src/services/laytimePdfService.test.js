@@ -55,8 +55,8 @@ it('draft Detention PDF charges from actual below allowance and keeps manual ove
   assert.equal(draft.ttlDespatch, '0.00');
   assert.equal(draft.ttlDemurrageManual, '2500.00');
   const tanker = draftLaytimePdfPort(port, 2);
-  assert.match(tanker.calculationNote, /Tanker Detention is unavailable/);
-  assert.equal(tanker.ttlDemurrage, port.ttlDemurrage);
+  assert.equal(tanker.timeToDemurrage, '48.0000');
+  assert.equal(tanker.ttlDemurrage, '2400.00');
   const conflicted = draftLaytimePdfPort({ ...port, reversible: '1', norTendered: 'malformed' }, 3);
   assert.match(conflicted.calculationNote, /both Detention and Reversible/i);
   assert.equal(conflicted.actualLaytime, port.actualLaytime);
@@ -65,4 +65,26 @@ it('draft Detention PDF charges from actual below allowance and keeps manual ove
   const successor = draftLaytimePdfPort({ ...port, detention: '0', carryError: 'Resolve preceding port' }, 3);
   assert.equal(successor.calculationNote, 'Resolve preceding port');
   assert.equal(successor.ttlDemurrage, port.ttlDemurrage);
+});
+
+it('keeps stored settlement on a draft PDF when Tanker own hours are blank', () => {
+  const port = {
+    norTendered: '01-01-2026 00:00', loadCommenced: '01-01-2026 01:00', loadCompleted: '01-01-2026 04:00',
+    laytimeAllowed: '96', laytimeAllowedOwn: '', laytimeAllowedExtra: '72', actualLaytimeExtra: '48',
+    demurrageRate: '1200', despatchRate: '600',
+    stowageQty: '3000', vesselArrived: '01-01-2026 00:00', vesselSailed: '03-01-2026 00:00',
+    actualLaytime: '78.0000', timeToDemurrage: '00.00', ttlDemurrage: '0.00',
+    timeToDespatch: '18.0000', ttlDespatch: '450.00',
+    activities: [{ activity: 'Loading', duration: '30', ltCounts: true, ltPartial: '100' }], deductions: [],
+  };
+  const draft = draftLaytimePdfPort(port, 2);
+  assert.equal(draft.historicalFinancials, true);
+  assert.match(draft.calculationNote, /hours allowed for this port/i);
+  assert.equal(draft.ttlDespatch, '450.00');
+  assert.equal(draft.actualLaytime, '78.0000');
+  // A non-first port without incoming carry is equally ambiguous.
+  const standalone = draftLaytimePdfPort({ ...port, firstCargoCall: false, laytimeAllowedExtra: '', actualLaytimeExtra: '', actualLaytime: '30.0000' }, 2);
+  assert.equal(standalone.historicalFinancials, true);
+  assert.match(standalone.calculationNote, /hours allowed for this port/i);
+  assert.equal(standalone.ttlDespatch, '450.00');
 });

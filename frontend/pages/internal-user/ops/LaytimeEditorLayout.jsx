@@ -311,14 +311,14 @@ export default function LaytimeEditorLayout({
                     id="laytimeDetention"
                     label="Detention"
                     checked={Boolean(draft.detention)}
-                    disabled={locked || (!isDry && !draft.detention) || (reversibleOn && !modeConflict)}
+                    disabled={locked || (reversibleOn && !modeConflict)}
                     onChange={(event) => setMode({ detention: event.target.checked })}
                   />
                   <LaytimeOption
                     id="laytimeReversible"
                     label="Reversible"
                     checked={Boolean(draft.reversible)}
-                    disabled={locked || (!isDry && !draft.reversible) || (detentionOn && !modeConflict)}
+                    disabled={locked || (activePort.reversibleAvailable === false && !reversibleOn && !modeConflict) || (detentionOn && !modeConflict)}
                     onChange={(event) => setMode({ reversible: event.target.checked })}
                   />
                 </div>
@@ -329,14 +329,14 @@ export default function LaytimeEditorLayout({
                     ? 'Both Detention and Reversible were saved. This closed port shows its stored totals.'
                     : 'Both Detention and Reversible are on. Turn one off to choose a single mode before recalculating or saving.'}
                 </p>
-              ) : !isDry ? (
-                <p className={styles.ltModeHint}>Tanker Detention and Reversible are unavailable pending confirmation of their billing rules. Existing active options can be turned off.</p>
               ) : detentionOn ? (
-                <p className={styles.ltModeHint}>Detention mode. Turn Detention off to enable Reversible.</p>
+                <p className={styles.ltModeHint}>Detention charges counted time less weighted deductions at the daily rate.</p>
               ) : reversibleOn ? (
-                <p className={styles.ltModeHint}>Reversible mode. Turn Reversible off to enable Detention.</p>
+                <p className={styles.ltModeHint}>Allowance and counted time carry to the next cargo port. Settlement occurs when the pool ends.</p>
+              ) : activePort.reversibleAvailable === false ? (
+                <p className={styles.ltModeHint}>Reversible needs a following cargo port on this voyage.</p>
               ) : null}
-              {!modeConflict && (draft.carryError || (detentionOn && draft.calcError)) ? (
+              {!modeConflict && (draft.carryError || draft.calcError) ? (
                 <p className={styles.ltModeHint} role="alert">{draft.carryError || draft.calcError}</p>
               ) : null}
             </div>

@@ -31,6 +31,7 @@ function baseDraft(overrides = {}) {
     activities: [],
     deductions: [],
     approvers: ['1'],
+    firstCargoCall: true,
     ...overrides,
   };
 }
@@ -275,7 +276,7 @@ it('formats calculated demurrage to two decimals', () => {
   assert.equal(formatMoneyDisplay(0), '0.00');
 });
 
-it('blocks unresolved Tanker modes and preserves both-true stored amounts despite invalid dates', () => {
+it('charges Tanker Detention at a daily rate and preserves both-true historical amounts', () => {
   const conflict = validateTankerLaytimeDraft(baseDraft({ detention: true, reversible: true }));
   assert.equal(conflict.ok, false);
   assert.match(conflict.message, /both Detention and Reversible/i);
@@ -292,9 +293,9 @@ it('blocks unresolved Tanker modes and preserves both-true stored amounts despit
     }],
   }));
   assert.equal(detention.actualLaytime, '48.0000');
-  assert.equal(detention.ttlDemurrage, '789.00');
-  assert.match(detention.calcError, /Tanker Detention is unavailable/);
-  assert.equal(detention.historicalFinancials, true);
+  assert.equal(detention.ttlDemurrage, '2400.00');
+  assert.equal(detention.calcError, '');
+  assert.equal(detention.historicalFinancials, false);
   const historical = recomputeTankerPortDraft(baseDraft({ detention: true, reversible: true,
     demurrageRate: 'malformed', norTendered: 'bad date', actualLaytime: '48.0000', ttlDemurrage: '900.00' }));
   assert.equal(historical.ttlDemurrage, '900.00');
@@ -328,4 +329,19 @@ it('labels a closed mode conflict as historical and keeps the full saved figures
     const standard = { ...closed, detention: false, reversible: false };
     assert.equal(recomputeTankerPortDraft(standard, rateUnit, { dryLaytime, locked: true }), standard);
   }
+});
+
+it('requires explicit own hours on non-first Tanker ports before Save/Close', () => {
+  const blocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '' }));
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.field, 'laytimeAllowed');
+  assert.match(blocked.message, /hours allowed for this port/i);
+  const closeBlocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '' }), { submitId: 5 });
+  assert.equal(closeBlocked.ok, false);
+  const allowed = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '24' }));
+  assert.equal(allowed.ok, true);
+  const firstBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: true, laytimeAllowedOwn: '' }));
+  assert.equal(firstBlank.ok, true);
+  const detentionBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '', detention: true }));
+  assert.equal(detentionBlank.ok, true);
 });

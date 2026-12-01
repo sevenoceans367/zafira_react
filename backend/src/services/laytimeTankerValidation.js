@@ -271,7 +271,7 @@ export function verifyRowDurations(rows, kindLabel) {
 
 export function calculateLaytimeForSave(fields, activities, deductions, rateUnit, options = {}) {
   const { dryLaytime = false } = options;
-  const mode = validateLaytimeEditorMode({ ...fields, ...options }, { dryLaytime });
+  const mode = validateLaytimeEditorMode({ ...fields, ...options });
   if (!mode.ok) {
     throw Object.assign(new Error(mode.message), { status: 422, field: mode.field });
   }
@@ -281,7 +281,10 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
     : fields.laytimeAllowed;
   const result = recomputePortDraft({
     laytimeAllowed,
+    ...(!dryLaytime && Object.hasOwn(fields, 'laytimeAllowedOwn') && { laytimeAllowedOwn: fields.laytimeAllowedOwn }),
+    firstCargoCall: fields.firstCargoCall,
     laytimeAllowedExtra: options.laytimeAllowedExtra,
+    deductionHoursExtra: options.deductionHoursExtra,
     demurrageRate: fields.demurrageRate,
     despatchRate: fields.despatchRate,
     detention: fields.detention,
@@ -303,7 +306,7 @@ export function validateTankerLaytimePayload(payload = {}, { dryLaytime = false 
   if (['activities', 'deductions', 'entityRows'].some((key) => payload[key] != null && !Array.isArray(payload[key]))) {
     return { ok: false, message: 'Invalid Laytime rows.' };
   }
-  const mode = validateLaytimeEditorMode(payload, { dryLaytime });
+  const mode = validateLaytimeEditorMode(payload);
   if (!mode.ok) return mode;
   for (const { key, label } of TANKER_MANDATORY_OPERATIONAL_FIELDS) {
     const raw = String(payload[key] ?? '').trim();
@@ -372,6 +375,9 @@ export function validateTankerLaytimePayload(payload = {}, { dryLaytime = false 
 
   if (!isBlankOrFiniteNumber(payload.laytimeAllowed)) {
     return { ok: false, field: 'laytimeAllowed', message: 'Laytime Allowed must be blank or a valid number.' };
+  }
+  if (!dryLaytime && !isBlankOrFiniteNumber(payload.laytimeAllowedOwn)) {
+    return { ok: false, field: 'laytimeAllowed', message: 'This port’s allowance must be blank or a valid number.' };
   }
   if (!isBlankOrFiniteNumber(payload.demurrageRate)) {
     return { ok: false, field: 'demurrageRate', message: 'Demurrage Rate must be blank or a valid number.' };

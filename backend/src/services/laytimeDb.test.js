@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousDryWorksheetCall, dryCarryFromRecord } from './laytimeDb.js';
+import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord, tankerOwnAllowance } from './laytimeDb.js';
+import { calcTankerLaytimeAllowed } from './laytimeCalculations.js';
 import { loadPortTabs as loadSofPortTabs, loadSofRecord } from './sofDb.js';
 
 it('appends uploads to retained attachments unless the keep list is explicit', () => {
@@ -158,35 +159,56 @@ describe('SOF port tab rules', () => {
     const third = { portType: 'DP', portId: '2', randomId: '12', worksheetCall: true };
     const savedOnly = { portType: 'DP', portId: '4', randomId: '13' };
     const tabs = [first, transit, second, third, savedOnly];
-    assert.equal(previousDryWorksheetCall(tabs, second), first);
-    assert.equal(previousDryWorksheetCall(tabs, third), second);
-    assert.equal(previousDryWorksheetCall(tabs, savedOnly), undefined);
-    assert.equal(previousDryWorksheetCall(tabs, transit), undefined);
-    assert.deepEqual(dryCarryFromRecord(null), {});
-    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: 0, ACTUAL_LAYTIME: '1.25' }),
+    assert.equal(previousCargoWorksheetCall(tabs, second), first);
+    assert.equal(previousCargoWorksheetCall(tabs, third), second);
+    assert.equal(previousCargoWorksheetCall(tabs, savedOnly), undefined);
+    assert.equal(previousCargoWorksheetCall(tabs, transit), undefined);
+    assert.deepEqual(reversibleCarryFromRecord(null), {});
+    assert.deepEqual(reversibleCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: 0, ACTUAL_LAYTIME: '1.25' }),
       { laytimeAllowedExtra: '0', actualLaytimeExtra: '1.25', predecessorLaytimeId: '' });
     // Non-reversible and Detention predecessors break the chain (no carry).
-    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 0, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' }), {});
-    const conflict = dryCarryFromRecord({ REVERSIBLE: 1, DETENTION: 1, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' });
+    assert.deepEqual(reversibleCarryFromRecord({ REVERSIBLE: 0, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' }), {});
+    const conflict = reversibleCarryFromRecord({ REVERSIBLE: 1, DETENTION: 1, LAYTIME_ALLOWED: '3', ACTUAL_LAYTIME: '2' });
     assert.match(conflict.carryError, /preceding reversible port also has Detention/);
-    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1 }, conflict), conflict);
+    assert.deepEqual(reversibleCarryFromRecord({ REVERSIBLE: 1 }, conflict), conflict);
     // A 72h/48h reversible totals carry into B as days (3.0000 / 2.0000).
-    assert.deepEqual(dryCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: '3.0000', ACTUAL_LAYTIME: '2.0000' }),
+    assert.deepEqual(reversibleCarryFromRecord({ REVERSIBLE: 1, LAYTIME_ALLOWED: '3.0000', ACTUAL_LAYTIME: '2.0000' }),
       { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.0000', predecessorLaytimeId: '' });
     // Same-port revisit and third call still use immediate predecessor only.
     const revisit = { portType: 'LP', portId: '1', randomId: '99', worksheetCall: true };
-    assert.equal(previousDryWorksheetCall([first, second, revisit], revisit), second);
-    assert.equal(previousDryWorksheetCall([first, second, third], third), second);
+    assert.equal(previousCargoWorksheetCall([first, second, revisit], revisit), second);
+    assert.equal(previousCargoWorksheetCall([first, second, third], third), second);
   });
 
   it('blocks downstream carry from a stale reversible draft and keeps a closed snapshot', () => {
     const saved = { REVERSIBLE: 1, LOADED_QTY: '1000', LOADED_RATE: '1000',
       LAYTIME_ALLOWED: '4.0000', ACTUAL_LAYTIME: '3.2500' };
-    assert.match(dryCarryFromRecord(saved).carryError, /stale allowance/);
+    assert.match(reversibleCarryFromRecord(saved, {}, [], { isDry: true }).carryError, /stale allowance/);
     const prior = { laytimeAllowedExtra: '3.0000', actualLaytimeExtra: '2.5000' };
     const activity = { activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' };
-    assert.match(dryCarryFromRecord(saved, prior, [activity]).carryError, /stale actual time/);
-    assert.equal(dryCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
+    assert.match(reversibleCarryFromRecord(saved, prior, [activity], { isDry: true }).carryError, /stale actual time/);
+    assert.equal(reversibleCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
+  });
+  it('requires explicit Tanker own hours on every non-first port', () => {
+    const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
+    // First calls reconstruct pooled: no predecessor can exist.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '72' }, {}, { firstCall: true }), '72');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, carry, { firstCall: true }), '96');
+    // Non-first calls never reconstruct: S3 hides in an actual match, S2 hides
+    // a newly enabled carry, S1 hides an upstream change. All stay blank.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' }, carry, { firstCall: false }), '');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' },
+      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }, { firstCall: false }), '');
+  });
+  it('settles explicit Tanker own hours at exact pooled amounts', () => {
+    // Explicit own is the only way out of an unprovable state: 24 + 72 carry
+    // pools 96 allowed / 78 actual and settles 450 despatch at 600/day.
+    const pooled = calcTankerLaytimeAllowed('24', '72');
+    assert.equal(pooled, '96.0000');
+    // And restates the pool after an upstream change: 24 + 84 pools 108.
+    assert.equal(calcTankerLaytimeAllowed('24', '84'), '108.0000');
   });
 
   it('preserves Dry ports and available rates on an older worksheet schema', async () => {

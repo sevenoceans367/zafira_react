@@ -1,6 +1,6 @@
 /** Port of PHP laytime_calculation.php getFinalCalculation / getLaytime_Allowed. */
 
-import { calcDetentionAmount, DRY_DETENTION_DEDUCTIONS_UNAVAILABLE, laytimeBillingBlock, truthyLaytimeFlag } from './laytimeOptions.js';
+import { calcDetentionAmount, laytimeBillingBlock, TANKER_OWN_ALLOWANCE_REQUIRED, truthyLaytimeFlag } from './laytimeOptions.js';
 
 function num(value) {
   const n = parseFloat(value);
@@ -36,6 +36,12 @@ export function calcDryLaytimeAllowed({ loadedQty, loadedRate, turnTimeToAdd, la
   if (!Number.isFinite(qty) || !Number.isFinite(rate) || qty <= 0 || rate <= 0) return '';
   if (!Number.isFinite(Number(turnTimeToAdd ?? ''))) return '';
   return (round4(qty / rate) + num(turnTimeToAdd) / 24 + num(laytimeAllowedExtra)).toFixed(4);
+}
+
+export function calcTankerLaytimeAllowed(own, carry) {
+  if (!String(own ?? '').trim() || !Number.isFinite(Number(own))) return '';
+  if (!String(carry ?? '').trim()) return String(own);
+  return (Number(own) + Number(carry)).toFixed(4);
 }
 
 /**
@@ -82,25 +88,19 @@ export function laytimeActivityCountDefaults(row) {
   return { ...flags, ltPartial: countingActivityPartial({ ...flags, ltPartial: row.ltPartial }) };
 }
 
-export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = false, deductFromActual = !dryLaytime, editor = false } = {}) {
-  const billingBlock = editor ? laytimeBillingBlock(draft, { dryLaytime }) : '';
-  if (billingBlock) return { ...draft, calcUnavailable: true, calcError: billingBlock };
+function rowDuration(row, editor) {
+  const hasStart = Boolean(String(row.start || '').trim());
+  const hasEnd = Boolean(String(row.end || '').trim());
+  if (hasStart && hasEnd) {
+    return editor ? hoursBetweenDmy(row.start, row.end)?.toFixed(4) ?? '' : hoursBetween(row.start, row.end);
+  }
+  if (editor && hasStart !== hasEnd) return '';
+  return row.duration || '0.0';
+}
 
-  const divider = rateUnit === 'hours' ? 1 : 24;
-  const divider1 = rateUnit === 'hours' ? 24 : 1;
-  const detentionMode = editor && dryLaytime && truthyLaytimeFlag(draft.detention);
-  const durationForRow = (row) => {
-    const hasStart = Boolean(String(row.start || '').trim());
-    const hasEnd = Boolean(String(row.end || '').trim());
-    if (hasStart && hasEnd) {
-      return editor ? hoursBetweenDmy(row.start, row.end)?.toFixed(4) ?? '' : hoursBetween(row.start, row.end);
-    }
-    if (editor && hasStart !== hasEnd) return '';
-    return row.duration || '0.0';
-  };
-
-  const deductions = (draft.deductions || []).map((row) => {
-    const duration = durationForRow(row);
+function calculatedDeductions(rows, editor) {
+  return (rows || []).map((row) => {
+    const duration = rowDuration(row, editor);
     if (duration === '') return { ...row, duration, cumulative: '' };
     const durationNum = num(duration);
     const partialPct = row.ltPartial === '' || row.ltPartial == null ? 0 : num(row.ltPartial);
@@ -111,18 +111,39 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
       cumulative: cumulative.toFixed(4),
     };
   });
+}
 
-  const sumDeductionPartial = deductions.reduce((acc, row) => acc + num(row.cumulative), 0);
-  const deductionTime = deductFromActual ? num((sumDeductionPartial / divider).toFixed(2)) : 0;
+function sumWeightedDeductions(rows) {
+  return rows.reduce((acc, row) => acc + num(row.cumulative), 0);
+}
+
+export function weightedDeductionHours(rows) {
+  return sumWeightedDeductions(calculatedDeductions(rows, true));
+}
+
+export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = false, deductFromActual = !dryLaytime, editor = false } = {}) {
+  const billingBlock = editor ? laytimeBillingBlock(draft) : '';
+  if (billingBlock) return { ...draft, calcUnavailable: true, calcError: billingBlock };
+
+  const divider = rateUnit === 'hours' ? 1 : 24;
+  const divider1 = rateUnit === 'hours' ? 24 : 1;
+  const detentionMode = editor && truthyLaytimeFlag(draft.detention);
+  const reversible = editor && truthyLaytimeFlag(draft.reversible);
+  const deductions = calculatedDeductions(draft.deductions, editor);
+  const sumDeductionPartial = sumWeightedDeductions(deductions);
+  const weightedDeduction = (sumDeductionPartial + (editor ? num(draft.deductionHoursExtra) : 0)) / divider;
+  const deductionTime = deductFromActual && !detentionMode ? num((sumDeductionPartial / divider).toFixed(2)) : 0;
 
   // Distinguish unknown (blank/null) from an explicit numeric zero allowance.
-  const allowanceRaw = draft.laytimeAllowed;
+  const allowanceRaw = editor && !dryLaytime && Object.hasOwn(draft, 'laytimeAllowedOwn')
+    ? calcTankerLaytimeAllowed(draft.laytimeAllowedOwn, draft.laytimeAllowedExtra)
+    : draft.laytimeAllowed;
   const allowanceKnown = !(allowanceRaw == null || String(allowanceRaw).trim() === '');
   const laytimeAllowed = allowanceKnown ? num(allowanceRaw) : NaN;
 
   let sum = 0;
   const activities = (draft.activities || []).map((row) => {
-    const duration = durationForRow(row);
+    const duration = rowDuration(row, editor);
     if (duration === '') return { ...row, duration, cumulative: '' };
     const durationNum = num(duration);
     const partialPct = num(editor ? countingActivityPartial(row) : row.ltPartial);
@@ -133,7 +154,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
       if (!allowanceKnown) {
         cumulative = '';
       } else {
-        const remaining = laytimeAllowed - (sum / divider);
+        const remaining = laytimeAllowed - (num(draft.actualLaytimeExtra) + sum / divider);
         cumulative = Number.isFinite(remaining) ? remaining.toFixed(4) : '';
       }
     }
@@ -159,7 +180,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     (laytimeAllowed === 0 && actualLaytime > 0)
     || (hasActivity && actualLaytime === 0 && laytimeAllowed > 0)
   );
-  if (!hasActivity) {
+  if (!hasActivity && (!editor || actualExtra === 0)) {
     if (allowanceKnown && laytimeAllowed > 0) {
       timeToDemurrage = '00.00';
       timeToDespatch = String(laytimeAllowed);
@@ -170,9 +191,8 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   } else if (allowanceKnown && !dryZeroBoundary) {
     if (actualLaytime > laytimeAllowed) {
       // Apply the weighted deduction at the demurrage step.
-      const deductions2 = sumDeductionPartial / divider;
-      const diff = actualLaytime - laytimeAllowed - Number(deductions2.toFixed(4));
-      timeToDemurrage = Number(diff).toFixed(4);
+      const diff = actualLaytime - laytimeAllowed - round4(weightedDeduction);
+      timeToDemurrage = (reversible ? Math.max(0, diff) : diff).toFixed(4);
       timeToDespatch = '00.00';
     } else if (laytimeAllowed > actualLaytime) {
       timeToDespatch = Number(laytimeAllowed - actualLaytime).toFixed(4);
@@ -194,26 +214,35 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     ttlDespatch = ((laytimeAllowed / divider1) * despatchRate).toFixed(2);
   }
 
-  // Detention: charge actual recorded laytime at the daily rate; suppress despatch.
+  // Detention settles all counted actual in the pool, less weighted deductions.
+  const detentionTime = sum / divider + actualExtra - weightedDeduction;
   if (detentionMode) {
-    timeToDemurrage = actualLaytime.toFixed(4);
+    timeToDemurrage = Math.max(0, detentionTime).toFixed(4);
     timeToDespatch = '00.00';
-    ttlDemurrage = calcDetentionAmount(actualLaytime, demRate, rateUnit);
+    ttlDemurrage = calcDetentionAmount(Math.max(0, detentionTime), demRate, rateUnit);
     ttlDespatch = '0.00';
   }
 
-  const financialUnknown = dryLaytime && !allowanceKnown;
-  let calcError = dryZeroBoundary
-    ? 'Dry Laytime has zero allowance or zero counted time. Confirm the contractual treatment before saving.'
-    : editor && !detentionMode && Number(timeToDemurrage) < 0 ? DEDUCTION_CROSSOVER_MESSAGE : '';
-  if (detentionMode && sumDeductionPartial !== 0) calcError = DRY_DETENTION_DEDUCTIONS_UNAVAILABLE;
-  if (detentionMode && (!allowanceKnown || !String(draft.demurrageRate ?? '').trim() || demRate < 0)) {
-    calcError ||= 'Detention requires a known allowance and a valid daily rate before saving.';
+  const financialUnknown = !detentionMode && !allowanceKnown && (dryLaytime || editor && (reversible || Boolean(draft.laytimeAllowedExtra) || draft.firstCargoCall === false));
+  let calcError = '';
+  if (detentionMode) {
+    if (!String(draft.demurrageRate ?? '').trim() || !Number.isFinite(Number(draft.demurrageRate)) || demRate < 0) {
+      calcError = 'Detention requires a valid daily rate before saving.';
+    } else if (round4(detentionTime) < 0) {
+      calcError = 'Deductions exceed the counted time on Detention.';
+    }
+  } else if (editor && !dryLaytime && financialUnknown) {
+    calcError = TANKER_OWN_ALLOWANCE_REQUIRED;
+  } else if (dryZeroBoundary) {
+    calcError = 'Dry Laytime has zero allowance or zero counted time. Confirm the contractual treatment before saving.';
+  } else if (editor && Number(timeToDemurrage) < 0) {
+    calcError = DEDUCTION_CROSSOVER_MESSAGE;
   }
   return {
     ...draft,
     activities,
     deductions,
+    laytimeAllowed: allowanceRaw,
     actualLaytime: actualLaytime.toFixed(4),
     ...((editor || dryLaytime) && { calcError, financialUnknown }),
     timeToDemurrage: financialUnknown ? null : timeToDemurrage,

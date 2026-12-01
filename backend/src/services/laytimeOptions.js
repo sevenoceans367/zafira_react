@@ -6,11 +6,9 @@
 
 export const LAYTIME_MODE_CONFLICT_MESSAGE = 'This port has both Detention and Reversible. Turn one off to choose a single mode before recalculating or saving.';
 
-export const TANKER_DETENTION_UNAVAILABLE = 'Tanker Detention is unavailable until its contractual rate unit is confirmed.';
-export const TANKER_REVERSIBLE_UNAVAILABLE = 'Tanker Reversible is unavailable until the carry rules are confirmed.';
-export const DRY_DETENTION_CARRY_UNAVAILABLE = 'Detention after a reversible port requires a confirmed settlement rule. Resolve the prior port before saving this calculation.';
-export const DRY_DETENTION_DEDUCTIONS_UNAVAILABLE = 'Detention with weighted deductions requires a confirmed settlement rule.';
 export const DETENTION_MANUAL_DESPATCH_MESSAGE = 'Clear the manual despatch override before saving Detention.';
+export const REVERSIBLE_SUCCESSOR_REQUIRED = 'Reversible needs a following cargo port on this voyage.';
+export const TANKER_OWN_ALLOWANCE_REQUIRED = 'Enter the hours allowed for this port before adding the preceding reversible allowance.';
 
 export function truthyLaytimeFlag(value) {
   return value === true || value === 1 || value === '1';
@@ -77,21 +75,15 @@ export function validateLaytimeModeFlags(payload = {}) {
 }
 
 /** Returns the reason an editor draft cannot produce or save current financial amounts. */
-export function laytimeBillingBlock(draft, { dryLaytime = false } = {}) {
+export function laytimeBillingBlock(draft) {
   const mode = resolveLaytimeMode(draft.detention, draft.reversible);
   if (mode === 'conflict') return LAYTIME_MODE_CONFLICT_MESSAGE;
   if (draft.carryError) return draft.carryError;
-  if (!dryLaytime && mode === 'detention') return TANKER_DETENTION_UNAVAILABLE;
-  if (!dryLaytime && mode === 'reversible') return TANKER_REVERSIBLE_UNAVAILABLE;
-  if (mode !== 'detention') return '';
-  if (String(draft.laytimeAllowedExtra ?? '').trim() || String(draft.actualLaytimeExtra ?? '').trim()) {
-    return DRY_DETENTION_CARRY_UNAVAILABLE;
-  }
   return '';
 }
 
-export function validateLaytimeEditorMode(payload, { dryLaytime = false } = {}) {
-  const message = laytimeBillingBlock(payload, { dryLaytime });
+export function validateLaytimeEditorMode(payload) {
+  const message = laytimeBillingBlock(payload);
   if (message) return { ok: false, field: 'detention', message };
   if (truthyLaytimeFlag(payload.detention)) {
     if (Number(payload.ttlDespatchManual || 0) !== 0) {

@@ -3308,7 +3308,7 @@ export default function TcFixtureFormPage({
                     <span className={styles.resRowVal}>{tcResults.refOwners}</span>
                   </div>
                   {tcResults.netHireInExpense != null ? (
-                    <div className={styles.resRow}>
+                    <div className={`${styles.resRow} ${styles.resRowAccent}`}>
                       <span className={styles.resRowLabel}>Net Hire In Expense</span>
                       <span className={styles.resRowVal}>{tcResults.netHireInExpense}</span>
                     </div>

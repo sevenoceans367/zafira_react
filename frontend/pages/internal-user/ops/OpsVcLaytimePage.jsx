@@ -25,7 +25,7 @@ import {
   resolveLaytimeEstimateType,
   usesTankerLaytimeLayout,
 } from './laytimeTankerHelpers.js';
-import { recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
+import { manualOverrideSavePlan, recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
 import { laytimeBillingBlock } from './laytimeOptions.js';
 import pageStyles from './OpsPages.module.css';
 import sofStyles from './OpsVcSofPage.module.css';
@@ -741,14 +741,33 @@ export default function OpsVcLaytimePage() {
       return;
     }
 
+    let draftForSave = draft;
     if (usesEditorLayout) {
-      const check = validateTankerLaytimeDraft(draft, { submitId, dryLaytime: isDryLayout });
+      const plan = manualOverrideSavePlan(draft);
+      draftForSave = plan?.draft || draft;
+      const check = validateTankerLaytimeDraft(draftForSave, { submitId, dryLaytime: isDryLayout });
       if (!check.ok) {
         await alertThenFocus(alert, {
           title: 'Alert',
           message: check.message,
         }, check.field, { index: check.index, focus: check.focus });
         return;
+      }
+      if (plan || submitId > 0) {
+        const closing = submitId === 5;
+        const sending = submitId === 1;
+        const ok = await confirm({
+          title: plan?.title || 'Confirmation',
+          message: plan
+            ? `${plan.message}${closing ? ' This also closes this laytime.' : sending ? ' This also sends it for approval.' : ''}`
+            : 'Are you sure you want to Submit?',
+          confirmLabel: plan?.clearsDespatch
+            ? (closing ? 'Clear despatch and close' : sending ? 'Clear despatch and send' : 'Clear despatch and save')
+            : plan
+              ? (closing ? 'Close with stored amounts' : sending ? 'Send with stored amounts' : 'Save with stored amounts')
+              : (closing ? 'Close Laytime' : 'Submit'),
+        });
+        if (!ok) return;
       }
     } else {
       const missingMandatory = LAYTIME_MANDATORY_FIELDS.filter(
@@ -785,7 +804,7 @@ export default function OpsVcLaytimePage() {
       }
     }
 
-    if (submitId > 0) {
+    if (!usesEditorLayout && submitId > 0) {
       const ok = await confirm({
         title: 'Confirmation',
         message: 'Are you sure you want to Submit?',
@@ -802,7 +821,7 @@ export default function OpsVcLaytimePage() {
         keepFiles: _keepFiles,
         keepFileNamesByFile: _keepFileNamesByFile,
         ...laytime
-      } = draft;
+      } = draftForSave;
       const result = await saveLaytime({
         comId,
         portType: activePort.portType,

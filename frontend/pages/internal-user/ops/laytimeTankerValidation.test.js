@@ -7,6 +7,7 @@ import {
   isValidLtPartialPercent,
   parseStrictDecimal,
   parseStrictDisplayDateTime,
+  manualOverrideSavePlan,
   recomputeTankerPortDraft,
   tankerCalcInputsValid,
   validateDateRangeOrder,
@@ -397,6 +398,25 @@ it('charges Detention from counted time and ignores allowance', () => {
   assert.equal(carried.timeToDemurrage, '72.0000');
   assert.equal(carried.ttlDemurrage, '3600.00');
   assert.equal(carried.ttlDespatch, '0.00');
+});
+
+it('plans an explicit save confirmation for stored manual amounts', () => {
+  assert.equal(manualOverrideSavePlan(baseDraft({ ttlDespatchManual: '0', ttlDemurrageManual: '' })), null);
+
+  const stored = baseDraft({ detention: true, ttlDespatchManual: '45', ttlDemurrageManual: '1150', ttlDemurrage: '2400' });
+  const blocked = manualOverrideSavePlan(stored);
+  assert.match(blocked.message, /USD 45/);
+  assert.match(blocked.message, /USD 1150/);
+  assert.equal(blocked.clearsDespatch, true);
+  assert.equal(blocked.draft.ttlDespatchManual, '');
+  assert.equal(blocked.draft.ttlDemurrageManual, '1150');
+  assert.equal(stored.ttlDespatchManual, '45');
+  assert.equal(validateTankerLaytimeDraft(blocked.draft).ok, true);
+
+  const kept = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '1150', ttlDespatchManual: '0' }));
+  assert.equal(kept.clearsDespatch, false);
+  assert.equal(kept.draft.ttlDemurrageManual, '1150');
+  assert.match(kept.message, /USD 1150/);
 });
 
 it('requires explicit own hours on non-first Tanker ports before Save/Close', () => {

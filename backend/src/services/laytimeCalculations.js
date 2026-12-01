@@ -223,7 +223,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     ttlDespatch = '0.00';
   }
 
-  const financialUnknown = !detentionMode && !allowanceKnown && (dryLaytime || editor && (reversible || Boolean(draft.laytimeAllowedExtra)));
+  const financialUnknown = !detentionMode && !allowanceKnown && (dryLaytime || editor && (reversible || Boolean(draft.laytimeAllowedExtra) || draft.firstCargoCall === false));
   let calcError = '';
   if (detentionMode) {
     if (!String(draft.demurrageRate ?? '').trim() || !Number.isFinite(Number(draft.demurrageRate)) || demRate < 0) {

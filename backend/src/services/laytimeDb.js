@@ -463,13 +463,19 @@ function hasReversibleSuccessor(tabs, current) {
 
 const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
 
-// Tanker own allowance without a new column. Only a first cargo call is
-// proven own-only (no predecessor can exist), so it reconstructs pooled.
-// Every other Tanker port leaves own blank: Standard or Reversible Save/Close
-// require explicit input (422), while Detention never requires allowance.
-export function tankerOwnAllowance(record, carry, { firstCall = false } = {}) {
-  if (firstCall) return str(record?.LAYTIME_ALLOWED);
-  return '';
+// Tanker own allowance without a new column. Legacy stores only pooled
+// LAYTIME_ALLOWED. First cargo calls have no predecessor, so pooled is own.
+// Non-first ports with a current reversible carry restore own as
+// pooled − carry when that subtraction is finite and nonnegative (the value
+// just saved as own+carry). Pooled below carry (S2) and non-first ports with
+// no carry (S3) stay blank so Save still requires explicit hours (422).
+export function tankerOwnAllowance(record, carry = {}, { firstCall = false } = {}) {
+  const pooled = str(record?.LAYTIME_ALLOWED).trim();
+  if (firstCall) return pooled;
+  const extra = str(carry?.laytimeAllowedExtra).trim();
+  if (!pooled || !extra || !Number.isFinite(Number(pooled)) || !Number.isFinite(Number(extra))) return '';
+  if (Number(pooled) < Number(extra)) return '';
+  return (Number(pooled) - Number(extra)).toFixed(4);
 }
 
 export function reversibleCarryFromRecord(record, incoming = {}, activities = [], { isDry, deductions = [] } = {}) {

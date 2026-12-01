@@ -13,6 +13,7 @@ import {
   resolveLoadedTcInRecapSource,
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
+  resolveXRate,
 } from './tcInRecapCalcs.js';
 
 /** Mimic patchTerms: prior normalized terms + explicit primary clear. */
@@ -586,5 +587,119 @@ describe('TC In Hire Recap provenance and date seeding', () => {
     assert.equal(draft.hires.length, 2);
     assert.equal(draft.redeliveryBunkers[0].qty, '5');
     assert.equal(draft.redeliveryBunkers[0].amount, '1000');
+  });
+});
+
+describe('resolveXRate pure multiplier', () => {
+  it('keeps finite rates including explicit 0', () => {
+    assert.equal(resolveXRate('1'), 1);
+    assert.equal(resolveXRate('1.5'), 1.5);
+    assert.equal(resolveXRate(0), 0);
+    assert.equal(resolveXRate('0'), 0);
+  });
+
+  it('treats blank and non-numeric as 0', () => {
+    assert.equal(resolveXRate(''), 0);
+    assert.equal(resolveXRate('abc'), 0);
+    assert.equal(resolveXRate(undefined), 0);
+    assert.equal(resolveXRate(null), 0);
+  });
+});
+
+describe('TC In X-RATE hire-currency multiplier', () => {
+  const baseDraft = {
+    periods: [{
+      ...EMPTY_TC_IN_PERIOD,
+      terms: normalizeTcInTerms({
+        exchangeRate: '1',
+        ballastBonus: '1000',
+        cveMonth: '500',
+        ilohcUsd: '250',
+      }),
+      hires: [{ voyageDays: '10', dailyHire: '10000' }],
+      offHires: [{ days: '2', hireRate: '10000', bunkers: [{ qty: '1', price: '100' }] }],
+    }],
+    preTc: { expenses: [{ amount: '50' }] },
+    expenses: [{ amount: '75', addToTotal: true }],
+  };
+
+  it('defaults (rate 1) leave hire payable unchanged', () => {
+    const gross = calcTcInGrossHireExpense(baseDraft);
+    // trip 100000 + ballast 1000 + cve 500 + ilohc 250
+    assert.equal(gross.totalHirePayable, '101750.00');
+    assert.equal(gross.tripHireAmt, '100000.00');
+    // off-hire hire 20000 + bunker 100
+    assert.equal(gross.lessOffHire, '20100.00');
+    assert.equal(gross.preTcTotal, '50.00');
+    assert.equal(gross.tcExpensesTotal, '75.00');
+  });
+
+  it('multiplies hire-currency USD fields by 1.5 and leaves bunkers/pre-tc/expenses', () => {
+    const draft = {
+      ...baseDraft,
+      periods: [{
+        ...baseDraft.periods[0],
+        terms: normalizeTcInTerms({
+          ...baseDraft.periods[0].terms,
+          exchangeRate: '1.5',
+        }),
+      }],
+    };
+    const gross = calcTcInGrossHireExpense(draft);
+    assert.equal(gross.totalHirePayable, '152625.00'); // 101750 * 1.5
+    assert.equal(gross.tripHireAmt, '150000.00');
+    // off-hire hire 20000*1.5 + bunker 100
+    assert.equal(gross.lessOffHire, '30100.00');
+    assert.equal(gross.preTcTotal, '50.00');
+    assert.equal(gross.tcExpensesTotal, '75.00');
+    assert.equal(gross.netHireExpense, '122525.00'); // 152625 - 30100
+  });
+
+  it('zeros hire-currency USD fields when exchange rate is 0', () => {
+    const draft = {
+      ...baseDraft,
+      periods: [{
+        ...baseDraft.periods[0],
+        terms: normalizeTcInTerms({
+          ...baseDraft.periods[0].terms,
+          exchangeRate: '0',
+        }),
+      }],
+    };
+    const gross = calcTcInGrossHireExpense(draft);
+    assert.equal(gross.totalHirePayable, '0.00');
+    assert.equal(gross.tripHireAmt, '0.00');
+    // only bunker remains in less off-hire
+    assert.equal(gross.lessOffHire, '100.00');
+    assert.equal(gross.netHireExpense, '-100.00');
+    assert.equal(gross.netHirePerDay, (-100 / 8).toFixed(2));
+    assert.equal(gross.preTcTotal, '50.00');
+    assert.equal(gross.grossHireExpense, (-100 + 50 + 75).toFixed(2));
+  });
+
+  it('scales Final TC In Hireage hire-currency legs by period exchange rate', () => {
+    const tcIn = {
+      terms: normalizeTcInTerms({ exchangeRate: '2' }),
+      hires: [{ voyageDays: '10', dailyHire: '10000' }],
+      offHires: [{ days: '1', hireRate: '10000' }],
+      deliveryBunkers: [{ qty: '2', price: '50' }],
+      redeliveryBunkers: [],
+      ilohc: '100',
+      awrpCost: '25',
+    };
+    const atOne = calcTcInFinalHireage({ ...tcIn, terms: normalizeTcInTerms({ exchangeRate: '1' }) });
+    // nett hireage 100000 - off 10000 + ilohc 100 + del bunkers 100 + awrp 25
+    assert.equal(atOne.finalHireage, '90225.00');
+
+    const atTwo = calcTcInFinalHireage(tcIn);
+    // hire currency (100000 - 10000 + 100) * 2 + bunkers 100 + awrp 25
+    assert.equal(atTwo.finalHireage, '180325.00');
+
+    const atZero = calcTcInFinalHireage({
+      ...tcIn,
+      terms: normalizeTcInTerms({ exchangeRate: '0' }),
+    });
+    // hire currency * 0 + bunkers 100 + awrp 25
+    assert.equal(atZero.finalHireage, '125.00');
   });
 });

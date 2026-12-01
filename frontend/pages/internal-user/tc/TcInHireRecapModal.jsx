@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   AttachmentDropzone, CardSelect, DmyDateInput, LoadingOverlay, RowAddButton, RowActions, RowDelButton, useAlert,
 } from '@bainbridge/shared-ui';
-import { daysBetween, hasDateValue } from '../../../services/tcEstimates.js';
+import { daysBetween, hasDateValue, resolveXRate } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
 import {
@@ -125,7 +125,7 @@ const EMPTY_PERIOD_OFF = {
 };
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 
-function resolveHirePeriod(row = {}) {
+function resolveHirePeriod(row = {}, xrate = 1) {
   // Prefer stored days (editable in TC In popup); fall back to date span when blank.
   let days = Number(row.days) || 0;
   if (
@@ -136,7 +136,8 @@ function resolveHirePeriod(row = {}) {
     days = daysBetween(row.reDelDate, row.delDate) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const amount = hireRate * days;
+  const rate = resolveXRate(xrate);
+  const amount = hireRate * days * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
@@ -144,7 +145,7 @@ function resolveHirePeriod(row = {}) {
   };
 }
 
-function resolveOffHirePeriod(row = {}) {
+function resolveOffHirePeriod(row = {}, xrate = 1) {
   // Prefer stored days (editable in TC In popup); fall back to date span when blank.
   let days = Number(row.days) || 0;
   if (
@@ -155,7 +156,8 @@ function resolveOffHirePeriod(row = {}) {
     days = daysBetween(row.to, row.from) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const amount = days * hireRate;
+  const rate = resolveXRate(xrate);
+  const amount = days * hireRate * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
@@ -163,8 +165,9 @@ function resolveOffHirePeriod(row = {}) {
   };
 }
 
-function summarizeHirePeriodRows(hirePeriods = []) {
-  const rows = (hirePeriods?.length ? hirePeriods : [{ ...EMPTY_PERIOD_HIRE }]).map(resolveHirePeriod);
+function summarizeHirePeriodRows(hirePeriods = [], xrate = 1) {
+  const rows = (hirePeriods?.length ? hirePeriods : [{ ...EMPTY_PERIOD_HIRE }])
+    .map((row) => resolveHirePeriod(row, xrate));
   const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
   const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
   return {
@@ -174,8 +177,9 @@ function summarizeHirePeriodRows(hirePeriods = []) {
   };
 }
 
-function summarizeOffHireRows(offHires = []) {
-  const rows = (offHires?.length ? offHires : [{ ...EMPTY_PERIOD_OFF }]).map(resolveOffHirePeriod);
+function summarizeOffHireRows(offHires = [], xrate = 1) {
+  const rows = (offHires?.length ? offHires : [{ ...EMPTY_PERIOD_OFF }])
+    .map((row) => resolveOffHirePeriod(row, xrate));
   const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
   const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
   return {
@@ -983,7 +987,10 @@ export default function TcInHireRecapModal({
                   terms={normalizeTcInTerms(period.terms || {})}
                   onTermChange={patchTerms}
                   hirePeriods={hiresToPeriodRows(period.hires)}
-                  hireTotals={summarizeHirePeriodRows(hiresToPeriodRows(period.hires))}
+                  hireTotals={summarizeHirePeriodRows(
+                    hiresToPeriodRows(period.hires),
+                    period.terms?.exchangeRate ?? period.terms?.xrate ?? 1,
+                  )}
                   dailyHireFallback=""
                   onPatchHire={patchHire}
                   onAddHire={() => addHireRow(0)}
@@ -998,7 +1005,10 @@ export default function TcInHireRecapModal({
                     return syncPeriodOneToLegacy({ ...prev, periods, hires });
                   })}
                   offHires={period.offHires?.length ? period.offHires : [{ ...EMPTY_TC_IN_OFF }]}
-                  offTotals={summarizeOffHireRows(period.offHires)}
+                  offTotals={summarizeOffHireRows(
+                    period.offHires,
+                    period.terms?.exchangeRate ?? period.terms?.xrate ?? 1,
+                  )}
                   onPatchOff={patchOff}
                   onAddOff={() => addOffHireRow(0)}
                   onRemoveOff={(index) => setDraft((prev) => {
@@ -1017,8 +1027,14 @@ export default function TcInHireRecapModal({
                     return defaultOffHireBunkers(lookups?.bunkers);
                   }, { open: true })}
                   onRemoveOffBunker={removeOffBunker}
-                  resolveHirePeriod={resolveHirePeriod}
-                  resolveOffHire={resolveOffHirePeriod}
+                  resolveHirePeriod={(row) => resolveHirePeriod(
+                    row,
+                    period.terms?.exchangeRate ?? period.terms?.xrate ?? 1,
+                  )}
+                  resolveOffHire={(row) => resolveOffHirePeriod(
+                    row,
+                    period.terms?.exchangeRate ?? period.terms?.xrate ?? 1,
+                  )}
                   emptyHire={{ ...EMPTY_PERIOD_HIRE }}
                   emptyOff={{ ...EMPTY_PERIOD_OFF }}
                   emptyOffBunker={{ ...EMPTY_OFF_BUNKER }}
@@ -1045,7 +1061,10 @@ export default function TcInHireRecapModal({
                       return { ...prev, periods };
                     })}
                     hirePeriods={hiresToPeriodRows(extPeriod.hires)}
-                    hireTotals={summarizeHirePeriodRows(hiresToPeriodRows(extPeriod.hires))}
+                    hireTotals={summarizeHirePeriodRows(
+                      hiresToPeriodRows(extPeriod.hires),
+                      extPeriod.terms?.exchangeRate ?? extPeriod.terms?.xrate ?? 1,
+                    )}
                     onPatchHire={(hireIndex, fields) => setDraft((prev) => {
                       const periods = [...(prev.periods || [])];
                       const p = { ...periods[extIndex + 1] };
@@ -1078,7 +1097,10 @@ export default function TcInHireRecapModal({
                       return { ...prev, periods };
                     })}
                     offHires={extPeriod.offHires?.length ? extPeriod.offHires : [{ ...EMPTY_TC_IN_OFF }]}
-                    offTotals={summarizeOffHireRows(extPeriod.offHires)}
+                    offTotals={summarizeOffHireRows(
+                      extPeriod.offHires,
+                      extPeriod.terms?.exchangeRate ?? extPeriod.terms?.xrate ?? 1,
+                    )}
                     onPatchOff={(offIndex, fields) => setDraft((prev) => {
                       const periods = [...(prev.periods || [])];
                       const p = { ...periods[extIndex + 1] };
@@ -1157,8 +1179,14 @@ export default function TcInHireRecapModal({
                       periods[extIndex + 1] = p;
                       return { ...prev, periods };
                     })}
-                    resolveHirePeriod={resolveHirePeriod}
-                    resolveOffHire={resolveOffHirePeriod}
+                    resolveHirePeriod={(row) => resolveHirePeriod(
+                      row,
+                      extPeriod.terms?.exchangeRate ?? extPeriod.terms?.xrate ?? 1,
+                    )}
+                    resolveOffHire={(row) => resolveOffHirePeriod(
+                      row,
+                      extPeriod.terms?.exchangeRate ?? extPeriod.terms?.xrate ?? 1,
+                    )}
                     emptyHire={{ ...EMPTY_PERIOD_HIRE }}
                     emptyOff={{ ...EMPTY_PERIOD_OFF }}
                     emptyOffBunker={{ ...EMPTY_OFF_BUNKER }}

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcTcTotals, hireRateForOffHireEvent } from '../../../services/tcEstimates.js';
+import { calcTcTotals, hireRateForOffHireEvent, resolveXRate } from '../../../services/tcEstimates.js';
 
 describe('frontend calcTcTotals', () => {
   it('matches PHP hire/commission/profit formulas', () => {
@@ -129,6 +129,60 @@ describe('frontend calcTcTotals', () => {
     assert.equal(totals.hireIncome, '100000.00');
     assert.equal(totals.netTcDays, '8');
     assert.equal(totals.netHirePerDay, '12731.25');
+  });
+
+  it('resolveXRate is a pure multiplier including 0', () => {
+    assert.equal(resolveXRate('1.25'), 1.25);
+    assert.equal(resolveXRate(0), 0);
+    assert.equal(resolveXRate(''), 0);
+  });
+
+  it('multiplies hire-currency totals by exchangeRate and leaves bunkers alone', () => {
+    const base = {
+      hirePeriods: [
+        { delDate: '01-01-2026 00:00', reDelDate: '11-01-2026 00:00', hireRate: '10000' },
+      ],
+      addCommPct: 0,
+      brokerCommPct: 0,
+      ballastBonus: 1000,
+      cveMonth: 3000,
+      ilohcAmt: 100,
+      otherIncome: 0,
+      totalExp: 0,
+      deliveryBunkers: [{ qty: 10, price: 100 }],
+      redeliveryBunkers: [{ qty: 5, price: 100 }],
+      offHires: [{
+        from: '02-01-2026 00:00',
+        to: '04-01-2026 00:00',
+        hireRate: '10000',
+        bunkers: [{ qty: '1', price: '50' }],
+      }],
+    };
+
+    const atOne = calcTcTotals({ ...base, exchangeRate: '1' });
+    assert.equal(atOne.hireIncome, '100000.00');
+    assert.equal(atOne.ballastBonus, '1000.00');
+    // off-hire: 2 days * 10000 + bunker 50 (+ bunker again when From set) = 20000 + 100
+    assert.equal(atOne.lessOffHire, '20100.00');
+
+    const atTwo = calcTcTotals({ ...base, exchangeRate: '2' });
+    assert.equal(atTwo.hireIncome, '200000.00');
+    assert.equal(atTwo.ballastBonus, '2000.00');
+    assert.equal(atTwo.ilohcAmt, '200.00');
+    // CVE month 3000/30*8 days = 800 * 2 = 1600
+    assert.equal(atTwo.cve, '1600.00');
+    // off-hire hire 40000 + bunkers 100
+    assert.equal(atTwo.lessOffHire, '40100.00');
+    // bunker diff stays 500
+    assert.equal(atTwo.bunkerDiffAmt, '500.00');
+
+    const atZero = calcTcTotals({ ...base, exchangeRate: '0' });
+    assert.equal(atZero.hireIncome, '0.00');
+    assert.equal(atZero.ballastBonus, '0.00');
+    assert.equal(atZero.ilohcAmt, '0.00');
+    assert.equal(atZero.cve, '0.00');
+    assert.equal(atZero.lessOffHire, '100.00');
+    assert.equal(atZero.bunkerDiffAmt, '500.00');
   });
 
   it('picks off-hire hire rate from the covering trip period', () => {

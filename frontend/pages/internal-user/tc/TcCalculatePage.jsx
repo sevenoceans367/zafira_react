@@ -9,6 +9,7 @@ import {
   fetchPeriodTcInDetails,
   fetchTcEstimate,
   fetchTcLookups,
+  resolveXRate,
   saveTcCalculation,
 } from '../../../services/tcEstimates.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
@@ -89,8 +90,7 @@ function lookupName(list, id) {
 
 function initFromDetail(detail) {
   const hire = Number(detail?.hireFixPer || 0);
-  const rate = Number(detail?.exchangeRate);
-  const exchange = Number.isFinite(rate) && rate !== 0 ? rate : 1;
+  const exchange = resolveXRate(detail?.exchangeRate ?? 1);
   const base = detail?.calc || {};
   const dailyGross = base.dailyGrossHire || String((hire * exchange).toFixed(2));
   const hireRate = detail?.hireFixPer || dailyGross;
@@ -341,6 +341,7 @@ export default function TcCalculatePage({
     if (!form) return {};
     return calcTcTotals({
       ...form.calc,
+      exchangeRate: form.calc?.exchangeRate ?? 1,
       hirePeriods: form.hirePeriods,
       deliveryBunkers: form.deliveryBunkers,
       redeliveryBunkers: form.redeliveryBunkers,

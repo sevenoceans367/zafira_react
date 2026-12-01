@@ -29,3 +29,20 @@
   white-space: nowrap;
   min-width: 100px;
 }
+
+.worksheetDock {
+  margin-top: auto;
+}
+
+.worksheetActions {
+  flex-wrap: wrap;
+}
+
+/* Keep the dock's layout height stable so switching padding does not move the scroll end. */
+.compact {
+  padding-top: 4px;
+}
+
+.compact > .bar {
+  padding-top: 6px;
+}

@@ -1560,16 +1560,8 @@ th.robCol {
 }
 
 .actionFooter {
-  composes: dock bar from "../../WorksheetActionFooter.module.css";
-  margin-top: auto;
   /* Bleed to content column edges (matches .page horizontal padding). */
   margin-inline: -12px;
-}
-
-.actionFooterButtons {
-  composes: actions from "../../WorksheetActionFooter.module.css";
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
 .actions {

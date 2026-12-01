@@ -13,6 +13,7 @@ import {
 import EstimateDetailSections from './CostSheetDetailSections.jsx';
 import { EstimateVcInHeading } from '../../sopf/EstimateDetailHeaderActions.jsx';
 import { usePageHeaderHeading } from '../../PageHeaderContext.jsx';
+import WorksheetActionFooter from '../../WorksheetActionFooter.jsx';
 import { applyEstimateCalculations } from '../../sopf/estimateCalculations.js';
 import { buildEstimateSubmitPayload } from '../../sopf/buildEstimateSubmitPayload.js';
 import { toFormState } from '../../sopf/estimateDetail.constants.js';
@@ -484,48 +485,46 @@ export default function CostSheetEstimatePage({
             onApplyPatch={handleApplyPatch}
             variant={variant}
           />
-          <div className={styles.actionFooter}>
-            <div className={styles.actionFooterButtons}>
-              {viewOnly || (isCostSheet && sheetClosed) ? null : isCostSheet ? (
-                <Button
-                  type="button"
-                  variant="saveOutline"
-                  label="Save"
-                  disabled={saving}
-                  onClick={() => handleSubmit(null, 0)}
-                />
-              ) : null}
-              {viewOnly ? null : isCostSheet && sheetClosed ? (
-                <Button
-                  type="button"
-                  variant="saveOutline"
-                  label="Re-Open Worksheet"
-                  disabled={saving}
-                  onClick={() => handleSubmit(null, 0)}
-                />
-              ) : null}
-              {viewOnly ? null : isCostSheet && !sheetClosed ? (
-                <Button
-                  type="button"
-                  variant="submit"
-                  label="Submit"
-                  disabled={saving}
-                  onClick={() => handleSubmit(null, 1)}
-                />
-              ) : null}
-              {viewOnly || isCostSheet ? null : (
-                <Button type="submit" variant="submit" label="Submit" disabled={saving} />
-              )}
+          <WorksheetActionFooter className={styles.actionFooter} compactWhileScrolling={variant !== 'vc-in'}>
+            {viewOnly || (isCostSheet && sheetClosed) ? null : isCostSheet ? (
               <Button
+                type="button"
                 variant="saveOutline"
-                icon="chevron-left"
-                label="Back"
-                href={listHref}
-                ariaLabel="Back"
+                label="Save"
                 disabled={saving}
+                onClick={() => handleSubmit(null, 0)}
               />
-            </div>
-          </div>
+            ) : null}
+            {viewOnly ? null : isCostSheet && sheetClosed ? (
+              <Button
+                type="button"
+                variant="saveOutline"
+                label="Re-Open Worksheet"
+                disabled={saving}
+                onClick={() => handleSubmit(null, 0)}
+              />
+            ) : null}
+            {viewOnly ? null : isCostSheet && !sheetClosed ? (
+              <Button
+                type="button"
+                variant="submit"
+                label="Submit"
+                disabled={saving}
+                onClick={() => handleSubmit(null, 1)}
+              />
+            ) : null}
+            {viewOnly || isCostSheet ? null : (
+              <Button type="submit" variant="submit" label="Submit" disabled={saving} />
+            )}
+            <Button
+              variant="saveOutline"
+              icon="chevron-left"
+              label="Back"
+              href={listHref}
+              ariaLabel="Back"
+              disabled={saving}
+            />
+          </WorksheetActionFooter>
         </form>
       ) : null}
 

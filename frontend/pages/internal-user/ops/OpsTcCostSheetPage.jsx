@@ -223,6 +223,7 @@ export default function OpsTcCostSheetPage() {
       pageTitle={title}
       onSave={handleSave}
       hideEditFixture
+      stickyFooter
       saveLabel="Submit"
     />
   );

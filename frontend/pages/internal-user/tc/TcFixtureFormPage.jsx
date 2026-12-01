@@ -2547,7 +2547,7 @@ export default function TcFixtureFormPage({
   return (
     <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       <TcFormHeaderActions
-        listHref={listHref}
+        listHref={module === 'sopf' ? undefined : listHref}
         disabled={saving || loading}
         onGeneratePdf={mode !== 'add' ? handleGeneratePdf : undefined}
         pdfLoading={pdfLoading}

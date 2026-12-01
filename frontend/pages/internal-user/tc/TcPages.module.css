@@ -19,6 +19,10 @@
 .actionFooter {
   composes: dock bar from "../WorksheetActionFooter.module.css";
   margin-top: auto;
+}
+
+.actionFooter,
+.worksheetFooterBleed {
   /* Bleed to content column edges (.zafira-page horizontal padding). */
   margin-inline: -24px;
 }

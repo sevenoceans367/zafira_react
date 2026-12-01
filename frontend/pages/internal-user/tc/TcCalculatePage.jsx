@@ -13,6 +13,7 @@ import {
   saveTcCalculation,
 } from '../../../services/tcEstimates.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
+import WorksheetActionFooter from '../WorksheetActionFooter.jsx';
 import TcInHireRecapModal, {
   EMPTY_TC_IN_BUNKER,
   EMPTY_TC_IN_HIRE,
@@ -239,6 +240,7 @@ export default function TcCalculatePage({
   pageTitle = null,
   onSave = null,
   hideEditFixture = false,
+  stickyFooter = false,
   saveLabel = 'Save Calculation',
 } = {}) {
   const navigate = useNavigate();
@@ -543,14 +545,16 @@ export default function TcCalculatePage({
   const titleText = pageTitle
     || `${readOnly ? 'View Estimate' : 'Edit Estimate'}${detail?.tcNo ? ` — ${detail.tcNo}` : ''}`;
 
+  const Footer = stickyFooter ? WorksheetActionFooter : 'div';
+
   return (
-    <div className={`zafira-page ${styles.page}`}>
-      <TcFormHeaderActions listHref={listHref} disabled={saving} />
+    <div className={`zafira-page ${styles.page} ${stickyFooter ? styles.worksheetPage : ''}`}>
+      {stickyFooter ? null : <TcFormHeaderActions listHref={listHref} disabled={saving} />}
       {loading ? <LoadingOverlay active label="Loading calculation…" /> : null}
       {error ? <div className={styles.error}>{error}</div> : null}
       <h3 className={styles.title}>{titleText}</h3>
 
-      <form onSubmit={handleSave}>
+      <form className={stickyFooter ? styles.worksheetForm : undefined} onSubmit={handleSave}>
         <div className={readOnly ? styles.viewModeLock : undefined}>
         <div className={styles.headerBar}>
           <div className={styles.field}>
@@ -1134,17 +1138,28 @@ export default function TcCalculatePage({
         </div>
         </div>
 
-        <div className={styles.formActions}>
+        <Footer className={stickyFooter ? styles.worksheetFooterBleed : styles.formActions}>
           {!readOnly ? (
             <>
-              <Button type="submit" label={saving ? 'Saving…' : saveLabel} disabled={saving} />
+              <Button
+                type="submit"
+                variant={stickyFooter ? 'submit' : undefined}
+                label={saving ? 'Saving…' : saveLabel}
+                disabled={saving}
+              />
               {!hideEditFixture && tcOutId ? (
                 <Button variant="outline" label="Edit Fixture" href={tcPath(`${tcOutId}/edit`)} disabled={saving} />
               ) : null}
             </>
           ) : null}
-          <Button variant="outline" label={readOnly ? 'Back' : 'Cancel'} href={listHref} disabled={saving} />
-        </div>
+          <Button
+            variant={stickyFooter ? 'saveOutline' : 'outline'}
+            icon={stickyFooter ? 'chevron-left' : undefined}
+            label={stickyFooter || readOnly ? 'Back' : 'Cancel'}
+            href={listHref}
+            disabled={saving}
+          />
+        </Footer>
       </form>
 
       <TcInHireRecapModal

@@ -391,44 +391,43 @@
 }
 
 .route {
-  display: flex;
-  align-items: center;
-  padding: 30px 6px 4px;
-  position: relative;
+  --route-port-width: min(130px, 35%);
+  display: grid;
+  grid-template-columns: var(--route-port-width) 1fr var(--route-port-width);
+  grid-template-rows: 13px auto;
+  padding: 42px 6px 4px;
 }
 
 .routeLine {
-  flex: 1;
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: center;
   height: 3px;
-  background: #dfe2e7;
+  margin-inline: calc(var(--route-port-width) / 2);
+  background: linear-gradient(to right, #f4652c var(--route-progress), #dfe2e7 var(--route-progress));
   border-radius: 2px;
   position: relative;
-  margin: 0 10px;
-}
-
-.routeFill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: #f4652c;
 }
 
 .routePt {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  flex: none;
+}
+
+.routePt + .routePt {
+  grid-column: 3;
 }
 
 .dot {
+  box-sizing: border-box;
   width: 13px;
   height: 13px;
   border-radius: 50%;
   background: #274670;
-  border: 2.5px solid #274670;
 }
 
 .lbl {
@@ -436,7 +435,7 @@
   font-weight: 700;
   color: #5b6472;
   white-space: nowrap;
-  max-width: 130px;
+  max-width: 100%;
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -444,7 +443,8 @@
 
 .here {
   position: absolute;
-  top: -24px;
+  bottom: calc(100% + 6px);
+  left: var(--route-progress);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -457,6 +457,17 @@
   border-radius: 50%;
   background: #f4652c;
   box-shadow: 0 0 0 5px #fdece4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pin {
+    animation: routePinPulse 1.8s ease-out infinite;
+  }
+}
+
+@keyframes routePinPulse {
+  from { box-shadow: 0 0 0 3px rgb(244 101 44 / 32%); }
+  to { box-shadow: 0 0 0 9px rgb(244 101 44 / 0%); }
 }
 
 .tag {

@@ -4,28 +4,20 @@
 
 Dry and Tanker have one mode per port. Detention and Reversible are mutually exclusive. With both off, the port uses Standard.
 
-- **Reversible.** Pool the allowance and weighted counted time with the next cargo call on the same voyage. Tanker uses hours and Dry uses days. Close contributing ports in voyage order. The first non-reversible port settles the pool. Reversible is available when there is a following cargo call. A closed settlement must be reopened before its contributing ports can change.
-- **Standard settlement.** With allowance remaining, despatch is the time saved at the daily despatch rate. With excess actual time, subtract weighted deductions once from the excess and apply the daily demurrage rate. Deductions on contributing ports carry with the pool.
+- **Reversible.** Dry pools the allowance and weighted counted time in days. Tanker carries weighted counted time in hours. Clicking the receiving Tanker port copies the preceding reversible port’s allowance into its editable field. The value in that field is the total allowance used by the calculation. Close contributing ports in voyage order. The first non-reversible port settles. Reversible is available when there is a following cargo call. A closed settlement must be reopened before its contributing ports can change.
+- **Standard settlement.** With allowance remaining, despatch is the time saved at the daily despatch rate. With excess actual time, subtract weighted deductions once from the excess and apply the daily demurrage rate. Dry includes deductions from contributing ports. Tanker applies the receiving port’s deductions.
 - **Detention settlement.** Charge weighted counted time less weighted deductions at the daily rate. The charge does not depend on allowance. Divide Tanker hours by 24 before applying the rate. When Detention receives reversible carry, it settles the pooled counted time and deductions and ends the chain. Despatch is zero. Deductions exceeding counted time require correction before saving.
 
-For example, with 72 h allowed and 48 h counted at the first port and 24 h allowed and 30 h counted at the next, the pool has 96 h allowed and 78 h counted. A Standard settlement gives 18 h despatch, or USD 450 at USD 600/day. A Detention settlement with 6 h of weighted deductions gives 72 chargeable hours, or USD 3,600 at USD 1,200/day.
+With 72 h allowed and 48 h counted at a reversible Tanker port and 30 h counted at the next port, the next port shows 78 h actual. Its prefilled 72 h gives 6 h demurrage. Entering 24 h gives 54 h demurrage. Entering 96 h gives 18 h despatch. At USD 600/day, the amounts are USD 150, USD 1,350, and USD 450 respectively, with no receiving-port deductions. On a Detention settlement with 6 h of weighted deductions, 72 h are chargeable at USD 1,200/day for USD 3,600.
 
-The Legacy Dry Out and SOPF `laytime_calculation.php` worksheets carry the preceding reversible call's stored allowance and actual. Their live Tanker tab handlers disagree on the allowance, so the shared pool rule above applies on both modern editors. The Legacy SOPF `allPdf.php` displays the detention rate per day. That unit applies throughout the editor, server and PDF.
-## Tanker own-allowance persistence (existing schema)
+The Tanker allowance prefill and Standard settlement follow the Bainbridge Legacy worksheet verified side by side and the matching Zafira Legacy SOPF handler. The separate Zafira Legacy Dry Out handler prefills prior actual time. The Legacy SOPF `allPdf.php` displays the detention rate per day. That unit applies throughout the editor, server and PDF.
+## Tanker allowance persistence
 
-No new `laytime_master` column or migration. Legacy stores only the pooled
-`LAYTIME_ALLOWED` per port: Dry Out and SOPF `updationLaytimeRecords`
-write the posted pooled value, and the tab-switch handlers copy the
-predecessor's stored allowance/actual into the next port before Save
-overwrites that port's pooled total. The modern editor reconstructs own
-hours only when safe: a first cargo call (no predecessor) uses the stored
-pooled value as own; a non-first port with a current reversible carry
-restores own as pooled minus that carry so Save/reload keeps the hours the
-user just entered. A stored pooled below the incoming carry (S2) and a
-non-first call with no carry (S3) still leave own blank and both editor and
-server require explicit hours before Standard or Reversible Save/Close (422).
-Freight invoice and SOA
-keep their existing paths.
+Save writes the displayed hours directly to `laytime_master.LAYTIME_ALLOWED`.
+A direct reload restores those hours. An explicit click on the tab can prefill
+the preceding reversible port’s allowance again. Closed records show their own
+stored allowance and settlement. Standard or Reversible Save/Close still
+requires hours on non-first Tanker ports.
 
 ## Deduction application (demurrage)
 

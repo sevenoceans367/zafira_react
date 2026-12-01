@@ -73,7 +73,7 @@ export default function LaytimeEditorLayout({
   isDry,
   form,
   activeKey,
-  setActiveKey,
+  onSelectPort,
   activePort,
   draft,
   locked,
@@ -123,7 +123,7 @@ export default function LaytimeEditorLayout({
               key={port.key}
               type="button"
               className={isActive ? `${sofStyles.portTab} ${sofStyles.portTabActive}` : sofStyles.portTab}
-              onClick={() => setActiveKey(port.key)}
+              onClick={() => onSelectPort(port)}
               aria-pressed={isActive}
               data-laytime-interactive="true"
             >
@@ -332,7 +332,9 @@ export default function LaytimeEditorLayout({
               ) : detentionOn ? (
                 <p className={styles.ltModeHint}>Detention charges counted time less weighted deductions at the daily rate.</p>
               ) : reversibleOn ? (
-                <p className={styles.ltModeHint}>Allowance and counted time carry to the next cargo port. Settlement occurs when the pool ends.</p>
+                <p className={styles.ltModeHint}>{isDry
+                  ? 'Allowance and counted time carry to the next cargo port. Settlement occurs when the pool ends.'
+                  : 'The next cargo port starts with this allowance and includes this port’s counted time.'}</p>
               ) : activePort.reversibleAvailable === false ? (
                 <p className={styles.ltModeHint}>Reversible needs a following cargo port on this voyage.</p>
               ) : null}

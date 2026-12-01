@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord, tankerOwnAllowance } from './laytimeDb.js';
-import { calcTankerLaytimeAllowed } from './laytimeCalculations.js';
+import { blankDateTime, normalizeKeepAttachments, mergeLaytimeAttachments, resolveLaytimeAttachments, resolvePortRandomId, loadActivities, loadEntityRows, loadPortTabs as loadLaytimePortTabs, mapMasterFields, deriveMilestonesFromSofRows, loadSofDerivedMilestones, upsertLaytimeMaster, replaceActivities, replaceDeductions, previousCargoWorksheetCall, reversibleCarryFromRecord } from './laytimeDb.js';
 import { loadPortTabs as loadSofPortTabs, loadSofRecord } from './sofDb.js';
 
 it('appends uploads to retained attachments unless the keep list is explicit', () => {
@@ -189,28 +188,14 @@ describe('SOF port tab rules', () => {
     assert.match(reversibleCarryFromRecord(saved, prior, [activity], { isDry: true }).carryError, /stale actual time/);
     assert.equal(reversibleCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
   });
-  it('restores Tanker own hours after save when reversible carry is current', () => {
-    const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
-    // First calls reconstruct pooled: no predecessor can exist.
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '72' }, {}, { firstCall: true }), '72');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, carry, { firstCall: true }), '96');
-    // With current carry, own = pooled − carry so Port B keeps the saved 24.
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96.0000', ACTUAL_LAYTIME: '78.0000' }, carry, { firstCall: false }), '24.0000');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '108.0000' },
-      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }, { firstCall: false }), '24.0000');
-    // S2: pooled below incoming carry stays blank.
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24' }, carry, { firstCall: false }), '');
-    // S3: non-first with no carry stays blank (may hide a removed zero carry).
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
-  });
-  it('settles explicit Tanker own hours at exact pooled amounts', () => {
-    // Explicit own is the only way out of an unprovable state: 24 + 72 carry
-    // pools 96 allowed / 78 actual and settles 450 despatch at 600/day.
-    const pooled = calcTankerLaytimeAllowed('24', '72');
-    assert.equal(pooled, '96.0000');
-    // And restates the pool after an upstream change: 24 + 84 pools 108.
-    assert.equal(calcTankerLaytimeAllowed('24', '84'), '108.0000');
+  it('carries the stored Tanker allowance and accumulated actual through a third port', () => {
+    const previous = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
+    const saved = { REVERSIBLE: 1, LAYTIME_ID: '10', LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '78' };
+    const activities = [{ activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' }];
+    assert.deepEqual(reversibleCarryFromRecord(saved, previous, activities), {
+      laytimeAllowedExtra: '24', actualLaytimeExtra: '78', predecessorLaytimeId: '10',
+    });
+    assert.equal(mapMasterFields(saved).laytimeAllowed, '24');
   });
 
   it('preserves Dry ports and available rates on an older worksheet schema', async () => {

@@ -14,8 +14,8 @@ import {
   pickOrdinaryNominationLetter,
   validateTankerLaytimePayload,
 } from './laytimeTankerValidation.js';
-import { laytimeBillingBlock, laytimeModeConflict, REVERSIBLE_SUCCESSOR_REQUIRED, TANKER_OWN_ALLOWANCE_REQUIRED } from './laytimeOptions.js';
-import { calcDryLaytimeAllowed, calcTankerLaytimeAllowed, recomputePortDraft, weightedDeductionHours } from './laytimeCalculations.js';
+import { laytimeBillingBlock, laytimeModeConflict, REVERSIBLE_SUCCESSOR_REQUIRED } from './laytimeOptions.js';
+import { calcDryLaytimeAllowed, recomputePortDraft, weightedDeductionHours } from './laytimeCalculations.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -455,6 +455,10 @@ export function previousCargoWorksheetCall(tabs, current) {
   return calls[worksheetCallIndex(calls, current) - 1];
 }
 
+function laytimePortKey(tab) {
+  return `${tab.portType}-${tab.portId}-${tab.randomId}`;
+}
+
 function hasReversibleSuccessor(tabs, current) {
   const calls = cargoWorksheetCalls(tabs);
   const index = worksheetCallIndex(calls, current);
@@ -462,21 +466,6 @@ function hasReversibleSuccessor(tabs, current) {
 }
 
 const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
-
-// Tanker own allowance without a new column. Legacy stores only pooled
-// LAYTIME_ALLOWED. First cargo calls have no predecessor, so pooled is own.
-// Non-first ports with a current reversible carry restore own as
-// pooled − carry when that subtraction is finite and nonnegative (the value
-// just saved as own+carry). Pooled below carry (S2) and non-first ports with
-// no carry (S3) stay blank so Save still requires explicit hours (422).
-export function tankerOwnAllowance(record, carry = {}, { firstCall = false } = {}) {
-  const pooled = str(record?.LAYTIME_ALLOWED).trim();
-  if (firstCall) return pooled;
-  const extra = str(carry?.laytimeAllowedExtra).trim();
-  if (!pooled || !extra || !Number.isFinite(Number(pooled)) || !Number.isFinite(Number(extra))) return '';
-  if (Number(pooled) < Number(extra)) return '';
-  return (Number(pooled) - Number(extra)).toFixed(4);
-}
 
 export function reversibleCarryFromRecord(record, incoming = {}, activities = [], { isDry, deductions = [] } = {}) {
   if (!usesReversibleCarry(record)) return {};
@@ -493,10 +482,7 @@ export function reversibleCarryFromRecord(record, incoming = {}, activities = []
     const expected = isDry ? calcDryLaytimeAllowed({
       loadedQty: record.LOADED_QTY, loadedRate: record.LOADED_RATE, turnTimeToAdd: record.TURN_TIME_TO_ADD,
       laytimeAllowedExtra: incoming.laytimeAllowedExtra,
-    }) : calcTankerLaytimeAllowed(tankerOwnAllowance(record, incoming, { firstCall: !incoming.predecessorLaytimeId }), incoming.laytimeAllowedExtra);
-    if (!expected && !isDry && incoming.predecessorLaytimeId) {
-      return { carryError: 'Enter and save the preceding reversible port’s own allowance before calculating this port.' };
-    }
+    }) : '';
     if (expected && Number(expected) !== Number(laytimeAllowedExtra)) {
       return { carryError: 'The preceding reversible port has a stale allowance. Recalculate and save that port first.' };
     }
@@ -1213,18 +1199,16 @@ async function readLaytimeForm(pool, comId, actorId) {
       readDeductions: (previous) => deductionsByTab.get(previous),
       isDry,
     }) : {};
-    const firstCargoCall = worksheetCallIndex(cargoWorksheetCalls(portTabs), tab) < 1;
-    if (tanker) fields.laytimeAllowedOwn = tankerOwnAllowance(record, carry, { firstCall: firstCargoCall });
-    if (editor && !locked && !laytimeBillingBlock({ ...fields, ...carry })) {
-      fields.laytimeAllowed = isDry ? calcDryLaytimeAllowed({ ...fields, ...carry })
-        : (calcTankerLaytimeAllowed(fields.laytimeAllowedOwn, carry.laytimeAllowedExtra) || str(record?.LAYTIME_ALLOWED));
+    const previous = tanker ? previousCargoWorksheetCall(portTabs, tab) : undefined;
+    if (isDry && !locked && !laytimeBillingBlock({ ...fields, ...carry })) {
+      fields.laytimeAllowed = calcDryLaytimeAllowed({ ...fields, ...carry });
     }
 
     ports.push({
       ...carry,
       ...(editor && { reversibleAvailable: hasReversibleSuccessor(portTabs, tab) }),
-      ...(editor && tanker && { firstCargoCall }),
-      key: `${tab.portType}-${tab.portId}-${tab.randomId}`,
+      ...(tanker && { firstCargoCall: !previous, previousCargoKey: previous ? laytimePortKey(previous) : null }),
+      key: laytimePortKey(tab),
       tabLabel: `${tab.portType}-${tab.portName}`,
       portType: tab.portType,
       portId: tab.portId,
@@ -1680,17 +1664,13 @@ export async function dbSaveLaytime(payload = {}, user) {
         throw Object.assign(new Error(REVERSIBLE_SUCCESSOR_REQUIRED), { status: 422 });
       }
       if (!dryLaytime) {
-        const explicitOwn = Object.hasOwn(payload, 'laytimeAllowedOwn') ? str(payload.laytimeAllowedOwn).trim() : '';
-        if (explicitOwn) {
-          fields.laytimeAllowedOwn = strOrNull(payload.laytimeAllowedOwn);
-        } else if (fields.detention === '1') {
-          if (existing?.LAYTIME_ALLOWED != null) fields.laytimeAllowed = str(existing.LAYTIME_ALLOWED);
-          // Detention settles counted time, never allowance: pin pooled
-          // bookkeeping to stored and require nothing.
-        } else if (worksheetCallIndex(cargoWorksheetCalls(tabs), current) < 1) {
-          fields.laytimeAllowedOwn = fields.laytimeAllowed;
-        } else {
-          throw Object.assign(new Error(TANKER_OWN_ALLOWANCE_REQUIRED), { status: 422, field: 'laytimeAllowed' });
+        // A worksheet loaded before this change displayed a different allowance.
+        if (Object.hasOwn(payload, 'laytimeAllowedOwn')) {
+          throw Object.assign(new Error('Laytime Allowed has changed. Reload the worksheet before saving.'), { status: 409 });
+        }
+        fields.firstCargoCall = !previousCargoWorksheetCall(tabs, current);
+        if (fields.detention === '1' && !Object.hasOwn(payload, 'laytimeAllowed')) {
+          fields.laytimeAllowed = strOrNull(existing?.LAYTIME_ALLOWED);
         }
       }
       if (fields.detention === '1') {

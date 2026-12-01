@@ -67,24 +67,24 @@ it('draft Detention PDF charges from actual below allowance and keeps manual ove
   assert.equal(successor.ttlDemurrage, port.ttlDemurrage);
 });
 
-it('keeps stored settlement on a draft PDF when Tanker own hours are blank', () => {
+it('uses the saved Tanker allowance on the draft PDF with reversible actual time', () => {
   const port = {
     norTendered: '01-01-2026 00:00', loadCommenced: '01-01-2026 01:00', loadCompleted: '01-01-2026 04:00',
-    laytimeAllowed: '96', laytimeAllowedOwn: '', laytimeAllowedExtra: '72', actualLaytimeExtra: '48',
-    demurrageRate: '1200', despatchRate: '600',
+    laytimeAllowed: '24', laytimeAllowedExtra: '72', actualLaytimeExtra: '48',
+    demurrageRate: '600', despatchRate: '600',
     stowageQty: '3000', vesselArrived: '01-01-2026 00:00', vesselSailed: '03-01-2026 00:00',
     actualLaytime: '78.0000', timeToDemurrage: '00.00', ttlDemurrage: '0.00',
     timeToDespatch: '18.0000', ttlDespatch: '450.00',
     activities: [{ activity: 'Loading', duration: '30', ltCounts: true, ltPartial: '100' }], deductions: [],
   };
   const draft = draftLaytimePdfPort(port, 2);
-  assert.equal(draft.historicalFinancials, true);
-  assert.match(draft.calculationNote, /hours allowed for this port/i);
-  assert.equal(draft.ttlDespatch, '450.00');
+  assert.equal(draft.laytimeAllowed, '24');
+  assert.equal(draft.timeToDemurrage, '54.0000');
+  assert.equal(draft.ttlDemurrage, '1350.00');
+  assert.equal(draft.ttlDespatch, '0.00');
   assert.equal(draft.actualLaytime, '78.0000');
-  // A non-first port without incoming carry is equally ambiguous.
   const standalone = draftLaytimePdfPort({ ...port, firstCargoCall: false, laytimeAllowedExtra: '', actualLaytimeExtra: '', actualLaytime: '30.0000' }, 2);
-  assert.equal(standalone.historicalFinancials, true);
-  assert.match(standalone.calculationNote, /hours allowed for this port/i);
-  assert.equal(standalone.ttlDespatch, '450.00');
+  assert.equal(standalone.ttlDemurrage, '150.00');
+  assert.equal(standalone.ttlDespatch, '0.00');
+  assert.equal(draftLaytimePdfPort({ ...port, locked: true }, 2).ttlDespatch, '450.00');
 });

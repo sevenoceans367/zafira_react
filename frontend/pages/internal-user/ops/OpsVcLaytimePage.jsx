@@ -25,7 +25,7 @@ import {
   resolveLaytimeEstimateType,
   usesTankerLaytimeLayout,
 } from './laytimeTankerHelpers.js';
-import { manualOverrideSavePlan, recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
+import { isBlankOrFiniteNumber, manualOverrideSavePlan, recomputeTankerPortDraft, validateTankerLaytimeDraft } from './laytimeTankerValidation.js';
 import { laytimeBillingBlock } from './laytimeOptions.js';
 import pageStyles from './OpsPages.module.css';
 import sofStyles from './OpsVcSofPage.module.css';
@@ -444,7 +444,6 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     loadedRate: port.loadedRate ?? '',
     turnTimeToAdd: port.turnTimeToAdd ?? '',
     laytimeAllowed: port.laytimeAllowed ?? '',
-    ...(tanker && { laytimeAllowedOwn: port.laytimeAllowedOwn ?? port.laytimeAllowed ?? '' }),
     firstCargoCall: port.firstCargoCall ?? false,
     actualLaytime: port.actualLaytime ?? '',
     carryError: port.carryError,
@@ -639,6 +638,23 @@ export default function OpsVcLaytimePage() {
     : `Rate (${rateUnit === 'hours' ? 'MT/Hr' : 'MT/Day'})`;
   const approverOptions = form?.approverOptions || [];
 
+  const selectEditorPort = (port) => {
+    if (rateUnit === 'hours' && !isDryLayout && port.canEdit && port.previousCargoKey) {
+      setDrafts((current) => {
+        const previous = current[port.previousCargoKey];
+        const target = current[port.key];
+        if (!previous?.reversible || !target) return current;
+        const laytimeAllowed = String(previous.laytimeAllowed ?? '').trim();
+        if (!laytimeAllowed || !isBlankOrFiniteNumber(laytimeAllowed)) return current;
+        return {
+          ...current,
+          [port.key]: recomputeTankerPortDraft({ ...target, laytimeAllowed: String(Number(laytimeAllowed)) }, rateUnit),
+        };
+      });
+    }
+    setActiveKey(port.key);
+  };
+
   const patchDraft = (patch, { recompute = false, refreshAllowed = false } = {}) => {
     setDrafts((current) => {
       const previous = current[activeKey];
@@ -655,7 +671,7 @@ export default function OpsVcLaytimePage() {
           base.turnTimeToAdd,
           rateUnit,
         );
-        if (allowed !== '') base = { ...base, [usesEditorLayout ? 'laytimeAllowedOwn' : 'laytimeAllowed']: allowed };
+        if (allowed !== '') base = { ...base, laytimeAllowed: allowed };
       }
       if (!(recompute || refreshAllowed)) {
         return { ...current, [activeKey]: base };
@@ -966,7 +982,7 @@ export default function OpsVcLaytimePage() {
             isDry={isDryLayout}
             form={form}
             activeKey={activeKey}
-            setActiveKey={setActiveKey}
+            onSelectPort={selectEditorPort}
             activePort={activePort}
             draft={draft}
             locked={locked}

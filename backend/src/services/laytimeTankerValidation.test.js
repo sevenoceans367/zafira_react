@@ -118,18 +118,22 @@ it('rejects both Detention and Reversible on save and charges Detention from act
   );
 });
 
-it('pools Tanker allowances in hours and keeps the port allowance separate', () => {
-  const options = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', deductionHoursExtra: 2 };
-  const fields = { laytimeAllowed: '999', laytimeAllowedOwn: '24', demurrageRate: '1200', despatchRate: '600' };
-  const result = calculateLaytimeForSave(fields, [{ activity: 'Discharge', duration: '30', ltCounts: true }], [], 'hours', options);
-  assert.equal(result.laytimeAllowed, '96.0000');
-  assert.equal(result.actualLaytime, '78.0000');
-  assert.equal(result.ttlDespatch, '450.00');
-  assert.equal(result.activities[0].cumulative, '18.0000');
-  const over = calculateLaytimeForSave(fields, [{ activity: 'Discharge', duration: '60', ltCounts: true }], [], 'hours', options);
-  assert.equal(over.timeToDemurrage, '10.0000');
-  assert.equal(over.ttlDemurrage, '500.00');
-  assert.throws(() => calculateLaytimeForSave({ ...fields, laytimeAllowedOwn: '' }, [], [], 'hours', options), /hours allowed for this port/);
+it('settles Tanker from the entered allowance and the receiving port deductions', () => {
+  const options = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', deductionHoursExtra: 24 };
+  const fields = { laytimeAllowed: '24', demurrageRate: '600', despatchRate: '600', firstCargoCall: false };
+  const activities = [{ activity: 'Discharge', duration: '30', ltCounts: true }];
+  const calculate = (allowance, deductions = []) =>
+    calculateLaytimeForSave({ ...fields, laytimeAllowed: allowance }, activities, deductions, 'hours', options);
+  const edited = calculate('24');
+  assert.equal(edited.laytimeAllowed, '24');
+  assert.equal(edited.actualLaytime, '78.0000');
+  assert.equal(edited.timeToDemurrage, '54.0000');
+  assert.equal(edited.ttlDemurrage, '1350.00');
+  assert.equal(edited.activities[0].cumulative, '-6.0000');
+  assert.equal(calculate('72').ttlDemurrage, '150.00');
+  assert.equal(calculate('96').ttlDespatch, '450.00');
+  assert.equal(calculate('24', [{ activity: 'Weather', duration: '4', ltPartial: '50' }]).timeToDemurrage, '52.0000');
+  assert.throws(() => calculate(''), /hours allowed for this port/);
 });
 
 it('pools Dry reversible carry into saved actual and allowance totals', () => {

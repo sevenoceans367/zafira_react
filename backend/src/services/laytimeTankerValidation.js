@@ -281,7 +281,6 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
     : fields.laytimeAllowed;
   const result = recomputePortDraft({
     laytimeAllowed,
-    ...(!dryLaytime && Object.hasOwn(fields, 'laytimeAllowedOwn') && { laytimeAllowedOwn: fields.laytimeAllowedOwn }),
     firstCargoCall: fields.firstCargoCall,
     laytimeAllowedExtra: options.laytimeAllowedExtra,
     deductionHoursExtra: options.deductionHoursExtra,
@@ -375,9 +374,6 @@ export function validateTankerLaytimePayload(payload = {}, { dryLaytime = false 
 
   if (!isBlankOrFiniteNumber(payload.laytimeAllowed)) {
     return { ok: false, field: 'laytimeAllowed', message: 'Laytime Allowed must be blank or a valid number.' };
-  }
-  if (!dryLaytime && !isBlankOrFiniteNumber(payload.laytimeAllowedOwn)) {
-    return { ok: false, field: 'laytimeAllowed', message: 'This port’s allowance must be blank or a valid number.' };
   }
   if (!isBlankOrFiniteNumber(payload.demurrageRate)) {
     return { ok: false, field: 'demurrageRate', message: 'Demurrage Rate must be blank or a valid number.' };

@@ -300,6 +300,42 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   };
 }
 
+function storedManualAmount(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw || !Number.isFinite(Number(raw)) || Number(raw) === 0) return '';
+  return raw;
+}
+
+/**
+ * Exceptional save notice for stored manual amounts.
+ * A Detention save can proceed only after the operator confirms clearing a nonzero manual despatch.
+ * Other nonzero manual amounts stay stored, and the notice names them before they replace a calculated amount.
+ * The returned draft is a copy when despatch is cleared. The caller's draft is left unchanged.
+ */
+export function manualOverrideSavePlan(draft) {
+  if (!draft) return null;
+  const despatch = storedManualAmount(draft.ttlDespatchManual);
+  const demurrage = storedManualAmount(draft.ttlDemurrageManual);
+  if (!despatch && !demurrage) return null;
+  const detention = draft.detention === true || String(draft.detention ?? '') === '1';
+  const clearsDespatch = Boolean(detention && despatch);
+  const parts = [];
+  if (clearsDespatch) {
+    parts.push(`Stored manual despatch is USD ${despatch}. Confirming clears it so Detention can be saved. The calculated Detention amount is unchanged.`);
+  } else if (despatch) {
+    parts.push(`Stored manual despatch is USD ${despatch}. Saving keeps it, and the laytime statement uses it instead of the calculated despatch.`);
+  }
+  if (demurrage) {
+    parts.push(`Stored manual demurrage is USD ${demurrage}. Saving keeps it, and the laytime statement uses it instead of the calculated ${detention ? 'detention' : 'demurrage'}.`);
+  }
+  return {
+    title: 'Stored manual amounts',
+    message: parts.join(' '),
+    clearsDespatch,
+    draft: clearsDespatch ? { ...draft, ttlDespatchManual: '' } : draft,
+  };
+}
+
 /**
  * Validate Tanker draft before save/submit.
  * @returns {{ ok: true } | { ok: false, field: string, message: string, index?: number, focus?: string }}

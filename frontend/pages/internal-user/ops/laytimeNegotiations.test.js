@@ -16,6 +16,7 @@ test('keeps decimal totals exact and declines mixed currencies', () => {
   assert.equal(readNegotiationCents('10.001'), null);
   assert.equal(readNegotiationCents('10000000000000000'), null);
   assert.equal(readNegotiationCents('0'), 0n);
+  assert.equal(formatNegotiationTotal([{ agreedDemm: '10.00', ttlDemurrage: '999', ttlDespatch: '50' }]), '10.00');
 });
 
 test('a filtered page does not narrow the total or save payload', () => {

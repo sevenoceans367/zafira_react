@@ -406,6 +406,7 @@
   background: linear-gradient(to right, #f4652c var(--route-progress), #dfe2e7 var(--route-progress));
   border-radius: 2px;
   position: relative;
+  overflow: visible;
 }
 
 .routePt {
@@ -450,31 +451,60 @@
 }
 
 .routeShip {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 40px;
   height: auto;
   color: #192a43;
   overflow: visible;
+  transform-origin: center center;
 }
 
-.here::before {
+.here::before,
+.here::after {
   content: '';
   position: absolute;
-  inset: 3px 0;
-  z-index: -1;
+  left: 50%;
+  top: 55%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
   border-radius: 50%;
-  background: rgb(244 101 44 / 18%);
+  background: rgb(244 101 44 / 32%);
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .routeShip {
+    animation: routeShipBob 3.4s ease-in-out infinite;
+  }
+
   .here::before {
-    animation: routeShipPulse 1.8s ease-out infinite;
+    animation: routeShipPulse 2.4s ease-out infinite;
+  }
+
+  .here::after {
+    animation: routeShipPulse 2.4s ease-out 1.2s infinite;
   }
 }
 
+@keyframes routeShipBob {
+  0%,
+  100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
 @keyframes routeShipPulse {
-  from { opacity: 1; transform: scale(0.9); }
-  to { opacity: 0; transform: scale(1.42); }
+  0% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
 }
 
 .tag {

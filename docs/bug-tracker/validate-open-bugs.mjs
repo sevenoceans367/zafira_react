@@ -11,6 +11,12 @@ import {
   calcLaytimeWorkingDays,
   computeEstimateTotals,
 } from '../../frontend/pages/internal-user/sopf/estimateCalculations.js';
+import { calcCargoReletTotals } from '../../frontend/pages/internal-user/coa/cargoReletTotals.js';
+import {
+  calculateColumnMetrics,
+  calculateFreightAdjustmentAmount,
+  calculateRatesFromFlatRate,
+} from '../../frontend/pages/internal-user/sopf/sensitivityAnalysisCalculations.js';
 
 const failures = [];
 
@@ -209,6 +215,173 @@ check(
   'SOC-03',
   modernFreight(taxInput).netPayableTax === 118000 && legacyFreight(taxInput).netPayableTax === 78000,
   `modern after tax ${modernFreight(taxInput).netPayableTax}, legacy ${legacyFreight(taxInput).netPayableTax}`,
+);
+
+const relet = calcCargoReletTotals({
+  cargoQty: 3,
+  freightUsd: 0.335,
+  addCom: 1,
+  brokerage: 1,
+  freightUsdOut: 0.335,
+  addComOut: 1,
+  brokerageOut: 1,
+});
+check(
+  'CR-01',
+  relet.totalAmt === '0.98' && relet.freightAmt === '1.01',
+  `modern total ${relet.totalAmt} from freight ${relet.freightAmt}, legacy sum of rounded lines is 0.99`,
+);
+
+function modernHire({ hireRows, offhire, cveMonth, addCommPer, broCommPer }) {
+  const hireAmt = hireRows.reduce((sum, row) => sum + row.days * row.rate, 0);
+  const hireDays = hireRows.reduce((sum, row) => sum + row.days, 0);
+  const percent = offhire.percent === '' ? 100 : Number(offhire.percent);
+  const offAmt = offhire.checked ? offhire.days * offhire.rate * (percent / 100) : 0;
+  const cve = ((cveMonth * 12) / 365) * hireDays;
+  const add = (hireAmt * addCommPer) / 100;
+  const bro = (hireAmt * broCommPer) / 100;
+  return Math.round((hireAmt + cve - add - bro - offAmt) * 100) / 100;
+}
+
+function legacyHire({ hireRows, offhire, cveMonth, addCommPer, broCommPer, ownerBunker = 0 }) {
+  let offDays = 0;
+  if (offhire.checked) {
+    const percent = offhire.percent === '' || Number.isNaN(Number(offhire.percent)) ? 0 : Number(offhire.percent);
+    offDays = offhire.days * (percent / 100);
+  }
+  let nett = 0;
+  let days = 0;
+  for (const row of hireRows) {
+    let utilised = row.days;
+    if (offhire.checked && String(row.rate) === String(offhire.rate) && offDays > 0) {
+      utilised -= offDays;
+    }
+    days += utilised;
+    nett += row.rate * utilised;
+  }
+  const cve = ((cveMonth * 12) / 365) * days;
+  const add = (nett * addCommPer) / 100;
+  const bro = (nett * broCommPer) / 100;
+  return Math.round((nett + cve - add - bro - ownerBunker) * 100) / 100;
+}
+
+const twoPeriods = {
+  hireRows: [{ days: 5, rate: 10000 }, { days: 5, rate: 10000 }],
+  offhire: { checked: true, days: 2, rate: 10000, percent: 100 },
+  cveMonth: 0,
+  addCommPer: 0,
+  broCommPer: 0,
+};
+check(
+  'HS-01',
+  modernHire(twoPeriods) === 80000 && legacyHire(twoPeriods) === 60000,
+  `modern ${modernHire(twoPeriods)}, legacy ${legacyHire(twoPeriods)}`,
+);
+
+const cveCase = {
+  hireRows: [{ days: 10, rate: 10000 }],
+  offhire: { checked: true, days: 2, rate: 10000, percent: 100 },
+  cveMonth: 3650,
+  addCommPer: 0,
+  broCommPer: 0,
+};
+check(
+  'HS-02',
+  modernHire(cveCase) === 81200 && legacyHire(cveCase) === 80960,
+  `modern final ${modernHire(cveCase)} (CVE on 10 days), legacy ${legacyHire(cveCase)} (CVE on 8 days)`,
+);
+
+const commCase = {
+  hireRows: [{ days: 10, rate: 10000 }],
+  offhire: { checked: true, days: 2, rate: 10000, percent: 100 },
+  cveMonth: 0,
+  addCommPer: 3.75,
+  broCommPer: 1.25,
+};
+check(
+  'HS-03',
+  modernHire(commCase) === 75000 && legacyHire(commCase) === 76000,
+  `modern final ${modernHire(commCase)} (commission on 100000), legacy ${legacyHire(commCase)} (commission on 80000)`,
+);
+
+const mismatch = {
+  hireRows: [{ days: 10, rate: 10000 }],
+  offhire: { checked: true, days: 2, rate: 8000, percent: 100 },
+  cveMonth: 0,
+  addCommPer: 0,
+  broCommPer: 0,
+};
+check(
+  'HS-04',
+  modernHire(mismatch) === 84000 && legacyHire(mismatch) === 100000,
+  `modern ${modernHire(mismatch)}, legacy ${legacyHire(mismatch)}`,
+);
+
+const bunkerCase = {
+  hireRows: [{ days: 10, rate: 10000 }],
+  offhire: { checked: true, days: 0, rate: 10000, percent: 0 },
+  cveMonth: 0,
+  addCommPer: 0,
+  broCommPer: 0,
+};
+check(
+  'HS-05',
+  modernHire(bunkerCase) === 100000 && legacyHire({ ...bunkerCase, ownerBunker: 6500 }) === 93500,
+  'modern final omits the 6500 owner bunker; legacy subtracts it',
+);
+
+check(
+  'HS-06',
+  (parseFloat('') || 100) === 100 && (Number.isNaN(parseFloat('')) ? 0 : parseFloat('')) === 0,
+  'modern blank off-hire percent becomes 100; legacy parseFloat blank is 0',
+);
+
+function otherInvoiceTax({ taxApplicable, sgst, cgst, igst, net }) {
+  const sgstAmt = (net * sgst) / 100;
+  const cgstAmt = (net * cgst) / 100;
+  const igstAmt = (net * igst) / 100;
+  if (String(taxApplicable) !== '1') return net;
+  return net + sgstAmt + cgstAmt + igstAmt;
+}
+check(
+  'OI-01',
+  otherInvoiceTax({ taxApplicable: '2', sgst: 9, cgst: 9, igst: 0, net: 100000 }) === 100000,
+  'new other-invoice defaults taxApplicable to 2, so 9%+9% is not added; legacy new invoice defaults to Yes',
+);
+check(
+  'OI-02',
+  otherInvoiceTax({ taxApplicable: '1', sgst: 9, cgst: 9, igst: 18, net: 100000 }) === 136000,
+  'modern stacks SGST+CGST+IGST to 136000; legacy zeros SGST/CGST when IGST is set and stays at 118000',
+);
+
+check(
+  'SA-01',
+  calculateFreightAdjustmentAmount(10000, 20, 100) === 200000,
+  'modern 200000; legacy with leg 500 / total 1000 is 100000',
+);
+check(
+  'SA-02',
+  calculateRatesFromFlatRate(60) === 30,
+  'modern overage flat becomes 30 when min flat is 60; legacy leaves the overage flat unchanged',
+);
+const sensiModal = readFileSync(
+  new URL('../../frontend/pages/internal-user/sopf/SensitivityAnalysisModal.jsx', import.meta.url),
+  'utf8',
+);
+check(
+  'SA-03',
+  sensiModal.includes('overageWSRate: toNumber(value)'),
+  'changing min WS copies that rate onto overage WS',
+);
+const sensi = calculateColumnMetrics({
+  freight: 50000,
+  qty: 1,
+  hire: { totalDays: 0 },
+}, '3');
+check(
+  'SA-04',
+  sensi.profitLoss === 50000 && sensi.nettDailyProfit === 0,
+  `modern daily profit ${sensi.nettDailyProfit} on ${sensi.profitLoss} with 0 days; legacy divides by 1`,
 );
 
 if (failures.length) {

@@ -189,18 +189,20 @@ describe('SOF port tab rules', () => {
     assert.match(reversibleCarryFromRecord(saved, prior, [activity], { isDry: true }).carryError, /stale actual time/);
     assert.equal(reversibleCarryFromRecord({ ...saved, SUBMITID: 5 }, prior, [activity]).actualLaytimeExtra, '3.2500');
   });
-  it('requires explicit Tanker own hours on every non-first port', () => {
+  it('restores Tanker own hours after save when reversible carry is current', () => {
     const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '9' };
     // First calls reconstruct pooled: no predecessor can exist.
     assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '72' }, {}, { firstCall: true }), '72');
     assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96' }, carry, { firstCall: true }), '96');
-    // Non-first calls never reconstruct: S3 hides in an actual match, S2 hides
-    // a newly enabled carry, S1 hides an upstream change. All stay blank.
+    // With current carry, own = pooled − carry so Port B keeps the saved 24.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96.0000', ACTUAL_LAYTIME: '78.0000' }, carry, { firstCall: false }), '24.0000');
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '108.0000' },
+      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }, { firstCall: false }), '24.0000');
+    // S2: pooled below incoming carry stays blank.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24' }, carry, { firstCall: false }), '');
+    // S3: non-first with no carry stays blank (may hide a removed zero carry).
     assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
     assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30.0000' }, {}, { firstCall: false }), '');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' }, carry, { firstCall: false }), '');
-    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' },
-      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }, { firstCall: false }), '');
   });
   it('settles explicit Tanker own hours at exact pooled amounts', () => {
     // Explicit own is the only way out of an unprovable state: 24 + 72 carry

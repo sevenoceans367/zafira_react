@@ -18,7 +18,7 @@ import {
   buildTcInRecapDraft,
   calcTcInFinalHireage,
   calcTcInGrossHireExpense,
-  copyDeliveryBunkersToRedelivery,
+  syncRedeliveryFromDelivery,
   emptyTcInPeriodExtension,
   hasSavedTcInRecap,
   matchedTripHireRateForOffHire,
@@ -667,8 +667,9 @@ export default function TcInHireRecapModal({
   const withRedeliveryCopiedFromDelivery = (prev, deliveryRows) => ({
     ...prev,
     deliveryBunkers: deliveryRows,
-    redeliveryBunkers: copyDeliveryBunkersToRedelivery(
+    redeliveryBunkers: syncRedeliveryFromDelivery(
       deliveryRows,
+      prev.redeliveryBunkers,
       redeliveryBunkerDateFromDraft(prev),
     ),
   });

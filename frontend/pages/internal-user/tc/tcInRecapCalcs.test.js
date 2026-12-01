@@ -15,6 +15,7 @@ import {
   resolveNetHireInExpenseForContract,
   TC_IN_RECAP_SOURCE,
   resolveXRate,
+  syncRedeliveryFromDelivery,
 } from './tcInRecapCalcs.js';
 
 /** Mimic patchTerms: prior normalized terms + explicit primary clear. */
@@ -749,5 +750,46 @@ describe('resolveNetHireInExpenseForContract (outer Expenses surface)', () => {
       resolveNetHireInExpenseForContract('tcinout', { recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC }),
       '0.00',
     );
+  });
+});
+
+describe('syncRedeliveryFromDelivery', () => {
+  it('keeps the redelivery price and date when delivery quantity changes', () => {
+    const next = syncRedeliveryFromDelivery(
+      [{ bunkerId: '1', qty: '12', price: '500', gradeName: 'VLSFO' }],
+      [{ bunkerId: '1', qty: '10', price: '400', bunkerDate: '30-11-2026', gradeName: 'VLSFO' }],
+      '01-12-2026',
+    );
+    assert.equal(next[0].price, '400');
+    assert.equal(next[0].qty, '12');
+    assert.equal(next[0].amount, '4800.00');
+    assert.equal(next[0].bunkerDate, '30-11-2026');
+  });
+
+  it('keeps an explicit zero price and does not reuse a price after the grade changes', () => {
+    const next = syncRedeliveryFromDelivery(
+      [
+        { bunkerId: '2', qty: '5', price: '300', gradeName: 'LSMGO' },
+        { bunkerId: '1', qty: '4', price: '500', gradeName: 'VLSFO' },
+      ],
+      [{ bunkerId: '1', qty: '1', price: '0', gradeName: 'VLSFO' }],
+      '',
+    );
+    assert.equal(next[0].price, '300');
+    assert.equal(next[0].amount, '1500.00');
+    assert.equal(next[1].price, '0');
+    assert.equal(next[1].qty, '4');
+    assert.equal(next[1].amount, '0.00');
+  });
+
+  it('seeds a blank redelivery from the delivery price', () => {
+    const next = syncRedeliveryFromDelivery(
+      [{ bunkerId: '1', qty: '10', price: '500' }],
+      [],
+      '30-11-2026',
+    );
+    assert.equal(next[0].price, '500');
+    assert.equal(next[0].amount, '5000.00');
+    assert.equal(next[0].bunkerDate, '30-11-2026');
   });
 });

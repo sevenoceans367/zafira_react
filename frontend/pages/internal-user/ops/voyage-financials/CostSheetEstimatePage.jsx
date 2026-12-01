@@ -11,7 +11,7 @@ import {
   updateEstimateDetail,
 } from '../../../../services/estimateDetail.js';
 import EstimateDetailSections from './CostSheetDetailSections.jsx';
-import EstimateDetailHeaderActions, { EstimateVcInHeading } from '../../sopf/EstimateDetailHeaderActions.jsx';
+import { EstimateVcInHeading } from '../../sopf/EstimateDetailHeaderActions.jsx';
 import { usePageHeaderHeading } from '../../PageHeaderContext.jsx';
 import { applyEstimateCalculations } from '../../sopf/estimateCalculations.js';
 import { buildEstimateSubmitPayload } from '../../sopf/buildEstimateSubmitPayload.js';
@@ -459,7 +459,6 @@ export default function CostSheetEstimatePage({
         <VoyageWorksheetHeading title={pageHeading} />
       )}
       <LoadingOverlay show={loading || saving} />
-      <EstimateDetailHeaderActions listHref={listHref} disabled={saving} />
 
       {error ? <p className={styles.error}>{error}</p> : null}
 

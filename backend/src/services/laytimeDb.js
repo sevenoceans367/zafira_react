@@ -485,6 +485,8 @@ export function tankerOwnAllowance(record, carry, { firstCall = false, savedActi
     const pooled = str(record?.LAYTIME_ALLOWED).trim();
     const extra = str(carry.laytimeAllowedExtra).trim();
     if (pooled && extra && Number.isFinite(Number(pooled)) && Number.isFinite(Number(extra))) {
+      // Stored pooled below incoming carry predates the carry (e.g. newly enabled on a standalone port): unprovable, require explicit own.
+      if (Number(pooled) < Number(extra)) return '';
       return (Number(pooled) - Number(extra)).toFixed(4);
     }
     return '';

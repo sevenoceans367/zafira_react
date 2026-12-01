@@ -200,6 +200,28 @@ describe('SOF port tab rules', () => {
     assert.equal(tankerOwnOnlyProven(pooled, rows), false);
     assert.equal(tankerOwnAllowance(pooled, {}, { firstCall: false, savedActivities: rows }), '');
   });
+  it('blanks Tanker own when the stored pooled total predates the incoming carry (S2)', () => {
+    // Standalone 24/30 port, then carry 72/48 enabled: 24 < 72 proves the
+    // stored total cannot contain this carry. Guessing would give -48.
+    const carry = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', predecessorLaytimeId: '7' };
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '24', ACTUAL_LAYTIME: '30.0000' }, carry), '');
+    // Boundary: pooled equal to carry reconstructs zero, never negative.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '72', ACTUAL_LAYTIME: '48.0000' }, carry), '0.0000');
+  });
+  it('documents S1/S3 reconstruction limits without rewriting stored totals', () => {
+    // S1: upstream 72->84 with actual unchanged. B 96/78 reconstructs 12
+    // under the new carry; the stored pooled total is untouched and pooled
+    // settlement money is identical either way, and carry removal later
+    // forces explicit entry via the P1 guard.
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '78.0000' },
+      { laytimeAllowedExtra: '84', actualLaytimeExtra: '48', predecessorLaytimeId: '7' }), '12.0000');
+    // S3: zero-counted predecessor removed. B 96/30 with local 30 keeps
+    // pooled (Legacy parity — Legacy also leaves the stored pooled total);
+    // explicit own entry remains available to restate 24.
+    const rows = [{ activity: 'Discharge', duration: '30', ltCounts: true, ltPartial: '100' }];
+    assert.equal(tankerOwnAllowance({ LAYTIME_ALLOWED: '96', ACTUAL_LAYTIME: '30.0000' },
+      {}, { firstCall: false, savedActivities: rows }), '96');
+  });
 
   it('preserves Dry ports and available rates on an older worksheet schema', async () => {
     const pool = { async query(sql) {

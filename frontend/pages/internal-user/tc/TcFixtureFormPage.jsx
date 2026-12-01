@@ -2291,14 +2291,10 @@ export default function TcFixtureFormPage({
     patchExtension(extIndex, (period) => {
       const offHires = [...(period.offHires || [{ ...EMPTY_OFF }])];
       const offRow = { ...offHires[offIndex] };
-      const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => {
-        const qty = Number(row.qty) || 0;
-        const price = Number(row.price) || 0;
-        return {
-          ...row,
-          amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
-        };
-      });
+      const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => ({
+        ...row,
+        amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
+      }));
       offHires[offIndex] = resolveOffHire({ ...offRow, bunkers });
       return { ...period, offHires };
     });

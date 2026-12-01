@@ -4,7 +4,7 @@
 
 import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
-import { laytimeBillingBlock, laytimeModeConflict, TANKER_OWN_ALLOWANCE_REQUIRED, validateLaytimeEditorMode } from './laytimeOptions.js';
+import { laytimeBillingBlock, laytimeModeConflict, TANKER_ALLOWANCE_REQUIRED, validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export const TANKER_MANDATORY_OPERATIONAL_FIELDS = [
   { key: 'norTendered', label: 'NOR TENDERED' },
@@ -223,7 +223,7 @@ export function tankerCalcInputsValid(draft, { dryLaytime = false } = {}) {
   const dedDates = firstInvalidRowDate(draft.deductions, 'Deduction', { allowIncomplete: true });
   if (!dedDates.ok) return dedDates;
 
-  if (!isBlankOrFiniteNumber(draft.laytimeAllowed) || (!dryLaytime && !isBlankOrFiniteNumber(draft.laytimeAllowedOwn))) {
+  if (!isBlankOrFiniteNumber(draft.laytimeAllowed)) {
     return { ok: false, field: 'laytimeAllowed', message: 'Laytime Allowed must be blank or a valid number.' };
   }
   if (!isBlankOrFiniteNumber(draft.demurrageRate)) {
@@ -348,8 +348,8 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
   const detentionOn = draft.detention === true || String(draft.detention ?? '') === '1';
-  if (!dryLaytime && !detentionOn && !draft.firstCargoCall && !String(draft.laytimeAllowedOwn ?? '').trim()) {
-    return { ok: false, field: 'laytimeAllowed', message: TANKER_OWN_ALLOWANCE_REQUIRED };
+  if (!dryLaytime && !detentionOn && !draft.firstCargoCall && !String(draft.laytimeAllowed ?? '').trim()) {
+    return { ok: false, field: 'laytimeAllowed', message: TANKER_ALLOWANCE_REQUIRED };
   }
 
   for (const { key, label } of TANKER_MANDATORY_OPERATIONAL_FIELDS) {
@@ -419,7 +419,7 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   const dedDur = verifyRowDurations(draft.deductions, 'Deduction');
   if (!dedDur.ok) return dedDur;
 
-  if (!isBlankOrFiniteNumber(draft.laytimeAllowed) || (!dryLaytime && !isBlankOrFiniteNumber(draft.laytimeAllowedOwn))) {
+  if (!isBlankOrFiniteNumber(draft.laytimeAllowed)) {
     return { ok: false, field: 'laytimeAllowed', message: 'Laytime Allowed must be blank or a valid number.' };
   }
   if (!isBlankOrFiniteNumber(draft.demurrageRate)) {

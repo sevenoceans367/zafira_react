@@ -332,31 +332,41 @@ it('labels a closed mode conflict as historical and keeps the full saved figures
   }
 });
 
-it('keeps reversible carry internal and settles the following Tanker port', () => {
-  const portB = recomputeTankerPortDraft(baseDraft({
+it('shows the legacy Tanker settlement for the prefilled, edited and despatch allowances', () => {
+  const portB = baseDraft({
     firstCargoCall: false,
-    laytimeAllowedOwn: '24',
     laytimeAllowedExtra: '72',
     actualLaytimeExtra: '48',
-    demurrageRate: '1200',
+    deductionHoursExtra: 24,
+    demurrageRate: '600',
     despatchRate: '600',
     activities: [{
       activity: 'Loading', start: '01-01-2026 00:00', end: '02-01-2026 06:00',
       ltCounts: true, ltPartial: '100',
     }],
-  }));
-  assert.equal(portB.laytimeAllowed, '96.0000');
-  assert.equal(portB.actualLaytime, '78.0000');
-  assert.equal(portB.timeToDespatch, '18.0000');
-  assert.equal(portB.ttlDespatch, '450.00');
-  assert.equal(portB.timeToDemurrage, '00.00');
-  assert.equal(portB.ttlDemurrage, '0.00');
+  });
+  const prefilled = recomputeTankerPortDraft({ ...portB, laytimeAllowed: '72' });
+  assert.equal(prefilled.laytimeAllowed, '72');
+  assert.equal(prefilled.actualLaytime, '78.0000');
+  assert.equal(prefilled.timeToDemurrage, '6.0000');
+  assert.equal(prefilled.ttlDemurrage, '150.00');
+  const edited = recomputeTankerPortDraft({ ...prefilled, laytimeAllowed: '24' });
+  assert.equal(edited.laytimeAllowed, '24');
+  assert.equal(edited.actualLaytime, '78.0000');
+  assert.equal(edited.timeToDemurrage, '54.0000');
+  assert.equal(edited.ttlDemurrage, '1350.00');
+  assert.equal(edited.ttlDespatch, '0.00');
+  assert.equal(edited.activities[0].cumulative, '-6.0000');
+  const despatch = recomputeTankerPortDraft({ ...edited, laytimeAllowed: '96' });
+  assert.equal(despatch.timeToDespatch, '18.0000');
+  assert.equal(despatch.ttlDespatch, '450.00');
+  assert.equal(despatch.ttlDemurrage, '0.00');
 });
 
 it('charges Detention from counted time and ignores allowance', () => {
   const plain = recomputeTankerPortDraft(baseDraft({
     detention: true,
-    laytimeAllowedOwn: '',
+    laytimeAllowed: '',
     demurrageRate: '1200',
     despatchRate: '600',
     activities: [{
@@ -365,6 +375,7 @@ it('charges Detention from counted time and ignores allowance', () => {
     }],
   }));
   assert.equal(plain.timeToDemurrage, '48.0000');
+  assert.equal(plain.detentionDeductionTime, '0.0000');
   assert.equal(plain.ttlDemurrage, '2400.00');
   assert.equal(plain.timeToDespatch, '00.00');
   assert.equal(plain.ttlDespatch, '0.00');
@@ -377,27 +388,32 @@ it('charges Detention from counted time and ignores allowance', () => {
     }],
   });
   assert.equal(deducted.timeToDemurrage, '46.0000');
+  assert.equal(deducted.detentionDeductionTime, '2.0000');
   assert.equal(deducted.ttlDemurrage, '2300.00');
 
-  const allowanceChanged = recomputeTankerPortDraft({ ...deducted, laytimeAllowedOwn: '10', laytimeAllowed: '10' });
+  const allowanceChanged = recomputeTankerPortDraft({ ...deducted, laytimeAllowed: '10' });
   assert.equal(allowanceChanged.ttlDemurrage, '2300.00');
 
-  const carried = recomputeTankerPortDraft(baseDraft({
+  const receiving = recomputeTankerPortDraft(baseDraft({
     detention: true,
     firstCargoCall: false,
-    laytimeAllowedOwn: '24',
+    laytimeAllowed: '24',
     laytimeAllowedExtra: '72',
     actualLaytimeExtra: '48',
-    deductionHoursExtra: 6,
+    deductionHoursExtra: 4,
     demurrageRate: '1200',
     activities: [{
       activity: 'Loading', start: '01-01-2026 00:00', end: '02-01-2026 06:00',
       ltCounts: true, ltPartial: '100',
     }],
+    deductions: [{ activity: 'Weather', start: '01-01-2026 00:00', end: '01-01-2026 06:00', ltPartial: '100' }],
   }));
-  assert.equal(carried.timeToDemurrage, '72.0000');
-  assert.equal(carried.ttlDemurrage, '3600.00');
-  assert.equal(carried.ttlDespatch, '0.00');
+  assert.equal(receiving.actualLaytime, '78.0000');
+  assert.equal(receiving.detentionDeductionTime, '10.0000');
+  assert.equal(receiving.timeToDemurrage, '68.0000');
+  assert.equal(receiving.ttlDemurrage, '3400.00');
+  assert.equal(receiving.ttlDespatch, '0.00');
+  assert.equal(recomputeTankerPortDraft({ ...receiving, detention: false }).detentionDeductionTime, undefined);
 });
 
 it('plans an explicit save confirmation for stored manual amounts', () => {
@@ -419,17 +435,17 @@ it('plans an explicit save confirmation for stored manual amounts', () => {
   assert.match(kept.message, /USD 1150/);
 });
 
-it('requires explicit own hours on non-first Tanker ports before Save/Close', () => {
-  const blocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '' }));
+it('requires allowance hours on non-first Tanker ports before Save/Close', () => {
+  const blocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowed: '' }));
   assert.equal(blocked.ok, false);
   assert.equal(blocked.field, 'laytimeAllowed');
   assert.match(blocked.message, /hours allowed for this port/i);
-  const closeBlocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '' }), { submitId: 5 });
+  const closeBlocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowed: '' }), { submitId: 5 });
   assert.equal(closeBlocked.ok, false);
-  const allowed = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '24' }));
+  const allowed = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowed: '24' }));
   assert.equal(allowed.ok, true);
-  const firstBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: true, laytimeAllowedOwn: '' }));
+  const firstBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: true, laytimeAllowed: '' }));
   assert.equal(firstBlank.ok, true);
-  const detentionBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '', detention: true }));
+  const detentionBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowed: '', detention: true }));
   assert.equal(detentionBlank.ok, true);
 });

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Button, TextInput } from '@bainbridge/shared-ui';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import { formatNegotiationTotal } from './laytimeNegotiations.js';
+import { resolveLaytimeMode } from './laytimeOptions.js';
 import { isBlankOrFiniteNumber } from './laytimeTankerValidation.js';
 import styles from './OpsVcLaytimePage.module.css';
 
@@ -34,15 +35,29 @@ function MetricLabel({ label, icon, tone = 'Navy' }) {
   );
 }
 
-const summaryMetrics = [
+const laytimeMetrics = [
   { key: 'laytimeAllowed', label: 'Laytime Allowed', icon: 'clock', time: true, editable: true },
   { key: 'actualLaytime', label: 'Actual Laytime', icon: 'hourglass', time: true },
+];
+
+const despatchRateMetric = { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true };
+
+const summaryMetrics = [
+  ...laytimeMetrics,
   { key: 'demurrageRate', label: 'Demurrage Rate', icon: 'warning', tone: 'Red', editable: true },
-  { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true },
+  despatchRateMetric,
   { key: 'timeToDemurrage', label: 'Time to Demm', icon: 'warning', tone: 'Red', time: true },
   { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true },
   { key: 'ttlDemurrage', label: 'Demm (USD)', icon: 'dollar', tone: 'Red' },
   { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green' },
+];
+
+const detentionMetrics = [
+  ...laytimeMetrics,
+  { key: 'detentionDeductionTime', label: 'Deductions Applied', icon: 'clock', time: true },
+  { key: 'timeToDemurrage', label: 'Chargeable Time', icon: 'hourglass', time: true },
+  { key: 'demurrageRate', label: 'Detention Rate (USD/day)', icon: 'warning', tone: 'Red', editable: true },
+  { key: 'ttlDemurrage', label: 'Detention (USD)', icon: 'dollar', tone: 'Red' },
 ];
 
 function SummaryMetric({ metric, value, unit, disabled, onChange }) {
@@ -104,7 +119,10 @@ export default function LaytimeSummaryPill({
   ];
   const unavailable = draft.calcUnavailable;
   const historical = draft.historicalFinancials;
-  const allowanceInput = !isDry && !historical && !locked && Object.hasOwn(draft, 'laytimeAllowedOwn');
+  const tankerDetention = !isDry && resolveLaytimeMode(draft.detention, draft.reversible) === 'detention';
+  const metrics = tankerDetention
+    ? (isBlankOrFiniteNumber(draft.despatchRate) ? detentionMetrics : [...detentionMetrics, despatchRateMetric])
+    : summaryMetrics;
   const unit = unitShort === 'hrs' ? 'HR' : unitShort === 'days' ? 'DAYS' : '—';
   const computed = (key) => historical ? draft[key] || '—'
     : unavailable || (draft.financialUnknown && key !== 'actualLaytime')
@@ -113,14 +131,15 @@ export default function LaytimeSummaryPill({
     ? formatNegotiationTotal(draft.negotiations.rows).replace(/\.00$/, '')
     : '—';
   const hasFinalDemurrage = finalDemurrage !== '—' && finalDemurrage !== '0';
-  const allowanceDisplay = allowanceInput
-    ? (String(draft.laytimeAllowedOwn ?? '').trim() || '—')
-    : (draft.laytimeAllowed || '—');
+  const allowanceDisplay = draft.laytimeAllowed || '—';
+  const detentionAmount = computed('ttlDemurrage');
   const summaryValues = historical ? [['Stored', 'Review']] : [
     ['Allowed', allowanceDisplay],
     ['Actual', computed('actualLaytime')],
-    [isDry ? 'Demm Days' : 'Demm Hrs', computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
-    ['Final Demm', finalDemurrage === '—' ? finalDemurrage : `$${finalDemurrage}`, hasFinalDemurrage],
+    [tankerDetention ? 'Chargeable Hrs' : isDry ? 'Demm Days' : 'Demm Hrs', computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
+    tankerDetention
+      ? ['Detention', detentionAmount === '—' ? detentionAmount : `$${detentionAmount}`, Number(detentionAmount) > 0]
+      : ['Final Demm', finalDemurrage === '—' ? finalDemurrage : `$${finalDemurrage}`, hasFinalDemurrage],
   ];
 
   useEffect(() => {
@@ -194,20 +213,20 @@ export default function LaytimeSummaryPill({
       </div>
       <div className={styles.ltSummaryBody}>
         <div className={styles.ltSumGrid}>
-          {summaryMetrics.map((metric) => {
+          {metrics.map((metric) => {
             const { key } = metric;
+            if (key === 'detentionDeductionTime' && draft[key] == null) return null;
             const isAllowance = key === 'laytimeAllowed';
             const editable = metric.editable && !(isDry && isAllowance) && !historical;
-            const inputKey = isAllowance && allowanceInput ? 'laytimeAllowedOwn' : key;
             const value = isAllowance ? allowanceDisplay : computed(key);
             return (
               <SummaryMetric
                 key={key}
                 metric={{ ...metric, editable }}
-                value={editable ? draft[inputKey] ?? '' : value}
+                value={editable ? draft[key] ?? '' : value}
                 unit={unit}
                 disabled={locked}
-                onChange={(next) => onPatchDraft({ [inputKey]: next }, { recompute: true })}
+                onChange={(next) => onPatchDraft({ [key]: next }, { recompute: true })}
               />
             );
           })}

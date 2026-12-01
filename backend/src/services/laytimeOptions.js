@@ -8,7 +8,7 @@ export const LAYTIME_MODE_CONFLICT_MESSAGE = 'This port has both Detention and R
 
 export const DETENTION_MANUAL_DESPATCH_MESSAGE = 'Clear the manual despatch override before saving Detention.';
 export const REVERSIBLE_SUCCESSOR_REQUIRED = 'Reversible needs a following cargo port on this voyage.';
-export const TANKER_OWN_ALLOWANCE_REQUIRED = 'Enter the hours allowed for this port before adding the preceding reversible allowance.';
+export const TANKER_ALLOWANCE_REQUIRED = 'Enter the hours allowed for this port.';
 
 export function truthyLaytimeFlag(value) {
   return value === true || value === 1 || value === '1';

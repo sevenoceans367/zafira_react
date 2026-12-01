@@ -282,6 +282,7 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
   const result = recomputePortDraft({
     laytimeAllowed,
     ...(!dryLaytime && Object.hasOwn(fields, 'laytimeAllowedOwn') && { laytimeAllowedOwn: fields.laytimeAllowedOwn }),
+    firstCargoCall: fields.firstCargoCall,
     laytimeAllowedExtra: options.laytimeAllowedExtra,
     deductionHoursExtra: options.deductionHoursExtra,
     demurrageRate: fields.demurrageRate,

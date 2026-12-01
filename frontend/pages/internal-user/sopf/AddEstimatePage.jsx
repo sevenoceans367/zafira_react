@@ -14,7 +14,7 @@ import {
 import { fetchCoa } from '../../../services/coas.js';
 import { fetchPeriodContract } from '../../../services/periodContracts.js';
 import EstimateDetailSections from './EstimateDetailSections.jsx';
-import EstimateDetailHeaderActions, {
+import {
   ESTIMATE_FORM_ID,
   EstimateDetailFooterActions,
   EstimateSpotBreadcrumbSync,
@@ -446,10 +446,6 @@ export default function AddEstimatePage() {
         <EstimateSpotBreadcrumbSync mode="add" fixtureTypeId={form.fixtureTypeId} />
       ) : null}
       <LoadingOverlay show={saving || loading} />
-      <EstimateDetailHeaderActions
-        listHref={listHref}
-        disabled={saving || loading}
-      />
 
       {error ? <p className={styles.error}>{error}</p> : null}
 

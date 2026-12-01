@@ -12,7 +12,7 @@ import {
   updateEstimateDetail,
 } from '../../../services/estimateDetail.js';
 import EstimateDetailSections from './EstimateDetailSections.jsx';
-import EstimateDetailHeaderActions, {
+import {
   ESTIMATE_FORM_ID,
   EstimateDetailFooterActions,
   EstimateVcInHeading,
@@ -374,10 +374,6 @@ export default function UpdateEstimatePage() {
         <EstimateSpotBreadcrumbSync mode="edit" fixtureTypeId={form.fixtureTypeId} />
       )}
       <LoadingOverlay show={loading || saving} />
-      <EstimateDetailHeaderActions
-        listHref={listHref}
-        disabled={saving || loading}
-      />
 
       {error ? <p className={styles.error}>{error}</p> : null}
 

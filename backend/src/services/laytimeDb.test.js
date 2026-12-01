@@ -195,6 +195,8 @@ describe('SOF port tab rules', () => {
     assert.deepEqual(reversibleCarryFromRecord(saved, previous, activities), {
       laytimeAllowedExtra: '24', actualLaytimeExtra: '78', predecessorLaytimeId: '10',
     });
+    const earlierSaved = { ...saved, ACTUAL_LAYTIME: '77' };
+    assert.equal(reversibleCarryFromRecord(earlierSaved, previous, activities).actualLaytimeExtra, '77');
     assert.equal(mapMasterFields(saved).laytimeAllowed, '24');
   });
 

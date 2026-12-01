@@ -21,7 +21,7 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const activities = [{ activity: 'Loading', duration: '100', ltCounts: true, ltPartial: '100', cumulative: '1' }];
   const deductions = [{ activity: 'Weather', duration: '4', ltPartial: '100' }];
   const result = calculateLaytimeForSave(fields, activities, deductions, 'hours');
-  assert.equal(result.actualLaytime, '100.0000');
+  assert.equal(result.actualLaytime, '96.0000');
   assert.equal(result.ttlDemurrage, '20000.00');
   assert.equal(result.activities[0].cumulative, '-28.0000');
   const defaulted = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '' }], deductions, 'hours');
@@ -40,8 +40,9 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const zero = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '0' }], [], 'hours');
   assert.equal(zero.actualLaytime, '0.0000');
   assert.equal(zero.activities[0].ltPartial, '0');
-  assert.throws(() => calculateLaytimeForSave(fields, [{ ...activities[0], duration: '74' }], deductions, 'hours'),
-    { status: 422 });
+  const crossover = calculateLaytimeForSave(fields, [{ ...activities[0], duration: '74' }], deductions, 'hours');
+  assert.equal(crossover.actualLaytime, '70.0000');
+  assert.equal(crossover.timeToDespatch, '2.0000');
   assert.equal(verifyRowDurations([{ activity: 'Bad duration', duration: '-1' }], 'Activity').ok, false);
   assert.equal(validateTankerLaytimePayload(basePayload({
     activities: [{ activity: 'Conflicting flags', ltCounts: true, ltNoCounts: true }],
@@ -83,7 +84,7 @@ it('validates Dry required timing, cargo rate, and detention on the save path', 
   assert.equal(validateTankerLaytimePayload({ ...payload, vesselSailed: payload.norTendered, vesselArrived: payload.loadCompleted }, dry).field, 'vesselSailed');
 });
 
-it('rejects both Detention and Reversible on save and charges Detention from actual', () => {
+it('rejects conflicting modes and saves the Tanker checkbox result or the subsequent recalculation', () => {
   const conflict = validateTankerLaytimePayload(basePayload({ detention: '1', reversible: '1' }));
   assert.equal(conflict.ok, false);
   assert.match(conflict.message, /both Detention and Reversible/i);
@@ -96,20 +97,23 @@ it('rejects both Detention and Reversible on save and charges Detention from act
   assert.equal(dryDetention.ttlDespatch, '0.00');
   assert.equal(dryDetention.timeToDespatch, '00.00');
 
-  const fields = { loadedQty: '3000', loadedRate: '1000', demurrageRate: '1200', detention: 1 };
+  const fields = { loadedQty: '3000', loadedRate: '1000', laytimeAllowed: '72', demurrageRate: '1200', detention: 1 };
   const act = [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }];
   const deductions = [{ activity: 'Weather', duration: '8', ltPartial: '50' }];
   const dry = calculateLaytimeForSave(fields, act, deductions, 'days', { dryLaytime: true });
   assert.equal(dry.ttlDemurrage, '2200.00');
   const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');
-  assert.equal(tanker.timeToDemurrage, '44.0000');
-  assert.equal(tanker.ttlDemurrage, '2200.00');
+  assert.equal(tanker.actualLaytime, '44.0000');
+  assert.equal(tanker.ttlDemurrage, '0.00');
+  const toggled = calculateLaytimeForSave({ ...fields, ttlDemurrage: '1' }, act, deductions, 'hours',
+    { legacyDetentionTogglePending: true });
+  assert.equal(toggled.ttlDemurrage, '52800.00');
+  assert.equal(toggled.timeToDemurrage, tanker.timeToDemurrage);
   const pooled = calculateLaytimeForSave(fields, act, deductions, 'hours',
     { laytimeAllowedExtra: '72', actualLaytimeExtra: '30', deductionHoursExtra: 2 });
-  assert.equal(pooled.actualLaytime, '78.0000');
-  assert.equal(pooled.timeToDemurrage, '72.0000');
-  assert.equal(pooled.ttlDemurrage, '3600.00');
-  assert.throws(() => calculateLaytimeForSave(fields, [], deductions, 'hours'), /Deductions exceed the counted time/);
+  assert.equal(pooled.actualLaytime, '74.0000');
+  assert.equal(pooled.timeToDemurrage, '2.0000');
+  assert.equal(pooled.ttlDemurrage, '100.00');
   assert.throws(() => calculateLaytimeForSave({ ...fields, ttlDespatchManual: '600.00' }, act, [], 'days',
     { dryLaytime: true }), /manual despatch/);
   assert.throws(

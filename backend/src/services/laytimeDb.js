@@ -478,17 +478,18 @@ export function reversibleCarryFromRecord(record, incoming = {}, activities = []
   if (![laytimeAllowedExtra, actualLaytimeExtra].every((v) => v.trim() && Number.isFinite(Number(v)))) {
     return { carryError: 'Save the preceding reversible port with valid allowance and actual time before calculating this port.' };
   }
-  if (Number(record.SUBMITID) !== 5) {
-    const expected = isDry ? calcDryLaytimeAllowed({
+  // Tanker Dry Out reads the saved predecessor actual directly into a hidden field.
+  if (isDry && Number(record.SUBMITID) !== 5) {
+    const expected = calcDryLaytimeAllowed({
       loadedQty: record.LOADED_QTY, loadedRate: record.LOADED_RATE, turnTimeToAdd: record.TURN_TIME_TO_ADD,
       laytimeAllowedExtra: incoming.laytimeAllowedExtra,
-    }) : '';
+    });
     if (expected && Number(expected) !== Number(laytimeAllowedExtra)) {
       return { carryError: 'The preceding reversible port has a stale allowance. Recalculate and save that port first.' };
     }
     if (activities.length) {
-      const actual = recomputePortDraft({ activities, actualLaytimeExtra: incoming.actualLaytimeExtra }, isDry ? 'days' : 'hours',
-        { dryLaytime: isDry, editor: true, deductFromActual: false }).actualLaytime;
+      const actual = recomputePortDraft({ activities, actualLaytimeExtra: incoming.actualLaytimeExtra }, 'days',
+        { dryLaytime: true, editor: true, deductFromActual: false }).actualLaytime;
       if (Number(actual) !== Number(actualLaytimeExtra)) {
         return { carryError: 'The preceding reversible port has stale actual time. Recalculate and save that port first.' };
       }
@@ -512,7 +513,7 @@ async function readReversibleCarry(tabs, current, { readRecord, readActivities, 
   let carry = {};
   for (const { record, previous } of chain.reverse()) {
     if (carry.carryError) break;
-    const activities = Number(record.SUBMITID) === 5 ? [] : await readActivities(previous, record);
+    const activities = !isDry || Number(record.SUBMITID) === 5 ? [] : await readActivities(previous, record);
     const deductions = await readDeductions(previous, record);
     carry = reversibleCarryFromRecord(record, carry, activities, { isDry, deductions });
   }
@@ -1677,7 +1678,9 @@ export async function dbSaveLaytime(payload = {}, user) {
         if (!Object.hasOwn(payload, 'ttlDespatchManual')) fields.ttlDespatchManual = strOrNull(existing?.TTL_DESPATCH_MANUAL);
         if (!Object.hasOwn(payload, 'ttlDemurrageManual')) fields.ttlDemurrageManual = strOrNull(existing?.TTL_DEMURRAGE_MANUAL);
       }
-      const calculated = calculateLaytimeForSave(fields, activities, deductions, dryLaytime ? 'days' : 'hours', { ...carry, dryLaytime });
+      const calculated = calculateLaytimeForSave(fields, activities, deductions, dryLaytime ? 'days' : 'hours', {
+        ...carry, dryLaytime, legacyDetentionTogglePending: payload.legacyDetentionTogglePending === true,
+      });
       if (submitId === 5 && carry.hasOpenPredecessor) {
         throw Object.assign(new Error('Close every preceding reversible Laytime port in this chain before closing this port.'), { status: 409 });
       }

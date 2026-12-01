@@ -20,7 +20,7 @@ import LaytimeEditorLayout from './LaytimeEditorLayout.jsx';
 import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import { PortTabLabel } from './portTabLabel.jsx';
-import { calcDryLaytimeAllowed, calcLaytimeAllowed, laytimeActivityCountDefaults, recomputePortDraft } from './laytimeCalculations.js';
+import { applyLegacyTankerDetentionToggle, calcDryLaytimeAllowed, calcLaytimeAllowed, laytimeActivityCountDefaults, recomputePortDraft } from './laytimeCalculations.js';
 import {
   resolveLaytimeEstimateType,
   usesTankerLaytimeLayout,
@@ -587,12 +587,20 @@ export default function OpsVcLaytimePage() {
       const type = resolveLaytimeEstimateType(data);
       const tanker = usesTankerLaytimeLayout(type);
       const dryLaytime = type === 3 && unit === 'days';
+      const preferred = preferredKey
+        || data.ports?.[Math.max(0, tabParam - 1)]?.key
+        || data.ports?.[0]?.key
+        || '';
       const nextDrafts = {};
       (data.ports || []).forEach((port) => {
         // Unknown unit: snapshot stored values only (no blanking, no recompute).
         nextDrafts[port.key] = unit
           ? draftFromPort(port, unit, { tanker, dryLaytime })
           : draftFromPort(port, null, { recompute: false });
+        const next = nextDrafts[port.key];
+        if (tanker && unit === 'hours' && port.key === preferred && port.canEdit && next.detention) {
+          nextDrafts[port.key] = { ...applyLegacyTankerDetentionToggle(next), legacyDetentionTogglePending: true };
+        }
       });
       setDrafts((current) => {
         if (preferredKey) {
@@ -603,10 +611,6 @@ export default function OpsVcLaytimePage() {
         }
         return nextDrafts;
       });
-      const preferred = preferredKey
-        || data.ports?.[Math.max(0, tabParam - 1)]?.key
-        || data.ports?.[0]?.key
-        || '';
       setActiveKey(preferred);
     } catch (err) {
       setForm(null);
@@ -644,11 +648,13 @@ export default function OpsVcLaytimePage() {
         const previous = current[port.previousCargoKey];
         const target = current[port.key];
         if (!previous?.reversible || !target) return current;
-        const laytimeAllowed = String(previous.laytimeAllowed ?? '').trim();
+        const laytimeAllowed = String(previous.actualLaytime ?? '').trim();
         if (!laytimeAllowed || !isBlankOrFiniteNumber(laytimeAllowed)) return current;
         return {
           ...current,
-          [port.key]: recomputeTankerPortDraft({ ...target, laytimeAllowed: String(Number(laytimeAllowed)) }, rateUnit),
+          [port.key]: recomputeTankerPortDraft({
+            ...target, laytimeAllowed: String(Number(laytimeAllowed)), legacyDetentionTogglePending: false,
+          }, rateUnit),
         };
       });
     }
@@ -679,6 +685,16 @@ export default function OpsVcLaytimePage() {
       const next = usesEditorLayout
         ? recomputeTankerPortDraft(base, rateUnit, { dryLaytime: isDryLayout })
         : recomputePortDraft(base, rateUnit);
+      if (usesEditorLayout && !isDryLayout && rateUnit === 'hours') {
+        const toggled = previous.detention !== base.detention;
+        return {
+          ...current,
+          [activeKey]: {
+            ...(toggled ? applyLegacyTankerDetentionToggle(next) : next),
+            legacyDetentionTogglePending: toggled,
+          },
+        };
+      }
       return { ...current, [activeKey]: next };
     });
   };

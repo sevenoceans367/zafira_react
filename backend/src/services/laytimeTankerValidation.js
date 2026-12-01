@@ -1,4 +1,4 @@
-import { calcDryLaytimeAllowed, hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
+import { applyLegacyTankerDetentionToggle, calcDryLaytimeAllowed, hoursBetweenDmy, laytimeActivityCountDefaults, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export { hoursBetweenDmy, parseDmyDateTimeMs };
@@ -295,7 +295,8 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
   if (result.calcError) {
     throw Object.assign(new Error(result.calcError), { status: 422 });
   }
-  return result;
+  return !dryLaytime && rateUnit === 'hours' && options.legacyDetentionTogglePending === true
+    ? applyLegacyTankerDetentionToggle(result) : result;
 }
 
 /**

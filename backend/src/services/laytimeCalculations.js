@@ -115,19 +115,29 @@ export function weightedDeductionHours(rows) {
   return sumWeightedDeductions(calculatedDeductions(rows, true));
 }
 
+// Zafira Legacy Dry Out writes only the money field in the checkbox handler.
+export function applyLegacyTankerDetentionToggle(draft) {
+  if (draft.calcUnavailable || draft.calcError) return draft;
+  const actual = num(draft.actualLaytime);
+  const hours = truthyLaytimeFlag(draft.detention) ? actual : Math.max(0, actual - num(draft.laytimeAllowed));
+  return { ...draft, ttlDemurrage: (hours * num(draft.demurrageRate)).toFixed(2) };
+}
+
 export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = false, deductFromActual = !dryLaytime, editor = false } = {}) {
   const billingBlock = editor ? laytimeBillingBlock(draft) : '';
   if (billingBlock) return { ...draft, calcUnavailable: true, calcError: billingBlock };
 
   const divider = rateUnit === 'hours' ? 1 : 24;
   const divider1 = rateUnit === 'hours' ? 24 : 1;
+  const legacyTanker = editor && !dryLaytime && rateUnit === 'hours';
   const detentionMode = editor && truthyLaytimeFlag(draft.detention);
   const reversible = editor && truthyLaytimeFlag(draft.reversible);
   const deductions = calculatedDeductions(draft.deductions, editor);
   const sumDeductionPartial = sumWeightedDeductions(deductions);
   const carriedDeduction = editor && (dryLaytime || detentionMode) ? num(draft.deductionHoursExtra) : 0;
   const weightedDeduction = (sumDeductionPartial + carriedDeduction) / divider;
-  const deductionTime = deductFromActual && !detentionMode ? num((sumDeductionPartial / divider).toFixed(2)) : 0;
+  const deductionTime = legacyTanker || (deductFromActual && !detentionMode)
+    ? num((sumDeductionPartial / divider).toFixed(2)) : 0;
 
   // Distinguish unknown (blank/null) from an explicit numeric zero allowance.
   const allowanceRaw = draft.laytimeAllowed;
@@ -161,7 +171,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   });
 
   const actualExtra = num(draft.actualLaytimeExtra);
-  const counted = dryLaytime ? round4(sum / divider) : sum / divider;
+  const counted = dryLaytime || legacyTanker ? round4(sum / divider) : sum / divider;
   const actualLaytime = round4(counted + actualExtra - deductionTime);
 
   let timeToDemurrage = '00.00';
@@ -186,7 +196,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   } else if (allowanceKnown && !dryZeroBoundary) {
     if (actualLaytime > laytimeAllowed) {
       // Apply the weighted deduction at the demurrage step.
-      const diff = actualLaytime - laytimeAllowed - round4(weightedDeduction);
+      const diff = actualLaytime - laytimeAllowed - (legacyTanker ? 0 : round4(weightedDeduction));
       timeToDemurrage = (reversible ? Math.max(0, diff) : diff).toFixed(4);
       timeToDespatch = '00.00';
     } else if (laytimeAllowed > actualLaytime) {
@@ -211,7 +221,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
 
   // Detention settles all counted actual in the pool, less weighted deductions.
   const detentionTime = sum / divider + actualExtra - weightedDeduction;
-  if (detentionMode) {
+  if (detentionMode && !legacyTanker) {
     timeToDemurrage = Math.max(0, detentionTime).toFixed(4);
     timeToDespatch = '00.00';
     ttlDemurrage = calcDetentionAmount(Math.max(0, detentionTime), demRate, rateUnit);
@@ -223,7 +233,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   if (detentionMode) {
     if (!String(draft.demurrageRate ?? '').trim() || !Number.isFinite(Number(draft.demurrageRate)) || demRate < 0) {
       calcError = 'Detention requires a valid daily rate before saving.';
-    } else if (round4(detentionTime) < 0) {
+    } else if (!legacyTanker && round4(detentionTime) < 0) {
       calcError = 'Deductions exceed the counted time on Detention.';
     }
   } else if (editor && !dryLaytime && financialUnknown) {

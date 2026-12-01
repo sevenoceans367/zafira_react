@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcDryLaytimeAllowed } from './laytimeCalculations.js';
+import { applyLegacyDetentionToggle, calcDryLaytimeAllowed } from './laytimeCalculations.js';
 import { recomputeTankerPortDraft } from './laytimeTankerValidation.js';
 import { hoursDurationToDays } from './sofTankerHelpers.js';
 
@@ -26,30 +26,31 @@ test('Dry rounds quantity divided by rate before adding turn hours and reversibl
   assert.equal(calcDryLaytimeAllowed({ loadedQty: '1000', loadedRate: '' }), '');
 });
 
-test('Dry applies the weighted deduction once to demurrage and keeps SOF row storage in hours', () => {
+test('Dry subtracts weighted deductions from actual before pricing and keeps row durations in hours', () => {
   const result = recomputeTankerPortDraft({
     laytimeAllowed: '1',
     actualLaytimeExtra: '0.125',
     demurrageRate: '20000',
     vesselArrived: '01-01-2026 00:00',
     vesselSailed: '03-01-2026 12:00',
+    totalDaysAtPort: '2.25',
     activities: [activity, { ...activity, ltCounts: false }],
     deductions: [deduction],
   }, 'days', { dryLaytime: true });
 
-  assert.equal(result.totalDaysAtPort, '2.5000');
+  assert.equal(result.totalDaysAtPort, '2.25');
   assert.equal(result.activities[0].duration, '48.0000');
   assert.equal(hoursDurationToDays(result.activities[0].duration), '2.0000');
-  assert.equal(result.activities[0].cumulative, '-0.6250');
+  assert.equal(result.activities[0].cumulative, '-0.5000');
   assert.equal(result.activities[1].cumulative, '0.00');
   assert.equal(result.deductions[0].cumulative, '6.0000');
   assert.equal(hoursDurationToDays(result.deductions[0].cumulative), '0.2500');
-  assert.equal(result.actualLaytime, '1.6250');
+  assert.equal(result.actualLaytime, '1.3750');
   assert.equal(result.timeToDemurrage, '0.3750');
   assert.equal(result.ttlDemurrage, '7500.00');
 });
 
-test('Dry despatch uses days and ignores deductions', () => {
+test('Dry deductions also increase despatch', () => {
   const result = recomputeTankerPortDraft({
     laytimeAllowed: '2',
     despatchRate: '10000',
@@ -57,32 +58,35 @@ test('Dry despatch uses days and ignores deductions', () => {
     deductions: [deduction],
   }, 'days', { dryLaytime: true });
 
-  assert.equal(result.actualLaytime, '1.5000');
-  assert.equal(result.timeToDespatch, '0.5000');
-  assert.equal(result.ttlDespatch, '5000.00');
+  assert.equal(result.actualLaytime, '1.2500');
+  assert.equal(result.timeToDespatch, '0.7500');
+  assert.equal(result.ttlDespatch, '7500.00');
   assert.equal(result.timeToDemurrage, '00.00');
 });
 
-test('Dry distinguishes unresolved zero-time claims, an empty worksheet, and unknown allowance', () => {
+test('Dry keeps Legacy time and money at zero boundaries and distinguishes unknown allowance', () => {
   const calculate = (laytimeAllowed, activities) => recomputeTankerPortDraft({
     laytimeAllowed, activities, demurrageRate: '10000', despatchRate: '5000',
   }, 'days', { dryLaytime: true });
   const zeroAllowed = calculate('0', [activity]);
   const zeroCounted = calculate('1', [{ ...activity, ltPartial: '0' }]);
+  assert.equal(zeroAllowed.actualLaytime, '1.5000');
+  assert.equal(zeroAllowed.ttlDemurrage, '0.00');
+  assert.equal(zeroCounted.actualLaytime, '0.0000');
+  assert.equal(zeroCounted.ttlDespatch, '5000.00');
   for (const draft of [zeroAllowed, zeroCounted]) {
-    assert.equal(draft.calcUnavailable, true);
-    assert.match(draft.calcError, /contractual treatment/);
-    assert.equal(draft.ttlDemurrage, '');
-    assert.equal(draft.ttlDespatch, '');
+    assert.equal(draft.calcUnavailable, false);
+    assert.equal(draft.timeToDemurrage, '00.00');
+    assert.equal(draft.timeToDespatch, '00.00');
   }
   const excluded = calculate('1', [{ ...activity, ltCounts: false, ltNoCounts: true, ltPartial: '0' }]);
   assert.equal(excluded.calcUnavailable, false);
   assert.equal(excluded.actualLaytime, '0.0000');
-  assert.equal(Number(excluded.timeToDespatch), 1);
+  assert.equal(Number(excluded.timeToDespatch), 0);
   assert.equal(excluded.ttlDespatch, '5000.00');
   for (const rows of [[], [{ ltCounts: true, ltPartial: '100' }]]) {
     const empty = calculate('1', rows);
-    assert.equal(Number(empty.timeToDespatch), 1);
+    assert.equal(Number(empty.timeToDespatch), 0);
     assert.equal(empty.ttlDespatch, '5000.00');
   }
   const unknown = calculate('', [activity]);
@@ -99,7 +103,7 @@ test('Dry keeps historical duration-only activity and deduction rows in hours', 
   }, 'days', { dryLaytime: true });
   assert.equal(result.activities[0].duration, '24');
   assert.equal(result.deductions[0].duration, '6');
-  assert.equal(result.actualLaytime, '1.0000');
+  assert.equal(result.actualLaytime, '0.7500');
   assert.equal(result.timeToDemurrage, '0.2500');
 });
 
@@ -156,11 +160,12 @@ test('Dry reversible A 72h/48h then B 24h/30h pools to 96h/78h and 18h spare', (
     }],
   }, 'days', { dryLaytime: true });
   assert.equal(portB.actualLaytime, '3.2500');
+  assert.equal(portB.activities[0].cumulative, '2.7500');
   assert.equal(portB.timeToDespatch, '0.7500');
   assert.equal(portB.ttlDespatch, '450.00');
 });
 
-test('Dry Detention charges actual days and suppresses despatch', () => {
+test('Dry Detention checkbox prices net actual days and rate edits return to ordinary laytime', () => {
   const result = recomputeTankerPortDraft({
     detention: true,
     laytimeAllowed: '3',
@@ -170,11 +175,16 @@ test('Dry Detention charges actual days and suppresses despatch', () => {
       activity: 'Loading', start: '01-01-2026 00:00', end: '03-01-2026 00:00',
       ltCounts: true, ltPartial: '100',
     }],
+    deductions: [{ ...deduction, end: '01-01-2026 03:00' }],
   }, 'days', { dryLaytime: true });
-  assert.equal(result.actualLaytime, '2.0000');
-  assert.equal(result.ttlDemurrage, '2400.00');
-  assert.equal(result.ttlDespatch, '0.00');
-  assert.equal(result.timeToDespatch, '00.00');
+  assert.equal(result.actualLaytime, '1.9400');
+  const checked = applyLegacyDetentionToggle(result);
+  assert.equal(checked.ttlDemurrage, '2328.00');
+  assert.equal(checked.timeToDemurrage, '00.00');
+  assert.equal(checked.timeToDespatch, '1.0600');
+  const edited = recomputeTankerPortDraft({ ...checked, demurrageRate: '1300' }, 'days', { dryLaytime: true });
+  assert.equal(edited.ttlDemurrage, '0.00');
+  assert.equal(edited.ttlDespatch, '636.00');
 });
 
 test('both Detention and Reversible keep stored totals and block recalculation', () => {

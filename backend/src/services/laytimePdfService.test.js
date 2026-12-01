@@ -39,7 +39,7 @@ it('uses synced rows for a draft PDF and keeps closed and classic reports on sto
   assert.equal(fullyDeducted.ttlDemurrage, '0.00');
 });
 
-it('draft Detention PDF charges from actual below allowance and keeps manual override source', () => {
+it('saved Dry Detention PDF keeps whichever amount was saved and the manual override', () => {
   const port = {
     norTendered: '01-01-2026 00:00', loadCommenced: '01-01-2026 01:00', loadCompleted: '01-01-2026 04:00',
     detention: '1', laytimeAllowed: '3', loadedQty: '3000', loadedRate: '1000', demurrageRate: '1200', despatchRate: '600',
@@ -48,12 +48,14 @@ it('draft Detention PDF charges from actual below allowance and keeps manual ove
     ttlDemurrageManual: '2500.00',
     activities: [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }], deductions: [],
   };
-  const draft = draftLaytimePdfPort(port, 3);
+  const saved = { ...port, laytimeId: '17', actualLaytime: '2.0000', ttlDemurrage: '2400.00', ttlDespatch: '0.00' };
+  const draft = draftLaytimePdfPort(saved, 3);
   assert.equal(draft.detention, '1');
   assert.equal(draft.actualLaytime, '2.0000');
   assert.equal(draft.ttlDemurrage, '2400.00');
   assert.equal(draft.ttlDespatch, '0.00');
   assert.equal(draft.ttlDemurrageManual, '2500.00');
+  assert.equal(draftLaytimePdfPort({ ...saved, ttlDemurrage: '0.00' }, 3).ttlDemurrage, '0.00');
   const tanker = draftLaytimePdfPort(port, 2);
   assert.equal(tanker.timeToDemurrage, '45.0000');
   assert.equal(tanker.ttlDemurrage, '2250.00');

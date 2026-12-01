@@ -540,7 +540,7 @@ export default function OpsVoyageStatusModal({
   const subtitle = [voyLabel, row.vesselName].filter(Boolean).join(' — ') || 'Voyage Status';
   const start = portDetails[0];
   const end = portDetails.length > 1 ? portDetails[portDetails.length - 1] : null;
-  const progress = voyageData?.route?.progressPercent ?? (portDetails.length > 1 ? 0 : 0);
+  const progress = voyageData?.route?.progressPercent ?? 0;
   const active = portDetails[activePort] || start;
   const noonText = voyageData?.route?.noonReport
     || row?.noonReport
@@ -636,16 +636,15 @@ export default function OpsVoyageStatusModal({
                     </div>
                     {end ? (
                       <>
-                        <div className={styles.routeLine}>
-                          <div className={styles.routeFill} style={{ width: `${progress}%` }} />
-                          <div className={styles.here} style={{ left: `${progress}%` }}>
-                            <span className={styles.pin} />
-                            <span className={styles.tag}>You Are Here</span>
-                          </div>
-                        </div>
                         <div className={styles.routePt}>
                           <span className={styles.dot} />
                           <span className={styles.lbl}>{end.name} ({end.kind})</span>
+                        </div>
+                        <div className={styles.routeLine} style={{ '--route-progress': `${progress}%` }}>
+                          <div className={styles.here}>
+                            <span className={styles.pin} />
+                            <span className={styles.tag}>You Are Here</span>
+                          </div>
                         </div>
                       </>
                     ) : null}

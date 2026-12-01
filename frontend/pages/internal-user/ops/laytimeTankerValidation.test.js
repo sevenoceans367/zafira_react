@@ -31,6 +31,7 @@ function baseDraft(overrides = {}) {
     activities: [],
     deductions: [],
     approvers: ['1'],
+    firstCargoCall: true,
     ...overrides,
   };
 }
@@ -328,4 +329,17 @@ it('labels a closed mode conflict as historical and keeps the full saved figures
     const standard = { ...closed, detention: false, reversible: false };
     assert.equal(recomputeTankerPortDraft(standard, rateUnit, { dryLaytime, locked: true }), standard);
   }
+});
+
+it('requires explicit own hours on non-first Tanker ports before Save/Close', () => {
+  const blocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '' }));
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.field, 'laytimeAllowed');
+  assert.match(blocked.message, /hours allowed for this port/i);
+  const closeBlocked = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '' }), { submitId: 5 });
+  assert.equal(closeBlocked.ok, false);
+  const allowed = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowedOwn: '24' }));
+  assert.equal(allowed.ok, true);
+  const firstBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: true, laytimeAllowedOwn: '' }));
+  assert.equal(firstBlank.ok, true);
 });

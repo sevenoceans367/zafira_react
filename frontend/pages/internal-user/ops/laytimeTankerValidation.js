@@ -4,7 +4,7 @@
 
 import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
-import { laytimeBillingBlock, laytimeModeConflict, validateLaytimeEditorMode } from './laytimeOptions.js';
+import { laytimeBillingBlock, laytimeModeConflict, TANKER_OWN_ALLOWANCE_REQUIRED, validateLaytimeEditorMode } from './laytimeOptions.js';
 
 export const TANKER_MANDATORY_OPERATIONAL_FIELDS = [
   { key: 'norTendered', label: 'NOR TENDERED' },
@@ -311,6 +311,9 @@ export function validateTankerLaytimeDraft(draft, { submitId = 0, dryLaytime = f
   const mode = validateLaytimeEditorMode(draft);
   if (!mode.ok) return mode;
   if (draft.calcError) return { ok: false, field: '', message: draft.calcError };
+  if (!dryLaytime && !draft.firstCargoCall && !String(draft.laytimeAllowedOwn ?? '').trim()) {
+    return { ok: false, field: 'laytimeAllowed', message: TANKER_OWN_ALLOWANCE_REQUIRED };
+  }
 
   for (const { key, label } of TANKER_MANDATORY_OPERATIONAL_FIELDS) {
     const raw = String(draft[key] || '').trim();

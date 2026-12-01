@@ -18,13 +18,18 @@ No new `laytime_master` column or migration. Legacy stores only the pooled
 write the posted pooled value, and the tab-switch handlers copy the
 predecessor's stored allowance/actual into the next port before Save
 overwrites that port's pooled total. The modern editor therefore reconstructs
-this port's own hours as pooled minus the incoming reversible carry, and
-treats a first cargo call (or a non-first call whose saved actual equals its
-locally recomputed actual) as proven own-only. When reconstruction is
-impossible — e.g. a legacy pooled total whose reversible carry was later
-removed — Save requires the port's own hours explicitly and never silently
-adopts the pooled total as the individual allowance. Freight invoice and SOA
-keep their existing selection paths.
+this port's own hours as pooled minus the incoming reversible carry - and
+only when that reconstruction is provably current. Only a first cargo call
+(no predecessor exists) is proven own-only. Every other unprovable state
+leaves own blank and both editor and server require explicit hours before
+Standard or Reversible Save/Close (422) instead of guessing: a stored pooled
+below the incoming carry predates the carry (S2); a predecessor re-saved
+after this port settled invalidates the stored pooled (S1, detected by
+child-row save order - every save replaces slave rows, so the last-saved
+port owns the highest slave IDs); a non-first call with no carry may hide a
+removed zero-counted carry (S3).
+Freight invoice and SOA
+keep their existing paths.
 
 ## Deduction application (demurrage)
 

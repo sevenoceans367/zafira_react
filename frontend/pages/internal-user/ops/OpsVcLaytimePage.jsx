@@ -445,6 +445,7 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     turnTimeToAdd: port.turnTimeToAdd ?? '',
     laytimeAllowed: port.laytimeAllowed ?? '',
     ...(tanker && { laytimeAllowedOwn: port.laytimeAllowedOwn ?? port.laytimeAllowed ?? '' }),
+    firstCargoCall: port.firstCargoCall ?? false,
     actualLaytime: port.actualLaytime ?? '',
     carryError: port.carryError,
     actualLaytimeExtra: port.actualLaytimeExtra ?? '',

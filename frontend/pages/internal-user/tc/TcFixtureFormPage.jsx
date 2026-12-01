@@ -31,6 +31,11 @@ import VesselSearchSelect from '../sopf/VesselSearchSelect.jsx';
 import CollapsiblePanel from '../sopf/CollapsiblePanel.jsx';
 import { focusEstimateValidationField } from '../sopf/estimateValidation.js';
 import { getTcAddRowBlockMessage, validateTcRecapForm } from './tcRecapValidation.js';
+import {
+  displayHireAmount,
+  formatDaysRateAmount,
+  resolveBunkerProductAmount,
+} from './tcPeriodAmounts.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
 import TcInHireRecapModal, {
   EMPTY_TC_IN_BUNKER,
@@ -634,12 +639,15 @@ function resolveHirePeriod(row = {}, xrate = 1) {
     days = daysBetween(row.reDelDate, row.delDate) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const rate = resolveXRate(xrate);
-  const amount = hireRate * days * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-    amount: amount ? amount.toFixed(2) : (days === 0 && hireRate === 0 ? '' : '0.00'),
+    amount: formatDaysRateAmount(days, hireRate, {
+      xrate,
+      priorAmount: row.amount,
+      daysRaw: row.days,
+      rateRaw: row.hireRate,
+    }),
   };
 }
 
@@ -649,12 +657,15 @@ function resolveOffHire(row = {}, xrate = 1) {
     days = daysBetween(row.to, row.from) || days;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const rate = resolveXRate(xrate);
-  const amount = days * hireRate * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-    amount: amount ? amount.toFixed(2) : (row.amount || ''),
+    amount: formatDaysRateAmount(days, hireRate, {
+      xrate,
+      priorAmount: row.amount,
+      daysRaw: row.days,
+      rateRaw: row.hireRate,
+    }),
   };
 }
 
@@ -1112,10 +1123,7 @@ function DateField({ label, value, onChange, enableTime = false, className = '',
 }
 
 function bunkerAmount(qty, price) {
-  const q = Number(qty);
-  const p = Number(price);
-  if (!Number.isFinite(q) || !Number.isFinite(p)) return '';
-  return (q * p).toFixed(2);
+  return resolveBunkerProductAmount(qty, price);
 }
 
 function sumBunkerAmounts(rows = []) {
@@ -1146,7 +1154,7 @@ function copyDeliveryBunkersToRedelivery(deliveryRows = [], reDelDate = '') {
     gradeName: row.gradeName || '',
     qty: row.qty || '',
     price: row.price || '',
-    amount: row.amount || bunkerAmount(row.qty, row.price),
+    amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
     bunkerDate: reDelDate || '',
   }));
 }
@@ -2138,11 +2146,10 @@ export default function TcFixtureFormPage({
     setForm((prev) => {
       const offHires = [...(prev.offHires || [{ ...EMPTY_OFF }])];
       const offRow = { ...offHires[offIndex] };
-      const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => {
-        const qty = Number(row.qty) || 0;
-        const price = Number(row.price) || 0;
-        return { ...row, amount: (qty || price) ? (qty * price).toFixed(2) : '' };
-      });
+      const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => ({
+        ...row,
+        amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
+      }));
       offHires[offIndex] = resolveOffHire({ ...offRow, bunkers });
       return { ...prev, offHires };
     });
@@ -2284,11 +2291,10 @@ export default function TcFixtureFormPage({
     patchExtension(extIndex, (period) => {
       const offHires = [...(period.offHires || [{ ...EMPTY_OFF }])];
       const offRow = { ...offHires[offIndex] };
-      const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => {
-        const qty = Number(row.qty) || 0;
-        const price = Number(row.price) || 0;
-        return { ...row, amount: (qty || price) ? (qty * price).toFixed(2) : '' };
-      });
+      const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => ({
+        ...row,
+        amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
+      }));
       offHires[offIndex] = resolveOffHire({ ...offRow, bunkers });
       return { ...period, offHires };
     });

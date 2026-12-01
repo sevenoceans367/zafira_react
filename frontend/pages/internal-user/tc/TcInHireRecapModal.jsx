@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   AttachmentDropzone, CardSelect, DmyDateInput, LoadingOverlay, RowAddButton, RowActions, RowDelButton, useAlert,
 } from '@bainbridge/shared-ui';
-import { daysBetween, hasDateValue, resolveXRate } from '../../../services/tcEstimates.js';
+import { daysBetween, hasDateValue } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
 import {
@@ -27,6 +27,7 @@ import {
   syncPeriodOneToLegacy,
   tcInHiresAsTripPeriods,
 } from './tcInRecapCalcs.js';
+import { formatDaysRateAmount } from './tcPeriodAmounts.js';
 import { getTcAddRowBlockMessage } from './tcRecapValidation.js';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import styles from './TcPages.module.css';
@@ -136,12 +137,15 @@ function resolveHirePeriod(row = {}, xrate = 1) {
     days = daysBetween(row.reDelDate, row.delDate) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const rate = resolveXRate(xrate);
-  const amount = hireRate * days * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-    amount: amount ? amount.toFixed(2) : (days === 0 && hireRate === 0 ? '' : '0.00'),
+    amount: formatDaysRateAmount(days, hireRate, {
+      xrate,
+      priorAmount: row.amount,
+      daysRaw: row.days,
+      rateRaw: row.hireRate,
+    }),
   };
 }
 
@@ -156,12 +160,15 @@ function resolveOffHirePeriod(row = {}, xrate = 1) {
     days = daysBetween(row.to, row.from) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
-  const rate = resolveXRate(xrate);
-  const amount = days * hireRate * rate;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-    amount: amount ? amount.toFixed(2) : (row.amount || ''),
+    amount: formatDaysRateAmount(days, hireRate, {
+      xrate,
+      priorAmount: row.amount,
+      daysRaw: row.days,
+      rateRaw: row.hireRate,
+    }),
   };
 }
 
@@ -607,7 +614,11 @@ export default function TcInHireRecapModal({
       });
       if (matched != null) next.hireRate = matched;
     }
-    next.amount = (days * (Number(next.hireRate) || 0)).toFixed(2);
+    next.amount = formatDaysRateAmount(days, next.hireRate, {
+      priorAmount: next.amount,
+      daysRaw: next.days,
+      rateRaw: next.hireRate,
+    });
     rows[index] = next;
     p0.offHires = rows;
     periods[0] = p0;
@@ -1121,7 +1132,11 @@ export default function TcInHireRecapModal({
                         });
                         if (matched != null) next.hireRate = matched;
                       }
-                      next.amount = (days * (Number(next.hireRate) || 0)).toFixed(2);
+                      next.amount = formatDaysRateAmount(days, next.hireRate, {
+                        priorAmount: next.amount,
+                        daysRaw: next.days,
+                        rateRaw: next.hireRate,
+                      });
                       rows[offIndex] = next;
                       p.offHires = rows;
                       periods[extIndex + 1] = p;

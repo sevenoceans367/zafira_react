@@ -46,6 +46,7 @@ import {
   hasTcInRecapSignal,
   isRetainedTcInRecap,
   resolveLoadedTcInRecapSource,
+  resolveNetHireInExpenseForContract,
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
 } from './tcInRecapCalcs.js';
@@ -1422,6 +1423,12 @@ export default function TcFixtureFormPage({
     return Number(calcTcInFinalHireage(form.tcInExpenses).finalHireage) || 0;
   }, [form.tcInExpenses, showSubCharter]);
 
+  // Same Net Hire Expense as the TC In hire-recap popup RHS — surfaced only for TC in/TC out.
+  const tcInNetHireExpense = useMemo(
+    () => resolveNetHireInExpenseForContract(form.contractType, form.tcInExpenses),
+    [form.contractType, form.tcInExpenses],
+  );
+
   const tcResults = useMemo(() => {
     const calc = form.calc || {};
     const hire = Number(form.hireFixPer) || 0;
@@ -1515,6 +1522,7 @@ export default function TcFixtureFormPage({
       bunkerDiffAmt: formatSignedResult(bunkerDiffAmt),
       refCharterers: formatResult(expensePartyTotals.refCharterers),
       refOwners: formatResult(expensePartyTotals.refOwners),
+      netHireInExpense: tcInNetHireExpense,
       totalExp: formatResult(totalExp),
       profit: formatResult(tcEarnings),
       profitAdjPreTc: formatResult(profitAdjPreTc),
@@ -1542,6 +1550,7 @@ export default function TcFixtureFormPage({
     expensePartyTotals,
     itineraryExpenseTotal,
     tcInFinalHireage,
+    tcInNetHireExpense,
   ]);
 
   useEffect(() => {
@@ -3298,6 +3307,12 @@ export default function TcFixtureFormPage({
                     <span className={styles.resRowLabel}>Ref Owners</span>
                     <span className={styles.resRowVal}>{tcResults.refOwners}</span>
                   </div>
+                  {tcResults.netHireInExpense != null ? (
+                    <div className={`${styles.resRow} ${styles.resRowAccent}`}>
+                      <span className={styles.resRowLabel}>Net Hire In Expense</span>
+                      <span className={styles.resRowVal}>{tcResults.netHireInExpense}</span>
+                    </div>
+                  ) : null}
                   <div className={`${styles.resRow} ${styles.resRowAccentOrange}`}>
                     <span className={styles.resRowLabel}>Total Expenses</span>
                     <span className={styles.resRowVal}>{tcResults.totalExp}</span>

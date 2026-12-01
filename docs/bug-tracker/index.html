@@ -391,6 +391,76 @@
         <tr><th>Where</th><td>Legacy day fallback near line 6035. Modern <span class="mono">nettDailyProfit</span> near line 144.</td></tr>
       </table>
     </article>
+    <h2>SOPF TC Recap and TC In Hire Recap</h2>
+    <p class="muted">Appended 2 Dec 2026. Modern main <code>9297929</code>. New entries use <a href="https://github.com/sevenoceans367/Zafira/blob/93c44b4/internal-user/sopf/updatetcestimatecal.php">Zafira Legacy PHP 93c44b4</a>; earlier entries retain their historical Bainbridge source and are not reclassified here. Evidence: source and synthetic checks. The live edit URL redirected to sign-in, so browser and persistence acceptance were not run for this batch.</p>
+    <p>Run <code>node docs/bug-tracker/validate-tc-recap.mjs</code> at the audited revision to reproduce these cases.</p>
+
+    <article id="TC-01" data-appended="2026-12-02">
+      <div><span class="id">TC-01</span><span class="badge">OPEN</span></div>
+      <h3>Trip Schedule loses the time on master-only records</h3>
+      <table>
+        <tr><th>Reproduce</th><td>SOPF → Time Charter Business → Edit TC Recap → TC Details → Trip Schedule. Open a saved record with master delivery/redelivery datetimes and no saved schedule rows. Open Add TC In Hire Recap to check the copied dates.</td></tr>
+        <tr><th>Modern</th><td>A master date of 08-11-2026 00:00 is displayed as 08-11-2026. The picker preserves 00:00 if it receives it; the date-only API fields arrive without it. The backend datetime formatter defaults a date-only input to 08:00 on write. No live save was attempted.</td></tr>
+        <tr><th>Legacy / expected</th><td>Legacy uses d-m-Y H:i for trip dates, retaining 00:00. Modern applies formatDateDMY to the master fallback fields; saved trip rows use formatDateTimeDMY.</td></tr>
+        <tr><th>Evidence</th><td>backend/src/services/tcEstimateMappers.js:562 · TcFixtureFormPage.jsx:821 · Legacy internal-user/sopf/updatetcestimatecal.php:815</td></tr>
+      </table>
+    </article>
+
+    <article id="TC-02" data-appended="2026-12-02">
+      <div><span class="id">TC-02</span><span class="badge">OPEN</span></div>
+      <h3>Editing delivery overwrites the redelivery price</h3>
+      <table>
+        <tr><th>Reproduce</th><td>In Edit TC Recap or Add TC In Hire Recap → Bunkers, set both quantities to 10 MT, Delivery Price to $500 and Redelivery Price to $400. Then edit Delivery Qty to 12. For the $1,200 comparison, the redelivery quantity is also 12 MT.</td></tr>
+        <tr><th>Modern</th><td>A delivery edit copies the price $500 into redelivery. The differential becomes $0. The row amounts do recalculate when edited independently.</td></tr>
+        <tr><th>Legacy / expected</th><td>Legacy has independently editable delivery and redelivery quantities and prices. With 12 MT on each side and $500 / $400, the differential is $1,200. Preserve the independently entered redelivery data.</td></tr>
+        <tr><th>Evidence</th><td>TcInHireRecapModal.jsx:667 · TcFixtureFormPage.jsx:1783 · Legacy updatetcestimatecal.php:2448 · proposed preservation fix <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a></td></tr>
+      </table>
+    </article>
+
+    <article id="TC-03" data-appended="2026-12-02">
+      <div><span class="id">TC-03</span><span class="badge">REVIEW</span></div>
+      <h3>TC In bunker differential is absent from two expense displays</h3>
+      <table>
+        <tr><th>Reproduce</th><td>In Add TC In Hire Recap use a $220,000 base hire, Delivery 12 MT × $500, Redelivery 12 MT × $400. Watch the dialog Net Hire Expense, then apply in a disposable draft and compare the parent Expenses panel.</td></tr>
+        <tr><th>Modern</th><td>Both modern Net Hire Expense and the parent Net Hire In Expense reference row show $220,000. Final TC In Hireage includes the differential and becomes $221,200, feeding actual parent Total Expenses. The bunker amount has a calculation path, but the display lines disagree.</td></tr>
+        <tr><th>Legacy / expected</th><td>Legacy exposes the final bunker-adjusted hireage of $221,200. Review which modern expense line should reconcile to the parent total, or expose the differential separately.</td></tr>
+        <tr><th>Evidence</th><td>tcInRecapCalcs.js:304,354,543 · TcFixtureFormPage.jsx:1461 · Legacy updatetcestimatecal.php:1910</td></tr>
+      </table>
+    </article>
+
+    <article id="TC-04" data-appended="2026-12-02">
+      <div><span class="id">TC-04</span><span class="badge">OPEN</span></div>
+      <h3>TC In dialog adds a full month of CVE to a shorter trip</h3>
+      <table>
+        <tr><th>Reproduce</th><td>Add TC In Hire Recap → TC Details → CVE/Month. At USD rate 1, set $3,000/month and use one 22-day leg at $10,000/day. Read Total Hire Payable before off-hire.</td></tr>
+        <tr><th>Modern</th><td>The dialog adds $3,000 and shows $223,000.</td></tr>
+        <tr><th>Legacy / expected</th><td>Legacy TC In hire-leg CVE uses $3,000 × 12 ÷ 365 × 22 = $2,169.86. With no other adjustments the comparable total is $222,169.86. Legacy TC Out separately uses CVE/month ÷ 30 × net TC days; a $3,000 CVE and 20 net days add $2,000 to revenue. Current TC Out matched that example.</td></tr>
+        <tr><th>Evidence</th><td>tcInRecapCalcs.js:379 · frontend/services/tcEstimates.js:373 · Legacy updatetcestimatecal.php:1777,1845 · <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a> prorates the dialog, but explicit blank with a retained $3,000 per-leg value still yields $222,169.86 instead of clearing to $220,000.</td></tr>
+      </table>
+    </article>
+
+    <article id="TC-05" data-appended="2026-12-02">
+      <div><span class="id">TC-05</span><span class="badge">OPEN</span></div>
+      <h3>Editing TC In CVE leaves the amount used by parent P&L stale</h3>
+      <table>
+        <tr><th>Reproduce</th><td>With a retained TC In draft whose hire leg CVE is zero, enter $3,000 in the dialog CVE/Month field on the same 22-day example and apply in a disposable draft.</td></tr>
+        <tr><th>Modern</th><td>The visible term updates the dialog figure. The legacy-compatible parent Final TC In Hireage still uses the old row CVE and stays at $220,000, so the edited CVE has no effect on parent Total Expenses or P&amp;L.</td></tr>
+        <tr><th>Legacy / expected</th><td>Editing the contributing CVE in Legacy recalculates the per-leg amount and final hireage. Here the revised hireage should be $222,169.86 before other adjustments. PR #44 changes the display calculation only.</td></tr>
+        <tr><th>Evidence</th><td>TcInHireRecapModal.jsx:560 · tcInRecapCalcs.js:258,335 · Legacy updatetcestimatecal.php:1845,1908</td></tr>
+      </table>
+    </article>
+
+    <article id="TC-06" data-appended="2026-12-02">
+      <div><span class="id">TC-06</span><span class="badge">OPEN</span></div>
+      <h3>Editing Days in a dated trip changes the row only</h3>
+      <table>
+        <tr><th>Reproduce</th><td>Add TC In Hire Recap → Trip Schedule. Keep the 22-day delivery/redelivery pair, enter $10,000/day, then type 25 in Days.</td></tr>
+        <tr><th>Modern</th><td>The row can show $250,000 while the summary remains $220,000 and 22 days.</td></tr>
+        <tr><th>Legacy / expected</th><td>Legacy recalculates the dated trip as 22 days and $220,000. Make the row and summary follow the same date span.</td></tr>
+        <tr><th>Evidence</th><td>TcPeriodBlock.jsx:280 · tcInRecapCalcs.js:235,358 · Legacy updatetcestimatecal.php:1818 · <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a></td></tr>
+      </table>
+    </article>
+
   </main>
   <footer>
     <p>25 open entries. Next entry goes after SA-04, with the next free id for that page, today’s date, and <span class="mono">data-appended</span> set. Leave the entries above unchanged.</p>

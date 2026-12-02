@@ -1257,6 +1257,8 @@ async function loadExistingInvoices(pool, {
       invoiceNo: str(row.MESSAGE),
       chartererName: str(row.VENDOR_NAME || row.VENDOR),
       amount: money2(row.NET_PAYABLE_TAX || row.NET_PAYABLE || row.NET_AMOUNT),
+      // PHP invoice.php l.3453 txtInvPAmt_*: P_AMT of STATUS=5 invoices, taken off the after-tax amount.
+      paidAmount: row.P_AMT == null ? '' : str(row.P_AMT),
       remarks: str(row.REMARKS),
       mainRemarks: str(row.P_REMARKS),
       paymentRows: paymentsByInvoice.get(String(row.INVOICEID)) || [],
@@ -1579,8 +1581,10 @@ export async function dbGetFreightInvoiceForm({
     [COMPANY_ID],
   ).catch(() => [[]]);
 
+  // LASER_CODE is the Legacy option value (getOwnerRelatedCostListForTallyInvoice); PA0001 rows are
+  // previous adjustments in invoice.php getAmountThereOff.
   const [orcOptions] = await pool.query(
-    `SELECT OWNER_RCOSTID AS id, NAME AS name
+    `SELECT OWNER_RCOSTID AS id, NAME AS name, LASER_CODE AS code
      FROM owner_related_cost_master
      ORDER BY NAME`,
   ).catch(() => [[]]);
@@ -1715,8 +1719,9 @@ export async function dbGetFreightInvoiceForm({
     vcIn: inMode,
   });
 
+  // PHP sopf.inc l.16026/16777: dry rdoMMarket (2 = Lumpsum) is saved to master RDO_MARKER.
   const dryMarketLumpsum = Number(estimateType) === 3
-    && Number(master?.DRY_MARKET ?? compare?.DRY_MARKET) === 2;
+    && Number(master?.RDO_MARKER) === 2;
   const isLumpsum = Number(master?.CHK_LUMPSUM ?? compare?.CHK_LUMPSUM) === 1
     || dryMarketLumpsum;
   const qtyTimesRate = (!isLumpsum && quantity > 0 && freightRate > 0)
@@ -1797,6 +1802,7 @@ export async function dbGetFreightInvoiceForm({
     orcOptions: (orcOptions || []).map((row) => ({
       id: String(row.id),
       name: row.name,
+      code: str(row.code),
     })),
     fixtures,
     vessels,

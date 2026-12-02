@@ -55,6 +55,15 @@ function pushTotal(sums, estimated, colB, colC, balance) {
   sums.balance.push(num(balance));
 }
 
+// PHP soa_report.php getFun130 / getFun236: stored HIREAGE_PER_AMT and FINAL_HIERAGE_AMOUNT.
+export function soaHireCostFigures(master = {}) {
+  return {
+    hireAddPct: master.HIREAGE_PERCENT ?? '',
+    hireAddAmt: master.HIREAGE_PER_AMT ?? '',
+    totalHire: master.FINAL_HIERAGE_AMOUNT ?? '',
+  };
+}
+
 function sumArr(arr) {
   return arr.reduce((a, b) => a + num(b), 0);
 }
@@ -664,14 +673,7 @@ export async function dbGetSoaReport(comId) {
     const dailyHire = master.HIRE_RATE ?? '';
     const days = master.TOTAL_DAYS ?? '';
     const hireGross = num(master.HIREAGE_AMT ?? master.HIRE_AMT);
-    const hireAddPct = master.HIREAGE_PERCENT ?? '';
-    const hireAddAmt = num(hireAddPct) && hireGross
-      ? (hireGross * num(hireAddPct)) / 100
-      : 0;
-    // PHP getFun236 — nett hire after address commission when available
-    const totalHire = master.NET_HIREAGE != null && master.NET_HIREAGE !== ''
-      ? num(master.NET_HIREAGE)
-      : hireGross - hireAddAmt;
+    const { hireAddPct, hireAddAmt, totalHire } = soaHireCostFigures(master);
 
     const hireRows = [
       headerRow('HIRE COSTS'),

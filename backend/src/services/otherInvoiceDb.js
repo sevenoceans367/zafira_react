@@ -936,7 +936,8 @@ export async function dbGetOtherInvoiceForm({
     paymentTerms: currentRequest?.paymentTerms || '',
     remarks: currentRequest?.remarks || '',
     grossAmt: currentRequest?.grossAmt || (outstandingAmount ? String(outstandingAmount) : ''),
-    taxApplicable: currentRequest?.taxApplicable || '2',
+    // PHP invoice_others.php l.1084: a new invoice ($rec == 0) checks GST/VAT Applicable = Yes.
+    taxApplicable: currentRequest ? (currentRequest.taxApplicable || '2') : '1',
     gstVat: currentRequest?.gstVat || '1',
     sgstPercent: currentRequest?.sgstPercent || '',
     cgstPercent: currentRequest?.cgstPercent || '',

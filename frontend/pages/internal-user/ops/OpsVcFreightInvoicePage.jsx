@@ -26,6 +26,7 @@ import {
 } from '../../../services/opsVc.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
+import { computeFreightInvoiceTotals } from './freightInvoiceTotals.js';
 import { usePageHeaderHeading } from '../PageHeaderContext.jsx';
 import styles from './OpsVcFreightInvoicePage.module.css';
 
@@ -829,97 +830,28 @@ export default function OpsVcFreightInvoicePage() {
     };
   }, [context]);
 
-  const demCheckedTotal = useMemo(
-    () => demRows.filter((row) => row.checked).reduce((sum, row) => sum + parseAmount(row.amount), 0),
-    [demRows],
+  // PHP invoice.php l.3441-3455: approved (STATUS=5) invoices on this line list their P_AMT
+  // (txtInvPAmt) between the tax rows and Amount Payable (After TAX).
+  const priorPaidRows = useMemo(
+    () => (context?.existingInvoices || []).filter((row) => Number(row.status) === 5),
+    [context?.existingInvoices],
   );
-  const daCheckedTotal = useMemo(
-    () => daRows.filter((row) => row.checked).reduce((sum, row) => sum + parseAmount(row.amount), 0),
-    [daRows],
+  const orcCodeById = useMemo(
+    () => new Map((context?.orcOptions || []).map((row) => [String(row.id), String(row.code || '')])),
+    [context?.orcOptions],
   );
 
-  const totals = useMemo(() => {
-    const gross = parseAmount(form.grossFreight);
-    const percentThereOff = parseAmount(form.percentThereOff);
-    // PHP getAmountThereOff: txtNet = gross × % There Off / 100
-    const freightDue = percentThereOff > 0
-      ? money2((gross * percentThereOff) / 100)
-      : 0;
-    const addTotal = addRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const subTotal = subRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const adjAddTotal = adjAddRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const adjSubTotal = adjSubRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    // PHP: brokerage / addcom on full gross only when % There Off > 0
-    const brokerage = percentThereOff > 0
-      ? money2((gross * parseAmount(form.brokeragePercent)) / 100)
-      : 0;
-    const addCom = percentThereOff > 0
-      ? money2((gross * parseAmount(form.addComPercent)) / 100)
-      : 0;
-    const gstOnBrok = money2((brokerage * parseAmount(form.gstOnBrokPercent)) / 100);
-    const netPayable = money2(
-      freightDue
-        + addTotal
-        + adjAddTotal
-        + demCheckedTotal
-        - adjSubTotal
-        - subTotal
-        - brokerage
-        - addCom
-        - gstOnBrok
-        - daCheckedTotal,
-    );
-
-    const sgstAmount = money2((netPayable * parseAmount(form.sgstPercent)) / 100);
-    const cgstAmount = money2((netPayable * parseAmount(form.cgstPercent)) / 100);
-    const igstAmount = money2((netPayable * parseAmount(form.igstPercent)) / 100);
-    const vatAmount = money2((netPayable * parseAmount(form.vatPercent)) / 100);
-
-    let netPayableTax = netPayable;
-    if (String(form.taxApplicable) === '1') {
-      if (String(form.gstVat) === '1') {
-        netPayableTax = money2(netPayable + sgstAmount + cgstAmount + igstAmount);
-      } else {
-        netPayableTax = money2(netPayable + vatAmount);
-      }
-    }
-
-    const exchangeRate = parseAmount(form.exchangeRate);
-    const exchanged = exchangeRate > 0 ? money2(netPayableTax * exchangeRate) : 0;
-
-    return {
-      freightDue,
-      brokerage,
-      addCom,
-      gstOnBrok,
-      netPayable,
-      sgstAmount,
-      cgstAmount,
-      igstAmount,
-      vatAmount,
-      netPayableTax,
-      exchanged,
-    };
-  }, [
-    form.grossFreight,
-    form.percentThereOff,
-    form.brokeragePercent,
-    form.addComPercent,
-    form.gstOnBrokPercent,
-    form.taxApplicable,
-    form.gstVat,
-    form.sgstPercent,
-    form.cgstPercent,
-    form.igstPercent,
-    form.vatPercent,
-    form.exchangeRate,
+  const totals = useMemo(() => computeFreightInvoiceTotals({
+    form,
     addRows,
     subRows,
     adjAddRows,
     adjSubRows,
-    demCheckedTotal,
-    daCheckedTotal,
-  ]);
+    demRows,
+    daRows,
+    priorPaid: priorPaidRows.reduce((sum, row) => sum + parseAmount(row.paidAmount), 0),
+    orcCodeById,
+  }), [form, addRows, subRows, adjAddRows, adjSubRows, demRows, daRows, priorPaidRows, orcCodeById]);
 
   const applyContext = useCallback((data) => {
     setContext(data);
@@ -2150,6 +2082,21 @@ export default function OpsVcFreightInvoicePage() {
                   </Field>
                 </div>
               ) : null}
+
+              {priorPaidRows.length ? (
+                <div className={styles.grid3}>
+                  {priorPaidRows.map((row) => (
+                    <Field
+                      key={row.invoiceId}
+                      id={`priorPaid_${row.invoiceId}`}
+                      label={`${row.invoiceType}(${row.invoiceNo})`}
+                      className={`${styles.field} ${styles.computed}`}
+                    >
+                      <input className={styles.input} readOnly value={row.paidAmount ?? ''} />
+                    </Field>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </InvoiceCard>
 
@@ -2184,6 +2131,18 @@ export default function OpsVcFreightInvoicePage() {
                   {parseAmount(form.exchangeRate) > 0 ? totals.exchanged.toFixed(2) : '—'}
                 </div>
               </div>
+              {totals.previousAdjustment != null ? (
+                <>
+                  <div className={`${styles.summaryTile} ${styles.tileGrey}`}>
+                    <div className={styles.stLabel}>Previous Adjustment</div>
+                    <div className={styles.stValue}>{totals.previousAdjustment.toFixed(2)}</div>
+                  </div>
+                  <div className={`${styles.summaryTile} ${styles.tileGrey}`}>
+                    <div className={styles.stLabel}>Amount Payable (After Previous Adjustment)</div>
+                    <div className={styles.stValue}>{totals.payableAfterPreviousAdjustment.toFixed(2)}</div>
+                  </div>
+                </>
+              ) : null}
             </div>
           </InvoiceCard>
 

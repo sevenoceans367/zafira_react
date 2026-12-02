@@ -215,6 +215,7 @@ function parseOffhireRows(rows) {
       hireRate: parseAmount(row.hireRate ?? row.HIRE_RATE ?? row.rate),
       amount: money2(row.amount ?? row.OFF_HIRE ?? row.offHire),
       periodId: str(row.periodId || row.PERIOD_ID || ''),
+      bunkerRows: parseBunkerRows(row.bunkerRows),
     }))
     .filter((row) => row.reason || row.offFrom || row.offTo || row.days || row.amount);
 }
@@ -630,15 +631,33 @@ async function loadAdjRows(pool, invoiceId) {
   return { adjAddRows, adjSubRows };
 }
 
-async function loadOffhireRows(pool, invoiceId) {
+export async function loadOffhireRows(pool, invoiceId) {
   if (!invoiceId) return [];
   const [rows] = await pool.query(
-    `SELECT OFF_REASON, OFF_FROM, OFF_TO, OFF_HIRE_PERCENT, OFF_DAYS, OFF_HIRE, HIRE_RATE, PERIOD_ID
+    `SELECT INVOICE_SLAVE6ID, OFF_REASON, OFF_FROM, OFF_TO, OFF_HIRE_PERCENT, OFF_DAYS, OFF_HIRE, HIRE_RATE, PERIOD_ID
      FROM invoice_hire_slave6
      WHERE INVOICEID = ?
      ORDER BY INVOICE_SLAVE6ID`,
     [invoiceId],
   ).catch(() => [[]]);
+  // PHP invoice_hire.php l.2284: each off-hire row's owner bunkers come from invoice_hire_slave61.
+  const [bunkers] = await pool.query(
+    `SELECT INVOICE_SLAVE6ID, BUNKERID, BUNKERQTY, BUNKERPRICE, BUNKERAMT
+     FROM invoice_hire_slave61
+     WHERE INVOICEID = ?`,
+    [invoiceId],
+  ).catch(() => [[]]);
+  const bunkersBySlave6 = new Map();
+  for (const bunker of bunkers || []) {
+    const key = str(bunker.INVOICE_SLAVE6ID);
+    if (!bunkersBySlave6.has(key)) bunkersBySlave6.set(key, []);
+    bunkersBySlave6.get(key).push({
+      bunkerId: str(bunker.BUNKERID),
+      qty: parseAmount(bunker.BUNKERQTY),
+      price: parseAmount(bunker.BUNKERPRICE),
+      amount: money2(bunker.BUNKERAMT),
+    });
+  }
   return (rows || []).map((row) => ({
     reason: str(row.OFF_REASON),
     offFrom: formatDateTimeDMY(row.OFF_FROM),
@@ -648,6 +667,7 @@ async function loadOffhireRows(pool, invoiceId) {
     hireRate: parseAmount(row.HIRE_RATE),
     amount: money2(row.OFF_HIRE),
     periodId: str(row.PERIOD_ID),
+    bunkerRows: bunkersBySlave6.get(str(row.INVOICE_SLAVE6ID)) || [],
   }));
 }
 
@@ -896,7 +916,7 @@ async function deleteHireSlaves(conn, invoiceId) {
   await conn.query(`DELETE FROM invoice_hire_adj WHERE INVOICEID = ?`, [invoiceId]).catch(() => undefined);
 }
 
-async function insertHireSlaves(conn, invoiceId, {
+export async function insertHireSlaves(conn, invoiceId, {
   hireDayRows,
   addRows,
   subRows,
@@ -983,7 +1003,7 @@ async function insertHireSlaves(conn, invoiceId, {
   if (chkOffhire) {
     for (const row of offhireRows) {
       if (!row.reason && !row.days && !row.amount) continue;
-      await conn.query(
+      const [offhireResult] = await conn.query(
         `INSERT INTO invoice_hire_slave6
            (INVOICEID, OFF_REASON, OFF_FROM, OFF_TO, OFF_HIRE_PERCENT, OFF_DAYS, OFF_HIRE, HIRE_RATE, PERIOD_ID)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -999,6 +1019,24 @@ async function insertHireSlaves(conn, invoiceId, {
           periodId || row.periodId || null,
         ],
       );
+      // PHP functions_internal_user_dryout.inc.php l.17927-17934: owner bunkers with a grade, keyed to the slave6 row.
+      for (const bunker of row.bunkerRows || []) {
+        if (!bunker.bunkerId) continue;
+        await conn.query(
+          `INSERT INTO invoice_hire_slave61
+             (INVOICE_SLAVE6ID, INVOICEID, BUNKERID, BUNKERQTY, BUNKERPRICE, BUNKERAMT, PERIOD_ID)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            offhireResult.insertId,
+            invoiceId,
+            bunker.bunkerId,
+            bunker.qty || 0,
+            bunker.price || 0,
+            bunker.amount || money2((bunker.qty || 0) * (bunker.price || 0)),
+            periodId || row.periodId || null,
+          ],
+        );
+      }
     }
   }
 
@@ -1085,6 +1123,13 @@ function computeHireTotals({
   const offhireCveAmt = chkOffhire
     ? money2(((parseAmount(cve) * 12) / 365) * offhireDays)
     : 0;
+  // PHP invoice_hire.php l.823: hire rows are already net of off-hire; only owner bunkers (ownersbunkercal) are deducted.
+  const ownerBunker = chkOffhire
+    ? money2(offhireRows.reduce((sum, row) => sum + (row.bunkerRows || []).reduce(
+      (bunkerSum, bunker) => bunkerSum + parseAmount(bunker.qty) * parseAmount(bunker.price),
+      0,
+    ), 0))
+    : 0;
   const finalAmt = money2(
     grossHire
     + cveAmt
@@ -1100,7 +1145,7 @@ function computeHireTotals({
     - adjSub
     - bunkerRedel
     - bunkerOver
-    - offhireAmt,
+    - ownerBunker,
   );
   return {
     hireDays,
@@ -1287,7 +1332,7 @@ export async function dbGetHireStatementForm({
     : defaultSurveyRows();
   const offhireRowsPrefill = currentInvoice?.offhireRows?.length
     ? currentInvoice.offhireRows
-    : [{ reason: '', offFrom: '', offTo: '', percent: 0, days: 0, hireRate: dailyHireRate, amount: 0 }];
+    : [{ reason: '', offFrom: '', offTo: '', percent: '', days: 0, hireRate: dailyHireRate, amount: 0 }];
 
   const defaults = {
     invoiceType: currentInvoice?.invoiceType || 'Interim',

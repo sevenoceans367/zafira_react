@@ -339,6 +339,17 @@
   color: var(--fi-orange);
 }
 
+.lockNote {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fi-text-mid);
+}
+
+.createBank {
+  align-self: end;
+}
+
 .fieldHighlight {
   outline: 2px solid #dc2626;
   outline-offset: 3px;

@@ -100,7 +100,8 @@ function portChips(ports) {
     String(ports || '')
       .split(/[,;\n]+/)
       .map((port) => port.split('/')[0].trim())
-      .filter(Boolean),
+      // Legacy get*PortNameArr…WithoutTBN skips placeholder "TBN" ports.
+      .filter((port) => port && port !== 'TBN'),
   )];
 }
 
@@ -506,16 +507,7 @@ export default function OpsVcRequestPortCostPage() {
     ],
     [context?.vessels],
   );
-  const bankingOptions = useMemo(
-    () => [
-      { value: '', label: 'Select' },
-      ...(vendorBanking.length ? vendorBanking : (context?.vendorBanking || [])).map((row) => ({
-        value: String(row.id),
-        label: row.name || String(row.id),
-      })),
-    ],
-    [context?.vendorBanking, vendorBanking],
-  );
+  const vendorBankList = vendorBanking.length ? vendorBanking : (context?.vendorBanking || []);
   const fixtureVesselMap = useMemo(() => {
     const map = new Map();
     (context?.fixtures || []).forEach((row) => {
@@ -524,11 +516,6 @@ export default function OpsVcRequestPortCostPage() {
     return map;
   }, [context?.fixtures]);
 
-  const bankingDetail = useMemo(() => {
-    const list = vendorBanking.length ? vendorBanking : (context?.vendorBanking || []);
-    const selected = list.find((row) => String(row.id) === String(form.bankingId || ''));
-    return selected || null;
-  }, [context?.vendorBanking, form.bankingId, vendorBanking]);
 
   const auth = useMemo(() => {
     const fromCtx = context?.auth || {};
@@ -547,17 +534,15 @@ export default function OpsVcRequestPortCostPage() {
     };
   }, [context]);
 
+  // Legacy setAmountTtlPayable / getDeduction: Total Payable = Vendor Invoice
+  // Amount, Balance = invoice − Σ paid (P_AMT), Net = Balance + adds − lesses.
   const paidSummary = context?.paidSummary || {};
-  const outstandingAmount = parseAmount(
-    paidSummary.outstandingAmount
-      ?? context?.outstandingAmount
-      ?? form.vendorInvoiceAmount,
-  );
-  const totalPaid = parseAmount(paidSummary.totalPaid ?? paidSummary.amountPaid ?? 0);
-  const balance = paidSummary.balance != null
-    ? parseAmount(paidSummary.balance)
-    : money2(outstandingAmount - totalPaid);
+  const outstandingAmount = parseAmount(paidSummary.outstandingAmount ?? context?.outstandingAmount);
+  const totalPaid = parseAmount(paidSummary.totalPaid);
   const paidLines = Array.isArray(paidSummary.paidLines) ? paidSummary.paidLines : [];
+  const invoiceAmount = parseAmount(form.vendorInvoiceAmount);
+  const balance = money2(invoiceAmount - totalPaid);
+  const accrualLocked = Boolean(paidSummary.accrualApproved);
 
   const totals = useMemo(() => {
     const addTotal = addRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
@@ -586,6 +571,20 @@ export default function OpsVcRequestPortCostPage() {
     form.requestedToPay,
   ]);
 
+  // Legacy getDeduction: a negative Net (recovering from the vendor) swaps the
+  // vendor's bank list for the company's own accounts (banking_details).
+  const isRecover = totals.net < 0;
+  const bankingList = isRecover ? (context?.companyBankingDetails || []) : vendorBankList;
+  const bankingOptions = [
+    { value: '', label: 'Select' },
+    ...bankingList.map((row) => ({ value: String(row.id), label: row.name || String(row.id) })),
+  ];
+  const selectedBanking = bankingList.find((row) => String(row.id) === String(form.bankingId || ''));
+  const effectiveBankingId = selectedBanking ? String(selectedBanking.id) : '';
+  const bankingDetail = !isRecover && selectedBanking ? selectedBanking : null;
+  const showCreateBanking = !isRecover && vendorBankList.length === 0;
+  const showAccountLedger = String(name || context?.costDesc || '').includes('Test Payment');
+
   const voyageHint = useMemo(() => {
     const voy = String(voyageNo || context?.voyageNo || '');
     if (voy.startsWith('U')) return 'Payment From DUBAI A/C';
@@ -612,12 +611,7 @@ export default function OpsVcRequestPortCostPage() {
     const bankingList = Array.isArray(data.vendorBanking) ? data.vendorBanking : [];
     setVendorBanking(bankingList);
 
-    const invoiceAmt = strOrEmpty(
-      prefill.vendorInvoiceAmount
-        ?? prefill.invoiceAmt
-        ?? data.outstandingAmount
-        ?? defaults.vendorInvoiceAmount,
-    );
+    const invoiceAmt = strOrEmpty(prefill.vendorInvoiceAmount ?? prefill.invoiceAmt);
 
     setForm({
       accountType: strOrEmpty(prefill.accountType || defaults.accountType),
@@ -634,16 +628,17 @@ export default function OpsVcRequestPortCostPage() {
       exchangeRate: strOrEmpty(prefill.exchangeRate),
       exchangeDate: strOrEmpty(prefill.exchangeDate),
       exchangeCurrency: strOrEmpty(prefill.exchangeCurrency),
-      paymentStatus: strOrEmpty(prefill.paymentStatus || 'payment_payable'),
+      paymentStatus: strOrEmpty(prefill.paymentStatus),
+      accLCode: strOrEmpty(prefill.accLCode),
       requestedToPay: strOrEmpty(prefill.requestedToPay ?? prefill.reqToPay),
       selApprovers: Array.isArray(prefill.selApprovers)
         ? prefill.selApprovers.map(String)
         : [],
     });
 
-    requestedDirtyRef.current = Boolean(
-      strOrEmpty(prefill.requestedToPay ?? prefill.reqToPay),
-    );
+    // Legacy only pre-fills Requested To Pay for a new request ($flag = true),
+    // from the Balance Outstanding; a saved request keeps its own value.
+    requestedDirtyRef.current = Boolean(current);
 
     setReqId(strOrEmpty(current?.reqId || current?.requestId));
     setRequestStatus(current?.status != null ? Number(current.status) : null);
@@ -691,11 +686,11 @@ export default function OpsVcRequestPortCostPage() {
   useEffect(() => {
     if (requestedDirtyRef.current) return;
     setForm((current) => {
-      const next = totals.net.toFixed(2);
+      const next = balance.toFixed(2);
       if (String(current.requestedToPay || '') === next) return current;
       return { ...current, requestedToPay: next };
     });
-  }, [totals.net]);
+  }, [balance, context]);
 
   const updateField = (key, value) => {
     if (key === 'requestedToPay') requestedDirtyRef.current = true;
@@ -707,8 +702,10 @@ export default function OpsVcRequestPortCostPage() {
   };
 
   const addLine = (rows, setRows, factory = EMPTY_LINE) => {
+    // Legacy AddNew*Row: only adds once the last row has cost type, description and amount.
     const last = rows[rows.length - 1];
-    if (last && !String(last.description || '').trim() && !String(last.amount || '').trim()) {
+    const filled = (value) => String(value || '').trim() !== '';
+    if (last && !(filled(last.orcId) && filled(last.description) && filled(last.amount))) {
       return;
     }
     setRows([...rows, factory()]);
@@ -780,7 +777,8 @@ export default function OpsVcRequestPortCostPage() {
     append('accountType', form.accountType);
     append('paymentNo', form.paymentNo);
     append('date', form.date);
-    append('bankingId', form.bankingId);
+    append('bankingId', effectiveBankingId);
+    append('accLCode', showAccountLedger ? form.accLCode : '');
     append('cBankCheck', form.cBankCheck ? 'Yes' : '');
     append('invoiceDate', form.invoiceDate);
     append('remarks', form.remarks);
@@ -811,13 +809,19 @@ export default function OpsVcRequestPortCostPage() {
     return fd;
   };
 
+  // Legacy frm1.validate rules + submitHandler cost-type check + required
+  // Payment Status radio / Account Ledger select.
   const validateClient = async (status) => {
+    const rateSet = parseAmount(form.exchangeRate) > 0;
     const missing = [
       [form.paymentNo, 'Payment No/Description', 'paymentNo'],
       [form.date, 'Date', 'date'],
-      [form.requestedToPay, 'Requested To Pay/Recover', 'requestedToPay'],
-      [form.paymentStatus, 'Accrual / Payable', 'paymentStatus'],
-    ].find(([value]) => !String(value || '').trim());
+      [form.invoiceDate, 'Invoice Date', 'invoiceDate'],
+      rateSet ? [form.exchangeDate, 'X-Rate Date', 'exchangeDate'] : null,
+      rateSet ? [form.exchangeCurrency, 'X-Rate to Currency', 'exchangeCurrency'] : null,
+      showAccountLedger ? [form.accLCode, 'Account Ledger', 'accLCode'] : null,
+      showPaymentStatus ? [form.paymentStatus, 'Payment Status', 'paymentStatus'] : null,
+    ].filter(Boolean).find(([value]) => !String(value || '').trim());
 
     if (missing) {
       const [, label, fieldId] = missing;
@@ -826,6 +830,13 @@ export default function OpsVcRequestPortCostPage() {
         message: `Please fill ${label}.`,
         confirmLabel: 'OK',
       }, fieldId);
+      return false;
+    }
+
+    const costTypeMissing = [...addRows, ...subRows]
+      .some((row) => parseAmount(row.amount) > 0 && !String(row.orcId || '').trim());
+    if (costTypeMissing) {
+      await alert({ title: 'Alert', message: 'Please Select Cost Type', confirmLabel: 'OK' });
       return false;
     }
 
@@ -846,15 +857,13 @@ export default function OpsVcRequestPortCostPage() {
     const ok = await validateClient(status);
     if (!ok) return;
 
-    if (Number(status) !== 0) {
-      const confirmed = await confirm({
-        title: 'Confirmation',
-        message: 'Are you sure you want to Submit?',
-        confirmLabel: 'OK',
-        cancelLabel: 'Cancel',
-      });
-      if (!confirmed) return;
-    }
+    const confirmed = await confirm({
+      title: 'Confirmation',
+      message: 'Are you sure you want to save this data?',
+      confirmLabel: 'OK',
+      cancelLabel: 'Cancel',
+    });
+    if (!confirmed) return;
 
     setSaving(true);
     setError('');
@@ -886,15 +895,20 @@ export default function OpsVcRequestPortCostPage() {
   const status = requestStatus;
   const hasDraft = status != null && !Number.isNaN(status);
   const editableByCreator = !hasDraft || status === 0 || status === 2;
-  const showCreatorActions = editableByCreator;
+  const showCreatorActions = auth.creator && editableByCreator;
   const showApprover1Actions = auth.approver1 && hasDraft && (status === 1 || status === 4);
   const showApprover2Actions = auth.approver2 && hasDraft && status === 3;
   const approveStatusApp1 = auth.hasApp2 ? 3 : 5;
   const reviewStatusApp2 = auth.hasApp1 ? 4 : 2;
 
-  const totalPayableDisplay = form.vendorInvoiceAmount !== '' && form.vendorInvoiceAmount != null
-    ? money2(form.vendorInvoiceAmount).toFixed(2)
-    : outstandingAmount.toFixed(2);
+  // Legacy shows the Payment radio only to creators and Level 2 approvers, and
+  // hides Send for Approval / Submit & Approve for "TBN…" vendors.
+  const showPaymentStatus = auth.creator || auth.approver2;
+  const canSend = !context?.vendorIsTbn;
+
+  const totalPayableDisplay = String(form.vendorInvoiceAmount ?? '').trim() !== ''
+    ? invoiceAmount.toFixed(2)
+    : '';
 
   const existingAttachments = useMemo(() => {
     const files = splitCsv(existingUpload);
@@ -929,40 +943,46 @@ export default function OpsVcRequestPortCostPage() {
       {showApprover1Actions ? (
         <>
           <Button variant="outline" label="Send for Review" onClick={() => handleSubmit(2)} disabled={busy} />
-          <Button
-            variant="accent"
-            icon="send"
-            label="Submit & Approve"
-            className={s.sendSolid}
-            onClick={() => handleSubmit(approveStatusApp1)}
-            disabled={busy}
-          />
+          {canSend ? (
+            <Button
+              variant="accent"
+              icon="send"
+              label="Submit & Approve"
+              className={s.sendSolid}
+              onClick={() => handleSubmit(approveStatusApp1)}
+              disabled={busy}
+            />
+          ) : null}
         </>
       ) : null}
       {showApprover2Actions ? (
         <>
           <Button variant="outline" label="Send for Review" onClick={() => handleSubmit(reviewStatusApp2)} disabled={busy} />
-          <Button
-            variant="accent"
-            icon="send"
-            label="Submit & Approve"
-            className={s.sendSolid}
-            onClick={() => handleSubmit(5)}
-            disabled={busy}
-          />
+          {canSend ? (
+            <Button
+              variant="accent"
+              icon="send"
+              label="Submit & Approve"
+              className={s.sendSolid}
+              onClick={() => handleSubmit(5)}
+              disabled={busy}
+            />
+          ) : null}
         </>
       ) : null}
       {showCreatorActions ? (
         <>
           <Button variant="outline" label="Save" onClick={() => handleSubmit(0)} disabled={busy} />
-          <Button
-            variant="accent"
-            icon="send"
-            label="Send to Approve"
-            className={s.sendSolid}
-            onClick={() => handleSubmit(auth.sendForApprovalStatus)}
-            disabled={busy}
-          />
+          {canSend ? (
+            <Button
+              variant="accent"
+              icon="send"
+              label="Send to Approve"
+              className={s.sendSolid}
+              onClick={() => handleSubmit(auth.sendForApprovalStatus)}
+              disabled={busy}
+            />
+          ) : null}
         </>
       ) : null}
     </>
@@ -1034,11 +1054,19 @@ export default function OpsVcRequestPortCostPage() {
               rows={[
                 ['Total Payable', <Usd key="t" value={outstandingAmount} />],
                 ['Amount Paid', <Usd key="p" value={totalPaid} />],
-                ['Balance', <Usd key="b" value={balance} />],
+                ['Balance', <Usd key="b" value={money2(outstandingAmount - totalPaid)} />],
               ]}
             />
           </div>
 
+          {accrualLocked ? (
+            <section className={fi.card}>
+              <p className={s.lockNote}>
+                An approved accrual already exists for this cost, so no further payment can be raised here.
+              </p>
+            </section>
+          ) : (
+          <>
           <PaymentCard num="1" title="Payment Details">
             <div className={fi.grid3}>
               <FormSelect
@@ -1089,16 +1117,42 @@ export default function OpsVcRequestPortCostPage() {
                   onChange={(value) => updateField('invoiceDate', value)}
                 />
               </Field>
-              <FormSelect
-                id="bankingId"
-                label="Banking Details"
-                value={form.bankingId}
-                options={bankingOptions}
-                placeholder="Select"
-                onChange={(value) => updateField('bankingId', value)}
-              />
+              {showCreateBanking ? (
+                <Field id="bankingId" label="Banking Details" className={fi.field}>
+                  <Button
+                    variant="outline"
+                    icon="plus"
+                    label="Create Banking Details"
+                    href={appPath('/internal-user/vc/masters/vendor')}
+                  />
+                </Field>
+              ) : (
+                <FormSelect
+                  id="bankingId"
+                  label={isRecover ? 'Banking Details (Company Account)' : 'Banking Details'}
+                  value={effectiveBankingId}
+                  options={bankingOptions}
+                  placeholder="Select"
+                  onChange={(value) => updateField('bankingId', value)}
+                />
+              )}
               <ReadonlyField id="costDesc" label="Cost Type Desc" value={costDesc} />
             </div>
+
+            {showAccountLedger ? (
+              <div className={`${fi.grid4} ${fi.mt14}`}>
+                <FormSelect
+                  id="accLCode"
+                  label={<RequiredLabel>Account Ledger</RequiredLabel>}
+                  value={form.accLCode}
+                  options={[
+                    { value: '', label: 'Select' },
+                    ...(context.accountLedgers || []).map((row) => ({ value: row.id, label: row.name })),
+                  ]}
+                  onChange={(value) => updateField('accLCode', value)}
+                />
+              </div>
+            ) : null}
 
             <BankingPanel
               detail={bankingDetail}
@@ -1262,10 +1316,11 @@ export default function OpsVcRequestPortCostPage() {
             />
 
             <div className={s.statusApproverRow}>
+              {showPaymentStatus ? (
               <div className={fi.field} data-field="paymentStatus" id="paymentStatus">
                 <span className={fi.fieldLabel}>Payment Status</span>
                 <div className={`${fi.statusToggle} ${form.paymentStatus === 'payment_hold' ? fi.statusHold : ''}`}>
-                  <div className={`${fi.stThumb} ${s.thumbBlue}`} />
+                  {form.paymentStatus ? <div className={`${fi.stThumb} ${s.thumbBlue}`} /> : null}
                   <button
                     type="button"
                     className={`${fi.stOpt} ${form.paymentStatus === 'payment_payable' ? fi.stActive : ''}`}
@@ -1285,6 +1340,7 @@ export default function OpsVcRequestPortCostPage() {
                   </button>
                 </div>
               </div>
+              ) : <div />}
               <div className={`${fi.field} ${s.approverField}`} data-field="selApprovers" id="selApprovers">
                 <span className={fi.fieldLabel}>Choose Approver</span>
                 <CountryMultiSelect
@@ -1312,6 +1368,8 @@ export default function OpsVcRequestPortCostPage() {
               </div>
             </div>
           </PaymentCard>
+          </>
+          )}
         </>
       ) : null}
 

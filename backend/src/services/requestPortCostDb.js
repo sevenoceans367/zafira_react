@@ -6,12 +6,62 @@ import { getPortNames } from './freightInvoiceDb.js';
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
 
-const APPROVAL_COLS = Object.freeze({
-  creator: 'OTHER_PAYMENT_CHK_CRETR',
-  app1: 'OTHER_PAYMENT_CHK_APP_1',
-  app2: 'OTHER_PAYMENT_CHK_APP_2',
-  acc: 'OTHER_PAYMENT_CHK_ACC',
+const approvalCols = (prefix) => Object.freeze({
+  creator: `${prefix}_CHK_CRETR`,
+  app1: `${prefix}_CHK_APP_1`,
+  app2: `${prefix}_CHK_APP_2`,
+  acc: `${prefix}_CHK_ACC`,
 });
+
+const APPROVAL_COLS = approvalCols('OTHER_PAYMENT');
+
+const PORT_COST_TYPES = Object.freeze({
+  'Load Port Costs': 'LP',
+  'Discharge Port Costs': 'DP',
+  'Transit Port Costs': 'TP',
+});
+
+/**
+ * Legacy request_port_cost.php / insertRequestDetails: port-cost rows use the
+ * FDA matrix once a submitted FDA exists for that port (getFDA > 0), else PDA;
+ * every other cost type uses OTHER_PAYMENT.
+ */
+async function resolveApprovalCols(pool, { comId, nameKey, portId, randomId }) {
+  const port = PORT_COST_TYPES[nameKey];
+  if (!port) return APPROVAL_COLS;
+  const [[fda]] = await pool.query(
+    `SELECT TTL_ACTUAL_COST_USD
+     FROM loadport_cost_master
+     WHERE SUBMITID = 5 AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+       AND PORT = ? AND PORTID = ? AND RANDOMID = ?
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID, port, portId || '', randomId || ''],
+  );
+  return approvalCols(parseAmount(fda?.TTL_ACTUAL_COST_USD) > 0 ? 'FDA' : 'PDA');
+}
+
+async function saveRecentWork(poolOrConn, loginId, work) {
+  if (!work) return;
+  await poolOrConn.query(
+    `INSERT INTO recent_work_master (LOGINID, WORK, WORK_DATE) VALUES (?, ?, NOW())`,
+    [loginId || appContext.userId, work],
+  );
+}
+
+/** Legacy saveRecentWork strings for insertRequestDetails (create vs update). */
+function recentWorkText({ isNew, status, accountType, costDesc, paymentNo, userName }) {
+  const head = `${accountType} ${costDesc}`;
+  if (isNew) {
+    if (status === 0) return `${head}  Payment (${paymentNo}) created successfully by ${userName}.`;
+    if (status === 1) return `${head}  Payment (${paymentNo}) created successfully and send for approval by ${userName}.`;
+    return '';
+  }
+  if (status === 0) return `${head} Payment (${paymentNo}) updated successfully by ${userName}.`;
+  if (status === 1) return `${head} Payment (${paymentNo}) send for approval by ${userName}.`;
+  if (status === 2 || status === 4) return `${head} Payment (${paymentNo}) send for review by ${userName}.`;
+  if (status === 3 || status === 5) return `${head} Payment (${paymentNo}) approved by ${userName}.`;
+  return '';
+}
 
 const CURRENCY_OPTIONS = [
   { id: 'EURO', name: 'EURO' },
@@ -256,8 +306,7 @@ async function getUsersWithAuthority(pool, col) {
   return (rows || []).map((row) => String(row.id));
 }
 
-async function getApproverContext(pool, userId) {
-  const cols = APPROVAL_COLS;
+async function getApproverContext(pool, userId, cols = APPROVAL_COLS) {
 
   const [approverRows] = await pool.query(
     `SELECT am.LOGINID AS id, l.CONTACT_PERSON AS name
@@ -355,11 +404,11 @@ async function firePaymentAlerts(pool, {
   approvers,
   userId,
   redirectUrl,
+  cols = APPROVAL_COLS,
 }) {
   await inactiveUserAlerts(pool, 'PAYMENT', reqId);
   if (!(Number(status) >= 1) || !reqId) return;
 
-  const cols = APPROVAL_COLS;
   const currentUserName = (await getContactPerson(pool, userId)) || 'User';
   const label = `${costDesc || 'PAYMENT'} PAYMENT (${vesselName || '-'} - ${paymentNo || ''})`;
 
@@ -590,8 +639,9 @@ async function loadPaidSummary(pool, {
   vendorId,
   outstandingAmount,
 }) {
+  // Legacy "Amount Paid <PAYMENT_NO>" rows ($sql6): approved requests with a paid amount.
   const [rows] = await pool.query(
-    `SELECT REQ_ID, REQ_TO_PAY, P_AMT
+    `SELECT REQ_ID, PAYMENT_NO, REQ_TO_PAY, P_AMT
      FROM request_master
      WHERE COMID = ?
        AND MODULEID = ?
@@ -602,24 +652,39 @@ async function loadPaidSummary(pool, {
        AND GRADEID = ?
        AND VENDOR = ?
        AND STATUS = 5
-       AND P_AMT IS NOT NULL`,
+       AND P_AMT IS NOT NULL
+     ORDER BY REQ_ID`,
     [comId, MODULE_ID, COMPANY_ID, nameKey, nameId, gradeId || '0', vendorId],
-  ).catch(() => [[]]);
+  );
 
   let totalPaid = 0;
-  let totalReqToPay = 0;
-  for (const row of rows || []) {
+  const paidLines = (rows || []).map((row) => {
     totalPaid += parseAmount(row.P_AMT);
-    totalReqToPay += parseAmount(row.REQ_TO_PAY);
-  }
-  const balance = (rows || []).length
-    ? money2(outstandingAmount - totalReqToPay)
-    : money2(outstandingAmount);
+    return {
+      reqId: String(row.REQ_ID),
+      paymentNo: str(row.PAYMENT_NO),
+      amount: money2(row.P_AMT),
+    };
+  });
+
+  // An approved accrual (STATUS 5, payment_hold) closes the form in Legacy
+  // (frm1 hidden when the history holds a status-5 Accrual row).
+  const [[accrual]] = await pool.query(
+    `SELECT REQ_ID
+     FROM request_master
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND LOGIN = 'INTERNAL_USER'
+       AND NAME = ? AND NAME_ID = ? AND GRADEID = ? AND VENDOR = ?
+       AND STATUS = 5 AND PAYMENT_STATUS = 'payment_hold'
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID, nameKey, nameId, gradeId || '0', vendorId],
+  );
 
   return {
+    outstandingAmount: money2(outstandingAmount),
     totalPaid: money2(totalPaid),
-    balance,
-    paidCount: (rows || []).length,
+    paidLines,
+    paidCount: paidLines.length,
+    accrualApproved: Boolean(accrual?.REQ_ID),
   };
 }
 
@@ -760,7 +825,13 @@ export async function dbGetRequestPortCostForm({
   ).catch(() => [[]]);
 
   const { fixtures, vessels } = await getFixtureOptions(pool);
-  const approval = await getApproverContext(pool, userId);
+  const approvalCols = await resolveApprovalCols(pool, {
+    comId,
+    nameKey,
+    portId: gradeId,
+    randomId: parsed.fdaRandom,
+  });
+  const approval = await getApproverContext(pool, userId, approvalCols);
 
   const vendorBanking = await getVendorBankingByCode(pool, vendorId);
   const ports = await getPortNames(pool, latest?.FCAID || compare.FCAID)
@@ -802,29 +873,29 @@ export async function dbGetRequestPortCostForm({
     outstandingAmount,
   });
 
+  // New-request defaults follow Legacy request_port_cost.php: Account Type's first
+  // option (Interim), blank invoice amount / X-rate / currency, no payment status.
   const defaults = {
-    accountType: currentRequest?.accountType || 'Final',
+    accountType: currentRequest?.accountType || 'Interim',
     paymentNo: currentRequest?.paymentNo || '',
     date: currentRequest?.date || '',
     cpDate: currentRequest?.cpDate || cpDate,
     remarks: currentRequest?.remarks || '',
-    invoiceAmt: currentRequest?.invoiceAmt != null && currentRequest.invoiceAmt !== 0
-      ? String(currentRequest.invoiceAmt)
-      : String(outstandingAmount),
+    invoiceAmt: currentRequest?.invoiceAmt != null ? String(currentRequest.invoiceAmt) : '',
     invoiceDate: currentRequest?.invoiceDate || '',
     netAmt: currentRequest?.netAmt != null ? String(currentRequest.netAmt) : '',
     reqToPay: currentRequest?.reqToPay != null ? String(currentRequest.reqToPay) : '',
     ttlOutstandings: currentRequest?.ttlOutstandings != null
       ? String(currentRequest.ttlOutstandings)
-      : String(outstandingAmount),
+      : '',
     balOutstandings: currentRequest?.balOutstandings != null
       ? String(currentRequest.balOutstandings)
-      : String(paidSummary.balance),
-    exchangeRate: currentRequest?.exchangeRate || '1',
+      : '',
+    exchangeRate: currentRequest?.exchangeRate || '',
     exchangeDate: currentRequest?.exchangeDate || '',
-    exchangeCurrency: currentRequest?.exchangeCurrency || 'USD',
+    exchangeCurrency: currentRequest?.exchangeCurrency || '',
     bankingId: currentRequest?.bankingId || '',
-    paymentStatus: currentRequest?.paymentStatus || 'payment_payable',
+    paymentStatus: currentRequest?.paymentStatus || '',
     accLCode: currentRequest?.accLCode || '',
     selApprovers: currentRequest?.selApprovers || [],
     upload: currentRequest?.upload || '',
@@ -840,6 +911,9 @@ export async function dbGetRequestPortCostForm({
     comId,
     vendorId,
     vendorName: str(vendor?.NAME),
+    // Legacy hides Send for Approval / Submit & Approve for "TBN…" vendors.
+    vendorIsTbn: str(vendor?.NAME).slice(0, 3) === 'TBN',
+    approvalMatrix: approvalCols.app1.replace(/_CHK_APP_1$/, ''),
     vendorInternalId,
     voyageNo: voyage,
     vesselName,
@@ -917,8 +991,7 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
   const exchangeRate = Number(parseAmount(payload.exchangeRate ?? payload.txtExchangeRate ?? 1).toFixed(5));
   const exchangeCurrency = str(payload.exchangeCurrency || payload.selExchangeCurrency || 'USD') || 'USD';
   const bankingId = str(payload.bankingId || payload.selBankingID);
-  const paymentStatus = str(payload.paymentStatus || payload.payment_status || 'payment_payable')
-    || 'payment_payable';
+  const paymentStatus = str(payload.paymentStatus || payload.payment_status);
   const accLCode = str(payload.accLCode || payload.selAccountLedgre);
   const upload = str(payload.upload || payload.UPLOAD || payload.attachment || '');
   const uploadName = str(payload.uploadName || payload.UPLOAD_NAME || payload.attachmentName || '');
@@ -965,6 +1038,28 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
     gradeId,
     vendorId,
   });
+
+  const { accrualApproved } = await loadPaidSummary(pool, {
+    comId, nameKey, nameId, gradeId, vendorId, outstandingAmount: parsed.amount,
+  });
+  if (accrualApproved) {
+    throw Object.assign(
+      new Error('An approved accrual already exists for this cost; no further payment can be raised here.'),
+      { status: 409 },
+    );
+  }
+
+  // The Payment Status toggle is only shown to creators and Level 2 approvers;
+  // keep the stored value when another role submits.
+  const savedPaymentStatus = paymentStatus || str(existing?.PAYMENT_STATUS);
+
+  const approvalCols = await resolveApprovalCols(pool, {
+    comId,
+    nameKey,
+    portId: gradeId,
+    randomId: parsed.fdaRandom,
+  });
+  const userName = (await getContactPerson(pool, userId)) || 'User';
 
   const connection = await pool.getConnection();
   try {
@@ -1023,7 +1118,7 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
           exchangeCurrency,
           bankingDetailsText,
           bankingId || null,
-          paymentStatus,
+          savedPaymentStatus,
           accLCode || null,
           costDesc,
         ],
@@ -1077,7 +1172,7 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
           bankingDetailsText,
           bankingId || null,
           accLCode || null,
-          paymentStatus,
+          savedPaymentStatus,
           costDesc,
           reqId,
         ],
@@ -1092,6 +1187,15 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
       adjAddRows,
       adjSubRows,
     });
+
+    await saveRecentWork(connection, userId, recentWorkText({
+      isNew: !existing,
+      status,
+      accountType,
+      costDesc,
+      paymentNo,
+      userName,
+    }));
 
     await connection.commit();
 
@@ -1110,6 +1214,7 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
       approvers,
       userId,
       redirectUrl,
+      cols: approvalCols,
     });
 
     return {

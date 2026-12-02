@@ -365,6 +365,11 @@ export default function OpsTcInOpsGlancePage() {
       updateQuery({ msg: 6 });
       load();
     } catch (err) {
+      // options.php validatePostOpsForTc: the server returns the in_ops_tc.php mandatory-field checklist.
+      if (String(err.message || '').startsWith('Please check all mandatory fields are filled')) {
+        await alert({ title: 'Alert', message: err.message, confirmLabel: 'OK' });
+        return;
+      }
       setError(err.message || 'Failed to move nomination to Post Ops.');
     }
   };
@@ -389,7 +394,7 @@ export default function OpsTcInOpsGlancePage() {
     if (!row.canAddCostSheet) {
       await alert({
         title: 'Alert',
-        message: 'Please make sure the last TC Sheet is Submitted',
+        message: 'Please make sure the last TC Sheet is Submit to Close',
         confirmLabel: 'OK',
       });
       return;
@@ -575,6 +580,14 @@ export default function OpsTcInOpsGlancePage() {
                       <span className={styles.sub}>
                         TC Days: {row.hireDays || '—'}
                       </span>
+                      {!isHistory ? (
+                        // in_ops_tc.php / vessel_in_post_tc.php: Fixture Note under TC days (not on History).
+                        <ChipLink
+                          to={appPath(`/internal-user/vc/ops-tc/fixture-note?comid=${encodeURIComponent(row.comId)}&page=${pageContext}`)}
+                        >
+                          Fixture Note
+                        </ChipLink>
+                      ) : null}
                     </div>
                   </td>
                   <td>
@@ -654,6 +667,13 @@ export default function OpsTcInOpsGlancePage() {
                       >
                         <LettersChipIcon />
                         Letters
+                      </ChipLink>
+                      {/* in_ops_tc.php / vessel_in_post_tc.php / vessel_in_history_tc.php: tc_check_list.php */}
+                      <ChipLink
+                        to={appPath(`/internal-user/vc/ops-tc/checklist?comid=${encodeURIComponent(row.comId)}&page=${pageContext}`)}
+                        title="Check List"
+                      >
+                        Check List
                       </ChipLink>
                     </div>
                   </td>

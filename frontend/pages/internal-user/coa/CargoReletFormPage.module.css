@@ -397,6 +397,14 @@
   margin: 0 0 9px;
 }
 
+.intakeBlock {
+  margin-bottom: 22px;
+}
+
+.intakeBlock .blockTitle:not(:first-child) {
+  margin-top: 14px;
+}
+
 .fieldGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;

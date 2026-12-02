@@ -9,8 +9,10 @@ import {
   listCargoRelets,
   listCoaOpsVoyages,
   listRunningCoas,
+  moveVoyageToHistory,
   moveVoyageToPostOps,
 } from './coaService.js';
+import { RELET_INTAKE_FIELDS, reletIntakeValues } from './coaDb.js';
 
 describe('coaService mock lifecycle', () => {
   it('returns COA lookups in mock mode', async () => {
@@ -66,6 +68,35 @@ describe('coaService mock lifecycle', () => {
     assert.equal(postOps.records[0].statusCode, 2);
     assert.equal(postOps.records[0].canMoveToPostOps, false);
     assert.equal(postOps.records[0].status, 'Post Ops');
+    assert.equal(inOps.records[0].canMoveToHistory, false);
+    assert.equal(postOps.records[0].canMoveToHistory, true);
+  });
+
+  it('moves a Post Ops voyage to history in mock mode (Legacy completeVoyageEntry msg=3)', async () => {
+    const result = await moveVoyageToHistory(501);
+    assert.equal(result.msg, 3);
+  });
+
+  it('saves the Legacy cargo relet intake columns with getCheckNullVal blanks as 0', () => {
+    assert.deepEqual(RELET_INTAKE_FIELDS.map(([, column]) => column), [
+      'SUMMER_DWT_MT', 'SUMMER_DWT_LT', 'SUMMER_DRAFT_M', 'SUMMER_DRAFT_FT', 'TPI_MT_INCH', 'TPI_LT_INCH',
+      'TPC_MT', 'TPC_LT', 'CONSTANTS_MT', 'CONSTANTS_LT', 'GRAIN_CAP_CBM', 'GRAIN_CAP_CFT',
+      'ALLOWED_DRAFT_M', 'BUNKER_ROB_MT', 'CARGO_INTAKE_MT', 'SF_CBM_MT', 'SF_CFT_MT', 'CARGO_LOADABLE_MT',
+    ]);
+    const values = reletIntakeValues({
+      summerDwtMt: '82000',
+      summerDraftM: ' 14.45 ',
+      allowedDraftM: '',
+      cargoIntakeMt: 'NaN',
+      sfCbftMt: '45',
+    });
+    assert.equal(values.length, 18);
+    assert.equal(values[0], '82000');
+    assert.equal(values[2], '14.45');
+    assert.equal(values[12], 0);
+    assert.equal(values[14], 0);
+    assert.equal(values[16], '45');
+    assert.equal(values[17], 0);
   });
 
   it('moves voyage to post ops in mock mode', async () => {

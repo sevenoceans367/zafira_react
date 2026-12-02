@@ -9,9 +9,11 @@ import {
   dbGetCoa,
   dbGetCoaLookups,
   dbGetCoaNominations,
+  dbGetReletVesselIntake,
   dbListCargoRelets,
   dbListCoaOpsVoyages,
   dbListRunningCoas,
+  dbMoveVoyageToHistory,
   dbMoveVoyageToPostOps,
   dbNextCargoReletNo,
   dbSaveMonthlyRemarks,
@@ -437,6 +439,7 @@ export async function listCoaOpsVoyages(params) {
         status: statusCode === 1 ? 'In Ops' : 'Post Ops',
         statusCode,
         canMoveToPostOps: statusCode === 1,
+        canMoveToHistory: statusCode === 2,
         canAddCostSheet: statusCode === 1 && row.canAddCostSheet,
       })),
     };
@@ -447,4 +450,29 @@ export async function listCoaOpsVoyages(params) {
 export async function moveVoyageToPostOps(comId) {
   if (!isDbConfigured()) return { msg: 0 };
   return dbMoveVoyageToPostOps(comId);
+}
+
+export async function moveVoyageToHistory(comId) {
+  if (!isDbConfigured()) return { msg: 3 };
+  return dbMoveVoyageToHistory(comId);
+}
+
+export async function getReletVesselIntake(vesselImoId, businessTypeId) {
+  if (!isDbConfigured()) {
+    return {
+      summerDwtMt: '82000',
+      summerDwtLt: '80705',
+      summerDraftM: '14.45',
+      summerDraftFt: '47.41',
+      tpiMt: '178',
+      tpiLt: '175',
+      tpcMt: '70',
+      tpcLt: '69',
+      constantsMt: '300',
+      constantsLt: '295',
+      grainCapCbm: '97000',
+      grainCapCft: '3425526',
+    };
+  }
+  return dbGetReletVesselIntake(vesselImoId, businessTypeId);
 }

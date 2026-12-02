@@ -7,6 +7,11 @@ function money(value) {
   return num(value).toFixed(2);
 }
 
+// Legacy writes each amount field with toFixed(2) and re-reads that rounded value.
+function rounded(value) {
+  return Number(num(value).toFixed(2));
+}
+
 /**
  * Standalone Cargo Relet live calc — mirrors php/New_Standalone_Cargo_Relet.html.
  * Bunker Diff / Bnkr Surcharge / Effective Frt are $/MT; Gross/Net are amounts.
@@ -62,19 +67,20 @@ export function calcCargoReletTotals(form, options = {}) {
   const bunkerSurchargeAmt = qty
     * (num(form.currentFoPrice) - num(form.contractFoPrice))
     * num(form.bafUsd);
-  const totalAmt = freightAmt
-    + bunkerSurchargeAmt
-    - addCommAmt
-    - brokerageAmt
+  // addcoacargorelet.php getCalculation: txtTotals sums the toFixed(2) field values.
+  const totalAmt = rounded(freightAmt)
+    + rounded(bunkerSurchargeAmt)
+    - rounded(addCommAmt)
+    - rounded(brokerageAmt)
     + num(form.demmurageAmt)
     - num(form.despatchAmt);
 
   const freightAmtOut = qty * num(form.freightUsdOut);
   const addCommAmtOut = (freightAmtOut * num(form.addComOut)) / 100;
   const brokerageAmtOut = (freightAmtOut * num(form.brokerageOut)) / 100;
-  const totalAmtOut = freightAmtOut
-    - addCommAmtOut
-    - brokerageAmtOut
+  const totalAmtOut = rounded(freightAmtOut)
+    - rounded(addCommAmtOut)
+    - rounded(brokerageAmtOut)
     + num(form.demmurageAmtOut)
     - num(form.despatchAmtOut);
 
@@ -88,7 +94,8 @@ export function calcCargoReletTotals(form, options = {}) {
     addCommAmtOut: money(addCommAmtOut),
     brokerageAmtOut: money(brokerageAmtOut),
     totalAmtOut: money(totalAmtOut),
-    profit: money(totalAmt - totalAmtOut),
+    // getCalculation: txtProfit = txtTotals - txtTotalsout (both already toFixed(2)).
+    profit: money(rounded(totalAmt) - rounded(totalAmtOut)),
   };
 }
 

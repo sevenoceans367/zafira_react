@@ -17,6 +17,18 @@ function fmt(value, digits = 2) {
   return n.toFixed(digits);
 }
 
+// PHP number_format(x, 2, '.', ''): NULL prints 0.00.
+function money(value) {
+  return num(value).toFixed(2);
+}
+
+// PHP echo of a raw DB value / array_sum float (precision 14); NULL prints blank.
+function rawText(value) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'number' && Number.isFinite(value)) return String(Number(value.toPrecision(14)));
+  return String(value);
+}
+
 function blankDate(value) {
   const formatted = formatDateDMY(value);
   if (!formatted || formatted === '01-01-1970') return '';
@@ -44,27 +56,86 @@ async function sumSlave8Hire(pool, tcOutId) {
   return num(row?.total);
 }
 
-async function sumOtherExpenses(pool, tcOutId) {
+// slave2 STATUS=2 = other expenses, STATUS=1 = other income (getCompareSheetDataTC).
+async function sumOtherExpenses(pool, tcOutId, status = 2) {
   const [[row]] = await pool.query(
     `SELECT SUM(s2.OTHER_AMT) AS total
      FROM chartering_estimate_tc_slave2 s2
      INNER JOIN chartering_tc_estimate_slave1 s1 ON s1.TC_SLAVE1ID = s2.TC_SLAVE1ID
-     WHERE s1.TCOUTID = ? AND s2.STATUS = 2`,
-    [tcOutId],
+     WHERE s1.TCOUTID = ? AND s2.STATUS = ?`,
+    [tcOutId, status],
   ).catch(() => [[{ total: 0 }]]);
   return num(row?.total);
 }
 
-async function latestHireInvoiceAmt(pool, comId) {
+// getCompareSheetDataTC actual sheets: latest invoice_tchire_master row (ORDER BY INVOICEID DESC).
+async function latestHireInvoice(pool, comId) {
   const [[row]] = await pool.query(
-    `SELECT HIRE_INV_AMT
+    `SELECT HIRE_INV_AMT, ADDRESS_COMMISSION, ADDRESS_COMMISSION_AMOUNT,
+            BROKER_COMMISSION, BROKER_COMMISSION_AMOUNT
      FROM invoice_tchire_master
      WHERE COMID = ?
      ORDER BY INVOICEID DESC
      LIMIT 1`,
     [comId],
   ).catch(() => [[null]]);
-  return num(row?.HIRE_INV_AMT);
+  return row || null;
+}
+
+async function sumQuery(pool, sql, params) {
+  const [[row]] = await pool.query(sql, params).catch(() => [[{ total: null }]]);
+  return row?.total ?? null;
+}
+
+/** Nomination-level invoice totals used by getCompareSheetDataTC (options.php l.25021). */
+async function loadTcInvoiceTotals(pool, comId) {
+  const tcOther = (identity) => sumQuery(
+    pool,
+    'SELECT SUM(P_AMT) AS total FROM invoice_tcother_master WHERE COMID = ? AND INV_IDENTITY = ?',
+    [comId, identity],
+  );
+  return {
+    invoice: await latestHireInvoice(pool, comId),
+    otherIncome: await tcOther('Other Income Invoice'),
+    nettHireToInvoice: await sumQuery(
+      pool,
+      `SELECT SUM(NET_PAYABLE_TAX) AS total FROM invoice_tchire_master
+       WHERE COMID = ? AND INVOICE_TYPE != 'PFHS'`,
+      [comId],
+    ),
+    hireReceived: await sumQuery(
+      pool,
+      `SELECT SUM(P_AMT) AS total FROM invoice_tchire_master
+       WHERE COMID = ? AND INVOICE_TYPE != 'PFHS'`,
+      [comId],
+    ),
+    accrualPayable: await sumQuery(
+      pool,
+      `SELECT SUM(NET_PAYABLE_TAX) AS total FROM invoice_tchire_master
+       WHERE COMID = ? AND INVOICE_TYPE = 'Accrual'`,
+      [comId],
+    ),
+    closingInvoices: await sumQuery(
+      pool,
+      `SELECT COUNT(*) AS total FROM invoice_tchire_master
+       WHERE COMID = ? AND INVOICE_TYPE IN ('Final', 'Accrual', 'FHS2')`,
+      [comId],
+    ),
+    progressive: {
+      addComm: await tcOther('Address Commission Invoice'),
+      brokerComm: await tcOther('Brokers Commission Invoice'),
+      hireInvoice: await sumQuery(
+        pool,
+        'SELECT SUM(P_AMT) AS total FROM invoice_tchire_master WHERE COMID = ?',
+        [comId],
+      ),
+      hireage: await sumQuery(
+        pool,
+        'SELECT SUM(P_AMT) AS total FROM invoice_hiretc_master WHERE COMID = ?',
+        [comId],
+      ),
+    },
+  };
 }
 
 async function paidOtherExpenses(pool, comId) {
@@ -107,20 +178,132 @@ async function paidHireExpense(pool, comId) {
   return num(row?.total) + num(acc?.total);
 }
 
-function buildRow(label, values, { section = '', link = '' } = {}) {
-  const nums = values.map((v) => (v === '' || v == null ? null : num(v)));
+function buildRow(label, values, {
+  section = '',
+  link = '',
+  progressive = 'N/A',
+  difference: fixedDifference,
+  diffValues,
+  displayValues,
+} = {}) {
+  const nums = (diffValues || values).map((v) => (v === '' || v == null ? null : num(v)));
   const first = nums.find((v) => v != null) ?? 0;
   const last = [...nums].reverse().find((v) => v != null) ?? first;
   const difference = last - first;
-  return {
+  const row = {
     label,
     section,
     link,
     values: values.map((v) => (v === '' || v == null ? '' : fmt(v))),
-    difference: fmt(difference),
-    differenceTone: difference < 0 ? 'negative' : (difference > 0 ? 'positive' : 'neutral'),
-    progressive: 'N/A',
+    difference: fixedDifference ?? fmt(difference),
+    differenceTone: fixedDifference != null || difference === 0
+      ? 'neutral'
+      : (difference < 0 ? 'negative' : 'positive'),
+    progressive,
   };
+  if (displayValues) row.displayValues = displayValues;
+  return row;
+}
+
+/**
+ * Row list in options.php getCompareSheetDataTC order (l.25021-26567). Fixture sheets use slave1/slave8
+ * estimates; actual sheets use the nomination's hire invoices. Net Daily Profit and P/L are modern-only.
+ */
+export function buildTcCompareRows(metrics, totals) {
+  const invoice = totals.invoice || {};
+  const progressive = totals.progressive || {};
+  const cols = metrics.map((m) => {
+    if (m.isFixture) {
+      const grossHire = num(m.grossHire);
+      const addComm = num(m.addComm);
+      const otherIncome = num(m.otherIncome);
+      const nettHireToInvoice = num(m.nettHireToInvoice);
+      return {
+        grossHire: money(grossHire),
+        addComm,
+        addCommDisplay: `(${rawText(m.addCommPct)}%)${rawText(m.addComm)}`,
+        brokerComm: '',
+        brokerCommDiff: 0,
+        brokerCommDisplay: 'N/A',
+        nettHire: money(grossHire - addComm),
+        otherIncome,
+        nettHireToInvoice,
+        totalRevenue: money(nettHireToInvoice + otherIncome),
+        totalReceived: '',
+        outstanding: '',
+      };
+    }
+    const grossHire = num(invoice.HIRE_INV_AMT);
+    const addComm = num(invoice.ADDRESS_COMMISSION_AMOUNT);
+    const brokerComm = num(invoice.BROKER_COMMISSION_AMOUNT);
+    const received = num(totals.hireReceived) + num(totals.accrualPayable);
+    const revenue = num(totals.nettHireToInvoice) + num(totals.otherIncome);
+    return {
+      grossHire: money(grossHire),
+      addComm: invoice.ADDRESS_COMMISSION_AMOUNT ?? '',
+      addCommDisplay: `(${rawText(invoice.ADDRESS_COMMISSION)}%)${rawText(invoice.ADDRESS_COMMISSION_AMOUNT)}`,
+      brokerComm: invoice.BROKER_COMMISSION_AMOUNT ?? '',
+      brokerCommDiff: brokerComm,
+      brokerCommDisplay: `(${rawText(invoice.BROKER_COMMISSION)}%)${rawText(invoice.BROKER_COMMISSION_AMOUNT)}`,
+      nettHire: money(grossHire - addComm - brokerComm),
+      otherIncome: totals.otherIncome ?? '',
+      nettHireToInvoice: totals.nettHireToInvoice ?? '',
+      totalRevenue: money(revenue),
+      totalReceived: money(received),
+      // A Final / Accrual / FHS2 hire invoice closes the receivable.
+      outstanding: Number(totals.closingInvoices) > 0 ? money(0) : money(revenue - received),
+    };
+  });
+  const pick = (key, source = cols) => source.map((c) => c[key]);
+  const addCommProg = num(progressive.addComm);
+  const brokerCommProg = num(progressive.brokerComm);
+  const hireInvoiceProg = num(progressive.hireInvoice);
+  const hireageProg = num(progressive.hireage);
+  const totalRevenueProg = addCommProg + brokerCommProg + hireInvoiceProg;
+
+  return [
+    buildRow('Daily Gross Hire(USD/Day)', pick('dailyGrossHire', metrics), { section: 'REVENUE' }),
+    buildRow('Gross Hire', pick('grossHire'), { section: 'REVENUE' }),
+    buildRow('Add Comm(USD)', pick('addComm'), {
+      section: 'REVENUE',
+      displayValues: pick('addCommDisplay'),
+      progressive: money(addCommProg),
+    }),
+    buildRow('Broker\u2019s Comm(USD)', pick('brokerComm'), {
+      section: 'REVENUE',
+      diffValues: pick('brokerCommDiff'),
+      displayValues: pick('brokerCommDisplay'),
+      progressive: money(brokerCommProg),
+    }),
+    buildRow('Nett Hire(USD/day)', pick('nettHire'), { section: 'REVENUE' }),
+    buildRow('Other Income(USD)', pick('otherIncome'), { section: 'REVENUE' }),
+    buildRow('Nett Hire to invoice(USD)', pick('nettHireToInvoice'), {
+      section: 'REVENUE',
+      progressive: money(hireInvoiceProg),
+    }),
+    buildRow('Total Revenue(USD)', pick('totalRevenue'), {
+      section: 'REVENUE',
+      progressive: money(totalRevenueProg),
+    }),
+    buildRow('Total Received', pick('totalReceived'), { section: 'REVENUE', difference: 'N/A' }),
+    buildRow('Outstanding', pick('outstanding'), { section: 'REVENUE', difference: 'N/A' }),
+    buildRow('Other expenses(USD)', pick('otherExpenses', metrics), { section: 'EXPENSES' }),
+    buildRow('Nett Hireage', pick('netHireage', metrics), {
+      section: 'EXPENSES',
+      progressive: money(hireageProg),
+    }),
+    buildRow('Total Expenses(USD)', pick('totalExpenses', metrics), {
+      section: 'EXPENSES',
+      progressive: money(hireageProg),
+    }),
+    buildRow('TC Earnings(USD)', pick('tcEarnings', metrics), { section: 'RESULTS' }),
+    buildRow('Profit/Day(USD)', pick('profitPerDay', metrics), {
+      section: 'RESULTS',
+      progressive: money(totalRevenueProg - hireageProg),
+    }),
+    buildRow('Net Daily Profit', pick('netDailyProfit', metrics), { section: 'RESULTS' }),
+    buildRow('P/L', pick('profitLoss', metrics), { section: 'RESULTS' }),
+  ];
 }
 
 export async function dbGetCompareSheetsTc(comId) {
@@ -182,13 +365,11 @@ export async function dbGetCompareSheetsTc(comId) {
     });
   }
 
+  const totals = await loadTcInvoiceTotals(pool, comId);
   const metrics = [];
   for (const master of masters) {
     const tcOutId = master.TCOUTID;
     const isFixture = !master.SHEET_NO;
-    const grossHire = isFixture
-      ? await sumSlave8Hire(pool, tcOutId)
-      : await latestHireInvoiceAmt(pool, comId);
     const otherExp = isFixture
       ? await sumOtherExpenses(pool, tcOutId)
       : await paidOtherExpenses(pool, comId);
@@ -200,11 +381,14 @@ export async function dbGetCompareSheetsTc(comId) {
     const profitPerDay = await sumSlave1(pool, tcOutId, 'PROFIT_PER_DAY_EST');
 
     metrics.push({
+      isFixture,
       dailyGrossHire: await sumSlave1(pool, tcOutId, 'DAILY_GROSS_HIRE_EST'),
-      grossHire,
-      addComm: await sumSlave1(pool, tcOutId, 'ADD_COMM_CAL_EST'),
-      brokerComm: await sumSlave1(pool, tcOutId, 'BROKER_COMM_CAL_EST'),
-      nettHire: await sumSlave1(pool, tcOutId, 'NETT_HIRE_EST'),
+      // Fixture-only estimate sums; actual sheets read the hire invoices in buildTcCompareRows.
+      grossHire: isFixture ? await sumSlave8Hire(pool, tcOutId) : null,
+      addComm: isFixture ? await sumSlave1(pool, tcOutId, 'ADD_COMM_CAL_EST') : null,
+      addCommPct: isFixture ? await sumSlave1(pool, tcOutId, 'ADD_COMM_EST') : null,
+      otherIncome: isFixture ? await sumOtherExpenses(pool, tcOutId, 1) : null,
+      nettHireToInvoice: isFixture ? await sumSlave1(pool, tcOutId, 'NET_HIRE_AMT') : null,
       otherExpenses: otherExp,
       netHireage,
       totalExpenses: otherExp + netHireage,
@@ -216,22 +400,7 @@ export async function dbGetCompareSheetsTc(comId) {
     });
   }
 
-  const pick = (key) => metrics.map((m) => m[key]);
-
-  const rows = [
-    buildRow('Daily Gross Hire(USD/Day)', pick('dailyGrossHire'), { section: 'REVENUE' }),
-    buildRow('Gross Hire', pick('grossHire'), { section: 'REVENUE' }),
-    buildRow('Add Comm(USD)', pick('addComm'), { section: 'REVENUE' }),
-    buildRow("Broker's Comm(USD)", pick('brokerComm'), { section: 'REVENUE' }),
-    buildRow('Net Hire(USD/day)', pick('nettHire'), { section: 'REVENUE' }),
-    buildRow('Other expenses(USD)', pick('otherExpenses'), { section: 'EXPENSES' }),
-    buildRow('Net Hireage', pick('netHireage'), { section: 'EXPENSES' }),
-    buildRow('Total Expenses(USD)', pick('totalExpenses'), { section: 'EXPENSES' }),
-    buildRow('TC Earnings(USD)', pick('tcEarnings'), { section: 'RESULTS' }),
-    buildRow('Profit/Day(USD)', pick('profitPerDay'), { section: 'RESULTS' }),
-    buildRow('Net Daily Profit', pick('netDailyProfit'), { section: 'RESULTS' }),
-    buildRow('P/L', pick('profitLoss'), { section: 'RESULTS' }),
-  ];
+  const rows = buildTcCompareRows(metrics, totals);
 
   const plDiff = num(metrics[metrics.length - 1]?.profitLoss) - num(metrics[0]?.profitLoss);
 

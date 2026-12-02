@@ -9,9 +9,11 @@ import {
   getCoaLookups,
   getCoaNominations,
   getNextCargoReletNo,
+  getReletVesselIntake,
   listCargoRelets,
   listCoaOpsVoyages,
   listRunningCoas,
+  moveVoyageToHistory,
   moveVoyageToPostOps,
   saveMonthlyRemarks,
   updateCargoRelet,
@@ -95,6 +97,12 @@ router.get('/cargo-relets/next-number', asyncHandler(async (req, res) => {
   }));
 }));
 
+router.get('/cargo-relets/vessel-intake/:vesselImoId', asyncHandler(async (req, res) => {
+  const data = await getReletVesselIntake(req.params.vesselImoId, req.query.businessTypeId || '');
+  if (!data) return res.status(404).json({ message: 'Vessel not found.' });
+  return res.json(data);
+}));
+
 router.get('/cargo-relets/:fcaId', asyncHandler(async (req, res) => {
   const data = await getCargoRelet(req.params.fcaId);
   if (!data) return res.status(404).json({ message: 'Cargo relet not found.' });
@@ -127,6 +135,10 @@ router.get('/ops', asyncHandler(async (req, res) => {
 
 router.post('/ops/:comId/post-ops', asyncHandler(async (req, res) => {
   res.json(await moveVoyageToPostOps(req.params.comId));
+}));
+
+router.post('/ops/:comId/history', asyncHandler(async (req, res) => {
+  res.json(await moveVoyageToHistory(req.params.comId));
 }));
 
 export default router;

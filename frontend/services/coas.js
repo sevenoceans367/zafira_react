@@ -84,6 +84,13 @@ export async function fetchCargoRelet(fcaId) {
   return parseJson(response, 'Failed to load cargo relet.');
 }
 
+export async function fetchReletVesselIntake(vesselImoId, businessTypeId) {
+  const response = await fetch(
+    `${BASE}/cargo-relets/vessel-intake/${encodeURIComponent(vesselImoId)}${toQuery({ businessTypeId })}`,
+  );
+  return parseJson(response, 'Failed to load vessel intake particulars.');
+}
+
 export async function fetchNextCargoReletNo(params = {}) {
   const response = await fetch(`${BASE}/cargo-relets/next-number${toQuery(params)}`);
   return parseJson(response, 'Failed to load next cargo relet number.');
@@ -124,4 +131,11 @@ export async function moveVoyageToPostOps(comId) {
     method: 'POST',
   });
   return parseJson(response, 'Failed to move voyage to Post Ops.');
+}
+
+export async function moveVoyageToHistory(comId) {
+  const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/history`, {
+    method: 'POST',
+  });
+  return parseJson(response, 'Failed to move voyage to History.');
 }

@@ -15,6 +15,69 @@ import {
   updateOpsTcOperator,
   updateTcUpdateOnDate,
 } from './opsTcService.js';
+import {
+  POST_OPS_TC_FAILED_MESSAGE,
+  canAddTcCostSheet,
+  postOpsTcCheckMessage,
+  postOpsTcChecks,
+} from './opsTcDb.js';
+
+describe('TC Post Ops gate (options.php validatePostOpsForTc id=128)', () => {
+  const complete = {
+    slave1: { TC_SLAVE1ID: 1, TTL_REV_VENDOR: '15', TC_FINAL_HIERAGE_VENDOR: '22' },
+    slave8: { DEL_DATE: null, RE_DEL_DATE: new Date(2026, 0, 5), HIRE_RATE: '12500.00' },
+    delBunkerCount: '1',
+    redelBunkerCount: '2',
+    slave2: { TC_DELIVERY_DATE: new Date(2026, 0, 1), TC_REDELIVERY_DATE: null, TC_RATE: '11000' },
+  };
+
+  it('passes when every Legacy mandatory item is present (Del OR ReDel date)', () => {
+    assert.ok(postOpsTcChecks(complete).every((check) => check.ok));
+  });
+
+  it('lists the eight items in the in_ops_tc.php alert order with pass/fail marks', () => {
+    const checks = postOpsTcChecks({
+      ...complete,
+      slave1: { ...complete.slave1, TC_FINAL_HIERAGE_VENDOR: '0' },
+      redelBunkerCount: 0,
+      slave2: null,
+    });
+    assert.equal(postOpsTcCheckMessage(checks), [
+      POST_OPS_TC_FAILED_MESSAGE,
+      '✅ Tc Out Vendor',
+      '❌ Tc In Vendor',
+      '✅ Tc Out Del/ReDel Date',
+      '✅ Tc Out Hire Rate',
+      '✅ Tc Out Bunker Del',
+      '❌ Tc Out Bunker ReDel',
+      '❌ Tc In Del/ReDel Date',
+      '❌ Tc In Rate',
+    ].join('\n'));
+  });
+
+  it('uses PHP empty(): "0" fails, "0.00" passes', () => {
+    const checks = postOpsTcChecks({
+      ...complete,
+      slave8: { ...complete.slave8, HIRE_RATE: '0.00' },
+      slave2: { ...complete.slave2, TC_RATE: '0' },
+    });
+    assert.equal(checks[3].ok, true);
+    assert.equal(checks[7].ok, false);
+  });
+});
+
+describe('TC Add Sheet guard (in_ops_tc.php getLatestSheetIDTC / getEstimateDatatc)', () => {
+  it('allows the first sheet and a sheet after a submitted (FINAL_STATUS=1) one', () => {
+    assert.equal(canAddTcCostSheet(0, undefined), true);
+    assert.equal(canAddTcCostSheet(null, undefined), true);
+    assert.equal(canAddTcCostSheet(41, '1'), true);
+  });
+
+  it('blocks when the last sheet is not submitted to close', () => {
+    assert.equal(canAddTcCostSheet(41, '0'), false);
+    assert.equal(canAddTcCostSheet(41, undefined), false);
+  });
+});
 
 describe('opsTcService finalised fixtures', () => {
   beforeEach(() => {

@@ -51,6 +51,7 @@ import {
 } from '../services/agencyLetterTcService.js';
 import { getPaymentGridTc } from '../services/paymentGridTcService.js';
 import { getTcSoaReport } from '../services/tcSoaReportService.js';
+import { generateTcSoaReportPdf } from '../services/tcSoaReportPdfService.js';
 import { getPaymentGridVc } from '../services/paymentGridVcService.js';
 import { getVoyageStatus } from '../services/voyageStatusService.js';
 import {
@@ -1218,6 +1219,14 @@ router.get('/ops-tc/payment-grid', asyncHandler(async (req, res) => {
 router.get('/ops-tc/soa-report', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
   res.json(await getTcSoaReport(comId));
+}));
+
+router.get('/ops-tc/soa-report/pdf', asyncHandler(async (req, res) => {
+  const comId = req.query.comId || req.query.comid;
+  const { buffer, filename } = await generateTcSoaReportPdf(comId);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(buffer);
 }));
 
 router.get('/ops-tc/compare-sheets', asyncHandler(async (req, res) => {

@@ -120,7 +120,8 @@ export default function EstimateAdvancedSections({
             qty: '',
             price: '',
             amount: '',
-            calc: true,
+            // PHP ChkOFFHireCal unchecked by default (addestimate.php:2452)
+            calc: false,
           },
         ],
       };
@@ -140,7 +141,7 @@ export default function EstimateAdvancedSections({
           qty: '',
           price: '',
           amount: '',
-          calc: true,
+          calc: false,
         }],
       };
     });

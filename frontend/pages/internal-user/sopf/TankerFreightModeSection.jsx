@@ -288,14 +288,8 @@ export default function TankerFreightModeSection({
     const nextValue = ESTIMATE_DECIMAL_FIELDS.has(key)
       ? sanitizeFieldDecimal(key, value)
       : value;
+    // PHP addestimate.php:1356-1357: Overage Flat Rate / WS are independent inputs (no copy from Min).
     const patch = { [key]: nextValue };
-    if (key === 'minFlatRate' && nextValue) {
-      const half = Number(String(nextValue).replace(/,/g, ''));
-      if (Number.isFinite(half)) patch.oveFlatRate = String(Math.round((half / 2) * 100) / 100);
-    }
-    if (key === 'minWs' && nextValue) {
-      patch.oveWs = nextValue;
-    }
     updateTankerWsRow(row.id, capCargoQtyRowPatch('tankerWsRows', row.id, patch, form));
   };
 
@@ -471,6 +465,8 @@ export default function TankerFreightModeSection({
                           <th className={styles.num}>Qty</th>
                           <th className={styles.num}>Flat Rate</th>
                           <th className={styles.num}>WS</th>
+                          <th className={styles.num}>Distance Leg</th>
+                          <th className={styles.num}>Total Distance</th>
                           <th className={styles.num}>Amount</th>
                           <th>Customer</th>
                         </tr>
@@ -509,6 +505,28 @@ export default function TankerFreightModeSection({
                               placeholder="0.00"
                               inputMode="decimal"
                               onChange={(e) => handleTankerWsFieldChange(row, 'minWs', e.target.value)}
+                            />
+                          </td>
+                          <td className={styles.num}>
+                            <input
+                              id={`minDisLeg_${rowIndex}`}
+                              name="minDisLeg"
+                              value={row.minDisLeg || ''}
+                              readOnly={readOnly}
+                              placeholder="0.00"
+                              inputMode="decimal"
+                              onChange={(e) => handleTankerWsFieldChange(row, 'minDisLeg', e.target.value)}
+                            />
+                          </td>
+                          <td className={styles.num}>
+                            <input
+                              id={`minDistance_${rowIndex}`}
+                              name="minDistance"
+                              value={row.minDistance || ''}
+                              readOnly={readOnly}
+                              placeholder="0.00"
+                              inputMode="decimal"
+                              onChange={(e) => handleTankerWsFieldChange(row, 'minDistance', e.target.value)}
                             />
                           </td>
                           <td className={styles.num}>
@@ -569,6 +587,28 @@ export default function TankerFreightModeSection({
                           </td>
                           <td className={styles.num}>
                             <input
+                              id={`oveDisLeg_${rowIndex}`}
+                              name="oveDisLeg"
+                              value={row.oveDisLeg || ''}
+                              readOnly={readOnly}
+                              placeholder="0.00"
+                              inputMode="decimal"
+                              onChange={(e) => handleTankerWsFieldChange(row, 'oveDisLeg', e.target.value)}
+                            />
+                          </td>
+                          <td className={styles.num}>
+                            <input
+                              id={`oveDistance_${rowIndex}`}
+                              name="oveDistance"
+                              value={row.oveDistance || ''}
+                              readOnly={readOnly}
+                              placeholder="0.00"
+                              inputMode="decimal"
+                              onChange={(e) => handleTankerWsFieldChange(row, 'oveDistance', e.target.value)}
+                            />
+                          </td>
+                          <td className={styles.num}>
+                            <input
                               id={`oveAmount_${rowIndex}`}
                               name="oveAmount"
                               value={row.oveAmount || ''}
@@ -591,6 +631,8 @@ export default function TankerFreightModeSection({
                               placeholder="0.00"
                             />
                           </td>
+                          <td />
+                          <td />
                           <td />
                           <td />
                           <td className={styles.num}>

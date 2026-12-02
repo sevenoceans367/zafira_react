@@ -439,6 +439,8 @@ export default function EstimateDetailSections({
         || keys.includes('demmDaysLp')
         || keys.includes('demmRateDp')
         || keys.includes('demmRateLp')
+        || keys.includes('ddcLpAddComm')
+        || keys.includes('ddcDpAddComm')
       ) {
         // Keep typed Demm. Days/Rate — do not re-run putDaysToDemurrageDispatch
         scheduleMode = 'demurrageManual';
@@ -1949,6 +1951,7 @@ export default function EstimateDetailSections({
                 <th>Demm. Rate</th>
                 <th>Estimated($)</th>
                 <th>Actual($)</th>
+                <th>Add Comm(%)</th>
                 <th>Net Value($)</th>
                 <th>Vendor</th>
               </tr>
@@ -1960,7 +1963,7 @@ export default function EstimateDetailSections({
                   <td>
                     <input
                       value={leg.demmDaysLp || ''}
-                      readOnly={readOnly}
+                      readOnly={readOnly || Number(leg.lpLaytimeIs) > 0}
                       placeholder="0.00"
                       onChange={(e) => {
                         const demmDaysLp = e.target.value;
@@ -1976,7 +1979,7 @@ export default function EstimateDetailSections({
                   <td>
                     <input
                       value={leg.demmRateLp || ''}
-                      readOnly={readOnly}
+                      readOnly={readOnly || Number(leg.lpLaytimeIs) > 0}
                       placeholder="0.00"
                       onChange={(e) => {
                         const demmRateLp = e.target.value;
@@ -1993,10 +1996,21 @@ export default function EstimateDetailSections({
                     <input value={leg.ddcLpEst || ''} readOnly placeholder="0.00" />
                   </td>
                   <td>
+                    {/* PHP txtDDCLPCost_: submitted laytime value in red, Estimated locked (updatecost_sheet_tci.php:2283) */}
                     <input
                       value={leg.ddcLpReal || leg.ddcLpEst || ''}
                       readOnly
                       placeholder="0.00"
+                      style={Number(leg.lpLaytimeIs) > 0 ? { color: 'red' } : undefined}
+                    />
+                  </td>
+                  <td>
+                    {/* PHP txtLPADDComm_ ← DDCLP_COMM */}
+                    <input
+                      value={leg.ddcLpAddComm || ''}
+                      readOnly={readOnly}
+                      placeholder="0.00"
+                      onChange={(e) => updateRow('portLegs', leg.id, { ddcLpAddComm: e.target.value })}
                     />
                   </td>
                   <td>
@@ -2019,7 +2033,7 @@ export default function EstimateDetailSections({
                   <td>
                     <input
                       value={leg.demmDaysDp || ''}
-                      readOnly={readOnly}
+                      readOnly={readOnly || Number(leg.dpLaytimeIs) > 0}
                       placeholder="0.00"
                       onChange={(e) => {
                         const demmDaysDp = e.target.value;
@@ -2035,7 +2049,7 @@ export default function EstimateDetailSections({
                   <td>
                     <input
                       value={leg.demmRateDp || ''}
-                      readOnly={readOnly}
+                      readOnly={readOnly || Number(leg.dpLaytimeIs) > 0}
                       placeholder="0.00"
                       onChange={(e) => {
                         const demmRateDp = e.target.value;
@@ -2052,10 +2066,21 @@ export default function EstimateDetailSections({
                     <input value={leg.ddcDpEst || ''} readOnly placeholder="0.00" />
                   </td>
                   <td>
+                    {/* PHP txtDDCDPCost_: submitted laytime value in red, Estimated locked (updatecost_sheet_tci.php:2283) */}
                     <input
                       value={leg.ddcDpReal || leg.ddcDpEst || ''}
                       readOnly
                       placeholder="0.00"
+                      style={Number(leg.dpLaytimeIs) > 0 ? { color: 'red' } : undefined}
+                    />
+                  </td>
+                  <td>
+                    {/* PHP txtDPADDComm_ ← DDCDP_COMM */}
+                    <input
+                      value={leg.ddcDpAddComm || ''}
+                      readOnly={readOnly}
+                      placeholder="0.00"
+                      onChange={(e) => updateRow('portLegs', leg.id, { ddcDpAddComm: e.target.value })}
                     />
                   </td>
                   <td>
@@ -2077,7 +2102,7 @@ export default function EstimateDetailSections({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={5} />
+                <td colSpan={6} />
                 <td className={styles.demurrageTotalLabel}>Total Net Value($)</td>
                 <td>
                   <input

@@ -78,13 +78,16 @@ export default function EstimateResultsPanels({
   const lsmgoPriced = hasBunkerGradePrice(bunkerSummaryRows, 'LSMGO');
   const showBunkerTotalCost = hasAnyBunkerGradePrice(bunkerSummaryRows);
 
-  // VC-In: Total Voy Expense = demurrage + Final Net Freight + ops + port + bunker.
-  // Freight brokerage is already deducted in revenue (Final Net Freight) and still
-  // listed under Operational Expenses for display — exclude it here so it is not added back.
+  // VC-In: Total Voy Expense = demurrage + Freight Expense (net of brokerage) + ops + port + bunker.
+  // Revenue no longer deducts freight brokerage (PHP txtRevenue); VC-In keeps its net-of-brokerage
+  // Freight Expense and excludes brokerage from ops so the total is unchanged.
+  const vcInFreightExpense = isVcIn
+    ? round2Str(resultNum(form.revenue) - resultNum(form.brokerageAmt))
+    : '';
   const vcInTotalVoyExpense = isVcIn
     ? round2Str(
       resultNum(form.demurrageRevenue)
-      + resultNum(form.revenue)
+      + resultNum(vcInFreightExpense)
       + Math.max(0, resultNum(form.operationalExpenses) - resultNum(form.brokerageAmt))
       + resultNum(form.totalPortCost)
       + resultNum(form.totalBunkerCost),
@@ -119,7 +122,7 @@ export default function EstimateResultsPanels({
                 <span className={styles.rlMuted}>(Final Net Freight)</span>
               </>
             )}
-            value={form.revenue}
+            value={isVcIn ? vcInFreightExpense : form.revenue}
           />
           <Row label="Operational Expenses" value={form.operationalExpenses} />
           <Row label="Port Expenses" value={form.totalPortCost} />

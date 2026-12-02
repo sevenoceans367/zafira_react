@@ -556,6 +556,8 @@ export function createEmptyPortLeg() {
     ddcDpReal: '',
     ddcLpNett: '',
     ddcDpNett: '',
+    ddcLpAddComm: '',
+    ddcDpAddComm: '',
     demmDaysLp: '',
     demmRateLp: '',
     demmDaysDp: '',
@@ -754,7 +756,8 @@ export function createEmptyOffHireRow() {
       qty: '',
       price: '',
       amount: '',
-      calc: true,
+      // PHP ChkOFFHireCal unchecked by default (addestimate.php:2452)
+      calc: false,
     }],
   };
 }
@@ -1062,6 +1065,15 @@ export function toFormState(detail = {}) {
       ddcDpReal: row.ddcDpReal != null ? String(row.ddcDpReal) : '',
       ddcLpNett: row.ddcLpNett != null ? String(row.ddcLpNett) : '',
       ddcDpNett: row.ddcDpNett != null ? String(row.ddcDpNett) : '',
+      // PHP txtLPADDComm_ / txtDPADDComm_ (slave1 DDCLP_COMM / DDCDP_COMM)
+      ddcLpAddComm: row.ddcLpAddComm != null ? String(row.ddcLpAddComm) : '',
+      ddcDpAddComm: row.ddcDpAddComm != null ? String(row.ddcDpAddComm) : '',
+      // Voyage Worksheet: submitted laytime per leg (txtLPLayTimeIs_ count + Actual value)
+      lpLaytimeIs: row.lpLaytimeIs != null ? String(row.lpLaytimeIs) : '',
+      lpLaytimeCost: row.lpLaytimeCost != null ? String(row.lpLaytimeCost) : '',
+      dpLaytimeIs: row.dpLaytimeIs != null ? String(row.dpLaytimeIs) : '',
+      dpLaytimeCost: row.dpLaytimeCost != null ? String(row.dpLaytimeCost) : '',
+      slaveRandomId: row.slaveRandomId != null ? String(row.slaveRandomId) : '',
       demmDaysLp: row.demmDaysLp != null ? String(row.demmDaysLp) : '',
       demmRateLp: row.demmRateLp != null ? String(row.demmRateLp) : '',
       demmDaysDp: row.demmDaysDp != null ? String(row.demmDaysDp) : '',
@@ -1286,7 +1298,8 @@ export function toFormState(detail = {}) {
           qty: b.qty != null ? String(b.qty) : '',
           price: b.price != null ? String(b.price) : '',
           amount: b.amount != null ? String(b.amount) : '',
-          calc: b.calc !== false,
+          // PHP ChkOFFHireCal checked only when CHECK_BUNKER_CAL == 1 (updateestimate.php:3553)
+          calc: b.calc === true || String(b.calc) === '1',
         }))
         : [{
           id: resolveUniqueRowId(null, 'offb', offbSeen),
@@ -1294,7 +1307,8 @@ export function toFormState(detail = {}) {
           qty: '',
           price: '',
           amount: '',
-          calc: true,
+          // PHP ChkOFFHireCal unchecked by default (addestimate.php:2452)
+          calc: false,
         }],
     }))
     : [createEmptyOffHireRow()];
@@ -1486,6 +1500,8 @@ export function toFormState(detail = {}) {
     disponentRows,
     voyageEventRows,
     profitSharingRows,
+    // Voyage Worksheet: read-only hire invoices (invoice_hire_master, updatecost_sheet_tci.php:3698)
+    hireInvoices: Array.isArray(detail.hireInvoices) ? detail.hireInvoices : [],
 
     notes: detail.notes ?? '',
     openPort: detail.openPort != null ? String(detail.openPort) : '',

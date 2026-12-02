@@ -6,7 +6,6 @@ import {
   buildUpdatePayload,
   calculateColumnMetrics,
   calculateLumpsumWsEquivalent,
-  calculateRatesFromFlatRate,
   displayOrDash,
   formatAddComm,
   formatAmount,
@@ -485,12 +484,8 @@ export default function SensitivityAnalysisModal({
       ...column,
       freightAdjustments: column.freightAdjustments.map((item) => {
         if (item.key !== adjustmentKey) return item;
-        const minFlatRate = toNumber(value);
-        return {
-          ...item,
-          minFlatRate,
-          overageFlatRate: calculateRatesFromFlatRate(minFlatRate),
-        };
+        // Legacy keeps Overage Flat Rate as its own input (addestimate.php:1356).
+        return { ...item, minFlatRate: toNumber(value) };
       }),
     }));
     queueSave(columnId, `${adjustmentKey}:minFlatRate`);
@@ -501,7 +496,8 @@ export default function SensitivityAnalysisModal({
       ...column,
       freightAdjustments: column.freightAdjustments.map((item) => (
         item.key === adjustmentKey
-          ? { ...item, minWSRate: toNumber(value), overageWSRate: toNumber(value) }
+          // Legacy keeps Overage WS as its own input (addestimate.php:1357).
+          ? { ...item, minWSRate: toNumber(value) }
           : item
       )),
     }));

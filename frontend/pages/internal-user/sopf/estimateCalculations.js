@@ -120,6 +120,19 @@ export function diffDays(dateStr1, dateStr2) {
 }
 
 /**
+ * PHP getTimeDiff(date2, date1) (addestimate.php:7193): (date2 − date1) days .toFixed(5).
+ * getDateWithSpecificFormat needs a time part, so a date-only value is NaN → 0.
+ */
+export function legacyTimeDiffDays(date2, date1) {
+  const hasTime = (value) => Boolean(String(value || '').trim().split(/\s+/)[1]);
+  if (!hasTime(date2) || !hasTime(date1)) return 0;
+  const d1 = parseDateTime(date1);
+  const d2 = parseDateTime(date2);
+  if (!d1 || !d2) return 0;
+  return Number(((d2.getTime() - d1.getTime()) / 86400000).toFixed(5));
+}
+
+/**
  * PHP calculatePortDates — when Arrival/Departure both exist, write the gap into
  * Portstay Days (txtWDays_ / txtDWDays_) or transit idle for ballast TP/BP.
  * Only when the matching Terms dropdown has a value (PHP: if selLPTerms/selDPTerms).
@@ -559,7 +572,7 @@ export function getLaytimeRateDivideBy(estimateType) {
 /**
  * PHP getPortCalculation (commented but authoritative):
  * workingDays = (qty / rate) / divideby × termFactor
- * Uses toFixed(2) like PHP when writing Portstay Days.
+ * Uses toFixed(3) like PHP when writing Portstay Days.
  */
 export function calcLaytimeWorkingDays(qty, rate, termsId, estimateType = 2) {
   const q = num(qty);
@@ -567,8 +580,8 @@ export function calcLaytimeWorkingDays(qty, rate, termsId, estimateType = 2) {
   const factor = LAYTIME_TERM_FACTORS[String(termsId)];
   if (factor == null || !q || !r) return 0;
   const divideby = getLaytimeRateDivideBy(estimateType);
-  // Match PHP value.toFixed(2) on txtWDays_ / txtDWDays_
-  return Number((((q / r) / divideby) * factor).toFixed(2));
+  // Match PHP value.toFixed(3) on txtWDays_ / txtDWDays_ (addestimate.php getPortCalculation)
+  return Number((((q / r) / divideby) * factor).toFixed(3));
 }
 
 export function calcDemurrageEst(days, rate) {
@@ -975,6 +988,8 @@ export function computeEstimateTotals(form) {
   const offHireRows = form.offHireRows || [];
   const deliveryBunkerRows = form.deliveryBunkerRows || [];
   const redeliveryBunkerRows = form.redeliveryBunkerRows || [];
+  // Ops VC Voyage Worksheet (updatecost_sheet_tci.php) vs SOPF estimate (addestimate.php).
+  const isWorksheet = !!form._worksheet;
 
   const totalDistance = round2(
     portLegs.reduce((sum, leg) => sum + num(leg.distance), 0),
@@ -1018,13 +1033,13 @@ export function computeEstimateTotals(form) {
       seaDays: formatDays(days),
       // Keep cleared Wx(%) empty in the input; only treat blank as 0 for sea-day math above.
       seaMargin: leg.seaMargin == null ? '0' : String(leg.seaMargin),
-      // DAP or date-driven: keep stored. Else qty/rate (2dp).
+      // DAP or date-driven: keep stored. Else qty/rate (3dp, PHP getPortCalculation toFixed(3)).
       loadPortWorkDays: String(leg.loadPortTerms) === '4' || hasLpDates
         ? (leg.loadPortWorkDays ?? '')
-        : (loadWork ? loadWork.toFixed(2) : '0.00'),
+        : (loadWork ? loadWork.toFixed(3) : '0.00'),
       discPortWorkDays: String(leg.discPortTerms) === '4' || hasDpDates
         ? (leg.discPortWorkDays ?? '')
-        : (discWork ? discWork.toFixed(2) : '0.00'),
+        : (discWork ? discWork.toFixed(3) : '0.00'),
       portStayDays: formatDays(portWorkDays),
       portIdleDays: formatIdleDays(portIdleOnly) || '0.000',
       nonSecaDistance: formatDistance(nonSecaDistance),
@@ -1138,16 +1153,19 @@ export function computeEstimateTotals(form) {
   const ilohcAmt = round2(num(ilohcRow?.amount) || num(form.ilohcForTcDet));
 
   const otherIncomes = otherIncomeRows.map((row) => {
-    // PHP Add Comm(%): net = amount − amount × percent / 100 (empty percent → 0%).
+    // PHP addestimate.php:5801-5817: net = amount − amount × percent / 100, recomputed every
+    // time; blank percent → parseFloat('') NaN → net 0; blank amount → 0.
     const amount = num(row.amount);
-    const addCommPct = num(row.addComm);
-    const net = amount > 0
+    const pctRaw = String(row.addComm ?? '').replace(/,/g, '').trim();
+    const addCommPct = pctRaw === '' ? NaN : Number(pctRaw);
+    const net = Number.isFinite(addCommPct)
       ? round2(amount - ((amount * addCommPct) / 100))
-      : (num(row.netAmount) || 0);
+      : 0;
     return { ...row, netAmount: net ? String(net) : '0.00' };
   });
+  // PHP otherincomeAmt = Σ txtOtherNetAmt_ (net only)
   const totalOtherIncome = round2(
-    otherIncomes.reduce((sum, row) => sum + num(row.netAmount || row.amount), 0),
+    otherIncomes.reduce((sum, row) => sum + num(row.netAmount), 0),
   );
 
   const hires = hireRows.map((row) => {
@@ -1179,13 +1197,18 @@ export function computeEstimateTotals(form) {
   );
 
   // PHP getFinalCalculation (addestimate.php): always recompute amounts / totals
-  // Amount = Qty × Flat Rate × WS / 100; Total Qty = Min + Overage.
+  // Amount = Qty × Flat Rate × WS / 100 × Distance Leg / Total Distance; Total Qty = Min + Overage.
+  // PHP addestimate.php:5414/5440 cladata: NaN / Infinity (no total distance) → 0.
+  const wsLegAmount = (qty, flatRate, ws, disLeg, totalDis) => {
+    const value = (((num(qty) * num(flatRate) * num(ws)) / 100) * num(disLeg)) / num(totalDis);
+    return Number.isFinite(value) ? round2(value) : 0;
+  };
   const tankerWs = tankerWsRows.map((row) => {
-    const minAmount = round2(
-      num(row.minCargoQty) * num(row.minFlatRate) * (num(row.minWs) / 100),
+    const minAmount = wsLegAmount(
+      row.minCargoQty, row.minFlatRate, row.minWs, row.minDisLeg, row.minDistance,
     );
-    const oveAmount = round2(
-      num(row.oveCargoQty) * num(row.oveFlatRate) * (num(row.oveWs) / 100),
+    const oveAmount = wsLegAmount(
+      row.oveCargoQty, row.oveFlatRate, row.oveWs, row.oveDisLeg, row.oveDistance,
     );
     const totalQty = round2(num(row.minCargoQty) + num(row.oveCargoQty));
     const totalAmount = round2(minAmount + oveAmount);
@@ -1202,19 +1225,25 @@ export function computeEstimateTotals(form) {
   );
 
   const offHires = offHireRows.map((row) => {
-    const amount = num(row.amount) || round2(num(row.days) * num(row.rate));
+    // PHP addestimate.php:5934-5952: To + From set → days = getTimeDiff(To, From).toFixed(5);
+    // else typed days. Amount = days × rate, rewritten on every calc.
+    const fromToDays = row.from && row.to ? legacyTimeDiffDays(row.to, row.from) : null;
+    const days = fromToDays != null ? fromToDays : num(row.days);
+    const amount = round2(days * num(row.rate));
     const bunkersMapped = (row.bunkers || []).map((b) => {
-      const bunkerAmt = num(b.amount) || calcBunkerCost(b.qty, b.price);
-      return { ...b, amount: bunkerAmt ? String(bunkerAmt) : b.amount };
+      // PHP txtTCConBunkerAmt_ = qty × price, rewritten on every calc
+      const bunkerAmt = calcBunkerCost(b.qty, b.price);
+      return { ...b, amount: bunkerAmt ? String(bunkerAmt) : '' };
     });
-    // PHP ChkOFFHireCal: only owner-account bunkers enter Less Off Hire
+    // PHP ChkOFFHireCal: only checked (owner-account) bunkers enter Less Off Hire; unchecked by default
     const ownerBunkerTotal = bunkersMapped.reduce(
-      (sum, b) => (b.calc === false ? sum : sum + num(b.amount)),
+      (sum, b) => (b.calc === true || String(b.calc) === '1' ? sum + num(b.amount) : sum),
       0,
     );
     return {
       ...row,
-      amount: amount ? String(amount) : row.amount,
+      days: fromToDays != null ? fromToDays.toFixed(5) : row.days,
+      amount: amount ? String(amount) : '',
       bunkers: bunkersMapped,
       bunkerTotal: ownerBunkerTotal,
     };
@@ -1224,13 +1253,15 @@ export function computeEstimateTotals(form) {
     offHires.reduce((sum, row) => sum + num(row.amount) + num(row.bunkerTotal), 0),
   );
 
+  // PHP getDelBunkerCalculation / getReDelBunkerCalculation (addestimate.php:7068-7106):
+  // Amount = qty × price, rewritten on every calc.
   const deliveryBunkers = deliveryBunkerRows.map((row) => {
-    const amount = num(row.amount) || calcBunkerCost(row.qty, row.price);
-    return { ...row, amount: amount ? String(amount) : row.amount };
+    const amount = calcBunkerCost(row.qty, row.price);
+    return { ...row, amount: amount ? String(amount) : '' };
   });
   const redeliveryBunkers = redeliveryBunkerRows.map((row) => {
-    const amount = num(row.amount) || calcBunkerCost(row.qty, row.price);
-    return { ...row, amount: amount ? String(amount) : row.amount };
+    const amount = calcBunkerCost(row.qty, row.price);
+    return { ...row, amount: amount ? String(amount) : '' };
   });
 
   const freightFromCargo = round2(allCargos.reduce((sum, row) => sum + num(row.amountUsd), 0));
@@ -1391,12 +1422,13 @@ export function computeEstimateTotals(form) {
   // PHP txtTDays / hire days = sea + idle + working, then .toFixed(2)
   const totalDays = round2(totalSeaDays + portIdleDays + portStayDays || num(form.totalDays) || 0);
   const hireDays = totalDays;
-  // PHP getFinalCalculation: hire days from Hire From/To when set; else voyage total days for row 1.
+  // Hire days: estimate (addestimate.php:3969, 5845-5851 getTimeDiff commented out) → row 1 =
+  // voyage total days, other rows typed days. Worksheet (cost_sheet_tci.php:6810) → From/To when set.
   const hireBaseRows = hires.length
     ? hires
     : [{ hireDays: '', hireRate: baseHireRate ? String(baseHireRate) : '', hireAmt: '', hireFrom: '', hireTo: '' }];
   const hiresSynced = hireBaseRows.map((row, index) => {
-    const fromToDays = row.hireFrom && row.hireTo
+    const fromToDays = isWorksheet && row.hireFrom && row.hireTo
       ? round2(diffDays(row.hireFrom, row.hireTo))
       : null;
     const rowBaseRate = index === 0
@@ -1453,25 +1485,30 @@ export function computeEstimateTotals(form) {
   const nettHireargeAmt = round2(grossHireargeAmt - hireageAddCommAmt - hireageBroAmt);
 
   const offHireDays = round2(offHires.reduce((sum, row) => sum + num(row.days), 0));
-  const offHireCvePerMonth = num(form.offHireCve) || cvePerMonth;
-  const offHireCveAmt = offHireCvePerMonth > 0 && offHireDays > 0
-    ? round2(((offHireCvePerMonth * 12) / 365) * offHireDays)
-    : num(form.offHireCveAmt);
+  // PHP addestimate.php:5977-5981: blank CVE Off Hire → 0 (no fallback to the main CVE)
+  const offHireCvePerMonth = num(form.offHireCve);
+  const offHireCveAmt = round2(((offHireCvePerMonth * 12) / 365) * offHireDays);
   // Off hire hire-amt + owner bunkers (calc/CHECK_BUNKER_CAL); CVE added below.
   const lessOffHire = round2(totalOffHireAmt + offHireCveAmt);
 
   const demurrageBrokerPercent = num(form.demurrageBrokerPercent)
     || round2(brokeragePercent + addCommPercent);
+  // PHP Net = Actual − Actual × ADD Comm % / 100; blank ADD Comm → 0 (addestimate.php:6525-6551)
+  const ddcNett = (actual, addComm) => (actual === ''
+    ? ''
+    : (num(actual) - ((num(actual) * num(addComm)) / 100)).toFixed(2));
   const legsWithDemurrage = legsWithDays.map((leg) => {
     // PHP calculateDemurrageCost: Estimated = days × rate (always derived, not sticky stored)
     const ddcLpEst = formatDemurrageCostField(leg.demmDaysLp, leg.demmRateLp);
     const ddcDpEst = formatDemurrageCostField(leg.demmDaysDp, leg.demmRateDp);
-    // PHP getDDCOwnerCalculation: Actual tracks Estimated when laytime flag is 0
-    const ddcLpReal = ddcLpEst;
-    const ddcDpReal = ddcDpEst;
-    // PHP Net = Actual − Actual×ADDComm%/100; ADDComm UI commented out → Net = Actual
-    const ddcLpNett = ddcLpReal;
-    const ddcDpNett = ddcDpReal;
+    // PHP getDDCOwnerCalculation: Actual tracks Estimated when laytime flag (txtLPLayTimeIs_) is 0;
+    // worksheet Actual = submitted laytime value (updatecost_sheet_tci.php:2243-2283).
+    const lpLaytimeLocked = isWorksheet && num(leg.lpLaytimeIs) > 0;
+    const dpLaytimeLocked = isWorksheet && num(leg.dpLaytimeIs) > 0;
+    const ddcLpReal = lpLaytimeLocked ? num(leg.lpLaytimeCost).toFixed(2) : ddcLpEst;
+    const ddcDpReal = dpLaytimeLocked ? num(leg.dpLaytimeCost).toFixed(2) : ddcDpEst;
+    const ddcLpNett = ddcNett(ddcLpReal, leg.ddcLpAddComm);
+    const ddcDpNett = ddcNett(ddcDpReal, leg.ddcDpAddComm);
     return {
       ...leg,
       ddcLpEst,
@@ -1498,13 +1535,20 @@ export function computeEstimateTotals(form) {
 
   const deliveryTotal = round2(deliveryBunkers.reduce((sum, row) => sum + num(row.amount), 0));
   const redeliveryTotal = round2(redeliveryBunkers.reduce((sum, row) => sum + num(row.amount), 0));
-  // Net Hireage =
+  // Net Hireage (PHP txtFinalHireargeAmt, addestimate.php:6003 / updatecost_sheet_tci.php:7149) =
   //   (Σ HireDays×HireRate + Ballast Bonus − Add Comm − Brokerage)
-  //   + Delivery bunkers + CVE − Redelivery bunkers
+  //   + Delivery bunkers + CVE + ILOHC − Redelivery bunkers
   //   − Off Hire (hire + CVE + owner bunkers)
   const netHireage = round2(
-    nettHireargeAmt + deliveryTotal + hireageCveAmt - redeliveryTotal - lessOffHire,
+    nettHireargeAmt + deliveryTotal + hireageCveAmt + ilohcAmt - redeliveryTotal - lessOffHire,
   );
+  // Worksheet: any Final hire invoice → hireage used in Voyage Earnings / P&L = Σ invoice P_AMT
+  // (updatecost_sheet_tci.php:7155-7160); the displayed / saved Final Hire-age keeps the formula.
+  const hireInvoices = isWorksheet && Array.isArray(form.hireInvoices) ? form.hireInvoices : [];
+  const hasFinalHireInvoice = hireInvoices.some((row) => String(row.invoiceType) === 'Final');
+  const hireageForPl = hasFinalHireInvoice
+    ? round2(hireInvoices.reduce((sum, row) => sum + num(row.pAmt), 0))
+    : netHireage;
 
   const vesselDailyOps = num(form.vesselDailyOps);
   const vesselDailyOpsAmt = round2(vesselDailyOps * (totalDays || 0));
@@ -1858,18 +1902,15 @@ export function computeEstimateTotals(form) {
 
   const totalCarbonCost = round2(euaCo2Usd + hsfoPenal + vlsfoPenal + lsmgoPenal);
 
-  // Ops display (PHP): ORC + brokerage + vessel daily ops + demurrage commission.
-  // Brokerage still appears here so Operational Expenses is not blank when only
-  // freight commissions are set — but it is already deducted in Final Net Freight,
-  // so P&L / VC-In totals use ops excluding brokerage (see below).
+  // PHP txtTotalOperationalCost = Σ ORC + txtBrComm (addestimate.php:6011) — brokerage is
+  // deducted here only (not in revenue); no demurrage-commission term. Plus vessel daily ops.
   let operationalExpenses = round2(
-    totalOrcCost + brokerageAmt + vesselDailyOpsAmt + demurrageBrokerAmt,
+    totalOrcCost + brokerageAmt + vesselDailyOpsAmt,
   );
   if (form.euEtsAddToFreight) operationalExpenses = round2(operationalExpenses + euaCo2Usd);
   if (form.fuelEuAddToFreight) {
     operationalExpenses = round2(operationalExpenses + hsfoPenal + vlsfoPenal + lsmgoPenal);
   }
-  const opsExFreightBrokerage = round2(Math.max(0, operationalExpenses - brokerageAmt));
 
   // PHP Bunker Expenses (getBunkerCalculation):
   //   Default: Σ SECA/NON-SECA grade amounts (qty × price; ROB replaces NON_SECA when set)
@@ -1879,28 +1920,54 @@ export function computeEstimateTotals(form) {
       .filter((row) => String(row.identify || '').toUpperCase() === 'CONSUMPTION')
       .reduce((sum, row) => sum + num(row.cost), 0),
   );
-  const bunkerExpenseTotal = conBunkerExpense > 0
-    ? conBunkerExpense
-    : (totalSecaBunkerCostForResults > 0
-      ? totalSecaBunkerCostForResults
-      : (storedSecaExpense > 0
-        ? storedSecaExpense
-        : round2(num(form.bunkerResultsCost) || num(form.totalBunkerCost) || 0)));
-  // Final Net Freight = gross − address commission − brokerage + other income
-  const revenue = round2((freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome);
-  // Exclude freight brokerage from ops here — already in revenue — so it is not double-counted
-  const totalExpensesOpsPortBunker = round2(
-    opsExFreightBrokerage + totalPortCost + bunkerExpenseTotal,
+  // Worksheet (updatecost_sheet_tci.php:5325-5458): supply rows (txtBunkerAmt_ = qty × price)
+  // zero the price of consumed rows of the same grade; when Σ consumed or Σ supply > 0,
+  // Bunker Expenses = Σ consumed + Σ supply.
+  const supplyBunkerRows = isWorksheet
+    ? bunkers.filter((row) => String(row.identify || '').toUpperCase() === 'SUPPLY')
+    : [];
+  const suppliedGradeIds = new Set(
+    supplyBunkerRows.map((row) => String(row.bunkerGradeId || '')).filter(Boolean),
   );
-  // Voyage Earnings (UI / PHP costbeforebamarage): subtracts hireage CVE only, NOT full hire
-  //   revenue − ops − port − bunker − hireageCVE + demurrage
+  const supplyBunkerExpense = round2(
+    supplyBunkerRows.reduce((sum, row) => sum + calcBunkerCost(row.qty, row.price), 0),
+  );
+  const worksheetConBunkerExpense = round2(
+    bunkers
+      .filter((row) => String(row.identify || '').toUpperCase() === 'CONSUMPTION')
+      .filter((row) => !suppliedGradeIds.has(String(row.bunkerGradeId || '')))
+      .reduce((sum, row) => sum + num(row.cost), 0),
+  );
+  const defaultBunkerExpense = totalSecaBunkerCostForResults > 0
+    ? totalSecaBunkerCostForResults
+    : (storedSecaExpense > 0
+      ? storedSecaExpense
+      : round2(num(form.bunkerResultsCost) || num(form.totalBunkerCost) || 0));
+  let bunkerExpenseTotal;
+  if (isWorksheet) {
+    bunkerExpenseTotal = worksheetConBunkerExpense > 0 || supplyBunkerExpense > 0
+      ? round2(worksheetConBunkerExpense + supplyBunkerExpense)
+      : defaultBunkerExpense;
+  } else {
+    bunkerExpenseTotal = conBunkerExpense > 0 ? conBunkerExpense : defaultBunkerExpense;
+  }
+  // PHP txtRevenue (addestimate.php:5797-5822) = gross − address commission + other income
+  // (freight brokerage is an operational cost, not deducted here)
+  const revenue = round2((freightGross - addressCommAmt) + totalOtherIncome);
+  // PHP totalexpenses = Operational + Port + Bunker (addestimate.php:6015)
+  const totalExpensesOpsPortBunker = round2(
+    operationalExpenses + totalPortCost + bunkerExpenseTotal,
+  );
+  // Voyage Earnings (PHP txtVoyageEarnings / costbeforebamarage), no demurrage term:
+  //   estimate  revenue − expenses − hireage CVE (addestimate.php:6021)
+  //   worksheet revenue − expenses − Final Hire-age (updatecost_sheet_tci.php:7173)
   const voyageEarnings = round2(
-    revenue - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
+    revenue - totalExpensesOpsPortBunker - (isWorksheet ? hireageForPl : hireageCveAmt),
   );
   // Internal voyage_earning for TCE / P&L (PHP txtGTTLVoyageEarnings):
   //   revenue − ops − port − bunker − finalHireage + ilohc
   const voyageEarningForTce = round2(
-    revenue - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
+    revenue - totalExpensesOpsPortBunker - hireageForPl + ilohcAmt,
   );
   // pl = voyage_earning + demurrage; nettDailyTce = pl / max(totalDays, 1)
   const profitLoss = round2(voyageEarningForTce + demurrageRevenue);

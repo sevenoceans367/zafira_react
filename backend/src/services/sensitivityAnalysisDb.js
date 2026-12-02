@@ -223,6 +223,11 @@ async function fetchColumn(pool, id) {
       overageFlatRate: num(row.OVE_FLAT_RATE),
       overageWSRate: num(row.OVE_WS),
       overageAmt: num(row.OVE_AMOUNT),
+      // PHP txtMinDisLeg_ / txtMinTotalDis_ / txtOveDisLeg_ / txtOveTotalDis_ (WS × leg / total distance)
+      minDisLeg: num(row.MIN_DIS_LEG),
+      minTotalDis: num(row.MIN_DISTANCE),
+      overageDisLeg: num(row.OVE_DIS_LEG),
+      overageTotalDis: num(row.OVE_DISTANCE),
     }))
     : [{
       key: 'fa-1',

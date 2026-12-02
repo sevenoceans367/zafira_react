@@ -27,8 +27,14 @@ export function formatAddComm(per, amount) {
   return pct ? `${amountText} (${pct}%)` : amountText;
 }
 
-export function calculateFreightAdjustmentAmount(qty, flatRate, wsRate) {
-  return (toNumber(qty) * toNumber(flatRate) * toNumber(wsRate)) / 100;
+/**
+ * PHP addestimate.php:5414/5440 cladata = Qty × Flat Rate × WS / 100 × Distance Leg / Total Distance;
+ * NaN / Infinity (no total distance) → 0.
+ */
+export function calculateFreightAdjustmentAmount(qty, flatRate, wsRate, disLeg, totalDis) {
+  const value = (((toNumber(qty) * toNumber(flatRate) * toNumber(wsRate)) / 100) * toNumber(disLeg))
+    / toNumber(totalDis);
+  return Number.isFinite(value) ? value : 0;
 }
 
 /** Tara: WS equivalent from lumpsum = (Lumpsum × 100) / (Qty × Flat Rate). */
@@ -61,11 +67,19 @@ export function displayOrDash(value) {
 export function calculateColumnMetrics(column, businessType) {
   const isTanker = String(businessType) === '2';
   const adjustments = (column.freightAdjustments ?? []).map((item) => {
-    const minAmt = calculateFreightAdjustmentAmount(item.minCargoQty, item.minFlatRate, item.minWSRate);
+    const minAmt = calculateFreightAdjustmentAmount(
+      item.minCargoQty,
+      item.minFlatRate,
+      item.minWSRate,
+      item.minDisLeg,
+      item.minTotalDis,
+    );
     const overageAmt = calculateFreightAdjustmentAmount(
       item.overageQty,
       item.overageFlatRate,
       item.overageWSRate,
+      item.overageDisLeg,
+      item.overageTotalDis,
     );
     return {
       ...item,
@@ -141,7 +155,8 @@ export function calculateColumnMetrics(column, businessType) {
 
   const ilohcCost = toNumber(hire.ilohcCost);
   const profitLoss = netReceivable + ilohcCost - totalExpense - totalBunkerExpense - estimatedHire;
-  const nettDailyProfit = totalDays > 0 ? profitLoss / totalDays : 0;
+  // PHP addestimate.php:6035: txtTDays 0 → divide by 1
+  const nettDailyProfit = profitLoss / (totalDays > 0 ? totalDays : 1);
 
   return {
     adjustments,

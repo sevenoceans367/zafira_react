@@ -236,7 +236,7 @@ async function getPortName(pool, portId) {
   return str(row?.PortName);
 }
 
-async function getPortNames(pool, fcaId) {
+export async function getPortNames(pool, fcaId) {
   const [legs] = await pool.query(
     `SELECT FROM_PORT, TO_PORT, LOAD_PORT_QTY, DISC_PORT_QTY, PASSAGE_TYPE
      FROM freight_cost_estimete_slave1

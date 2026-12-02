@@ -14,12 +14,8 @@ import {
 } from '@bainbridge/shared-ui';
 import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
 import {
-  deleteRequestPortCost,
   downloadRequestPortCostPdf,
   fetchRequestPortCostForm,
-  fetchRequestPortCostVendorBanking,
-  receiveRequestPortCostPayment,
-  reopenRequestPortCost,
   saveRequestPortCost,
 } from '../../../services/opsVc.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
@@ -95,13 +91,17 @@ function withClientIds(rows, factory) {
   }));
 }
 
-/** "Load Port  King Fahd / … / Yanbu Industrial" → ["Load Port — King Fahd", "Yanbu Industrial"]. */
-function costDescChips(desc) {
-  const parts = String(desc || '').split('/').map((part) => part.trim()).filter(Boolean);
-  if (!parts.length) return [];
-  const label = (part) => part.replace(/^(\w+ Port|OPA FEE)\s+/i, '$1 — ');
-  if (parts.length === 1) return [label(parts[0])];
-  return [label(parts[0]), label(parts[parts.length - 1])];
+/**
+ * Voyage port chips: "King Fahd / King Fahad / Yanbu-King Fahd, Jeddah" →
+ * ["King Fahd", "Jeddah"] (first alias of each port, as on Freight Invoice).
+ */
+function portChips(ports) {
+  return [...new Set(
+    String(ports || '')
+      .split(/[,;\n]+/)
+      .map((port) => port.split('/')[0].trim())
+      .filter(Boolean),
+  )];
 }
 
 function RequiredLabel({ children }) {
@@ -329,76 +329,6 @@ function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
   );
 }
 
-function PaymentModal({ request, onClose, onSubmit }) {
-  const [amount, setAmount] = useState(request?.amount || request?.requestedToPay || '');
-  const [paymentDate, setPaymentDate] = useState('');
-  const [remarks, setRemarks] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      await onSubmit({ amount, paymentDate, remarks });
-    } catch (err) {
-      setError(err.message || 'Failed to record payment.');
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className={s.modalBackdrop} role="presentation" onClick={onClose}>
-      <div
-        className={s.modal}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Payment received"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h4 className={s.modalTitle}>
-          Payment Received — {request?.paymentNo || request?.reqId}
-        </h4>
-        {error ? <div className={s.modalError}>{error}</div> : null}
-        <form onSubmit={handleSubmit} className={fi.grid2}>
-          <Field id="rpcPaymentAmount" label={<RequiredLabel>Amount</RequiredLabel>} className={fi.field}>
-            <input
-              id="rpcPaymentAmount"
-              className={fi.input}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              inputMode="decimal"
-              required
-            />
-          </Field>
-          <Field id="rpcPaymentDate" label={<RequiredLabel>Payment Date</RequiredLabel>} className={fi.field}>
-            <DmyDateInput
-              id="rpcPaymentDate"
-              value={paymentDate}
-              onChange={setPaymentDate}
-              required
-            />
-          </Field>
-          <Field id="rpcPaymentRemarks" label="Remarks" className={`${fi.field} ${fi.span2}`}>
-            <textarea
-              id="rpcPaymentRemarks"
-              className={fi.textarea}
-              rows={3}
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-            />
-          </Field>
-          <div className={`${s.modalActions} ${fi.span2}`}>
-            <Button type="button" variant="outline" label="Cancel" onClick={onClose} />
-            <Button type="submit" variant="submit" label={saving ? 'Saving…' : 'Submit'} disabled={saving} />
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 function AdjustmentSection({
   tag,
   title,
@@ -518,7 +448,6 @@ export default function OpsVcRequestPortCostPage() {
   const [existingUpload, setExistingUpload] = useState('');
   const [existingUploadName, setExistingUploadName] = useState('');
   const [vendorBanking, setVendorBanking] = useState([]);
-  const [paymentRequest, setPaymentRequest] = useState(null);
   const [reloadToken, setReloadToken] = useState(0);
   const requestedDirtyRef = useRef(false);
 
@@ -760,25 +689,6 @@ export default function OpsVcRequestPortCostPage() {
   }, [id, name, page, voyageNo, reloadToken, applyContext]);
 
   useEffect(() => {
-    const vendorId = context?.vendorId;
-    if (!vendorId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const detail = await fetchRequestPortCostVendorBanking(vendorId);
-        if (cancelled) return;
-        const list = Array.isArray(detail)
-          ? detail
-          : (detail?.vendorBanking || detail?.bankingDetails || detail?.banks || []);
-        if (list.length) setVendorBanking(list);
-      } catch {
-        // Keep banking list from form context when refresh fails.
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [context?.vendorId]);
-
-  useEffect(() => {
     if (requestedDirtyRef.current) return;
     setForm((current) => {
       const next = totals.net.toFixed(2);
@@ -872,17 +782,19 @@ export default function OpsVcRequestPortCostPage() {
     append('date', form.date);
     append('bankingId', form.bankingId);
     append('cBankCheck', form.cBankCheck ? 'Yes' : '');
-    append('vendorInvoiceAmount', form.vendorInvoiceAmount);
     append('invoiceDate', form.invoiceDate);
     append('remarks', form.remarks);
     append('exchangeRate', form.exchangeRate);
     append('exchangeDate', form.exchangeDate);
     append('exchangeCurrency', form.exchangeCurrency);
     append('paymentStatus', form.paymentStatus);
-    append('requestedToPay', form.requestedToPay);
-    append('netPayable', totals.net.toFixed(2));
-    append('balanceOutstanding', balance.toFixed(2));
-    append('totalPayable', outstandingAmount.toFixed(2));
+    // Field names read by dbSaveRequestPortCost (REQ_TO_PAY, NET_AMT,
+    // BAL_OUTSTANDINGS, TTL_OUTSTANDINGS, INVOICE_AMT).
+    append('reqToPay', form.requestedToPay);
+    append('netAmt', totals.net.toFixed(2));
+    append('balOutstandings', balance.toFixed(2));
+    append('ttlOutstandings', totalPayableDisplay);
+    append('invoiceAmt', form.vendorInvoiceAmount);
     append('existingUpload', existingUpload);
     append('existingUploadName', existingUploadName);
 
@@ -963,53 +875,11 @@ export default function OpsVcRequestPortCostPage() {
     }
   };
 
-  const handlePaymentSubmit = async (payload) => {
-    await receiveRequestPortCostPayment(paymentRequest.reqId, payload);
-    setPaymentRequest(null);
-    await alert({
-      title: 'Saved',
-      message: 'Payment recorded successfully.',
-      confirmLabel: 'OK',
-    });
-    setReloadToken((token) => token + 1);
-  };
-
-  const handleRequestAction = async (action, request) => {
+  const handleGeneratePdf = async () => {
     try {
-      if (action === 'pdf') {
-        await downloadRequestPortCostPdf(request.reqId);
-        return;
-      }
-      if (action === 'payment') {
-        setPaymentRequest(request);
-        return;
-      }
-
-      const messages = {
-        reopen: 'Are you sure you want to reopen this request?',
-        delete: 'Are you sure you want to delete this request permanently?',
-      };
-      const confirmed = await confirm({
-        title: 'Confirmation',
-        message: messages[action] || 'Are you sure?',
-        confirmLabel: 'OK',
-        cancelLabel: 'Cancel',
-      });
-      if (!confirmed) return;
-
-      setSaving(true);
-      if (action === 'reopen') await reopenRequestPortCost(request.reqId);
-      if (action === 'delete') await deleteRequestPortCost(request.reqId);
-      await alert({
-        title: 'Done',
-        message: 'Action completed successfully.',
-        confirmLabel: 'OK',
-      });
-      setReloadToken((token) => token + 1);
+      await downloadRequestPortCostPdf(reqId);
     } catch (err) {
-      setError(err.message || 'Action failed.');
-    } finally {
-      setSaving(false);
+      setError(err.message || 'Failed to generate PDF.');
     }
   };
 
@@ -1022,7 +892,6 @@ export default function OpsVcRequestPortCostPage() {
   const approveStatusApp1 = auth.hasApp2 ? 3 : 5;
   const reviewStatusApp2 = auth.hasApp1 ? 4 : 2;
 
-  const existingRequests = context?.existingRequests || [];
   const totalPayableDisplay = form.vendorInvoiceAmount !== '' && form.vendorInvoiceAmount != null
     ? money2(form.vendorInvoiceAmount).toFixed(2)
     : outstandingAmount.toFixed(2);
@@ -1051,7 +920,8 @@ export default function OpsVcRequestPortCostPage() {
   const voyageLabel = context?.voyageNo || voyageNo || '';
   const exchangeCode = form.exchangeCurrency || 'USD';
   const hasRate = parseAmount(form.exchangeRate) > 0;
-  const chips = costDescChips(costDesc);
+  const loadChips = portChips(context?.loadPorts);
+  const dischargeChips = portChips(context?.dischargePorts);
   const statusLabel = hasDraft ? (STATUS_LABELS[status] || `Status ${status}`) : '';
 
   const roleButtons = (
@@ -1113,16 +983,17 @@ export default function OpsVcRequestPortCostPage() {
               {context.nomMessage || '—'} · <b>{context.vesselName || '—'}</b>
               {context.cpDate ? <> · CP <b>{context.cpDate}</b></> : null}
             </span>
-            {chips.map((chip, index) => (
-              <React.Fragment key={chip}>
-                {index > 0 ? (
-                  <svg className={fi.locArrow} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
-                    <path d="M5 12h14" />
-                    <path d="M13 6l6 6-6 6" />
-                  </svg>
-                ) : null}
-                <span className={fi.locChip}>{chip}</span>
-              </React.Fragment>
+            {loadChips.map((port, i) => (
+              <span key={`load-${port}`} className={fi.locChip}>{i === 0 ? `Load Port — ${port}` : port}</span>
+            ))}
+            {loadChips.length && dischargeChips.length ? (
+              <svg className={fi.locArrow} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+                <path d="M5 12h14" />
+                <path d="M13 6l6 6-6 6" />
+              </svg>
+            ) : null}
+            {dischargeChips.map((port) => (
+              <span key={`dis-${port}`} className={fi.locChip}>{port}</span>
             ))}
             {voyageHint ? <span className={s.voyageHint}>{voyageHint}</span> : null}
             {statusLabel ? (
@@ -1433,7 +1304,7 @@ export default function OpsVcRequestPortCostPage() {
                   <Button
                     variant="outline"
                     label="Generate PDF"
-                    onClick={() => handleRequestAction('pdf', { reqId })}
+                    onClick={handleGeneratePdf}
                     disabled={loading || saving}
                   />
                 ) : null}
@@ -1441,103 +1312,9 @@ export default function OpsVcRequestPortCostPage() {
               </div>
             </div>
           </PaymentCard>
-
-          {existingRequests.length ? (
-            <PaymentCard num="6" title="Payment History">
-              <div className={fi.tableWrap}>
-                <table className={fi.existingTable}>
-                  <thead>
-                    <tr>
-                      <th>Fixture No</th>
-                      <th>Vessel</th>
-                      <th>Cost Type</th>
-                      <th>Cost Desc.</th>
-                      <th>SOA Id</th>
-                      <th>Account Type</th>
-                      <th>Amount</th>
-                      <th>Payment No.</th>
-                      <th>Date</th>
-                      <th>Vendor</th>
-                      <th>Creator</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {existingRequests.map((row) => (
-                      <tr key={row.reqId}>
-                        <td>
-                          {row.fixtureNo || row.voyageNo || context.voyageNo || '—'}
-                          {row.paymentStatus === 'payment_hold' && !(row.fixtureNo || '').includes('Accrual')
-                            ? ' (Accrual)'
-                            : ''}
-                        </td>
-                        <td>{row.vesselName || context.vesselName || '—'}</td>
-                        <td>{row.costType || row.costName || context.requestName || context.costName || '—'}</td>
-                        <td>{row.costDesc || costDesc}</td>
-                        <td>{row.soaNo || '—'}</td>
-                        <td>{row.accountType || '—'}</td>
-                        <td>
-                          {row.requestedToPay != null || row.amount != null
-                            ? money2(row.requestedToPay ?? row.amount).toFixed(2)
-                            : '—'}
-                        </td>
-                        <td>{row.paymentNo || '—'}</td>
-                        <td>{row.date || '—'}</td>
-                        <td>{row.vendorName || context.vendorName || '—'}</td>
-                        <td>{row.creatorName || row.creator || '—'}</td>
-                        <td>
-                          <div className={s.actionBtns}>
-                            {row.canPdf !== false ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                label="PDF"
-                                onClick={() => handleRequestAction('pdf', row)}
-                              />
-                            ) : null}
-                            {row.canReceivePayment || row.canPayment ? (
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                label="Payment"
-                                onClick={() => handleRequestAction('payment', row)}
-                              />
-                            ) : null}
-                            {row.canReopen ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                label="Open"
-                                onClick={() => handleRequestAction('reopen', row)}
-                              />
-                            ) : null}
-                            {row.canDelete ? (
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                label="Delete"
-                                onClick={() => handleRequestAction('delete', row)}
-                              />
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </PaymentCard>
-          ) : null}
         </>
       ) : null}
 
-      {paymentRequest ? (
-        <PaymentModal
-          request={paymentRequest}
-          onClose={() => setPaymentRequest(null)}
-          onSubmit={handlePaymentSubmit}
-        />
-      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { appContext, isMgmtUser } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY } from './estimateListMappers.js';
-import { dbGetVendorBanking } from './genericFinancesDb.js';
+import { getPortNames } from './freightInvoiceDb.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -142,6 +142,41 @@ async function getVendorRow(pool, code) {
     [code],
   ).catch(() => [[null]]);
   return row || null;
+}
+
+/**
+ * Legacy getVendorBankingDetails: vendor banks by vendor CODE; option value is
+ * vendor_master_slave.RANDOMID (stored in request_master.VENDOR_SLAVEID),
+ * label "NAME - ACCOUNTNO - IBAN_NO".
+ */
+async function getVendorBankingByCode(pool, code) {
+  if (!code) return [];
+  const [rows] = await pool.query(
+    `SELECT s.RANDOMID, s.SLAVEID, s.NAME, s.ADDRESS, s.ACCOUNTNO, s.IBAN_NO, s.IBAN_REMARKS,
+            s.BANK_NAME, s.BANK_ADDRESS, s.SWIFT_CODE, s.US_CORRES_BANK
+     FROM vendor_master_slave s
+     INNER JOIN vendor_master v ON v.VENDORID = s.VENDORID
+     WHERE v.CODE = ?
+     ORDER BY s.SLAVEID`,
+    [code],
+  ).catch(() => [[]]);
+  return (rows || []).map((row) => ({
+    id: str(row.RANDOMID) || str(row.SLAVEID),
+    name: [row.NAME, row.ACCOUNTNO, row.IBAN_NO].map(str).filter(Boolean).join(' - ')
+      || str(row.BANK_NAME)
+      || `Bank ${row.SLAVEID}`,
+    address: str(row.ADDRESS),
+    accountNo: str(row.ACCOUNTNO),
+    bank: str(row.BANK_NAME),
+    bankAddress: str(row.BANK_ADDRESS),
+    swiftCode: str(row.SWIFT_CODE),
+    ibanNo: str(row.IBAN_NO),
+    fedAba: str(row.IBAN_REMARKS),
+    correspondentBankName: str(row.US_CORRES_BANK),
+    correspondentBankAddress: '',
+    correspondentAccountNo: '',
+    correspondentSwiftCode: '',
+  }));
 }
 
 async function getFixtureOptions(pool) {
@@ -701,9 +736,12 @@ export async function dbGetRequestPortCostForm({
   );
   const nomMessage = str(compare.MESSAGE);
 
+  // Legacy getOwnerRelatedCostListForTallyInvoice: option value is the ledger
+  // code (LASER_CODE), stored in request_master_slave / request_adj_slave.ORC_ID.
   const [orcOptions] = await pool.query(
-    `SELECT OWNER_RCOSTID AS id, NAME AS name
+    `SELECT LASER_CODE AS id, NAME AS name
      FROM owner_related_cost_master
+     WHERE STATUS = 1 AND LASER_CODE IS NOT NULL AND TRIM(LASER_CODE) <> ''
      ORDER BY NAME`,
   ).catch(() => [[]]);
 
@@ -724,10 +762,9 @@ export async function dbGetRequestPortCostForm({
   const { fixtures, vessels } = await getFixtureOptions(pool);
   const approval = await getApproverContext(pool, userId);
 
-  let vendorBanking = [];
-  if (vendorInternalId) {
-    vendorBanking = await dbGetVendorBanking(vendorInternalId).catch(() => []);
-  }
+  const vendorBanking = await getVendorBankingByCode(pool, vendorId);
+  const ports = await getPortNames(pool, latest?.FCAID || compare.FCAID)
+    .catch(() => ({ loadPorts: '', dischargePorts: '' }));
 
   const draft = await findDraftRequest(pool, {
     comId,
@@ -812,6 +849,8 @@ export async function dbGetRequestPortCostForm({
     costDesc,
     outstandingAmount,
     port: parsed.port,
+    loadPorts: ports.loadPorts,
+    dischargePorts: ports.dischargePorts,
     accountTypes: ACCOUNT_TYPES,
     currencies: CURRENCY_OPTIONS,
     orcOptions: (orcOptions || []).map((row) => ({
@@ -874,7 +913,8 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
   const reqToPay = money2(payload.reqToPay ?? payload.txtROP_3 ?? payload.txtROP);
   const invoiceAmt = money2(payload.invoiceAmt ?? payload.txtV_I_Amt ?? parsed.amount);
   const netAmt = money2(payload.netAmt ?? payload.txtNET);
-  const exchangeRate = money2(payload.exchangeRate ?? payload.txtExchangeRate ?? 1);
+  // EXCHANGE_RATE is DECIMAL(12,5); Legacy stores the rate unrounded (back-solved to 5 dp).
+  const exchangeRate = Number(parseAmount(payload.exchangeRate ?? payload.txtExchangeRate ?? 1).toFixed(5));
   const exchangeCurrency = str(payload.exchangeCurrency || payload.selExchangeCurrency || 'USD') || 'USD';
   const bankingId = str(payload.bankingId || payload.selBankingID);
   const paymentStatus = str(payload.paymentStatus || payload.payment_status || 'payment_payable')
@@ -900,22 +940,19 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
   const adjAddRows = parseAdjRows(payload.adjAddRows);
   const adjSubRows = parseAdjRows(payload.adjSubRows);
 
-  const [[compare]] = await pool.query(
-    `SELECT c.VESSEL_IMO_ID, c.MESSAGE, m.VESSEL_IMO_ID AS MASTER_VESSEL_IMO_ID, vim.VESSEL_NAME
-     FROM freight_cost_estimate_compare c
-     LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
-     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = COALESCE(m.VESSEL_IMO_ID, c.VESSEL_IMO_ID)
-     WHERE c.COMID = ? AND c.MODULEID = ?
+  // Legacy getCompareEstimateData(comid, 'VESSEL_IMO_ID'): latest estimate master row.
+  const [[estimate]] = await pool.query(
+    `SELECT m.VESSEL_IMO_ID, vim.VESSEL_NAME
+     FROM freight_cost_estimete_master m
+     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
+     WHERE m.COMID = ? AND m.MODULEID = ?
+     ORDER BY m.FCAID DESC
      LIMIT 1`,
     [comId, MODULE_ID],
-  ).catch(() => [[null]]);
-
-  const vesselImoId = str(
-    payload.vesselImoId
-    || compare?.MASTER_VESSEL_IMO_ID
-    || compare?.VESSEL_IMO_ID,
   );
-  const vesselName = str(compare?.VESSEL_NAME);
+
+  const vesselImoId = str(payload.vesselImoId || estimate?.VESSEL_IMO_ID);
+  const vesselName = str(estimate?.VESSEL_NAME);
 
   const vendor = await getVendorRow(pool, vendorId);
   const bankingDetailsText = str(vendor?.BANKING_DETAILS);

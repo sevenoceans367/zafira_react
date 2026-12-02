@@ -322,20 +322,13 @@
   color: #fff;
 }
 
-/* ---------- Payment History ---------- */
-.actionBtns {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-}
-
+/* Draft status chip in the header subline. */
 .statusPill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  padding: 4px 11px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   background: var(--fi-navy-tint);
   color: var(--fi-navy);
@@ -344,47 +337,6 @@
 .statusPillHold {
   background: var(--fi-orange-tint);
   color: var(--fi-orange);
-}
-
-/* ---------- Payment received dialog ---------- */
-.modalBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(15, 23, 42, 0.45);
-}
-
-.modal {
-  width: min(440px, 100%);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.modalTitle {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--fi-num-grey);
-}
-
-.modalActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.modalError {
-  color: #b42318;
-  font-size: 12px;
 }
 
 .fieldHighlight {

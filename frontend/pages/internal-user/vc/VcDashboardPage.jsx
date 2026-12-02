@@ -182,9 +182,6 @@ function PerformingVesselsCard({ title = 'Performing Vessels', rows, columns, lo
         rows={rows}
         emptyMessage={loading ? 'Loading…' : 'No vessels in ops.'}
       />
-      <p className={styles.drillHint}>
-        Activity Status is sourced from Daily Positions Report triggers.
-      </p>
     </ChartCard>
   );
 }

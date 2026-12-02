@@ -34,6 +34,7 @@ import {
 import {
   deleteAgencyLetter,
   getAgencyLetterForm,
+  getAgencyLetterPort,
   saveAgencyLetter,
 } from '../services/agencyLetterService.js';
 import { getOpsPdaFda, reviewOpsPdaFda } from '../services/opsPdaFdaService.js';
@@ -44,11 +45,6 @@ import {
   getOpsDocuments,
 } from '../services/opsDocumentsService.js';
 import { mapUploadedFiles, ticketUpload } from '../utils/ticketAttachments.js';
-import {
-  deleteAgencyLetterTc,
-  getAgencyLetterTcForm,
-  saveAgencyLetterTc,
-} from '../services/agencyLetterTcService.js';
 import { getPaymentGridTc } from '../services/paymentGridTcService.js';
 import { getTcSoaReport } from '../services/tcSoaReportService.js';
 import { generateTcSoaReportPdf } from '../services/tcSoaReportPdfService.js';
@@ -991,11 +987,6 @@ router.delete('/ops-tc/documents', asyncHandler(async (req, res) => {
   res.json(await deleteOpsDocument(comId, fileName));
 }));
 
-router.get('/ops/agency-letter', asyncHandler(async (req, res) => {
-  const comId = req.query.comId || req.query.comid;
-  res.json(await getAgencyLetterForm(comId));
-}));
-
 router.get('/ops/pda-fda', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
   res.json(await getOpsPdaFda(comId));
@@ -1005,28 +996,44 @@ router.post('/ops/pda-fda/review', asyncHandler(async (req, res) => {
   res.json(await reviewOpsPdaFda(req.body || {}));
 }));
 
-router.post('/ops/agency-letter', asyncHandler(async (req, res) => {
-  const result = await saveAgencyLetter(req.body || {});
-  res.json(result);
-}));
+/** Letter routes for both Ops families; the profile picks the letter store. */
+for (const [prefix, profile] of [['/ops', 'spot'], ['/ops-tc', 'tc']]) {
+  router.get(`${prefix}/agency-letter`, asyncHandler(async (req, res) => {
+    const comId = req.query.comId || req.query.comid;
+    res.json(await getAgencyLetterForm(comId, profile));
+  }));
 
-router.delete('/ops/agency-letter/:genAgencyId', asyncHandler(async (req, res) => {
-  res.json(await deleteAgencyLetter(req.params.genAgencyId));
-}));
+  router.get(`${prefix}/agency-letter/port`, asyncHandler(async (req, res) => {
+    res.json(await getAgencyLetterPort(profile, {
+      comId: req.query.comId || req.query.comid,
+      portId: req.query.portId,
+      agentCode: req.query.agentCode,
+    }));
+  }));
 
-router.get('/ops/agency-letter/:genAgencyId/pdf', asyncHandler(async (req, res) => {
-  const { buffer, filename } = await generateAgencyLetterPdf(req.params.genAgencyId, {
-    type: req.query.type || 'pda',
-    portType: req.query.portType || req.query.port_type || '',
-    comId: req.query.comId || req.query.comid || '',
-    portId: req.query.portId || req.query.port_name || '',
-    agentCode: req.query.agentCode || req.query.agent_code || '',
-    randomId: req.query.randomId || req.query.randomno || '',
-  });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(buffer);
-}));
+  router.post(`${prefix}/agency-letter`, asyncHandler(async (req, res) => {
+    res.json(await saveAgencyLetter(req.body || {}, profile));
+  }));
+
+  router.delete(`${prefix}/agency-letter/:genAgencyId`, asyncHandler(async (req, res) => {
+    res.json(await deleteAgencyLetter(req.params.genAgencyId, profile));
+  }));
+
+  router.get(`${prefix}/agency-letter/:genAgencyId/pdf`, asyncHandler(async (req, res) => {
+    const { buffer, filename } = await generateAgencyLetterPdf(req.params.genAgencyId, {
+      profile,
+      type: req.query.type || 'pda',
+      portType: req.query.portType || req.query.port_type || '',
+      comId: req.query.comId || req.query.comid || '',
+      portId: req.query.portId || req.query.port_name || '',
+      agentCode: req.query.agentCode || req.query.agent_code || '',
+      randomId: req.query.randomId || req.query.randomno || '',
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }));
+}
 
 router.get('/ops/compare-sheets', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
@@ -1190,25 +1197,6 @@ router.get('/ops-tc/checklist', asyncHandler(async (req, res) => {
 router.post('/ops-tc/checklist', asyncHandler(async (req, res) => {
   const comId = req.body?.comId || req.body?.comid;
   res.json(await saveTcChecklist(comId, req.body || {}));
-}));
-
-router.get('/ops-tc/agency-letter', asyncHandler(async (req, res) => {
-  const comId = req.query.comId || req.query.comid;
-  res.json(await getAgencyLetterTcForm(comId));
-}));
-
-router.post('/ops-tc/agency-letter', asyncHandler(async (req, res) => {
-  res.json(await saveAgencyLetterTc(req.body || {}));
-}));
-
-router.delete('/ops-tc/agency-letter/:genAgencyTcId', asyncHandler(async (req, res) => {
-  res.json(await deleteAgencyLetterTc(req.params.genAgencyTcId));
-}));
-
-router.get('/ops-tc/agency-letter/:genAgencyTcId/pdf', asyncHandler(async (_req, res) => {
-  res.status(501).json({
-    message: 'TC Agency letter PDF generation is not migrated yet (legacy allPdf.php?id=66).',
-  });
 }));
 
 router.get('/ops-tc/payment-grid', asyncHandler(async (req, res) => {

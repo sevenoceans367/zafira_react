@@ -1,5 +1,10 @@
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
+import { getLetterStore } from './agencyLetterStores.js';
+import {
+  getContractTypeLabel,
+  getLatestCostSheetId as getLatestTcCostSheetId,
+} from './paymentGridTcDb.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -124,23 +129,24 @@ function resolveLpDpFlag(portType, payload = {}) {
   return 'No';
 }
 
-let agencyLetterColumnsPromise = null;
-async function getAgencyLetterColumns(connection) {
-  if (!agencyLetterColumnsPromise) {
-    agencyLetterColumnsPromise = connection.query(
+const agencyLetterColumnsByTable = new Map();
+async function getAgencyLetterColumns(connection, table) {
+  if (!agencyLetterColumnsByTable.has(table)) {
+    agencyLetterColumnsByTable.set(table, connection.query(
       `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'generate_agency_letter'`,
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+      [table],
     ).then(([rows]) => new Set(rows.map((row) => String(row.COLUMN_NAME || '').toUpperCase())))
       .catch((err) => {
-        agencyLetterColumnsPromise = null;
+        agencyLetterColumnsByTable.delete(table);
         throw err;
-      });
+      }));
   }
-  return agencyLetterColumnsPromise;
+  return agencyLetterColumnsByTable.get(table);
 }
 
-export async function agencyLetterHasColumn(connection, columnName) {
-  const cols = await getAgencyLetterColumns(connection);
+export async function agencyLetterHasColumn(connection, columnName, table = 'generate_agency_letter') {
+  const cols = await getAgencyLetterColumns(connection, table);
   return cols.has(String(columnName || '').toUpperCase());
 }
 
@@ -457,9 +463,9 @@ async function getVendorByCode(pool, code) {
   return row || null;
 }
 
-async function getMaxAgencyNumber(pool) {
+async function getMaxAgencyNumber(pool, store) {
   const [[row]] = await pool.query(
-    'SELECT MAX(USERNAMEID) + 1 AS USERNAMEID FROM generate_agency_letter',
+    `SELECT MAX(USERNAMEID) + 1 AS USERNAMEID FROM ${store.letter}`,
   );
   return padAgencyNumber(row?.USERNAMEID);
 }
@@ -575,14 +581,14 @@ async function getEtaFixture(pool, comId, portType, portId, randomId) {
   }
 }
 
-async function loadLetterForPort(pool, { comId, portType, portId, randomId }) {
+async function loadLetterForPort(pool, store, { comId, portType, portId, randomId }) {
   const port = String(portType || '');
   const stored = storedPortType(port);
   const [rows] = await pool.query(
-    `SELECT * FROM generate_agency_letter
+    `SELECT * FROM ${store.letter}
      WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
        AND PORT IN (?, ?) AND PORTID = ? AND RANDOMID = ?
-     ORDER BY GEN_AGENCY_ID DESC
+     ORDER BY ${store.id} DESC
      LIMIT 1`,
     [comId, MODULE_ID, COMPANY_ID, port, stored, portId, randomId],
   );
@@ -591,35 +597,35 @@ async function loadLetterForPort(pool, { comId, portType, portId, randomId }) {
 
   const [entities] = await pool.query(
     `SELECT ENTITY AS entity, ENTITY_NAME AS name, EMAILID AS email
-     FROM generate_agency_letter_slave1
-     WHERE GEN_AGENCY_ID = ?`,
-    [letter.GEN_AGENCY_ID],
+     FROM ${store.entities}
+     WHERE ${store.id} = ?`,
+    [letter[store.id]],
   );
   const [bunkers] = await pool.query(
     `SELECT GRADE AS grade, SUPPLIER AS supplier, PHYSICAL AS physical,
             QUANTITY AS quantity, BUNKERPORT AS bunkerPort
-     FROM generate_agency_letter_slave2
-     WHERE GEN_AGENCY_ID = ?`,
-    [letter.GEN_AGENCY_ID],
+     FROM ${store.bunkers}
+     WHERE ${store.id} = ?`,
+    [letter[store.id]],
   );
 
   const [allRows] = await pool.query(
     `SELECT g.*, cm.COUNTRY_NAME AS countryName, pm.PortName AS portName, vm.NAME AS vendorName,
             COALESCE(NULLIF(l.CONTACT_PERSON, ''), l.USERNAME, '') AS savedByName
-     FROM generate_agency_letter g
+     FROM ${store.letter} g
      LEFT JOIN country_master cm ON cm.COUNTRYID = g.COUNTRY_ID
      LEFT JOIN port_master pm ON pm.PortId = g.PORTID
      LEFT JOIN vendor_master vm ON vm.CODE = g.VENDORID AND vm.MCOMPANYID = g.MCOMPANYID
      LEFT JOIN login l ON l.LOGINID = g.LOGINID
      WHERE g.COMID = ? AND g.MODULEID = ? AND g.MCOMPANYID = ?
        AND g.PORT IN (?, ?) AND g.PORTID = ? AND g.RANDOMID = ?
-     ORDER BY g.GEN_AGENCY_ID DESC`,
+     ORDER BY g.${store.id} DESC`,
     [comId, MODULE_ID, COMPANY_ID, port, stored, portId, randomId],
   );
 
   return {
     letter: {
-      genAgencyId: letter.GEN_AGENCY_ID,
+      genAgencyId: letter[store.id],
       date: blankDate(letter.DATE),
       qty: letter.QTY ?? '',
       countryId: letter.COUNTRY_ID != null ? String(letter.COUNTRY_ID) : '',
@@ -660,7 +666,7 @@ async function loadLetterForPort(pool, { comId, portType, portId, randomId }) {
       }
       return {
         index: index + 1,
-        genAgencyId: row.GEN_AGENCY_ID,
+        genAgencyId: row[store.id],
         countryName,
         portName: row.portName || '',
         cargoDetails: row.CARGO_PACKING_DESC ?? '',
@@ -719,14 +725,64 @@ export async function dbGetAgencyLetterLookups() {
   };
 }
 
-export async function dbGetAgencyLetterForm(comId) {
-  const pool = getPool();
-  if (!comId) {
-    const error = new Error('COMID is required.');
-    error.status = 400;
-    throw error;
-  }
+/**
+ * One letter tab. Loaded tabs and the TC "Add port call" endpoint both build their Port
+ * here, so entity / username / ETA defaults are computed in one place.
+ */
+export async function buildLetterPort(pool, store, { comId, noonReports }, candidate) {
+  const portName = await getPortName(pool, candidate.portId);
+  const vendor = await getVendorByCode(pool, candidate.agentCode);
+  const detail = await loadLetterForPort(pool, store, {
+    comId,
+    portType: candidate.portType,
+    portId: candidate.portId,
+    randomId: candidate.randomId,
+  });
+  const etaFixture = await getEtaFixture(
+    pool,
+    comId,
+    candidate.portType,
+    candidate.portId,
+    candidate.randomId,
+  );
+  const etaNoon = etaFromNoonReports(noonReports, portName);
+  const agentDisplayName = vendor
+    ? `${vendor.NAME} (${vendor.CODE})`
+    : (candidate.agentCode ? String(candidate.agentCode) : 'No agent assigned on worksheet');
+  const letterDate = detail?.letter?.date || todayDmy();
+  const defaultUsername = vendor?.NAME
+    ? generateAgentUsername(vendor.NAME, letterDate)
+    : '';
 
+  return {
+    key: `${candidate.portType}-${candidate.portId}-${candidate.randomId}`,
+    tabLabel: `${candidate.portType}-${portName || candidate.portId}`,
+    portType: candidate.portType,
+    portId: String(candidate.portId ?? ''),
+    portName,
+    randomId: String(candidate.randomId ?? ''),
+    agentCode: String(candidate.agentCode ?? ''),
+    agentName: agentDisplayName,
+    qty: candidate.qty != null ? String(candidate.qty) : '',
+    defaultEntityName: vendor?.STREET_2 || '',
+    defaultEntityEmail: vendor?.EMAILID || '',
+    etaFixture,
+    etaNoon,
+    defaultUsername,
+    letter: detail.letter,
+    entities: detail.entities.length
+      ? detail.entities
+      : [{ entity: '2', name: vendor?.STREET_2 || '', email: vendor?.EMAILID || '' }],
+    bunkers: detail.bunkers.length
+      ? detail.bunkers
+      : [{ bunkerPort: '', grade: '', supplier: '', physical: '', quantity: '' }],
+    records: detail.records,
+    locked: Number(detail.letter?.status) === 2,
+  };
+}
+
+/** Spot: header from the freight cost estimate, port candidates from its load / discharge legs. */
+async function loadSpotVoyage(pool, store, comId) {
   const costSheetId = await getLatestCostSheetId(pool, comId);
   if (!costSheetId) {
     const error = new Error('No cost sheet found for this voyage.');
@@ -777,23 +833,21 @@ export async function dbGetAgencyLetterForm(comId) {
   }
 
   const { cargoDefault, toleranceDefault } = await getCargoDefaults(pool, comId, costSheetId);
-  const agencyNumber = await getMaxAgencyNumber(pool);
-  const lookups = await dbGetAgencyLetterLookups();
-  const noonReports = await loadNoonReportEtas(pool, sheet?.IMO_NO);
+  const agencyNumber = await getMaxAgencyNumber(pool, store);
   const { vesselName: vesselNameFromParticulars, vessel } = await loadAgencyLetterVessel(
     pool,
     sheet?.VESSEL_IMO_ID,
     costSheetId,
   );
 
-  const ports = [];
+  const candidates = [];
   for (const leg of legs) {
     const fromName = await getPortName(pool, leg.FROM_PORT);
     if (String(fromName || '').trim().toUpperCase() === 'TBN') continue;
 
-    const candidates = [];
+    const legCandidates = [];
     if (hasValue(leg.PORT_COSTLP_VENDOR)) {
-      candidates.push({
+      legCandidates.push({
         portType: 'LP',
         portId: leg.FROM_PORT,
         randomId: leg.RANDOMID,
@@ -802,7 +856,7 @@ export async function dbGetAgencyLetterForm(comId) {
       });
     }
     if (hasValue(leg.PORT_COSTDP_VENDOR)) {
-      candidates.push({
+      legCandidates.push({
         portType: 'DP',
         portId: leg.TO_PORT,
         randomId: leg.RANDOMID,
@@ -811,7 +865,7 @@ export async function dbGetAgencyLetterForm(comId) {
       });
     }
     if (hasValue(leg.LP_OPA_VENDOR)) {
-      candidates.push({
+      legCandidates.push({
         portType: 'LPOPA',
         portId: leg.FROM_PORT,
         randomId: leg.RANDOMID,
@@ -820,7 +874,7 @@ export async function dbGetAgencyLetterForm(comId) {
       });
     }
     if (hasValue(leg.DP_OPA_VENDOR)) {
-      candidates.push({
+      legCandidates.push({
         portType: 'DPOPA',
         portId: leg.TO_PORT,
         randomId: leg.RANDOMID,
@@ -829,7 +883,7 @@ export async function dbGetAgencyLetterForm(comId) {
       });
     }
     if (hasValue(leg.PORT_COSTTP_VENDOR)) {
-      candidates.push({
+      legCandidates.push({
         portType: 'TP',
         portId: leg.FROM_PORT,
         randomId: leg.RANDOMID,
@@ -839,9 +893,9 @@ export async function dbGetAgencyLetterForm(comId) {
     }
 
     // Fallback: show LP/DP tabs from quantities when agent vendors are blank.
-    if (!candidates.length) {
+    if (!legCandidates.length) {
       if (Number(leg.LOAD_PORT_QTY) > 0 && leg.FROM_PORT) {
-        candidates.push({
+        legCandidates.push({
           portType: 'LP',
           portId: leg.FROM_PORT,
           randomId: leg.RANDOMID,
@@ -850,7 +904,7 @@ export async function dbGetAgencyLetterForm(comId) {
         });
       }
       if (Number(leg.DISC_PORT_QTY) > 0 && leg.TO_PORT) {
-        candidates.push({
+        legCandidates.push({
           portType: 'DP',
           portId: leg.TO_PORT,
           randomId: leg.RANDOMID,
@@ -861,9 +915,9 @@ export async function dbGetAgencyLetterForm(comId) {
     }
 
     // Last resort: any non-TBN load/discharge port on the leg.
-    if (!candidates.length) {
+    if (!legCandidates.length) {
       if (leg.FROM_PORT) {
-        candidates.push({
+        legCandidates.push({
           portType: 'LP',
           portId: leg.FROM_PORT,
           randomId: leg.RANDOMID || `${leg.FROM_PORT}`,
@@ -872,7 +926,7 @@ export async function dbGetAgencyLetterForm(comId) {
         });
       }
       if (leg.TO_PORT && String(leg.TO_PORT) !== String(leg.FROM_PORT)) {
-        candidates.push({
+        legCandidates.push({
           portType: 'DP',
           portId: leg.TO_PORT,
           randomId: leg.RANDOMID || `${leg.TO_PORT}`,
@@ -882,57 +936,7 @@ export async function dbGetAgencyLetterForm(comId) {
       }
     }
 
-    for (const candidate of candidates) {
-      const portName = await getPortName(pool, candidate.portId);
-      const vendor = await getVendorByCode(pool, candidate.agentCode);
-      const detail = await loadLetterForPort(pool, {
-        comId,
-        portType: candidate.portType,
-        portId: candidate.portId,
-        randomId: candidate.randomId,
-      });
-      const etaFixture = await getEtaFixture(
-        pool,
-        comId,
-        candidate.portType,
-        candidate.portId,
-        candidate.randomId,
-      );
-      const etaNoon = etaFromNoonReports(noonReports, portName);
-      const agentDisplayName = vendor
-        ? `${vendor.NAME} (${vendor.CODE})`
-        : (candidate.agentCode ? String(candidate.agentCode) : 'No agent assigned on worksheet');
-      const letterDate = detail?.letter?.date || todayDmy();
-      const defaultUsername = vendor?.NAME
-        ? generateAgentUsername(vendor.NAME, letterDate)
-        : '';
-
-      ports.push({
-        key: `${candidate.portType}-${candidate.portId}-${candidate.randomId}`,
-        tabLabel: `${candidate.portType}-${portName || candidate.portId}`,
-        portType: candidate.portType,
-        portId: String(candidate.portId ?? ''),
-        portName,
-        randomId: String(candidate.randomId ?? ''),
-        agentCode: String(candidate.agentCode ?? ''),
-        agentName: agentDisplayName,
-        qty: candidate.qty != null ? String(candidate.qty) : '',
-        defaultEntityName: vendor?.STREET_2 || '',
-        defaultEntityEmail: vendor?.EMAILID || '',
-        etaFixture,
-        etaNoon,
-        defaultUsername,
-        letter: detail.letter,
-        entities: detail.entities.length
-          ? detail.entities
-          : [{ entity: '2', name: vendor?.STREET_2 || '', email: vendor?.EMAILID || '' }],
-        bunkers: detail.bunkers.length
-          ? detail.bunkers
-          : [{ bunkerPort: '', grade: '', supplier: '', physical: '', quantity: '' }],
-        records: detail.records,
-        locked: Number(detail.letter?.status) === 2,
-      });
-    }
+    candidates.push(...legCandidates);
   }
 
   let worksheetId = '';
@@ -964,27 +968,264 @@ export async function dbGetAgencyLetterForm(comId) {
   const fixtureTypeRaw = Number(sheet?.FIXTURETYPEID || sheet?.SEL_BUSI_TYPE || 0);
 
   return {
+    imoNo: sheet?.IMO_NO,
+    candidates,
+    header: {
+      costSheetId: String(costSheetId),
+      worksheetId,
+      voyageNo: sheet?.VOYAGE_NO ? String(sheet.VOYAGE_NO) : '',
+      fixtureTypeId: fixtureTypeRaw ? String(fixtureTypeRaw) : '',
+      cpDate,
+      nomId: compare?.MESSAGE || '',
+      vesselName: sheet?.VESSEL_NAME || vesselNameFromParticulars || '',
+      vessel,
+      cargoDefault,
+      toleranceDefault,
+      agencyNumber,
+      legsCount: legs.length,
+    },
+  };
+}
+
+const TC_PORT_TYPE = 'TC';
+
+async function getLatestTcMaster(pool, comId) {
+  const [[master]] = await pool.query(
+    `SELECT TCOUTID, TC_NO, VESSEL_IMO_ID, MASTERS_NAME, CP_DATE1
+     FROM chartering_estimate_tc_master
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+     ORDER BY TCOUTID DESC
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID],
+  );
+  return master || null;
+}
+
+async function getTcCompareMessage(pool, comId) {
+  const [[compare]] = await pool.query(
+    `SELECT MESSAGE FROM chartering_estimate_tc_compare
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID],
+  );
+  return compare?.MESSAGE || '';
+}
+
+/** TC: header from the latest TC estimate; tabs are the port calls already saved as letters. */
+async function loadTcVoyage(pool, store, comId) {
+  const master = await getLatestTcMaster(pool, comId);
+  if (!master?.TCOUTID) {
+    const error = new Error('TC estimate not found for this nomination.');
+    error.status = 404;
+    throw error;
+  }
+
+  const [[trip]] = await pool.query(
+    `SELECT RANDOMID FROM chartering_tc_estimate_slave1
+     WHERE TCOUTID = ?
+     ORDER BY TC_SLAVE1ID ASC
+     LIMIT 1`,
+    [master.TCOUTID],
+  );
+  const [saved] = await pool.query(
+    `SELECT PORTID, RANDOMID, VENDORID
+     FROM ${store.letter}
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND PORT = ?
+     GROUP BY PORTID, RANDOMID, VENDORID
+     ORDER BY MIN(${store.id}) ASC`,
+    [comId, MODULE_ID, COMPANY_ID, TC_PORT_TYPE],
+  );
+
+  const { vesselName, vessel } = await loadAgencyLetterVessel(pool, master.VESSEL_IMO_ID);
+  const costSheetId = await getLatestTcCostSheetId(pool, comId);
+  const agencyNumber = await getMaxAgencyNumber(pool, store);
+
+  return {
+    imoNo: vessel.imoNo,
+    randomId: trip?.RANDOMID ?? '',
+    candidates: saved.map((row) => ({
+      portType: TC_PORT_TYPE,
+      portId: row.PORTID,
+      randomId: row.RANDOMID,
+      qty: '',
+      agentCode: String(row.VENDORID ?? '').trim(),
+    })),
+    header: {
+      costSheetId,
+      worksheetId: costSheetId,
+      voyageNo: master.TC_NO ? String(master.TC_NO) : '',
+      contractType: await getContractTypeLabel(pool, comId),
+      cpDate: blankDate(master.CP_DATE1),
+      nomId: await getTcCompareMessage(pool, comId),
+      vesselName,
+      vessel,
+      mastersNameDefault: master.MASTERS_NAME || '',
+      cargoDefault: '',
+      toleranceDefault: '',
+      agencyNumber,
+      legsCount: 0,
+    },
+  };
+}
+
+/** TC has no legs: a port call is a port and an agent picked by hand, on the first trip. */
+async function tcPortCall(pool, voyage, { portId, agentCode }) {
+  const port = String(portId ?? '').trim();
+  const agent = String(agentCode ?? '').trim();
+  if (!port || !agent) {
+    const error = new Error('Port and agent are required.');
+    error.status = 400;
+    throw error;
+  }
+  const [[found]] = await pool.query('SELECT PortId FROM port_master WHERE PortId = ? LIMIT 1', [port]);
+  if (!found) {
+    const error = new Error('Port not found.');
+    error.status = 404;
+    throw error;
+  }
+  if (!await getVendorByCode(pool, agent)) {
+    const error = new Error('Agent not found.');
+    error.status = 404;
+    throw error;
+  }
+  return {
+    portType: TC_PORT_TYPE,
+    portId: found.PortId,
+    randomId: voyage.randomId,
+    qty: '',
+    agentCode: agent,
+  };
+}
+
+/** Pickers for the TC "Add port call" control. Spot has no extra lookups. */
+async function tcExtraLookups(pool) {
+  const [ports] = await pool.query(
+    'SELECT PortId AS id, PortName AS name FROM port_master WHERE STATUS = 1 ORDER BY PortName',
+  ).catch(() => [[]]);
+  const [agents] = await pool.query(
+    `SELECT CODE AS id, NAME AS name FROM vendor_master
+     WHERE STATUS = 1 AND MCOMPANYID = ?
+     ORDER BY NAME`,
+    [COMPANY_ID],
+  ).catch(() => [[]]);
+  return {
+    callPorts: (ports || []).map((row) => ({ id: String(row.id), name: row.name || '' })),
+    agents: (agents || []).map((row) => ({ id: String(row.id), name: `${row.name || ''} (${row.id})` })),
+  };
+}
+
+const VOYAGE_ADAPTERS = {
+  spot: { load: loadSpotVoyage },
+  tc: { load: loadTcVoyage, portCall: tcPortCall, extraLookups: tcExtraLookups },
+};
+
+export async function dbGetAgencyLetterForm(comId, profile = 'spot') {
+  const pool = getPool();
+  const store = getLetterStore(profile);
+  if (!comId) {
+    const error = new Error('COMID is required.');
+    error.status = 400;
+    throw error;
+  }
+
+  const adapter = VOYAGE_ADAPTERS[store.profile];
+  const voyage = await adapter.load(pool, store, comId);
+  const lookups = {
+    ...await dbGetAgencyLetterLookups(),
+    ...await adapter.extraLookups?.(pool),
+  };
+  const ctx = { comId, noonReports: await loadNoonReportEtas(pool, voyage.imoNo) };
+
+  const ports = [];
+  for (const candidate of voyage.candidates) {
+    ports.push(await buildLetterPort(pool, store, ctx, candidate));
+  }
+
+  return {
     comId: String(comId),
-    costSheetId: String(costSheetId),
-    worksheetId,
-    voyageNo: sheet?.VOYAGE_NO ? String(sheet.VOYAGE_NO) : '',
-    fixtureTypeId: fixtureTypeRaw ? String(fixtureTypeRaw) : '',
-    cpDate,
-    nomId: compare?.MESSAGE || '',
-    vesselName: sheet?.VESSEL_NAME || vesselNameFromParticulars || '',
-    vessel,
-    cargoDefault,
-    toleranceDefault,
-    agencyNumber,
-    legsCount: legs.length,
+    ...voyage.header,
     ports,
     lookups,
   };
 }
 
-export async function dbSaveAgencyLetter(payload = {}) {
+/** TC "Add port call": the same Port object a loaded tab has, for a port and agent picked by hand. */
+export async function dbGetAgencyLetterPort(profile, { comId, portId, agentCode }) {
   const pool = getPool();
-  const connection = await pool.getConnection();
+  const store = getLetterStore(profile);
+  if (!comId) {
+    const error = new Error('COMID is required.');
+    error.status = 400;
+    throw error;
+  }
+  const adapter = VOYAGE_ADAPTERS[store.profile];
+  if (!adapter.portCall) {
+    const error = new Error('Port calls come from the cost sheet for this voyage.');
+    error.status = 400;
+    throw error;
+  }
+  const voyage = await adapter.load(pool, store, comId);
+  const candidate = await adapter.portCall(pool, voyage, { portId, agentCode });
+  const ctx = { comId, noonReports: await loadNoonReportEtas(pool, voyage.imoNo) };
+  return buildLetterPort(pool, store, ctx, candidate);
+}
+
+/** One header row; the store decides the table and any columns beyond the shared Spot set. */
+async function insertLetterRow(connection, store, payload, row) {
+  const includeLpDp = store.lpDp && await agencyLetterHasColumn(connection, 'LP_DP', store.letter);
+  const columns = {
+    COMID: intOrNull(payload.comId),
+    MODULEID: intOrNull(MODULE_ID),
+    MCOMPANYID: intOrNull(COMPANY_ID),
+    PORT: row.port,
+    PORTID: intOrNull(payload.portId),
+    DATE: row.date,
+    VENDORID: payload.vendorId,
+    KIND_ATTN_TO: row.kind,
+    USERNAMEID: row.usernameId,
+    USERNAME: row.username,
+    PASSWORD: row.password,
+    QTY: decimalOrNull(payload.qty),
+    COUNTRY_ID: intOrNull(payload.countryId),
+    VSL_CONTACT_DETAILS: '',
+    VSL_DETAILS: '',
+    VSL_ABOUT: '',
+    SHIP_OWNER: payload.shipOwner || null,
+    BS_SUPPLIER: '',
+    BS_PHYSICAL: '',
+    BS_FUEL_GR_SP: '',
+    BS_QUANTITY: '',
+    BS_DOLOR_APP: '',
+    BA_ABOUT: '',
+    BA_HSFO_QTY: '',
+    BA_SUPPLIER_T_B_AD: '',
+    BA_NECESSARY_GUID: '',
+    BS_BUNKERING_PORT: '',
+    TERMO_OF_TOLERANCE: payload.masterName || '',
+    CARGO_PACKING_DESC: payload.cargoDetails || '',
+    TOLERANCE_PERCENT_SUB: decimalOrNull(payload.tolerance),
+    TOLERANCE_PERCENT_ADD: decimalOrNull(payload.toleranceAdd),
+    RANDOMID: intOrNull(payload.randomId),
+    STATUS: row.submitId,
+    ETA_DATE: row.etaDate,
+    BUNKER_SURVEYOR: payload.bunkerSurveyor || '',
+    BUNKER_SURVEYORCOM: payload.bunkerSurveyorCom || '',
+    LOGINID: intOrNull(appContext.userId) ?? 0,
+    ETA_DATE1: row.etaDate1,
+    ...(includeLpDp ? { LP_DP: resolveLpDpFlag(payload.portType, payload) } : {}),
+    ...store.extraColumns(payload),
+  };
+  const names = Object.keys(columns);
+  const [result] = await connection.query(
+    `INSERT INTO ${store.letter} (${names.join(', ')})
+     VALUES (${names.map(() => '?').join(', ')})`,
+    names.map((name) => columns[name]),
+  );
+  return result.insertId;
+}
+
+/** Save one letter (header, entities, bunkers) for a store, on a connection the caller owns. */
+export async function saveAgencyLetterOn(connection, store, payload = {}) {
   try {
     const comId = payload.comId;
     const portType = String(payload.portType || '');
@@ -1027,15 +1268,15 @@ export async function dbSaveAgencyLetter(payload = {}) {
     const bunkers = Array.isArray(payload.bunkers) ? payload.bunkers : [];
     let password = String(payload.password || '').trim();
 
-    // Reuse existing agent-portal credentials for this LP/DP when saving another letter type.
+    // Reuse existing agent-portal credentials for this port call when saving another letter type.
     if (!password || !username) {
       const [[priorCreds]] = await connection.query(
-        `SELECT USERNAME, PASSWORD FROM generate_agency_letter
+        `SELECT USERNAME, PASSWORD FROM ${store.letter}
          WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
            AND PORT = ? AND PORTID = ? AND RANDOMID = ?
            AND TRIM(IFNULL(USERNAME, '')) <> ''
            AND TRIM(IFNULL(PASSWORD, '')) <> ''
-         ORDER BY GEN_AGENCY_ID DESC
+         ORDER BY ${store.id} DESC
          LIMIT 1`,
         [comId, MODULE_ID, COMPANY_ID, port, portId, randomId],
       );
@@ -1047,11 +1288,14 @@ export async function dbSaveAgencyLetter(payload = {}) {
     if (!password) password = generateAgentPassword();
 
     let savedId = genAgencyId;
+    const newRow = (kind) => ({
+      port, date, kind, username, password, submitId, etaDate, etaDate1,
+    });
 
     if (letterType) {
-      // One saved history item per letter type per LP/DP (port + randomId).
+      // One saved history item per letter type per port call (port + randomId).
       const [typeExisting] = await connection.query(
-        `SELECT GEN_AGENCY_ID FROM generate_agency_letter
+        `SELECT ${store.id} FROM ${store.letter}
          WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
            AND PORT = ? AND PORTID = ? AND RANDOMID = ?
            AND KIND_ATTN_TO = ?`,
@@ -1064,38 +1308,11 @@ export async function dbSaveAgencyLetter(payload = {}) {
         throw error;
       }
 
-      const usernameId = await getMaxAgencyNumber(connection);
-      const includeLpDp = await agencyLetterHasColumn(connection, 'LP_DP');
-      const lpDpValue = resolveLpDpFlag(portType, payload);
-      const insertCols = [
-        'COMID', 'MODULEID', 'MCOMPANYID', 'PORT', 'PORTID', 'DATE', 'VENDORID', 'KIND_ATTN_TO',
-        'USERNAMEID', 'USERNAME', 'PASSWORD', 'QTY', 'COUNTRY_ID', 'VSL_CONTACT_DETAILS', 'VSL_DETAILS',
-        'VSL_ABOUT', 'SHIP_OWNER', 'BS_SUPPLIER', 'BS_PHYSICAL', 'BS_FUEL_GR_SP', 'BS_QUANTITY',
-        'BS_DOLOR_APP', 'BA_ABOUT', 'BA_HSFO_QTY', 'BA_SUPPLIER_T_B_AD', 'BA_NECESSARY_GUID',
-        'BS_BUNKERING_PORT', 'TERMO_OF_TOLERANCE', 'CARGO_PACKING_DESC', 'TOLERANCE_PERCENT_SUB',
-        'TOLERANCE_PERCENT_ADD', 'RANDOMID', 'STATUS', 'ETA_DATE', 'BUNKER_SURVEYOR',
-        'BUNKER_SURVEYORCOM', 'LOGINID', 'ETA_DATE1',
-        ...(includeLpDp ? ['LP_DP'] : []),
-      ];
-      const insertVals = [
-        intOrNull(comId), intOrNull(MODULE_ID), intOrNull(COMPANY_ID), port, intOrNull(portId), date, vendorId, letterType,
-        usernameId, username, password, decimalOrNull(payload.qty), intOrNull(payload.countryId), '', '',
-        '', payload.shipOwner || null, '', '', '', '',
-        '', '', '', '', '',
-        '', payload.masterName || '', payload.cargoDetails || '', decimalOrNull(payload.tolerance),
-        decimalOrNull(payload.toleranceAdd), intOrNull(randomId), submitId, etaDate, payload.bunkerSurveyor || '',
-        payload.bunkerSurveyorCom || '', intOrNull(appContext.userId) ?? 0, etaDate1,
-        ...(includeLpDp ? [lpDpValue] : []),
-      ];
-      const [result] = await connection.query(
-        `INSERT INTO generate_agency_letter (${insertCols.join(', ')})
-         VALUES (${insertCols.map(() => '?').join(', ')})`,
-        insertVals,
-      );
-      savedId = result.insertId;
+      const usernameId = await getMaxAgencyNumber(connection, store);
+      savedId = await insertLetterRow(connection, store, payload, { ...newRow(letterType), usernameId });
     } else {
       const [existing] = await connection.query(
-        `SELECT GEN_AGENCY_ID FROM generate_agency_letter
+        `SELECT ${store.id} FROM ${store.letter}
          WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
            AND PORT = ? AND PORTID = ? AND VENDORID = ?
            AND RANDOMID = ? AND USERNAME = ?`,
@@ -1103,46 +1320,19 @@ export async function dbSaveAgencyLetter(payload = {}) {
       );
 
       if (!existing.length) {
-        const usernameId = await getMaxAgencyNumber(connection);
-        const includeLpDp = await agencyLetterHasColumn(connection, 'LP_DP');
-        const lpDpValue = resolveLpDpFlag(portType, payload);
-        const insertCols = [
-          'COMID', 'MODULEID', 'MCOMPANYID', 'PORT', 'PORTID', 'DATE', 'VENDORID', 'KIND_ATTN_TO',
-          'USERNAMEID', 'USERNAME', 'PASSWORD', 'QTY', 'COUNTRY_ID', 'VSL_CONTACT_DETAILS', 'VSL_DETAILS',
-          'VSL_ABOUT', 'SHIP_OWNER', 'BS_SUPPLIER', 'BS_PHYSICAL', 'BS_FUEL_GR_SP', 'BS_QUANTITY',
-          'BS_DOLOR_APP', 'BA_ABOUT', 'BA_HSFO_QTY', 'BA_SUPPLIER_T_B_AD', 'BA_NECESSARY_GUID',
-          'BS_BUNKERING_PORT', 'TERMO_OF_TOLERANCE', 'CARGO_PACKING_DESC', 'TOLERANCE_PERCENT_SUB',
-          'TOLERANCE_PERCENT_ADD', 'RANDOMID', 'STATUS', 'ETA_DATE', 'BUNKER_SURVEYOR',
-          'BUNKER_SURVEYORCOM', 'LOGINID', 'ETA_DATE1',
-          ...(includeLpDp ? ['LP_DP'] : []),
-        ];
-        const insertVals = [
-          intOrNull(comId), intOrNull(MODULE_ID), intOrNull(COMPANY_ID), port, intOrNull(portId), date, vendorId, '',
-          usernameId, username, password, decimalOrNull(payload.qty), intOrNull(payload.countryId), '', '',
-          '', payload.shipOwner || null, '', '', '', '',
-          '', '', '', '', '',
-          '', payload.masterName || '', payload.cargoDetails || '', decimalOrNull(payload.tolerance),
-          decimalOrNull(payload.toleranceAdd), intOrNull(randomId), submitId, etaDate, payload.bunkerSurveyor || '',
-          payload.bunkerSurveyorCom || '', intOrNull(appContext.userId) ?? 0, etaDate1,
-          ...(includeLpDp ? [lpDpValue] : []),
-        ];
-        const [result] = await connection.query(
-          `INSERT INTO generate_agency_letter (${insertCols.join(', ')})
-           VALUES (${insertCols.map(() => '?').join(', ')})`,
-          insertVals,
-        );
-        savedId = result.insertId;
+        const usernameId = await getMaxAgencyNumber(connection, store);
+        savedId = await insertLetterRow(connection, store, payload, { ...newRow(''), usernameId });
       } else if (genAgencyId) {
-        const includeLpDp = await agencyLetterHasColumn(connection, 'LP_DP');
+        const includeLpDp = store.lpDp && await agencyLetterHasColumn(connection, 'LP_DP', store.letter);
         const lpDpValue = resolveLpDpFlag(portType, payload);
         await connection.query(
-          `UPDATE generate_agency_letter SET
+          `UPDATE ${store.letter} SET
              DATE = ?, VENDORID = ?, USERNAME = ?, PASSWORD = ?, QTY = ?, COUNTRY_ID = ?,
              SHIP_OWNER = ?, TERMO_OF_TOLERANCE = ?, CARGO_PACKING_DESC = ?,
              TOLERANCE_PERCENT_SUB = ?, RANDOMID = ?, STATUS = ?, ETA_DATE = ?,
              BUNKER_SURVEYOR = ?, BUNKER_SURVEYORCOM = ?, ETA_DATE1 = ?
              ${includeLpDp ? ', LP_DP = ?' : ''}
-           WHERE GEN_AGENCY_ID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+           WHERE ${store.id} = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
              AND PORT = ? AND PORTID = ? AND VENDORID = ?`,
           [
             date, vendorId, username, password, decimalOrNull(payload.qty), intOrNull(payload.countryId),
@@ -1154,8 +1344,8 @@ export async function dbSaveAgencyLetter(payload = {}) {
             port, intOrNull(portId), vendorId,
           ],
         );
-        await connection.query('DELETE FROM generate_agency_letter_slave1 WHERE GEN_AGENCY_ID = ?', [genAgencyId]);
-        await connection.query('DELETE FROM generate_agency_letter_slave2 WHERE GEN_AGENCY_ID = ?', [genAgencyId]);
+        await connection.query(`DELETE FROM ${store.entities} WHERE ${store.id} = ?`, [genAgencyId]);
+        await connection.query(`DELETE FROM ${store.bunkers} WHERE ${store.id} = ?`, [genAgencyId]);
         savedId = genAgencyId;
       } else {
         const error = new Error('This agent already exists for this port.');
@@ -1168,7 +1358,7 @@ export async function dbSaveAgencyLetter(payload = {}) {
     for (const entity of entities) {
       if (!entity?.entity || !entity?.name || !entity?.email) continue;
       await connection.query(
-        `INSERT INTO generate_agency_letter_slave1 (GEN_AGENCY_ID, ENTITY, ENTITY_NAME, EMAILID)
+        `INSERT INTO ${store.entities} (${store.id}, ENTITY, ENTITY_NAME, EMAILID)
          VALUES (?, ?, ?, ?)`,
         [savedId, entity.entity, entity.name, entity.email],
       );
@@ -1177,8 +1367,8 @@ export async function dbSaveAgencyLetter(payload = {}) {
     for (const bunker of bunkers) {
       if (!bunker?.grade || !bunker?.supplier || !bunker?.physical || !bunker?.quantity) continue;
       await connection.query(
-        `INSERT INTO generate_agency_letter_slave2
-           (GEN_AGENCY_ID, GRADE, SUPPLIER, PHYSICAL, QUANTITY, BUNKERPORT)
+        `INSERT INTO ${store.bunkers}
+           (${store.id}, GRADE, SUPPLIER, PHYSICAL, QUANTITY, BUNKERPORT)
          VALUES (?, ?, ?, ?, ?, ?)`,
         [savedId, bunker.grade, bunker.supplier, bunker.physical, bunker.quantity, bunker.bunkerPort || ''],
       );
@@ -1189,31 +1379,39 @@ export async function dbSaveAgencyLetter(payload = {}) {
   } catch (error) {
     await connection.rollback();
     throw error;
+  }
+}
+
+export async function dbSaveAgencyLetter(payload = {}, profile = 'spot') {
+  const store = getLetterStore(profile);
+  const connection = await getPool().getConnection();
+  try {
+    return await saveAgencyLetterOn(connection, store, payload);
   } finally {
     connection.release();
   }
 }
 
-export async function dbDeleteAgencyLetter(genAgencyId) {
-  const pool = getPool();
-  const connection = await pool.getConnection();
+export async function deleteAgencyLetterOn(connection, store, genAgencyId) {
   try {
     await connection.beginTransaction();
     let lpCostId = null;
-    try {
-      const [[row]] = await connection.query(
-        'SELECT LP_COST_ID FROM loadport_cost_master WHERE GEN_AGENCY_ID = ? LIMIT 1',
-        [genAgencyId],
-      );
-      lpCostId = row?.LP_COST_ID || null;
-    } catch {
-      lpCostId = null;
+    if (store.loadPortCost) {
+      try {
+        const [[row]] = await connection.query(
+          'SELECT LP_COST_ID FROM loadport_cost_master WHERE GEN_AGENCY_ID = ? LIMIT 1',
+          [genAgencyId],
+        );
+        lpCostId = row?.LP_COST_ID || null;
+      } catch {
+        lpCostId = null;
+      }
     }
 
-    await connection.query('DELETE FROM generate_agency_letter_slave1 WHERE GEN_AGENCY_ID = ?', [genAgencyId]);
-    await connection.query('DELETE FROM generate_agency_letter_slave2 WHERE GEN_AGENCY_ID = ?', [genAgencyId]);
+    await connection.query(`DELETE FROM ${store.entities} WHERE ${store.id} = ?`, [genAgencyId]);
+    await connection.query(`DELETE FROM ${store.bunkers} WHERE ${store.id} = ?`, [genAgencyId]);
     const [result] = await connection.query(
-      'DELETE FROM generate_agency_letter WHERE GEN_AGENCY_ID = ?',
+      `DELETE FROM ${store.letter} WHERE ${store.id} = ?`,
       [genAgencyId],
     );
     if (lpCostId) {
@@ -1230,11 +1428,18 @@ export async function dbDeleteAgencyLetter(genAgencyId) {
   } catch (error) {
     await connection.rollback();
     throw error;
+  }
+}
+
+export async function dbDeleteAgencyLetter(genAgencyId, profile = 'spot') {
+  const store = getLetterStore(profile);
+  const connection = await getPool().getConnection();
+  try {
+    return await deleteAgencyLetterOn(connection, store, genAgencyId);
   } finally {
     connection.release();
   }
 }
-
 /**
  * PHP getPortNameBasedOnCode: PortCode → "PortName(Country)".
  * React UI may store PortId — accept either.
@@ -1253,97 +1458,8 @@ async function resolveBunkerPortLabel(pool, bunkerPort) {
   return row.countryName ? `${row.portName}(${row.countryName})` : row.portName;
 }
 
-/**
- * Data for port-related letter PDFs (legacy allPdf.php id 2 / 51 / 63 / 65).
- */
-export async function dbGetAgencyLetterForPdf(genAgencyId, opts = {}) {
-  const pool = getPool();
-  const id = Number(genAgencyId);
-  if (!Number.isFinite(id) || id <= 0) {
-    const error = new Error('Agency letter id is required.');
-    error.status = 400;
-    throw error;
-  }
-
-  const [[letter]] = await pool.query(
-    `SELECT * FROM generate_agency_letter WHERE GEN_AGENCY_ID = ? LIMIT 1`,
-    [id],
-  );
-  if (!letter) {
-    const error = new Error('Agency letter not found.');
-    error.status = 404;
-    throw error;
-  }
-
-  const agentCode = opts.agentCode || letter.VENDORID;
-  const [[agent]] = await pool.query(
-    `SELECT NAME, STREET_1, STREET_2, PHONE, EMAILID FROM vendor_master
-     WHERE CODE = ? AND MCOMPANYID = ? LIMIT 1`,
-    [agentCode, letter.MCOMPANYID || COMPANY_ID],
-  ).catch(() => [[null]]);
-
-  const [[port]] = await pool.query(
-    `SELECT PortName FROM port_master WHERE PortId = ? LIMIT 1`,
-    [letter.PORTID],
-  ).catch(() => [[null]]);
-
-  const [[company]] = await pool.query(
-    `SELECT COMPANY_NAME, ADDRESS, PHONE_NO, EMAIL_ID, WEBSITE
-     FROM company_master WHERE COMPANYID = ? LIMIT 1`,
-    [letter.MCOMPANYID || COMPANY_ID],
-  ).catch(async () => {
-    const [[fallback]] = await pool.query(
-      `SELECT COMPANY_NAME, ADDRESS, PHONE_NO, EMAIL_ID
-       FROM company_master WHERE COMPANYID = ? LIMIT 1`,
-      [letter.MCOMPANYID || COMPANY_ID],
-    ).catch(() => [[null]]);
-    return [[fallback]];
-  });
-
-  const [[user]] = await pool.query(
-    `SELECT CONTACT_PERSON, USERNAME, MCOMPANYID
-     FROM login WHERE LOGINID = ? LIMIT 1`,
-    [letter.LOGINID],
-  ).catch(() => [[null]]);
-
-  let shipOwner = null;
-  if (letter.SHIP_OWNER) {
-    const [[row]] = await pool.query(
-      `SELECT NAME, STREET_1, STREET_2, PHONE, EMAILID FROM vendor_master
-       WHERE CODE = ? AND MCOMPANYID = ? LIMIT 1`,
-      [letter.SHIP_OWNER, letter.MCOMPANYID || COMPANY_ID],
-    ).catch(() => [[null]]);
-    shipOwner = row || null;
-  }
-
-  const [entities] = await pool.query(
-    `SELECT ENTITY, ENTITY_NAME, EMAILID
-     FROM generate_agency_letter_slave1
-     WHERE GEN_AGENCY_ID = ?
-     ORDER BY SLAVEID ASC`,
-    [id],
-  ).catch(() => [[]]);
-
-  const [bunkers] = await pool.query(
-    `SELECT GRADE, SUPPLIER, PHYSICAL, QUANTITY, BUNKERPORT
-     FROM generate_agency_letter_slave2
-     WHERE GEN_AGENCY_ID = ?
-     ORDER BY SLAVEID ASC`,
-    [id],
-  ).catch(() => [[]]);
-
-  const bunkerRows = await Promise.all((bunkers || []).map(async (row) => ({
-    grade: row.GRADE ?? '',
-    supplier: row.SUPPLIER ?? '',
-    physical: row.PHYSICAL ?? '',
-    quantity: row.QUANTITY ?? '',
-    bunkerPort: await resolveBunkerPortLabel(pool, row.BUNKERPORT),
-  })));
-
-  const bunkeringPort = bunkerRows.find((row) => row.bunkerPort)?.bunkerPort
-    || (port?.PortName || '')
-    || '';
-
+/** Spot: voyage facts for the letter PDFs come from the freight cost estimate and its legs. */
+async function spotPdfVoyage(pool, letter) {
   const [[compare]] = await pool.query(
     `SELECT MESSAGE, VESSEL_IMO_ID, CARGO_ID, MATERIALID, QTY_VENDORID
      FROM freight_cost_estimate_compare
@@ -1359,15 +1475,6 @@ export async function dbGetAgencyLetterForPdf(genAgencyId, opts = {}) {
       [compare.QTY_VENDORID, letter.MCOMPANYID || COMPANY_ID],
     ).catch(() => [[null]]);
     chartererName = charterer?.NAME || '';
-  }
-
-  let countryName = '';
-  if (letter.COUNTRYID) {
-    const [[country]] = await pool.query(
-      `SELECT COUNTRY_NAME FROM country_master WHERE COUNTRYID = ? LIMIT 1`,
-      [letter.COUNTRYID],
-    ).catch(() => [[null]]);
-    countryName = country?.COUNTRY_NAME || '';
   }
 
   // Port rotation for voyage instructions (LP / DP on latest cost sheet).
@@ -1454,6 +1561,147 @@ export async function dbGetAgencyLetterForPdf(genAgencyId, opts = {}) {
     cargoName = (materials || []).map((row) => row.MATERIAL_TYPE).filter(Boolean).join(', ');
   }
 
+  return {
+    nomId: compare?.MESSAGE || '',
+    chartererName,
+    cpDate: '',
+    cargoName,
+    portsSummary,
+    portRotation,
+    vesselName,
+    vessel,
+  };
+}
+
+/** TC: voyage facts come from the TC estimate; the rotation is the letter's own port call. */
+async function tcPdfVoyage(pool, letter, { portName, agentName }) {
+  const master = await getLatestTcMaster(pool, letter.COMID);
+  const nomId = await getTcCompareMessage(pool, letter.COMID);
+  const { vesselName, vessel } = await loadAgencyLetterVessel(pool, master?.VESSEL_IMO_ID);
+  return {
+    nomId,
+    chartererName: '',
+    cpDate: blankDate(master?.CP_DATE1),
+    cargoName: '',
+    portsSummary: portName,
+    portRotation: portName
+      ? [{ port: portName, event: 'Port call', eta: blankDate(letter.ETA_DATE1, true), agent: agentName }]
+      : [],
+    vesselName,
+    vessel,
+  };
+}
+
+const PDF_VOYAGE_ADAPTERS = { spot: spotPdfVoyage, tc: tcPdfVoyage };
+
+/**
+ * Data for port-related letter PDFs (legacy allPdf.php id 2 / 51 / 63 / 65).
+ */
+export async function dbGetAgencyLetterForPdf(genAgencyId, opts = {}) {
+  const pool = getPool();
+  const store = getLetterStore(opts.profile);
+  const id = Number(genAgencyId);
+  if (!Number.isFinite(id) || id <= 0) {
+    const error = new Error('Agency letter id is required.');
+    error.status = 400;
+    throw error;
+  }
+
+  const [[letter]] = await pool.query(
+    `SELECT * FROM ${store.letter} WHERE ${store.id} = ? LIMIT 1`,
+    [id],
+  );
+  if (!letter) {
+    const error = new Error('Agency letter not found.');
+    error.status = 404;
+    throw error;
+  }
+
+  const agentCode = opts.agentCode || letter.VENDORID;
+  const [[agent]] = await pool.query(
+    `SELECT NAME, STREET_1, STREET_2, PHONE, EMAILID FROM vendor_master
+     WHERE CODE = ? AND MCOMPANYID = ? LIMIT 1`,
+    [agentCode, letter.MCOMPANYID || COMPANY_ID],
+  ).catch(() => [[null]]);
+
+  const [[port]] = await pool.query(
+    `SELECT PortName FROM port_master WHERE PortId = ? LIMIT 1`,
+    [letter.PORTID],
+  ).catch(() => [[null]]);
+
+  const [[company]] = await pool.query(
+    `SELECT COMPANY_NAME, ADDRESS, PHONE_NO, EMAIL_ID, WEBSITE
+     FROM company_master WHERE COMPANYID = ? LIMIT 1`,
+    [letter.MCOMPANYID || COMPANY_ID],
+  ).catch(async () => {
+    const [[fallback]] = await pool.query(
+      `SELECT COMPANY_NAME, ADDRESS, PHONE_NO, EMAIL_ID
+       FROM company_master WHERE COMPANYID = ? LIMIT 1`,
+      [letter.MCOMPANYID || COMPANY_ID],
+    ).catch(() => [[null]]);
+    return [[fallback]];
+  });
+
+  const [[user]] = await pool.query(
+    `SELECT CONTACT_PERSON, USERNAME, MCOMPANYID
+     FROM login WHERE LOGINID = ? LIMIT 1`,
+    [letter.LOGINID],
+  ).catch(() => [[null]]);
+
+  let shipOwner = null;
+  if (letter.SHIP_OWNER) {
+    const [[row]] = await pool.query(
+      `SELECT NAME, STREET_1, STREET_2, PHONE, EMAILID FROM vendor_master
+       WHERE CODE = ? AND MCOMPANYID = ? LIMIT 1`,
+      [letter.SHIP_OWNER, letter.MCOMPANYID || COMPANY_ID],
+    ).catch(() => [[null]]);
+    shipOwner = row || null;
+  }
+
+  const [entities] = await pool.query(
+    `SELECT ENTITY, ENTITY_NAME, EMAILID
+     FROM ${store.entities}
+     WHERE ${store.id} = ?
+     ORDER BY ${store.entitiesPk} ASC`,
+    [id],
+  ).catch(() => [[]]);
+
+  const [bunkers] = await pool.query(
+    `SELECT GRADE, SUPPLIER, PHYSICAL, QUANTITY, BUNKERPORT
+     FROM ${store.bunkers}
+     WHERE ${store.id} = ?
+     ORDER BY ${store.bunkersPk} ASC`,
+    [id],
+  ).catch(() => [[]]);
+
+  const bunkerRows = await Promise.all((bunkers || []).map(async (row) => ({
+    grade: row.GRADE ?? '',
+    supplier: row.SUPPLIER ?? '',
+    physical: row.PHYSICAL ?? '',
+    quantity: row.QUANTITY ?? '',
+    bunkerPort: await resolveBunkerPortLabel(pool, row.BUNKERPORT),
+  })));
+
+  const bunkeringPort = bunkerRows.find((row) => row.bunkerPort)?.bunkerPort
+    || (port?.PortName || '')
+    || '';
+
+  let countryName = '';
+  if (letter.COUNTRYID) {
+    const [[country]] = await pool.query(
+      `SELECT COUNTRY_NAME FROM country_master WHERE COUNTRYID = ? LIMIT 1`,
+      [letter.COUNTRYID],
+    ).catch(() => [[null]]);
+    countryName = country?.COUNTRY_NAME || '';
+  }
+
+  const {
+    nomId, chartererName, cpDate, cargoName, portsSummary, portRotation, vesselName, vessel,
+  } = await PDF_VOYAGE_ADAPTERS[store.profile](pool, letter, {
+    portName: port?.PortName || opts.portName || '',
+    agentName: agent?.NAME || '',
+  });
+
   const agentAddressLines = String(agent?.STREET_1 || '')
     .split(',')
     .map((part) => part.trim())
@@ -1484,9 +1732,9 @@ export async function dbGetAgencyLetterForPdf(genAgencyId, opts = {}) {
     date: blankDate(letter.DATE),
     vesselName,
     vessel,
-    nomId: compare?.MESSAGE || '',
+    nomId,
     chartererName,
-    cpDate: '',
+    cpDate,
     portsSummary,
     portRotation,
     cargoSpecs: [

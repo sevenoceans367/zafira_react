@@ -1668,6 +1668,7 @@ export async function dbSaveLaytime(payload = {}, user) {
       for (const key of ['laytimeAllowed', 'actualLaytime', 'timeToDemurrage', 'timeToDespatch', 'ttlDemurrage', 'ttlDespatch', 'despatchRate']) {
         fields[key] = calculated[key];
       }
+      if (dryLaytime) fields.totalDaysAtPort = calculated.totalDaysAtPort;
     }
 
     const { attachments, attachmentNames } = resolveLaytimeAttachments(existing, payload);

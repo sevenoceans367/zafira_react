@@ -148,28 +148,6 @@ export async function saveTcChecklist(comId, payload) {
   return parseJson(response, 'Failed to save TC Checklist.');
 }
 
-export async function fetchAgencyLetterTcForm(comId) {
-  const response = await fetch(`${BASE}/ops-tc/agency-letter${toQuery({ comId })}`);
-  return parseJson(response, 'Failed to load TC Agency Letter.');
-}
-
-export async function saveAgencyLetterTc(payload) {
-  const response = await fetch(`${BASE}/ops-tc/agency-letter`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  return parseJson(response, 'Failed to save TC Agency Letter.');
-}
-
-export async function deleteAgencyLetterTc(genAgencyTcId) {
-  const response = await fetch(
-    `${BASE}/ops-tc/agency-letter/${encodeURIComponent(genAgencyTcId)}`,
-    { method: 'DELETE' },
-  );
-  return parseJson(response, 'Failed to delete TC Agency Letter.');
-}
-
 export async function fetchOpsTcDocuments(comId) {
   const response = await fetch(`${BASE}/ops-tc/documents${toQuery({ comId })}`);
   return parseJson(response, 'Failed to load documents.');

@@ -485,9 +485,24 @@ export async function deleteOpsDocument(comId, storedFiles) {
   return parseJson(response, 'Failed to delete document.');
 }
 
-export async function fetchAgencyLetterForm(comId) {
-  const response = await fetch(`${BASE}/ops/agency-letter${toQuery({ comId })}`);
+/** Letters are served for both Ops families; the profile picks the route family. */
+const AGENCY_LETTER_ROUTES = { spot: 'ops', tc: 'ops-tc' };
+
+export function agencyLetterPdfPath(profile, genAgencyId) {
+  return `${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter/${encodeURIComponent(genAgencyId)}/pdf`;
+}
+
+export async function fetchAgencyLetterForm(comId, profile = 'spot') {
+  const response = await fetch(`${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter${toQuery({ comId })}`);
   return parseJson(response, 'Failed to load port related letters.');
+}
+
+/** One port call for the letters page, built server-side like a loaded tab (TC "Add port call"). */
+export async function fetchAgencyLetterPort(profile, { comId, portId, agentCode }) {
+  const response = await fetch(
+    `${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter/port${toQuery({ comId, portId, agentCode })}`,
+  );
+  return parseJson(response, 'Failed to add port call.');
 }
 
 export async function fetchOpsPdaFda(comId) {
@@ -504,8 +519,8 @@ export async function reviewOpsPdaFda(payload) {
   return parseJson(response, 'Failed to update PDA/FDA review.');
 }
 
-export async function saveAgencyLetter(payload) {
-  const response = await fetch(`${BASE}/ops/agency-letter`, {
+export async function saveAgencyLetter(payload, profile = 'spot') {
+  const response = await fetch(`${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -513,10 +528,11 @@ export async function saveAgencyLetter(payload) {
   return parseJson(response, 'Failed to save agency letter.');
 }
 
-export async function deleteAgencyLetter(genAgencyId) {
-  const response = await fetch(`${BASE}/ops/agency-letter/${encodeURIComponent(genAgencyId)}`, {
-    method: 'DELETE',
-  });
+export async function deleteAgencyLetter(genAgencyId, profile = 'spot') {
+  const response = await fetch(
+    `${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter/${encodeURIComponent(genAgencyId)}`,
+    { method: 'DELETE' },
+  );
   return parseJson(response, 'Failed to delete agency letter.');
 }
 

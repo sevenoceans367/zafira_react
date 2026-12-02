@@ -1097,11 +1097,8 @@ async function tcPortCall(pool, voyage, { portId, agentCode }) {
   };
 }
 
-/** Pickers for the TC "Add port call" control. Spot has no extra lookups. */
+/** Agent picker for the TC "Add port call" control (ports use the type-ahead search). */
 async function tcExtraLookups(pool) {
-  const [ports] = await pool.query(
-    'SELECT PortId AS id, PortName AS name FROM port_master WHERE STATUS = 1 ORDER BY PortName',
-  ).catch(() => [[]]);
   const [agents] = await pool.query(
     `SELECT CODE AS id, NAME AS name FROM vendor_master
      WHERE STATUS = 1 AND MCOMPANYID = ?
@@ -1109,7 +1106,6 @@ async function tcExtraLookups(pool) {
     [COMPANY_ID],
   ).catch(() => [[]]);
   return {
-    callPorts: (ports || []).map((row) => ({ id: String(row.id), name: row.name || '' })),
     agents: (agents || []).map((row) => ({ id: String(row.id), name: `${row.name || ''} (${row.id})` })),
   };
 }

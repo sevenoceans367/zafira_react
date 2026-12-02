@@ -50,7 +50,6 @@ import OpsTcInOpsGlancePage from '../pages/internal-user/ops/OpsTcInOpsGlancePag
 import OpsTcChecklistPage from '../pages/internal-user/ops/OpsTcChecklistPage.jsx';
 import OpsTcFixtureNotePage from '../pages/internal-user/ops/OpsTcFixtureNotePage.jsx';
 import OpsTcCostSheetPage from '../pages/internal-user/ops/OpsTcCostSheetPage.jsx';
-import OpsTcAgencyLetterPage from '../pages/internal-user/ops/OpsTcAgencyLetterPage.jsx';
 import OpsTcDocumentsPage from '../pages/internal-user/ops/OpsTcDocumentsPage.jsx';
 import OpsTcYearUpdationPage from '../pages/internal-user/ops/OpsTcYearUpdationPage.jsx';
 import CombinedSoaPayablePage from '../pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx';
@@ -159,7 +158,7 @@ export default function App() {
             <Route path="/internal-user/vc/ops/cost-sheet" element={<OpsVcCostSheetPage />} />
             <Route path="/internal-user/vc/ops/cost-sheet-in" element={<OpsVcCostSheetInPage />} />
             <Route path="/internal-user/vc/ops/voyage-report" element={<OpsVcVoyageReportPage />} />
-            <Route path="/internal-user/vc/ops/agency-letter" element={<OpsVcAgencyLetterPage />} />
+            <Route path="/internal-user/vc/ops/agency-letter" element={<OpsVcAgencyLetterPage profile="spot" />} />
             <Route path="/internal-user/vc/ops/pda-fda" element={<OpsVcPdaFdaPage />} />
             <Route path="/internal-user/vc/ops/documents" element={<OpsVcDocumentsPage />} />
             <Route path="/internal-user/vc/ops/payment-grid" element={<OpsVcPaymentGridPage profile="spot" />} />
@@ -205,7 +204,7 @@ export default function App() {
             />
             <Route
               path="/internal-user/vc/ops-tc/agency-letter"
-              element={<OpsTcAgencyLetterPage />}
+              element={<OpsVcAgencyLetterPage profile="tc" />}
             />
             <Route
               path="/internal-user/vc/ops-tc/documents"

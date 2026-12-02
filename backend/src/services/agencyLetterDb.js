@@ -991,7 +991,7 @@ const TC_PORT_TYPE = 'TC';
 
 async function getLatestTcMaster(pool, comId) {
   const [[master]] = await pool.query(
-    `SELECT TCOUTID, TC_NO, VESSEL_IMO_ID, MASTERS_NAME, CP_DATE1
+    `SELECT TCOUTID, TC_NO, VESSEL_IMO_ID, MASTERS_NAME, CP_DATE1, SEL_CHARTERER
      FROM chartering_estimate_tc_master
      WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
      ORDER BY TCOUTID DESC
@@ -1569,20 +1569,44 @@ async function spotPdfVoyage(pool, letter) {
   };
 }
 
-/** TC: voyage facts come from the TC estimate; the rotation is the letter's own port call. */
-async function tcPdfVoyage(pool, letter, { portName, agentName }) {
+/**
+ * TC: voyage facts come from the TC estimate. The rotation is every port call saved for the
+ * nomination, in the order they were added (as the page's tabs and preview show them); the
+ * printed letter's own call carries that letter's ETA.
+ */
+export async function tcPdfVoyage(pool, letter, { portName, agentName }) {
+  const store = getLetterStore('tc');
   const master = await getLatestTcMaster(pool, letter.COMID);
   const nomId = await getTcCompareMessage(pool, letter.COMID);
   const { vesselName, vessel } = await loadAgencyLetterVessel(pool, master?.VESSEL_IMO_ID);
+  const charterer = await getVendorByCode(pool, master?.SEL_CHARTERER);
+  const [calls] = await pool.query(
+    `SELECT g.PORTID, g.VENDORID, MAX(g.ETA_DATE1) AS ETA, pm.PortName AS portName, vm.NAME AS agentName
+     FROM ${store.letter} g
+     LEFT JOIN port_master pm ON pm.PortId = g.PORTID
+     LEFT JOIN vendor_master vm ON vm.CODE = g.VENDORID AND vm.MCOMPANYID = g.MCOMPANYID
+     WHERE g.COMID = ? AND g.MODULEID = ? AND g.MCOMPANYID = ? AND g.PORT = ?
+     GROUP BY g.PORTID, g.VENDORID, pm.PortName, vm.NAME
+     ORDER BY MIN(g.${store.id}) ASC`,
+    [letter.COMID, MODULE_ID, COMPANY_ID, TC_PORT_TYPE],
+  );
+  const isThisCall = (call) => String(call.PORTID) === String(letter.PORTID)
+    && String(call.VENDORID) === String(letter.VENDORID);
+  const portRotation = calls.length
+    ? calls.map((call) => ({
+      port: call.portName || '',
+      event: 'Port call',
+      eta: blankDate(isThisCall(call) ? letter.ETA_DATE1 : call.ETA, true),
+      agent: call.agentName || '',
+    }))
+    : [{ port: portName, event: 'Port call', eta: blankDate(letter.ETA_DATE1, true), agent: agentName }];
   return {
     nomId,
-    chartererName: '',
+    chartererName: charterer?.NAME || '',
     cpDate: blankDate(master?.CP_DATE1),
     cargoName: '',
-    portsSummary: portName,
-    portRotation: portName
-      ? [{ port: portName, event: 'Port call', eta: blankDate(letter.ETA_DATE1, true), agent: agentName }]
-      : [],
+    portsSummary: portRotation.map((row) => row.port).filter(Boolean).join(' / '),
+    portRotation,
     vesselName,
     vessel,
   };

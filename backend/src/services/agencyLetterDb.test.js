@@ -4,6 +4,7 @@ import {
   buildLetterPort,
   deleteAgencyLetterOn,
   saveAgencyLetterOn,
+  tcPdfVoyage,
 } from './agencyLetterDb.js';
 import { getLetterStore } from './agencyLetterStores.js';
 
@@ -197,5 +198,33 @@ describe('TC port builder', () => {
     assert.equal(port.records[0].portType, 'TC');
     assert.deepEqual(port.entities, [{ entity: '2', name: 'Saved Desk', email: 'saved@iss.example' }]);
     assert.doesNotMatch(db.sql(), /generate_agency_letter(?!_tc)/);
+  });
+});
+
+describe('TC letter PDF voyage facts', () => {
+  it('lists every saved port call in the order added, with the charterer and the letter ETA', async () => {
+    const db = fakeDb([
+      [/GROUP BY g\.PORTID/, () => [[
+        { PORTID: 4889, VENDORID: 'PA0001', ETA: '2026-12-06 09:30:00', portName: 'Singapore', agentName: 'ISS GREECE' },
+        { PORTID: 1638, VENDORID: 'CH0012', ETA: '2026-12-07 08:00:00', portName: 'Fujairah', agentName: 'BANCOSTA DUBAI' },
+      ]]],
+      [/FROM chartering_estimate_tc_master/, () => [[{ TCOUTID: 564, VESSEL_IMO_ID: 1, CP_DATE1: '2026-02-13', SEL_CHARTERER: 'CH1058' }]]],
+      [/FROM chartering_estimate_tc_compare/, () => [[{ MESSAGE: '26-009' }]]],
+      [/FROM vendor_master/, (params) => [params[0] === 'CH1058' ? [{ CODE: 'CH1058', NAME: 'ARROWCOM SHIPPING' }] : []]],
+    ]);
+    const letter = { COMID: 318, PORTID: 1638, VENDORID: 'CH0012', ETA_DATE1: '2026-12-08 20:00:00' };
+
+    const voyage = await tcPdfVoyage(db, letter, { portName: 'Fujairah', agentName: 'BANCOSTA DUBAI' });
+
+    assert.equal(voyage.chartererName, 'ARROWCOM SHIPPING');
+    assert.equal(voyage.nomId, '26-009');
+    assert.equal(voyage.portsSummary, 'Singapore / Fujairah');
+    assert.deepEqual(voyage.portRotation.map((row) => [row.port, row.agent]), [
+      ['Singapore', 'ISS GREECE'],
+      ['Fujairah', 'BANCOSTA DUBAI'],
+    ]);
+    assert.match(voyage.portRotation[1].eta, /^08-12-2026 20:00/);
+    assert.match(voyage.portRotation[0].eta, /^06-12-2026 09:30/);
+    assert.match(db.sql(), /FROM generate_agency_letter_tc g/);
   });
 });

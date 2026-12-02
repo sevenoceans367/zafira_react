@@ -16,7 +16,8 @@ function parseMoney(value) {
 function formatUsd(value) {
   const n = typeof value === 'number' ? value : parseMoney(value);
   if (n == null) return '—';
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const abs = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return n < 0 ? `-$${abs}` : `$${abs}`;
 }
 
 function formatCell(value) {
@@ -65,7 +66,7 @@ function BalanceFlag({ balance, balanceRed = false, withLabel = false }) {
         </svg>
       )}
       {formatCell(balance)}
-      {withLabel ? ` · ${label}` : null}
+      {withLabel ? <span className={styles.balFlagLabel}>{`· ${label}`}</span> : null}
     </span>
   );
 }
@@ -176,7 +177,8 @@ function collectionPct(section) {
   const invoiced = parseMoney(section?.totals?.colB) || 0;
   const received = parseMoney(section?.totals?.colC) || 0;
   if (invoiced <= 0) return 0;
-  return Math.max(0, Math.min(100, Math.round((received / invoiced) * 100)));
+  // Floor so an open balance never reads "100%" (2,799,581 of 2,807,397 paid is 99%).
+  return Math.max(0, Math.min(100, Math.floor((received / invoiced) * 100)));
 }
 
 function buildKpis(receivables, payables) {

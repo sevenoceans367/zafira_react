@@ -471,6 +471,16 @@
   height: 11px;
 }
 
+/* Total row: a long balance pushes "· Outstanding" onto its own line instead of over the Paid column. */
+.balFlag:has(.balFlagLabel) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.balFlagLabel {
+  white-space: nowrap;
+}
+
 .balFlagOwed {
   color: #e4483b;
 }

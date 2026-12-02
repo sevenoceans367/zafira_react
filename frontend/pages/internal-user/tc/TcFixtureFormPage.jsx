@@ -1312,6 +1312,11 @@ export default function TcFixtureFormPage({
 
   const readOnly = mode === 'view';
   const listHref = backHref || returnTo || tcPath();
+  // SOC TC Ops edits the recap in place: the panels recalculate live and Save
+  // persists the calculation, so its footer has Save and Back only.
+  const fromTcOps = module === 'vc'
+    && mode === 'edit'
+    && returnTo.startsWith(appPath('/internal-user/vc/ops-tc/'));
   const isDry = String(form.businessTypeId) === '3';
   // CONTRACT_TYPE is authoritative; ESTIMATE_TYPE / business type must not override explicit TC Out.
   const showSubCharter = form.contractType === 'tcinout';
@@ -3358,7 +3363,7 @@ export default function TcFixtureFormPage({
                   disabled={saving}
                 />
               ) : null}
-              {mode === 'edit' ? (
+              {mode === 'edit' && !fromTcOps ? (
                 <Button
                   variant="saveOutline"
                   icon="calculator"
@@ -3367,14 +3372,24 @@ export default function TcFixtureFormPage({
                   disabled={saving}
                 />
               ) : null}
-              <Button
-                variant="saveOutline"
-                icon="x-lg"
-                label="Cancel"
-                href={listHref}
-                disabled={saving}
-                ariaLabel="Cancel"
-              />
+              {fromTcOps ? (
+                <Button
+                  variant="saveOutline"
+                  icon="chevron-left"
+                  label="Back"
+                  href={listHref}
+                  disabled={saving}
+                />
+              ) : (
+                <Button
+                  variant="saveOutline"
+                  icon="x-lg"
+                  label="Cancel"
+                  href={listHref}
+                  disabled={saving}
+                  ariaLabel="Cancel"
+                />
+              )}
             </div>
           </div>
       </form>

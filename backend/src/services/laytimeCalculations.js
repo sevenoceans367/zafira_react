@@ -208,9 +208,10 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     }
   } else if (allowanceKnown && !dryZeroBoundary) {
     if (actualLaytime > laytimeAllowed) {
-      // Bainbridge deducts local weighted time only from excess actual.
+      // Bainbridge deducts local weighted time only from excess actual. Dry keeps a negative
+      // remainder (owner decision 2026-12-02); Tanker clamps reversible ports and blocks others.
       const diff = actualLaytime - laytimeAllowed - round4(weightedDeduction);
-      timeToDemurrage = (reversible ? Math.max(0, diff) : diff).toFixed(4);
+      timeToDemurrage = (reversible && !legacyDry ? Math.max(0, diff) : diff).toFixed(4);
       timeToDespatch = '00.00';
     } else if (laytimeAllowed > actualLaytime) {
       timeToDespatch = Number(laytimeAllowed - actualLaytime).toFixed(4);
@@ -252,7 +253,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     }
   } else if (editor && !dryLaytime && financialUnknown) {
     calcError = TANKER_ALLOWANCE_REQUIRED;
-  } else if (editor && Number(timeToDemurrage) < 0) {
+  } else if (editor && !legacyDry && Number(timeToDemurrage) < 0) {
     calcError = DEDUCTION_CROSSOVER_MESSAGE;
   }
   return {

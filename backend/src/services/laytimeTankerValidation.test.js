@@ -104,6 +104,12 @@ it('rejects conflicting modes and saves either the checkbox result or a later re
   // Bainbridge Dry keeps actual time gross; the 4 h weighted deduction only reduces demurrage excess.
   assert.equal(dry.actualLaytime, '2.0000');
   assert.equal(dry.ttlDemurrage, '0.00');
+  // Dry saves Bainbridge's negative demurrage when deductions exceed the excess (2.5 − 2 − 1 days).
+  const dryCrossover = calculateLaytimeForSave({ loadedQty: '2000', loadedRate: '1000', demurrageRate: '1200' },
+    [{ activity: 'Loading', duration: '60', ltCounts: true, ltPartial: '100' }],
+    [{ activity: 'Weather', duration: '24', ltPartial: '100' }], 'days', { dryLaytime: true });
+  assert.equal(dryCrossover.timeToDemurrage, '-0.5000');
+  assert.equal(dryCrossover.ttlDemurrage, '-600.00');
   // Tanker Detention: (48 h counted − 4 h weighted deduction) ÷ 24 × $1,200/day.
   const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');
   assert.equal(tanker.actualLaytime, '48.0000');

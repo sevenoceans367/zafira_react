@@ -216,13 +216,13 @@ test('Dry matches the Bainbridge Legacy scenario matrix', () => {
   // S09: reversible receiving port with Bainbridge's gross carried actual.
   assert.deepEqual(pick(run({ allowed: '3.2500', carry: '2.0000', acts: [[day(4), day(5, '06:00')]], deds: [[day(4), day(4, '06:00')]] })),
     ['3.2500', '00.00', '00.00', '0.00', '0.00']);
-  // S05: Bainbridge prints negative demurrage; Zafira blocks the save as on Tanker.
-  const crossover = run({ allowed: '2.0000', acts: [[day(1), day(3, '12:00')]], deds: [[day(2), day(3)]] });
-  assert.equal(crossover.calcUnavailable, true);
-  assert.match(crossover.calcError, /Deductions exceed the time on demurrage/);
-  const pooled = run({ allowed: '2.0000', acts: [[day(1), day(3, '12:00')]], deds: [[day(2), day(3)]], reversible: true });
-  assert.equal(pooled.calcError, '');
-  assert.deepEqual(pick(pooled), ['2.5000', '0.0000', '00.00', '0.00', '0.00']);
+  // S05: deductions larger than the excess keep Bainbridge's negative demurrage, reversible or not.
+  for (const reversible of [false, true]) {
+    const crossover = run({ allowed: '2.0000', acts: [[day(1), day(3, '12:00')]], deds: [[day(2), day(3)]], reversible });
+    assert.equal(crossover.calcError, '');
+    assert.notEqual(crossover.calcUnavailable, true);
+    assert.deepEqual(pick(crossover), ['2.5000', '-0.5000', '00.00', '-600.00', '0.00']);
+  }
 
   // S11: ticking Detention charges gross actual; unticking returns the ordinary amount, not 0 or gross excess.
   const s11 = run({ allowed: '2.0000', acts: [[day(1), day(4)]], deds: [[day(2), day(2, '12:00')]] });

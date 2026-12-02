@@ -207,15 +207,16 @@ export async function fetchCompareSheetsTc(comId) {
   return parseJson(response, 'Failed to load Compare Sheets.');
 }
 
-export async function downloadCompareSheetsTcPdf(comId) {
-  const response = await fetch(`${BASE}/ops-tc/compare-sheets/pdf${toQuery({ comId })}`);
+/** Fetch a backend PDF and save it under the server's Content-Disposition filename. */
+async function downloadPdf(path, failureMessage, fallbackFilename) {
+  const response = await fetch(`${BASE}${path}`);
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.message || 'Failed to generate Compare Sheet PDF.');
+    throw new Error(data.message || failureMessage);
   }
   const blob = await response.blob();
   const disposition = response.headers.get('Content-Disposition') || '';
-  const filename = disposition.match(/filename="?([^"]+)"?/i)?.[1] || 'Compare-Sheet-Tc.pdf';
+  const filename = disposition.match(/filename="?([^"]+)"?/i)?.[1] || fallbackFilename;
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -224,4 +225,25 @@ export async function downloadCompareSheetsTcPdf(comId) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function downloadCompareSheetsTcPdf(comId) {
+  await downloadPdf(
+    `/ops-tc/compare-sheets/pdf${toQuery({ comId })}`,
+    'Failed to generate Compare Sheet PDF.',
+    'Compare-Sheet-Tc.pdf',
+  );
+}
+
+export async function fetchSoaReportTc(comId) {
+  const response = await fetch(`${BASE}/ops-tc/soa-report${toQuery({ comId })}`);
+  return parseJson(response, 'Failed to load Voyage Cashflow report.');
+}
+
+export async function downloadSoaReportTcPdf(comId) {
+  await downloadPdf(
+    `/ops-tc/soa-report/pdf${toQuery({ comId })}`,
+    'Failed to generate Voyage Cashflow PDF.',
+    'Voyage-Cashflow-Tc.pdf',
+  );
 }

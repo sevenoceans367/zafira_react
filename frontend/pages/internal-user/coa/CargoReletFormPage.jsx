@@ -12,6 +12,7 @@ import {
   fetchCoa,
   fetchCoaLookups,
   fetchNextCargoReletNo,
+  fetchReletVesselIntake,
   fetchRunningCoas,
   updateCargoRelet,
 } from '../../../services/coas.js';
@@ -46,6 +47,28 @@ const FREIGHT_MIRROR = {
   brokerage: 'brokerageOut',
   demRate: 'demRateOut',
 };
+
+// addcoacargorelet.php "Cargo Intake Calculations" (readonly vessel particulars).
+const INTAKE_VESSEL_FIELDS = [
+  ['summerDwtMt', 'Summer DWT(MT)'],
+  ['summerDwtLt', 'Summer DWT(LT)'],
+  ['summerDraftM', 'Summer Draft(M)'],
+  ['summerDraftFt', 'Summer Draft(FT)'],
+  ['tpiMt', 'TPI(MT/Inch)'],
+  ['tpiLt', 'TPI(LT/Inch)'],
+  ['tpcMt', 'TPC(MT)'],
+  ['tpcLt', 'TPC(LT)'],
+  ['constantsMt', 'Constants(MT)'],
+  ['constantsLt', 'Constants(LT)'],
+  ['grainCapCbm', 'Grain Cap(CBM)'],
+  ['grainCapCft', 'Grain Cap(CFT)'],
+];
+
+const INTAKE_STOWAGE_FIELDS = [
+  ['sfCbmMt', 'SF(CBM/MT)'],
+  ['sfCbftMt', 'SF(CBFT/MT)'],
+  ['cargoLoadableMt', 'Cargo Loadable (MT)'],
+];
 
 const STANDALONE_LIVE_KEYS = new Set([
   'cargoQty',
@@ -602,6 +625,15 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
     setForm((prev) => applyCalc(prev));
   };
 
+  // addcoacargorelet.php getIntakeCalculation (Allowed Draft / Bunker ROB keyup) followed by getCalculation.
+  const patchIntake = (key, value) => setForm((prev) => {
+    const next = { ...prev, [key]: value };
+    return applyCalc({ ...next, ...calcCargoIntake(next) });
+  });
+
+  const allowedDraft = Number(form.allowedDraftM);
+  const qtyFromIntake = Number.isFinite(allowedDraft) && allowedDraft !== 0;
+
   const handleVesselSelect = async (vessel) => {
     if (!vessel) {
       setForm((prev) => ({
@@ -643,6 +675,15 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
         vesselName: displayName,
         vesselType,
       }));
+    }
+
+    if (!standalone && vesselImoId) {
+      try {
+        const intake = await fetchReletVesselIntake(vesselImoId, form.businessTypeId);
+        if (intake) setForm((prev) => ({ ...prev, ...intake }));
+      } catch {
+        // Keep the commercial-parameter DWT / draft / TPC when intake particulars are unavailable.
+      }
     }
   };
 
@@ -1223,6 +1264,49 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
     </div>
   );
 
+  const renderIntake = () => (
+    <div className={styles.intakeBlock}>
+      <div className={styles.blockTitle}>Cargo Intake Calculations</div>
+      <div className={styles.gridFields}>
+        {INTAKE_VESSEL_FIELDS.map(([key, label]) => (
+          <Field key={key} id={key} label={label}>
+            <input id={key} className={styles.readonly} readOnly value={form[key] ?? ''} />
+          </Field>
+        ))}
+      </div>
+      <div className={styles.blockTitle}>Basis Max Draft in Port</div>
+      <div className={styles.gridFields}>
+        <Field id="allowedDraftM" label="Allowed Draft(M)">
+          <input
+            id="allowedDraftM"
+            value={form.allowedDraftM}
+            placeholder="0.00"
+            onChange={(event) => patchIntake('allowedDraftM', event.target.value)}
+          />
+        </Field>
+        <Field id="bunkerRobMt" label="Bunker ROB(MT)">
+          <input
+            id="bunkerRobMt"
+            value={form.bunkerRobMt}
+            placeholder="0.00"
+            onChange={(event) => patchIntake('bunkerRobMt', event.target.value)}
+          />
+        </Field>
+        <Field id="cargoIntakeMt" label="Cargo Intake(MT)">
+          <input id="cargoIntakeMt" className={styles.readonly} readOnly value={form.cargoIntakeMt ?? ''} />
+        </Field>
+      </div>
+      <div className={styles.blockTitle}>Basis Stowage Factor</div>
+      <div className={styles.gridFields}>
+        {INTAKE_STOWAGE_FIELDS.map(([key, label]) => (
+          <Field key={key} id={key} label={label}>
+            <input id={key} className={styles.readonly} readOnly value={form[key] ?? ''} />
+          </Field>
+        ))}
+      </div>
+    </div>
+  );
+
   const renderStandaloneEstimateBody = () => (
     <>
       <div className={styles.estimateTopRow}>
@@ -1388,15 +1472,23 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
                       <input className={styles.readonly} readOnly value={form.cargoName || '—'} />
                     </Field>
                     <Field id="cargoQty" label="Cargo Qty (MT)">
+                      {/* Legacy txtActualQty follows Cargo Intake when Allowed Draft is set, else the planning stem size. */}
                       <input
                         id="cargoQty"
                         value={form.cargoQty}
                         placeholder="0.00"
-                        onChange={(event) => patch('cargoQty', event.target.value)}
+                        readOnly={qtyFromIntake}
+                        className={qtyFromIntake ? styles.readonly : undefined}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setForm((prev) => ({ ...prev, cargoQty: value, plannedCargoQty: value }));
+                        }}
                         onBlur={recalculate}
                       />
                     </Field>
                   </div>
+
+                  {renderIntake()}
 
                   {renderTwinPanels()}
               </>

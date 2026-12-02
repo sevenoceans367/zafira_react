@@ -28,6 +28,18 @@ function money(value) {
   return Number.isFinite(num) ? String(num) : String(value);
 }
 
+/** payment_grid_tc.php: one "Trip/Period i (Del To ReDel)" header per slave8 row, none without a period row. */
+export function tripPeriodLabels(tripIndex, periodRows = []) {
+  return (periodRows || []).map((period) => (
+    `Trip/Period ${tripIndex} (${formatDateTimeDMY(period.DEL_DATE)} To ${formatDateTimeDMY(period.RE_DEL_DATE)})`
+  ));
+}
+
+/** payment_grid_tc.php Other Expense "Total Payment made": payment_tcother + request_mastertc P_AMT (NULL + NULL = 0). */
+export function otherExpenseTotalPaid(paymentTotal, requestTotal) {
+  return String((Number(paymentTotal) || 0) + (Number(requestTotal) || 0));
+}
+
 async function getVendorName(pool, code) {
   if (!code) return '';
   const [[row]] = await pool.query(
@@ -96,7 +108,8 @@ async function getUserAuthorities(pool) {
         || flag('HIRE_STSTMENT_CHK_ACC'),
     };
   } catch {
-    return { canHireInvoice: true, canHireStatement: true };
+    // No approval_matrix row / lookup failure: Legacy shows neither button.
+    return { canHireInvoice: false, canHireStatement: false };
   }
 }
 
@@ -175,10 +188,8 @@ export async function dbGetPaymentGridTc(comId) {
       [slave1Id],
     ).catch(() => [[]]);
 
-    const period = periodRows?.[0];
-    const periodLabel = period
-      ? `Trip/Period ${tripIndex} (${formatDateTimeDMY(period.DEL_DATE)} To ${formatDateTimeDMY(period.RE_DEL_DATE)})`
-      : `Trip/Period ${tripIndex}`;
+    const periodLabels = tripPeriodLabels(tripIndex, periodRows);
+    const periodLabel = periodLabels.join('\n');
 
     const lines = [];
 
@@ -389,30 +400,26 @@ export async function dbGetPaymentGridTc(comId) {
         const amount = row.OTHER_AMT != null ? String(row.OTHER_AMT) : '';
         const descId = row.DESCRIPTION != null ? String(row.DESCRIPTION) : '';
 
-        let totalPaid = '';
-        let lastPaidDate = '';
-        if (vendorId) {
-          const pay = await getPaymentSummary(
-            pool,
-            `SELECT SUM(P_AMT) AS P_AMT, P_DATE
-             FROM payment_tcother_master
-             WHERE COMID = ? AND INV_IDENTITY = 'Other Payment'
-               AND RANDOMID = ? AND VENDOR = ?
-             ORDER BY PAYMENTID DESC`,
-            [comId, randomId, vendorId],
-          );
-          const req = await getPaymentSummary(
-            pool,
-            `SELECT SUM(P_AMT) AS P_AMT, P_DATE
-             FROM request_mastertc
-             WHERE COMID = ? AND VENDOR = ?
-             ORDER BY REQ_ID DESC`,
-            [comId, vendorId],
-          );
-          const sum = (Number(pay.totalPaid) || 0) + (Number(req.totalPaid) || 0);
-          totalPaid = sum ? String(sum) : (pay.totalPaid || req.totalPaid || '');
-          lastPaidDate = pay.lastPaidDate || req.lastPaidDate || '';
-        }
+        // Legacy runs both lookups even with a blank vendor.
+        const pay = await getPaymentSummary(
+          pool,
+          `SELECT SUM(P_AMT) AS P_AMT, P_DATE
+           FROM payment_tcother_master
+           WHERE COMID = ? AND INV_IDENTITY = 'Other Payment'
+             AND RANDOMID = ? AND VENDOR = ?
+           ORDER BY PAYMENTID DESC`,
+          [comId, randomId, vendorId],
+        );
+        const req = await getPaymentSummary(
+          pool,
+          `SELECT SUM(P_AMT) AS P_AMT, P_DATE
+           FROM request_mastertc
+           WHERE COMID = ? AND VENDOR = ?
+           ORDER BY REQ_ID DESC`,
+          [comId, vendorId],
+        );
+        const totalPaid = otherExpenseTotalPaid(pay.totalPaid, req.totalPaid);
+        const lastPaidDate = pay.lastPaidDate || req.lastPaidDate || '';
 
         const actions = [];
         if (vendorName) {
@@ -474,6 +481,7 @@ export async function dbGetPaymentGridTc(comId) {
       slave1Id: String(slave1Id),
       randomId,
       periodLabel,
+      periodLabels,
       lines,
     });
   }

@@ -23,7 +23,7 @@ import {
   toCreatePayload,
 } from './addPeriodContract.constants.js';
 import {
-  calculatePeriodSpan,
+  calculateRedeliveryDates,
   defaultBunkerGradeId,
   periodTypeLabel,
   recalcHireAndOffHireRows,
@@ -85,6 +85,15 @@ export default function AddPeriodContractPage() {
     setForm((current) => {
       const next = typeof updater === 'function' ? updater(current) : updater;
       return recalcHireAndOffHireRows(next);
+    });
+  }, []);
+
+  // updateperiod_contract.php getcalculatePerioddays: Del Date / period type / period min-max refill the Re-Del dates.
+  const updatePeriodField = useCallback((key, value) => {
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (!next.deliveryDate || !next.periodType) return next;
+      return { ...next, ...calculateRedeliveryDates(next) };
     });
   }, []);
 
@@ -202,27 +211,6 @@ export default function AddPeriodContractPage() {
     });
   }, [lookups, form.charterer]);
 
-  useEffect(() => {
-    if (!form.deliveryDate || !form.periodType) return;
-    const span = calculatePeriodSpan({
-      deliveryDate: form.deliveryDate,
-      reDelMinDate: form.reDelMinDate,
-      reDelMaxDate: form.reDelMaxDate,
-      periodType: form.periodType,
-    });
-    setForm((current) => {
-      if (current.periodMin === span.periodMin && current.periodMax === span.periodMax) {
-        return current;
-      }
-      return { ...current, periodMin: span.periodMin, periodMax: span.periodMax };
-    });
-  }, [
-    form.deliveryDate,
-    form.reDelMinDate,
-    form.reDelMaxDate,
-    form.periodType,
-  ]);
-
   const removeAttachment = async (file) => {
     const ok = await confirm({
       title: 'Confirmation',
@@ -326,6 +314,7 @@ export default function AddPeriodContractPage() {
           lookups={lookups}
           periodUnit={periodUnit}
           updateField={updateField}
+          updatePeriodField={updatePeriodField}
           updateForm={updateForm}
           setForm={setForm}
           onVesselSelect={handleVesselSelect}

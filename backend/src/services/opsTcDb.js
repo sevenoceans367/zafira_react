@@ -39,6 +39,107 @@ function formatMoney(value) {
   return toNumber(value).toFixed(2);
 }
 
+// PHP empty(): null, '', '0' and 0 are empty; '0.00' and date values are not.
+function phpEmpty(value) {
+  if (value == null) return true;
+  if (value instanceof Date) return false;
+  if (typeof value === 'number') return value === 0;
+  const text = String(value);
+  return text === '' || text === '0';
+}
+
+export const POST_OPS_TC_FAILED_MESSAGE = 'Please check all mandatory fields are filled';
+
+/** options.php validatePostOpsForTc (id=128): checks in in_ops_tc.php alert order. */
+export function postOpsTcChecks({
+  slave1 = null,
+  slave8 = null,
+  delBunkerCount = 0,
+  redelBunkerCount = 0,
+  slave2 = null,
+} = {}) {
+  return [
+    { label: 'Tc Out Vendor', ok: !phpEmpty(slave1?.TTL_REV_VENDOR) },
+    { label: 'Tc In Vendor', ok: !phpEmpty(slave1?.TC_FINAL_HIERAGE_VENDOR) },
+    { label: 'Tc Out Del/ReDel Date', ok: !phpEmpty(slave8?.DEL_DATE) || !phpEmpty(slave8?.RE_DEL_DATE) },
+    { label: 'Tc Out Hire Rate', ok: !phpEmpty(slave8?.HIRE_RATE) },
+    { label: 'Tc Out Bunker Del', ok: Number(delBunkerCount) > 0 },
+    { label: 'Tc Out Bunker ReDel', ok: Number(redelBunkerCount) > 0 },
+    { label: 'Tc In Del/ReDel Date', ok: !phpEmpty(slave2?.TC_DELIVERY_DATE) || !phpEmpty(slave2?.TC_REDELIVERY_DATE) },
+    { label: 'Tc In Rate', ok: !phpEmpty(slave2?.TC_RATE) },
+  ];
+}
+
+export function postOpsTcCheckMessage(checks) {
+  return [
+    POST_OPS_TC_FAILED_MESSAGE,
+    // in_ops_tc.php prefixes each item with &#9989; (pass) or &#10060; (fail).
+    ...checks.map((check) => `${check.ok ? '✅' : '❌'} ${check.label}`),
+  ].join('\n');
+}
+
+async function loadPostOpsTcCheckData(db, comId) {
+  const [[latest]] = await db.query(
+    'SELECT TCOUTID FROM chartering_estimate_tc_master WHERE COMID = ? ORDER BY TCOUTID DESC LIMIT 1',
+    [comId],
+  );
+  const [[slave1]] = await db.query(
+    `SELECT TC_SLAVE1ID, TTL_REV_VENDOR, TC_FINAL_HIERAGE_VENDOR
+     FROM chartering_tc_estimate_slave1 WHERE TCOUTID = ? LIMIT 1`,
+    [latest?.TCOUTID ?? ''],
+  );
+  const slave1Id = slave1?.TC_SLAVE1ID ?? '';
+  const [[slave8]] = await db.query(
+    'SELECT DEL_DATE, RE_DEL_DATE, HIRE_RATE FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ? LIMIT 1',
+    [slave1Id],
+  );
+  const [[bunkers]] = await db.query(
+    `SELECT SUM(IDENTITY = 'DEL') AS DEL_COUNT, SUM(IDENTITY = 'REDEL') AS REDEL_COUNT
+     FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?`,
+    [slave1Id],
+  );
+  const [[slave2]] = await db.query(
+    `SELECT TC_DELIVERY_DATE, TC_REDELIVERY_DATE, TC_RATE
+     FROM chartering_tc_estimate_slave2 WHERE TC_SLAVE1ID = ? LIMIT 1`,
+    [slave1Id],
+  );
+  return {
+    slave1,
+    slave8,
+    delBunkerCount: bunkers?.DEL_COUNT,
+    redelBunkerCount: bunkers?.REDEL_COUNT,
+    slave2,
+  };
+}
+
+export const TC_SHEET_NOT_CLOSED_MESSAGE = 'Please make sure the last TC Sheet is Submit to Close';
+
+/** in_ops_tc.php "Add New CS": allowed with no TC sheet yet, or when the last sheet's FINAL_STATUS is 1. */
+export function canAddTcCostSheet(lastSheetId, finalStatus) {
+  return !Number(lastSheetId) || Number(finalStatus) === 1;
+}
+
+// getLatestSheetIDTC (all PROCESS) + getLatestCostSheetIDTC + getEstimateDatatc.
+async function resolveCanAddTcCostSheet(db, comId) {
+  const [[lastSheet]] = await db.query(
+    `SELECT COST_SHEETID FROM cost_sheettc_name_master
+     WHERE COMID = ? AND MODULEID = ?
+     ORDER BY COST_SHEETID DESC
+     LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  if (!Number(lastSheet?.COST_SHEETID)) return true;
+  const [[sheet]] = await db.query(
+    `SELECT FINAL_STATUS FROM chartering_estimate_tc_master
+     WHERE MODULEID = ? AND SHEET_NO = ? AND TCOUTID = (
+       SELECT MAX(TCOUTID) FROM chartering_estimate_tc_master WHERE COMID = ? AND MODULEID = ?
+     )
+     LIMIT 1`,
+    [MODULE_ID, String(lastSheet.COST_SHEETID), comId, MODULE_ID],
+  );
+  return canAddTcCostSheet(lastSheet.COST_SHEETID, sheet?.FINAL_STATUS);
+}
+
 function formatCpDate(value) {
   const formatted = formatDateDMY(value);
   if (!formatted || formatted === '01-01-1970') return '';
@@ -481,7 +582,7 @@ export async function dbListOpsTcGlance({
       canMoveToPostOps: rowStatus === 1,
       canMoveToHistory: rowStatus === 2,
       canEditOperator: allowOperatorEdit,
-      canAddCostSheet: true,
+      canAddCostSheet: await resolveCanAddTcCostSheet(pool, row.COMID),
       pageContext: isHistory ? 3 : (rowStatus === 2 ? 2 : 1),
     });
   }
@@ -680,18 +781,34 @@ export async function dbUpdateOpsTcOperator(comId, operatorId) {
 
 export async function dbMoveOpsTcToPostOps(comId) {
   const pool = getPool();
-  const [result] = await pool.query(
-    `UPDATE chartering_estimate_tc_compare
-     SET STATUS = 2
-     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND STATUS = 1`,
-    [comId, MODULE_ID, COMPANY_ID],
-  );
-  if (!result.affectedRows) {
-    const error = new Error('Ops TC entry not found or not in In Ops.');
-    error.status = 404;
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const checks = postOpsTcChecks(await loadPostOpsTcCheckData(connection, comId));
+    if (checks.some((check) => !check.ok)) {
+      const error = new Error(postOpsTcCheckMessage(checks));
+      error.status = 400;
+      throw error;
+    }
+    const [result] = await connection.query(
+      `UPDATE chartering_estimate_tc_compare
+       SET STATUS = 2
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND STATUS = 1`,
+      [comId, MODULE_ID, COMPANY_ID],
+    );
+    if (!result.affectedRows) {
+      const error = new Error('Ops TC entry not found or not in In Ops.');
+      error.status = 404;
+      throw error;
+    }
+    await connection.commit();
+    return { msg: 6 };
+  } catch (error) {
+    await connection.rollback();
     throw error;
+  } finally {
+    connection.release();
   }
-  return { msg: 6 };
 }
 
 export async function dbMoveOpsTcToHistory(comId) {
@@ -734,6 +851,11 @@ export async function dbCreateOpsTcCostSheet(comId, sheetName) {
     throw error;
   }
   const pool = getPool();
+  if (!(await resolveCanAddTcCostSheet(pool, comId))) {
+    const error = new Error(TC_SHEET_NOT_CLOSED_MESSAGE);
+    error.status = 400;
+    throw error;
+  }
   const [result] = await pool.query(
     `INSERT INTO cost_sheettc_name_master (SHEET_NAME, COMID, MODULEID, MCOMPANYID, PROCESS)
      VALUES (?, ?, ?, ?, 'Actual')`,

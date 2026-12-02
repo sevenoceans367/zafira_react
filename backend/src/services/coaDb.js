@@ -924,6 +924,39 @@ export async function dbListCargoRelets({
   };
 }
 
+// insertCOACargoReletDetails / updateCOACargoReletDetails (dryout.inc l.33604 / l.33840) intake columns.
+export const RELET_INTAKE_FIELDS = [
+  ['summerDwtMt', 'SUMMER_DWT_MT'],
+  ['summerDwtLt', 'SUMMER_DWT_LT'],
+  ['summerDraftM', 'SUMMER_DRAFT_M'],
+  ['summerDraftFt', 'SUMMER_DRAFT_FT'],
+  ['tpiMt', 'TPI_MT_INCH'],
+  ['tpiLt', 'TPI_LT_INCH'],
+  ['tpcMt', 'TPC_MT'],
+  ['tpcLt', 'TPC_LT'],
+  ['constantsMt', 'CONSTANTS_MT'],
+  ['constantsLt', 'CONSTANTS_LT'],
+  ['grainCapCbm', 'GRAIN_CAP_CBM'],
+  ['grainCapCft', 'GRAIN_CAP_CFT'],
+  ['allowedDraftM', 'ALLOWED_DRAFT_M'],
+  ['bunkerRobMt', 'BUNKER_ROB_MT'],
+  ['cargoIntakeMt', 'CARGO_INTAKE_MT'],
+  ['sfCbmMt', 'SF_CBM_MT'],
+  ['sfCbftMt', 'SF_CFT_MT'],
+  ['cargoLoadableMt', 'CARGO_LOADABLE_MT'],
+];
+
+// dryout.inc getCheckNullVal: '', 'NaN', 'Infinity' and PHP-empty values are saved as 0.
+function checkNullVal(value) {
+  const text = value == null ? '' : String(value).trim();
+  if (text === '' || text === '0' || text === 'NaN' || text === 'Infinity') return 0;
+  return text;
+}
+
+export function reletIntakeValues(payload = {}) {
+  return RELET_INTAKE_FIELDS.map(([key]) => checkNullVal(payload[key]));
+}
+
 function mapReletDetail(row, parties = [], ports = []) {
   return {
     fcaId: row.FCAID,
@@ -995,6 +1028,10 @@ function mapReletDetail(row, parties = [], ports = []) {
     minTermOut: row.MIN_TERM_OUT ?? '',
     spclCommentsOut: row.SPCL_COMMENTS_OUT ?? '',
     nomProcOut: row.NOM_PROC_OUT ?? '',
+    ...Object.fromEntries(RELET_INTAKE_FIELDS.map(([key, column]) => [
+      key,
+      row[column] != null ? String(row[column]) : '',
+    ])),
     businessTypeId: row.BUSINESSTYPEID != null ? String(row.BUSINESSTYPEID) : '3',
     cargoId: row.CARGO != null ? String(row.CARGO) : '',
     cargoName: row.CARGO_NAME ?? '',
@@ -1175,6 +1212,7 @@ function reletMasterValues(payload, includeMeta = false) {
     nullIfEmpty(payload.minTermOut),
     nullIfEmpty(payload.spclCommentsOut),
     nullIfEmpty(payload.nomProcOut),
+    ...reletIntakeValues(payload),
     nullIfEmpty(payload.businessTypeId) || '2',
   ];
   if (includeMeta) {
@@ -1225,12 +1263,15 @@ export async function dbCreateCargoRelet(payload) {
         LOADPORT_AGENT, LOADPORT_REMARKS, DISPORT_AGENT, DISPORT_REMARKS, NOTICES, D_A,
         EXTRA_INSURANCE, MIN_TERM, SPCL_COMMENTS, NOM_PROC, COA_REF_OUT, LOADPORT_AGENT_OUT,
         LOADPORT_REMARKS_OUT, DISPORT_AGENT_OUT, DISPORT_REMARKS_OUT, NOTICES_OUT, D_A_OUT,
-        EXTRA_INSURANCE_OUT, MIN_TERM_OUT, SPCL_COMMENTS_OUT, NOM_PROC_OUT, BUSINESSTYPEID,
+        EXTRA_INSURANCE_OUT, MIN_TERM_OUT, SPCL_COMMENTS_OUT, NOM_PROC_OUT,
+        SUMMER_DWT_MT, SUMMER_DWT_LT, SUMMER_DRAFT_M, SUMMER_DRAFT_FT, TPI_MT_INCH, TPI_LT_INCH,
+        TPC_MT, TPC_LT, CONSTANTS_MT, CONSTANTS_LT, GRAIN_CAP_CBM, GRAIN_CAP_CFT, ALLOWED_DRAFT_M,
+        BUNKER_ROB_MT, CARGO_INTAKE_MT, SF_CBM_MT, SF_CFT_MT, CARGO_LOADABLE_MT, BUSINESSTYPEID,
         FINAL_STATUS, FIXED
       ) VALUES (
         ?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0
       )`,
       reletMasterValues(nextPayload, true),
     );
@@ -1327,7 +1368,11 @@ export async function dbUpdateCargoRelet(fcaId, payload) {
         NOTICES = ?, D_A = ?, EXTRA_INSURANCE = ?, MIN_TERM = ?, SPCL_COMMENTS = ?, NOM_PROC = ?,
         COA_REF_OUT = ?, LOADPORT_AGENT_OUT = ?, LOADPORT_REMARKS_OUT = ?, DISPORT_AGENT_OUT = ?,
         DISPORT_REMARKS_OUT = ?, NOTICES_OUT = ?, D_A_OUT = ?, EXTRA_INSURANCE_OUT = ?,
-        MIN_TERM_OUT = ?, SPCL_COMMENTS_OUT = ?, NOM_PROC_OUT = ?, BUSINESSTYPEID = ?
+        MIN_TERM_OUT = ?, SPCL_COMMENTS_OUT = ?, NOM_PROC_OUT = ?,
+        SUMMER_DWT_MT = ?, SUMMER_DWT_LT = ?, SUMMER_DRAFT_M = ?, SUMMER_DRAFT_FT = ?,
+        TPI_MT_INCH = ?, TPI_LT_INCH = ?, TPC_MT = ?, TPC_LT = ?, CONSTANTS_MT = ?, CONSTANTS_LT = ?,
+        GRAIN_CAP_CBM = ?, GRAIN_CAP_CFT = ?, ALLOWED_DRAFT_M = ?, BUNKER_ROB_MT = ?,
+        CARGO_INTAKE_MT = ?, SF_CBM_MT = ?, SF_CFT_MT = ?, CARGO_LOADABLE_MT = ?, BUSINESSTYPEID = ?
        WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
       [...reletMasterValues(payload, false), fcaId, COA_MODULE_ID, appContext.companyId],
     );
@@ -1651,6 +1696,7 @@ export async function dbListCoaOpsVoyages({
       status: opsStatus === '1' ? 'In Ops' : 'Post Ops',
       statusCode: Number(opsStatus),
       canMoveToPostOps: opsStatus === '1',
+      canMoveToHistory: opsStatus === '2',
     });
   }
 
@@ -1693,6 +1739,96 @@ export async function dbMoveVoyageToPostOps(comId) {
     [appContext.userId],
   );
   return { msg: 0 };
+}
+
+// dryout.inc completeVoyageEntry: compare STATUS=4, then the first STATUS=2 agency letter -> 3.
+export async function dbMoveVoyageToHistory(comId) {
+  const pool = getPool();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      `UPDATE freight_cost_estimate_compare
+       SET STATUS = 4
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+         AND STATUS = 2 AND COAAID IS NOT NULL`,
+      [comId, COA_MODULE_ID, appContext.companyId],
+    );
+    if (!result.affectedRows) {
+      const error = new Error('Post Ops voyage not found or already in History.');
+      error.status = 404;
+      throw error;
+    }
+    const [[letter]] = await connection.query(
+      `SELECT GEN_AGENCY_ID
+       FROM generate_agency_letter
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND STATUS = 2
+       ORDER BY GEN_AGENCY_ID
+       LIMIT 1`,
+      [comId, COA_MODULE_ID, appContext.companyId],
+    ).catch(() => [[]]);
+    if (letter?.GEN_AGENCY_ID != null) {
+      await connection.query(
+        `UPDATE generate_agency_letter
+         SET STATUS = 3
+         WHERE GEN_AGENCY_ID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+        [letter.GEN_AGENCY_ID, comId, COA_MODULE_ID, appContext.companyId],
+      );
+    }
+    await connection.query(
+      `INSERT INTO recent_work_master (LOGINID, WORK, WORK_DATE)
+       VALUES (?, 'COA voyage moved to History.', NOW())`,
+      [appContext.userId],
+    );
+    await connection.commit();
+    return { msg: 3 };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+// options.php vessel JSON (SDWTMT..GrainCapCFT) feeding addcoacargorelet.php "Cargo Intake Calculations".
+export async function dbGetReletVesselIntake(vesselImoId, businessTypeId) {
+  const pool = getPool();
+  const [[imo]] = await pool.query(
+    'SELECT DWT, DRAFTM, GRAIN FROM vessel_imo_master WHERE VESSEL_IMO_ID = ? LIMIT 1',
+    [vesselImoId],
+  );
+  if (!imo) return null;
+  const [[particular]] = await pool.query(
+    `SELECT DWT_LT, DRAFT_FT, TPI_MT, TPI_LT, TPC_MT, TPC_LT, CONSTANTMT, CONSTANTLT
+     FROM vessel_master_1 WHERE VESSEL_IMO_ID = ? LIMIT 1`,
+    [vesselImoId],
+  ).catch(() => [[]]);
+  let tpcMt = '';
+  if (Number(businessTypeId) === 3) {
+    tpcMt = particular?.TPC_MT;
+  } else if (Number(businessTypeId) === 2) {
+    const [[tanker]] = await pool.query(
+      'SELECT TPC_SUMMER FROM vessel_master_tankers WHERE VESSEL_IMO_ID = ? LIMIT 1',
+      [vesselImoId],
+    ).catch(() => [[]]);
+    tpcMt = tanker?.TPC_SUMMER;
+  }
+  const text = (value) => (value != null ? String(value) : '');
+  return {
+    summerDwtMt: text(imo.DWT),
+    summerDwtLt: text(particular?.DWT_LT),
+    summerDraftM: text(imo.DRAFTM),
+    summerDraftFt: text(particular?.DRAFT_FT),
+    tpiMt: text(particular?.TPI_MT),
+    tpiLt: text(particular?.TPI_LT),
+    tpcMt: text(tpcMt),
+    tpcLt: text(particular?.TPC_LT),
+    constantsMt: text(particular?.CONSTANTMT),
+    constantsLt: text(particular?.CONSTANTLT),
+    grainCapCbm: text(imo.GRAIN),
+    // number_format(GRAIN * 35.3147, 0, '.', '')
+    grainCapCft: String(Math.round(Number(imo.GRAIN || 0) * 35.3147)),
+  };
 }
 
 export async function dbGetCoaNominations(coaId) {

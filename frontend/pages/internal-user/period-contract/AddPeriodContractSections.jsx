@@ -483,11 +483,14 @@ function PeriodDetailsPanel({
   lookups,
   periodUnit,
   updateField,
+  updatePeriodField = updateField,
   updateForm,
   alert,
   disabled,
 }) {
   const notices = form.deliveryNotices || [];
+  // updateperiod_contract.php spanminredeldate/spanmaxredeldate: the single About Days value labels both dates.
+  const aboutDays = String(form.aboutDaysMin ?? '').trim();
 
   return (
     <PeriodCard title="Period Details" defaultOpen icon={<PeriodIcon />}>
@@ -577,7 +580,7 @@ function PeriodDetailsPanel({
             value={form.deliveryDate}
             required
             disabled={disabled}
-            onChange={(value) => updateField('deliveryDate', value)}
+            onChange={(value) => updatePeriodField('deliveryDate', value)}
           />
         </Field>
         <Field label="Time Period Unit" required>
@@ -587,7 +590,7 @@ function PeriodDetailsPanel({
             required
             disabled={disabled}
             options={toSelectOptions(lookups?.periodTypes)}
-            onChange={(value) => updateField('periodType', value)}
+            onChange={(value) => updatePeriodField('periodType', value)}
           />
         </Field>
         <Field
@@ -597,7 +600,8 @@ function PeriodDetailsPanel({
             type="text"
             inputMode="decimal"
             value={form.periodMin}
-            readOnly
+            disabled={disabled}
+            onChange={(e) => updatePeriodField('periodMin', e.target.value)}
           />
         </Field>
         <Field
@@ -607,7 +611,8 @@ function PeriodDetailsPanel({
             type="text"
             inputMode="decimal"
             value={form.periodMax}
-            readOnly
+            disabled={disabled}
+            onChange={(e) => updatePeriodField('periodMax', e.target.value)}
           />
         </Field>
       </div>
@@ -624,7 +629,7 @@ function PeriodDetailsPanel({
             }}
           />
         </Field>
-        <Field label="Redel Date Min" required>
+        <Field label={aboutDays ? `Redel Date Min (-${aboutDays} Days)` : 'Redel Date Min'} required>
           <PeriodDateInput
             value={form.reDelMinDate}
             required
@@ -632,7 +637,7 @@ function PeriodDetailsPanel({
             onChange={(value) => updateField('reDelMinDate', value)}
           />
         </Field>
-        <Field label="Redel Date Max" required>
+        <Field label={aboutDays ? `Redel Date Max (+${aboutDays} Days)` : 'Redel Date Max'} required>
           <PeriodDateInput
             value={form.reDelMaxDate}
             required
@@ -1321,6 +1326,7 @@ export default function AddPeriodContractSections({
   lookups,
   periodUnit,
   updateField,
+  updatePeriodField,
   updateForm,
   setForm,
   onVesselSelect,
@@ -1357,6 +1363,7 @@ export default function AddPeriodContractSections({
         lookups={lookups}
         periodUnit={periodUnit}
         updateField={updateField}
+        updatePeriodField={updatePeriodField}
         updateForm={updateForm}
         alert={alert}
         disabled={disabled}

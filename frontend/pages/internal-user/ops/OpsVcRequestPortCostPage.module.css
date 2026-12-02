@@ -259,7 +259,7 @@
   background: transparent;
   font: inherit;
   font-weight: 700;
-  font-size: 21px;
+  font-size: 19px; /* matches .stickyPayableSummary .stValue */
   color: var(--fi-num-grey);
   padding: 0;
   margin-top: 1px;

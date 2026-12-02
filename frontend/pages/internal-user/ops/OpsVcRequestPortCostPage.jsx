@@ -95,6 +95,16 @@ function withClientIds(rows, factory) {
  * Voyage port chips: "King Fahd / King Fahad / Yanbu-King Fahd, Jeddah" →
  * ["King Fahd", "Jeddah"] (first alias of each port, as on Freight Invoice).
  */
+function getScrollParent(node) {
+  let current = node?.parentElement || null;
+  while (current) {
+    const { overflowY } = window.getComputedStyle(current);
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') return current;
+    current = current.parentElement;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+
 function portChips(ports) {
   return [...new Set(
     String(ports || '')
@@ -451,6 +461,9 @@ export default function OpsVcRequestPortCostPage() {
   const [vendorBanking, setVendorBanking] = useState([]);
   const [reloadToken, setReloadToken] = useState(0);
   const requestedDirtyRef = useRef(false);
+  const summaryRef = useRef(null);
+  const summaryHeadRef = useRef(null);
+  const [summaryStuck, setSummaryStuck] = useState(false);
 
   const backHref = useMemo(() => {
     const comId = context?.comId || id.split(',')[4] || id.split(',')[0] || '';
@@ -691,6 +704,28 @@ export default function OpsVcRequestPortCostPage() {
       return { ...current, requestedToPay: next };
     });
   }, [balance, context]);
+
+  // Freight Invoice sticky Payable Summary: the tiles float (with a lift shadow)
+  // while the in-place "Payables" title is outside the scrollport.
+  useEffect(() => {
+    const el = summaryRef.current;
+    const head = summaryHeadRef.current;
+    if (!el || !head) {
+      setSummaryStuck(false);
+      return undefined;
+    }
+    const root = getScrollParent(el);
+    const rootIsDocument = root === document.scrollingElement || root === document.documentElement;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const floating = !entry.isIntersecting;
+        setSummaryStuck((prev) => (prev === floating ? prev : floating));
+      },
+      { root: rootIsDocument ? null : root, threshold: 0, rootMargin: '0px' },
+    );
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, [loading, context, accrualLocked]);
 
   const updateField = (key, value) => {
     if (key === 'requestedToPay') requestedDirtyRef.current = true;
@@ -1271,7 +1306,20 @@ export default function OpsVcRequestPortCostPage() {
             </div>
           </PaymentCard>
 
-          <PaymentCard num="4" title="Payables">
+          {/* Freight Invoice pattern: the title scrolls with the page; the tiles
+              dock to the bottom of the viewport until their section is reached. */}
+          <div ref={summaryHeadRef} className={fi.payableSummaryInPlaceHead}>
+            <span className={fi.cardNum}>4</span>
+            <div className={fi.cardTitle}>Payables</div>
+          </div>
+          <section
+            ref={summaryRef}
+            className={[
+              fi.card,
+              fi.stickyPayableSummary,
+              summaryStuck ? fi.stickyPayableSummaryStuck : '',
+            ].filter(Boolean).join(' ')}
+          >
             <div className={fi.summaryTiles}>
               <div className={`${fi.summaryTile} ${fi.tileNavy}`}>
                 <div className={fi.stLabel}>Net Payable</div>
@@ -1304,7 +1352,7 @@ export default function OpsVcRequestPortCostPage() {
                 </div>
               </div>
             </div>
-          </PaymentCard>
+          </section>
 
           <PaymentCard num="5" title="Documents & Approval">
             <AttachmentDropzone

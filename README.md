@@ -50,4 +50,4 @@ npm run build
 
 ## Legacy parity bug tracker
 
-The [append-only SOPF/SOC bug log](docs/bug-tracker/index.html) records user journeys, reproductions, source revisions and expected results. Open the HTML file in a browser. Append new findings, corrections and resolutions using stable IDs. See the evidence notes in each section for the audited source and what was verified.
+The [parity tracker](docs/bug-tracker/index.html) lists every confirmed difference from Bainbridge Legacy, grouped by page and by calculation, wiring, route or bug, with open, fix-in-PR and owner-decision status. Open the HTML file in a browser. The data lives in `docs/bug-tracker/issues.json`; edit it and run `node docs/bug-tracker/build.mjs` to regenerate the page. Keep IDs stable. `validate-open-bugs.mjs` and `validate-tc-recap.mjs` re-run the filed reproductions.

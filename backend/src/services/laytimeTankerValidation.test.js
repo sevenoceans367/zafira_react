@@ -101,7 +101,8 @@ it('rejects conflicting modes and saves either the checkbox result or a later re
   const act = [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }];
   const deductions = [{ activity: 'Weather', duration: '8', ltPartial: '50' }];
   const dry = calculateLaytimeForSave(fields, act, deductions, 'days', { dryLaytime: true });
-  assert.equal(dry.actualLaytime, '1.8300');
+  // Bainbridge Dry keeps actual time gross; the 4 h weighted deduction only reduces demurrage excess.
+  assert.equal(dry.actualLaytime, '2.0000');
   assert.equal(dry.ttlDemurrage, '0.00');
   // Tanker Detention: (48 h counted − 4 h weighted deduction) ÷ 24 × $1,200/day.
   const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');

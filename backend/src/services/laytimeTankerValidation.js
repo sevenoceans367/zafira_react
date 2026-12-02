@@ -289,6 +289,8 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
     detention: fields.detention,
     reversible: fields.reversible,
     actualLaytimeExtra: options.actualLaytimeExtra,
+    vesselArrived: fields.vesselArrived,
+    vesselSailed: fields.vesselSailed,
     activities: calculateRows(activities).map((row) => ({ ...row, ...laytimeActivityCountDefaults(row) })),
     deductions: calculateRows(deductions),
   }, rateUnit, { editor: true, dryLaytime: options.dryLaytime, deductFromActual: false });

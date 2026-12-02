@@ -648,7 +648,7 @@ export default function OpsVcLaytimePage() {
         const previous = current[port.previousCargoKey];
         const target = current[port.key];
         if (!previous?.reversible || !target) return current;
-        const laytimeAllowed = String(previous.actualLaytime ?? '').trim();
+        const laytimeAllowed = String(previous.laytimeAllowed ?? '').trim();
         if (!laytimeAllowed || !isBlankOrFiniteNumber(laytimeAllowed)) return current;
         return {
           ...current,

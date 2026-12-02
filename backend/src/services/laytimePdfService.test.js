@@ -33,9 +33,9 @@ it('uses synced rows for a draft PDF and keeps closed and classic reports on sto
   assert.equal(draftLaytimePdfPort(port, 1), port);
   const closed = { ...port, locked: true };
   assert.equal(draftLaytimePdfPort(closed, 2), closed);
-  const deductions = [{ activity: 'Weather', duration: '3', ltPartial: '100' }];
+  const deductions = [{ activity: 'Weather', duration: '2', ltPartial: '100' }];
   const fullyDeducted = draftLaytimePdfPort({ ...port, deductions }, 2);
-  assert.equal(fullyDeducted.actualLaytime, '0.0000');
+  assert.equal(fullyDeducted.actualLaytime, '3.0000');
   assert.equal(fullyDeducted.ttlDemurrage, '0.00');
 });
 

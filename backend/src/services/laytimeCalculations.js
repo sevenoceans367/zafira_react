@@ -115,7 +115,7 @@ export function weightedDeductionHours(rows) {
   return sumWeightedDeductions(calculatedDeductions(rows, true));
 }
 
-// Zafira Legacy Dry Out writes only the money field in the checkbox handler.
+// The Legacy Detention checkbox writes only the money field.
 export function applyLegacyDetentionToggle(draft) {
   if (draft.calcUnavailable || draft.calcError) return draft;
   const actual = num(draft.actualLaytime);
@@ -136,11 +136,11 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const reversible = editor && truthyLaytimeFlag(draft.reversible);
   const deductions = calculatedDeductions(draft.deductions, editor);
   const sumDeductionPartial = sumWeightedDeductions(deductions);
-  const carriedDeduction = editor && !legacyDry && (dryLaytime || detentionMode) ? num(draft.deductionHoursExtra) : 0;
+  const carriedDeduction = editor && !legacyWorksheet && (dryLaytime || detentionMode) ? num(draft.deductionHoursExtra) : 0;
   const weightedDeduction = (sumDeductionPartial + carriedDeduction) / divider;
   // Dry rounds summed hours before converting the deduction to two decimal days.
   const localDeductionHours = legacyDry ? round4(sumDeductionPartial) : sumDeductionPartial;
-  const deductionTime = legacyWorksheet || (deductFromActual && !detentionMode)
+  const deductionTime = legacyDry || (!legacyTanker && deductFromActual && !detentionMode)
     ? Number((localDeductionHours / divider).toFixed(2)) : 0;
 
   // Distinguish unknown (blank/null) from an explicit numeric zero allowance.
@@ -198,7 +198,8 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     }
   } else if (allowanceKnown && !dryZeroBoundary) {
     if (actualLaytime > laytimeAllowed) {
-      const diff = actualLaytime - laytimeAllowed - (legacyWorksheet ? 0 : round4(weightedDeduction));
+      // Bainbridge Tanker deducts local weighted time only from excess actual.
+      const diff = actualLaytime - laytimeAllowed - (legacyDry ? 0 : round4(weightedDeduction));
       timeToDemurrage = (reversible ? Math.max(0, diff) : diff).toFixed(4);
       timeToDespatch = '00.00';
     } else if (laytimeAllowed > actualLaytime) {

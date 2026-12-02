@@ -37,7 +37,7 @@ function baseDraft(overrides = {}) {
   };
 }
 
-it('subtracts Tanker deductions from actual before calculating demurrage or despatch', () => {
+it('applies Tanker deductions once to excess time and leaves actual and despatch unchanged', () => {
   const draft = baseDraft({
     demurrageRate: '20000', despatchRate: '10000',
     activities: [{
@@ -50,7 +50,7 @@ it('subtracts Tanker deductions from actual before calculating demurrage or desp
     }],
   });
   const demurrage = recomputeTankerPortDraft(draft);
-  assert.equal(demurrage.actualLaytime, '96.0000');
+  assert.equal(demurrage.actualLaytime, '100.0000');
   assert.equal(demurrage.timeToDemurrage, '24.0000');
   assert.equal(demurrage.ttlDemurrage, '20000.00');
 
@@ -58,9 +58,9 @@ it('subtracts Tanker deductions from actual before calculating demurrage or desp
     ...draft,
     activities: [{ ...draft.activities[0], end: '03-06-2026 12:00' }],
   });
-  assert.equal(despatch.actualLaytime, '56.0000');
-  assert.equal(despatch.timeToDespatch, '16.0000');
-  assert.equal(despatch.ttlDespatch, '6666.67');
+  assert.equal(despatch.actualLaytime, '60.0000');
+  assert.equal(despatch.timeToDespatch, '12.0000');
+  assert.equal(despatch.ttlDespatch, '5000.00');
 });
 
 describe('tanker mandatory gate', () => {
@@ -387,7 +387,7 @@ it('uses entered allowance and receiving deductions on Tanker recalculation with
       ltPartial: '50',
     }],
   });
-  assert.equal(deducted.actualLaytime, '46.0000');
+  assert.equal(deducted.actualLaytime, '48.0000');
   assert.equal(deducted.timeToDemurrage, '00.00');
   assert.equal(deducted.detentionDeductionTime, '2.0000');
   assert.equal(deducted.ttlDemurrage, '0.00');
@@ -409,8 +409,8 @@ it('uses entered allowance and receiving deductions on Tanker recalculation with
     }],
     deductions: [{ activity: 'Weather', start: '01-01-2026 00:00', end: '01-01-2026 06:00', ltPartial: '100' }],
   }));
-  assert.equal(receiving.actualLaytime, '72.0000');
-  assert.equal(receiving.detentionDeductionTime, '10.0000');
+  assert.equal(receiving.actualLaytime, '78.0000');
+  assert.equal(receiving.detentionDeductionTime, '6.0000');
   assert.equal(receiving.timeToDemurrage, '48.0000');
   assert.equal(receiving.ttlDemurrage, '2400.00');
   assert.equal(receiving.ttlDespatch, '0.00');

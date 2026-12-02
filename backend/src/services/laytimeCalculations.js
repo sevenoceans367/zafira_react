@@ -216,8 +216,9 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const despatchRate = num(draft.despatchRate);
   let ttlDespatch = ((despatch / divider1) * despatchRate).toFixed(2);
 
-  // PHP quirk when actual laytime rounds to 0: still convert allowance
-  // into day-equivalent money when rateUnit is hours (USD/day).
+  // Zero counted time earns despatch on the whole allowance. Rates are per day, so
+  // Tanker hours convert to days. Bainbridge skips the conversion (72 h × $2,400 =
+  // $172,800); the owner confirmed that as a Legacy defect, so it is not ported.
   if (allowanceKnown && Number(actualLaytime.toFixed(4)) === 0) {
     ttlDespatch = ((laytimeAllowed / divider1) * despatchRate).toFixed(2);
   }

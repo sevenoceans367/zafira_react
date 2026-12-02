@@ -63,6 +63,19 @@ it('applies Tanker deductions once to excess time and leaves actual and despatch
   assert.equal(despatch.ttlDespatch, '5000.00');
 });
 
+it('prices Tanker despatch in days when no time counts, not as Legacy hours × daily rate', () => {
+  const waiting = (start, end) => ({ activity: 'Waiting', start, end, ltCounts: false, ltNoCounts: true, ltPartial: '' });
+  const result = recomputeTankerPortDraft(baseDraft({
+    laytimeAllowed: '72',
+    despatchRate: '2400',
+    activities: [waiting('01-12-2026 00:00', '02-12-2026 00:00'), waiting('02-12-2026 00:00', '03-12-2026 00:00')],
+  }));
+  assert.equal(result.calcError, '');
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '72.0000');
+  assert.equal(result.ttlDespatch, '7200.00');
+});
+
 describe('tanker mandatory gate', () => {
   it('does not require hidden Dry fields or loadedRate', () => {
     const result = validateTankerLaytimeDraft(baseDraft({

@@ -499,6 +499,7 @@ export default function OpsTcInOpsGlancePage() {
               <th>TC Number</th>
               <th>Vessel</th>
               <th>CP Date</th>
+              <th style={{ textAlign: 'center' }}>TC Recap</th>
               <th>Operator</th>
               <th>Charterer</th>
               <th>Worksheet</th>
@@ -507,7 +508,6 @@ export default function OpsTcInOpsGlancePage() {
               <th>CHRT DESK</th>
               <th>Voyage Letters</th>
               <th>Contract Finance</th>
-              <th style={{ textAlign: 'center' }}>TC Recap</th>
               <th>Status</th>
               <th>{lastColumnLabel}</th>
             </tr>
@@ -576,6 +576,22 @@ export default function OpsTcInOpsGlancePage() {
                         TC Days: {row.hireDays || '—'}
                       </span>
                     </div>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <EditIconButton
+                      as={Link}
+                      to={appPath(`/internal-user/vc/tc/${encodeURIComponent(row.tcOutId)}/${isHistory ? 'view' : 'edit'}?returnTo=${encodeURIComponent(opsTcGlanceHref(statusTab))}`)}
+                      title={isHistory ? 'View TC Recap' : 'Edit TC Recap'}
+                    >
+                      {isHistory ? (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      ) : (
+                        <EditRecapIcon size={13} />
+                      )}
+                    </EditIconButton>
                   </td>
                   <td>
                     <div className={styles.opCell}>
@@ -673,22 +689,6 @@ export default function OpsTcInOpsGlancePage() {
                         Voyage Cashflow
                       </ChipLink>
                     </div>
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <EditIconButton
-                      as={Link}
-                      to={appPath(`/internal-user/vc/tc/${encodeURIComponent(row.tcOutId)}/${isHistory ? 'view' : 'edit'}?returnTo=${encodeURIComponent(opsTcGlanceHref(statusTab))}`)}
-                      title={isHistory ? 'View TC Recap' : 'Edit TC Recap'}
-                    >
-                      {isHistory ? (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      ) : (
-                        <EditRecapIcon size={13} />
-                      )}
-                    </EditIconButton>
                   </td>
                   <td>
                     <div className={styles.alertStack}>

@@ -6,6 +6,7 @@ import {
   EditRecapIcon,
   GridDownloadMenu,
   LoadingOverlay,
+  RowDelButton,
   SecondaryActionButton,
   SendToOpsButton,
   useConfirm,
@@ -18,6 +19,7 @@ import {
 import useDebouncedValue from '../../../hooks/useDebouncedValue.js';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import {
+  deleteTcEstimate,
   fetchTcBusinessTypes,
   fetchTcEstimates,
   sendTcEstimatesToOps,
@@ -302,6 +304,29 @@ export default function TcOutEstimatesListPage() {
     }
   };
 
+  const handleDelete = async (row) => {
+    const ok = await confirm({
+      title: 'Confirmation',
+      message: 'Are you sure you want to delete this entry permanently?',
+      confirmLabel: 'Delete',
+      confirmVariant: 'danger',
+    });
+    if (!ok) return;
+
+    setError('');
+    try {
+      await deleteTcEstimate(row.tcOutId);
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('msg', '2');
+        return next;
+      }, { replace: true });
+      await load();
+    } catch (err) {
+      setError(err.message || 'Failed to delete TC Out Estimate.');
+    }
+  };
+
   const handleReplicate = (row) => {
     navigate(
       `${tcPath('add')}?replicateFrom=${encodeURIComponent(row.tcOutId)}&selBType=${encodeURIComponent(businessType)}`,
@@ -470,13 +495,21 @@ export default function TcOutEstimatesListPage() {
                     </ActionButtonStack>
                   </td>
                   <td className={styles.center}>
-                    <Link
-                      className={styles.iconBtn}
-                      to={tcPath(`${row.tcOutId}/edit`)}
-                      title="Edit TC Recap"
-                    >
-                      <EditRecapIcon size={14} />
-                    </Link>
+                    <div className={styles.iconPair}>
+                      <Link
+                        className={styles.iconBtn}
+                        to={tcPath(`${row.tcOutId}/edit`)}
+                        title="Edit TC Recap"
+                      >
+                        <EditRecapIcon size={14} />
+                      </Link>
+                      <RowDelButton
+                        outlined
+                        title="Delete"
+                        onClick={() => handleDelete(row)}
+                        aria-label={`Delete ${row.tcNo || row.tcOutId}`}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}

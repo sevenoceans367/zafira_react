@@ -41,9 +41,8 @@ import {
   readSopfBusinessType,
   rememberSopfBusinessType,
 } from './sopfListFilters.js';
+import { MAX_COMPARE, compareHeaderState, toggleCompareSelection } from './compareSelection.js';
 import styles from './EstimateListPage.module.css';
-
-const MAX_COMPARE = 5;
 
 const MSG_COPY = {
   0: { type: 'success', text: 'Congratulations! VC Estimates added/updated successfully.' },
@@ -348,26 +347,11 @@ export default function EstimateListPage() {
     safePage * pageSize,
   );
 
-  const selectablePaged = pagedRows.filter((row) => row.selectable);
-  const allSelected =
-    selectablePaged.length > 0
-    && selectablePaged.every((row) => selectedIds.includes(row.id));
+  const selectablePagedIds = pagedRows.filter((row) => row.selectable).map((row) => row.id);
+  const compareHeader = compareHeaderState(selectablePagedIds, selectedIds);
 
   const toggleAll = () => {
-    if (allSelected) {
-      const pageIds = new Set(selectablePaged.map((row) => row.id));
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
-      return;
-    }
-    setSelectedIds((prev) => {
-      const next = [...prev];
-      for (const row of selectablePaged) {
-        if (next.includes(row.id)) continue;
-        if (next.length >= MAX_COMPARE) break;
-        next.push(row.id);
-      }
-      return next;
-    });
+    setSelectedIds((prev) => toggleCompareSelection(selectablePagedIds, prev));
   };
 
   const toggleRow = async (id) => {
@@ -620,10 +604,12 @@ export default function EstimateListPage() {
                       <input
                         type="checkbox"
                         className={styles.compareCheckbox}
-                        checked={allSelected}
+                        ref={(el) => { if (el) el.indeterminate = compareHeader.indeterminate; }}
+                        checked={compareHeader.checked}
                         onChange={toggleAll}
                         disabled={pagedRows.every((row) => !row.selectable)}
-                        aria-label="Select all"
+                        title={compareHeader.label}
+                        aria-label={compareHeader.label}
                       />
                     </th>
                   )}
@@ -732,6 +718,7 @@ export default function EstimateListPage() {
                                 ariaLabel={`Edit ${row.sheetName}`}
                               />
                               <RowDelButton
+                                outlined
                                 onClick={() => handleDelete(row.id)}
                                 aria-label={`Delete ${row.sheetName}`}
                               />

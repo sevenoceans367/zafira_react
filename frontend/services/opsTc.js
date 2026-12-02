@@ -199,7 +199,7 @@ export async function deleteOpsTcDocument(comId, storedFiles) {
 
 export async function fetchPaymentGridTc(comId) {
   const response = await fetch(`${BASE}/ops-tc/payment-grid${toQuery({ comId })}`);
-  return parseJson(response, 'Failed to load Payment / Invoice Grid.');
+  return parseJson(response, 'Failed to load Contract Finance.');
 }
 
 export async function fetchCompareSheetsTc(comId) {

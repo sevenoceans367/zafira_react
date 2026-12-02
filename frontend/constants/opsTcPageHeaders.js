@@ -16,7 +16,7 @@ const PAGES = {
   'cost-sheet': 'TC Cost Sheet',
   'agency-letter': 'Letters',
   documents: 'Documents',
-  'payment-grid': 'Payment / Invoice Grid',
+  'payment-grid': 'Contract Finance',
 };
 
 const GLANCE_TAB_TITLES = {

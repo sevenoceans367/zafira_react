@@ -1312,11 +1312,13 @@ export default function TcFixtureFormPage({
 
   const readOnly = mode === 'view';
   const listHref = backHref || returnTo || tcPath();
-  // SOC TC Ops edits the recap in place: the panels recalculate live and Save
-  // persists the calculation, so its footer has Save and Back only.
+  // The recap panels recalculate live and Save persists the calculation, so
+  // SOPF and SOC TC Ops drop the Calculate link. TC Ops also trades the header
+  // Back and the footer Cancel for a single footer Back.
   const fromTcOps = module === 'vc'
     && mode === 'edit'
     && returnTo.startsWith(appPath('/internal-user/vc/ops-tc/'));
+  const showCalculate = mode === 'edit' && module !== 'sopf' && !fromTcOps;
   const isDry = String(form.businessTypeId) === '3';
   // CONTRACT_TYPE is authoritative; ESTIMATE_TYPE / business type must not override explicit TC Out.
   const showSubCharter = form.contractType === 'tcinout';
@@ -2553,7 +2555,7 @@ export default function TcFixtureFormPage({
   return (
     <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       <TcFormHeaderActions
-        listHref={module === 'sopf' ? undefined : listHref}
+        listHref={module === 'sopf' || fromTcOps ? undefined : listHref}
         disabled={saving || loading}
         onGeneratePdf={mode !== 'add' ? handleGeneratePdf : undefined}
         pdfLoading={pdfLoading}
@@ -3363,7 +3365,7 @@ export default function TcFixtureFormPage({
                   disabled={saving}
                 />
               ) : null}
-              {mode === 'edit' && !fromTcOps ? (
+              {showCalculate ? (
                 <Button
                   variant="saveOutline"
                   icon="calculator"

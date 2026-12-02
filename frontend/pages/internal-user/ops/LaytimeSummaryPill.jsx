@@ -37,8 +37,8 @@ function MetricLabel({ label, icon, tone = 'Navy' }) {
 const summaryMetrics = [
   { key: 'laytimeAllowed', label: 'Laytime Allowed', icon: 'clock', time: true, editable: true },
   { key: 'actualLaytime', label: 'Actual Laytime', icon: 'hourglass', time: true },
-  { key: 'demurrageRate', label: 'Demurrage Rate', icon: 'warning', tone: 'Red', editable: true },
-  { key: 'despatchRate', label: 'Dispatch Rate', icon: 'check', tone: 'Green', editable: true },
+  { key: 'demurrageRate', label: 'Demm Rate (USD/day)', icon: 'warning', tone: 'Red', editable: true },
+  { key: 'despatchRate', label: 'Disp Rate (USD/day)', icon: 'check', tone: 'Green', editable: true },
   { key: 'timeToDemurrage', label: 'Time to Demm', icon: 'warning', tone: 'Red', time: true },
   { key: 'timeToDespatch', label: 'Time to Disp', icon: 'check', tone: 'Green', time: true },
   { key: 'ttlDemurrage', label: 'Demm (USD)', icon: 'dollar', tone: 'Red' },

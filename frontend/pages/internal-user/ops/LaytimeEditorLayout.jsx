@@ -343,7 +343,7 @@ export default function LaytimeEditorLayout({
               ) : reversibleOn ? (
                 <p className={styles.ltModeHint}>{isDry
                   ? 'Allowance and counted time carry to the next cargo port. Settlement occurs when the pool ends.'
-                  : 'The next cargo port starts with this port’s actual time as its allowance.'}</p>
+                  : 'The next cargo port starts with this port’s Laytime Allowed.'}</p>
               ) : activePort.reversibleAvailable === false ? (
                 <p className={styles.ltModeHint}>Reversible needs a following cargo port on this voyage.</p>
               ) : null}

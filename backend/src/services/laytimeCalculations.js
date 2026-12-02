@@ -115,7 +115,9 @@ export function weightedDeductionHours(rows) {
   return sumWeightedDeductions(calculatedDeductions(rows, true));
 }
 
-// Zafira Legacy Dry Out writes only the money field in the checkbox handler.
+// The Dry Legacy Detention checkbox writes only the money field. Tanker does not use it:
+// Bainbridge multiplies hours by the daily rate there (48 h × $1,200 = $57,600), a Legacy
+// defect, so Tanker Detention always settles as counted hours ÷ 24 × daily rate.
 export function applyLegacyDetentionToggle(draft) {
   if (draft.calcUnavailable || draft.calcError) return draft;
   const actual = num(draft.actualLaytime);
@@ -140,7 +142,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const weightedDeduction = (sumDeductionPartial + carriedDeduction) / divider;
   // Dry rounds summed hours before converting the deduction to two decimal days.
   const localDeductionHours = legacyDry ? round4(sumDeductionPartial) : sumDeductionPartial;
-  const deductionTime = legacyWorksheet || (deductFromActual && !detentionMode)
+  const deductionTime = legacyDry || (!legacyTanker && deductFromActual && !detentionMode)
     ? Number((localDeductionHours / divider).toFixed(2)) : 0;
 
   // Distinguish unknown (blank/null) from an explicit numeric zero allowance.
@@ -198,7 +200,8 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     }
   } else if (allowanceKnown && !dryZeroBoundary) {
     if (actualLaytime > laytimeAllowed) {
-      const diff = actualLaytime - laytimeAllowed - (legacyWorksheet ? 0 : round4(weightedDeduction));
+      // Bainbridge Tanker deducts local weighted time only from excess actual.
+      const diff = actualLaytime - laytimeAllowed - (legacyDry ? 0 : round4(weightedDeduction));
       timeToDemurrage = (reversible ? Math.max(0, diff) : diff).toFixed(4);
       timeToDespatch = '00.00';
     } else if (laytimeAllowed > actualLaytime) {
@@ -215,15 +218,16 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const despatchRate = num(draft.despatchRate);
   let ttlDespatch = ((despatch / divider1) * despatchRate).toFixed(2);
 
-  // PHP quirk when actual laytime rounds to 0: still convert allowance
-  // into day-equivalent money when rateUnit is hours (USD/day).
+  // Zero counted time earns despatch on the whole allowance. Rates are per day, so
+  // Tanker hours convert to days. Bainbridge skips the conversion (72 h × $2,400 =
+  // $172,800); the owner confirmed that as a Legacy defect, so it is not ported.
   if (allowanceKnown && Number(actualLaytime.toFixed(4)) === 0) {
     ttlDespatch = ((laytimeAllowed / divider1) * despatchRate).toFixed(2);
   }
 
   // Detention settles all counted actual in the pool, less weighted deductions.
   const detentionTime = sum / divider + actualExtra - weightedDeduction;
-  if (detentionMode && !legacyWorksheet) {
+  if (detentionMode && !legacyDry) {
     timeToDemurrage = Math.max(0, detentionTime).toFixed(4);
     timeToDespatch = '00.00';
     ttlDemurrage = calcDetentionAmount(Math.max(0, detentionTime), demRate, rateUnit);
@@ -235,7 +239,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   if (detentionMode) {
     if (!String(draft.demurrageRate ?? '').trim() || !Number.isFinite(Number(draft.demurrageRate)) || demRate < 0) {
       calcError = 'Detention requires a valid daily rate before saving.';
-    } else if (!legacyWorksheet && round4(detentionTime) < 0) {
+    } else if (!legacyDry && round4(detentionTime) < 0) {
       calcError = 'Deductions exceed the counted time on Detention.';
     }
   } else if (editor && !dryLaytime && financialUnknown) {

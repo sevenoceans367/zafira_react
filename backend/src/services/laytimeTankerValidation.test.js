@@ -21,7 +21,7 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const activities = [{ activity: 'Loading', duration: '100', ltCounts: true, ltPartial: '100', cumulative: '1' }];
   const deductions = [{ activity: 'Weather', duration: '4', ltPartial: '100' }];
   const result = calculateLaytimeForSave(fields, activities, deductions, 'hours');
-  assert.equal(result.actualLaytime, '96.0000');
+  assert.equal(result.actualLaytime, '100.0000');
   assert.equal(result.ttlDemurrage, '20000.00');
   assert.equal(result.activities[0].cumulative, '-28.0000');
   const defaulted = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '' }], deductions, 'hours');
@@ -40,9 +40,8 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const zero = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '0' }], [], 'hours');
   assert.equal(zero.actualLaytime, '0.0000');
   assert.equal(zero.activities[0].ltPartial, '0');
-  const crossover = calculateLaytimeForSave(fields, [{ ...activities[0], duration: '74' }], deductions, 'hours');
-  assert.equal(crossover.actualLaytime, '70.0000');
-  assert.equal(crossover.timeToDespatch, '2.0000');
+  assert.throws(() => calculateLaytimeForSave(fields, [{ ...activities[0], duration: '74' }], deductions, 'hours'),
+    /Deductions exceed the time on demurrage/);
   assert.equal(verifyRowDurations([{ activity: 'Bad duration', duration: '-1' }], 'Activity').ok, false);
   assert.equal(validateTankerLaytimePayload(basePayload({
     activities: [{ activity: 'Conflicting flags', ltCounts: true, ltNoCounts: true }],
@@ -104,18 +103,20 @@ it('rejects conflicting modes and saves either the checkbox result or a later re
   const dry = calculateLaytimeForSave(fields, act, deductions, 'days', { dryLaytime: true });
   assert.equal(dry.actualLaytime, '1.8300');
   assert.equal(dry.ttlDemurrage, '0.00');
+  // Tanker Detention: (48 h counted − 4 h weighted deduction) ÷ 24 × $1,200/day.
   const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');
-  assert.equal(tanker.actualLaytime, '44.0000');
-  assert.equal(tanker.ttlDemurrage, '0.00');
+  assert.equal(tanker.actualLaytime, '48.0000');
+  assert.equal(tanker.timeToDemurrage, '44.0000');
+  assert.equal(tanker.ttlDemurrage, '2200.00');
+  // The Bainbridge checkbox amount (48 h × $1,200 = $57,600) is a Legacy defect and is not saved.
   const toggled = calculateLaytimeForSave({ ...fields, ttlDemurrage: '1' }, act, deductions, 'hours',
     { legacyDetentionTogglePending: true });
-  assert.equal(toggled.ttlDemurrage, '52800.00');
-  assert.equal(toggled.timeToDemurrage, tanker.timeToDemurrage);
+  assert.equal(toggled.ttlDemurrage, '2200.00');
   const pooled = calculateLaytimeForSave(fields, act, deductions, 'hours',
     { laytimeAllowedExtra: '72', actualLaytimeExtra: '30', deductionHoursExtra: 2 });
-  assert.equal(pooled.actualLaytime, '74.0000');
-  assert.equal(pooled.timeToDemurrage, '2.0000');
-  assert.equal(pooled.ttlDemurrage, '100.00');
+  assert.equal(pooled.actualLaytime, '78.0000');
+  assert.equal(pooled.timeToDemurrage, '72.0000');
+  assert.equal(pooled.ttlDemurrage, '3600.00');
   assert.throws(() => calculateLaytimeForSave({ ...fields, ttlDespatchManual: '600.00' }, act, [], 'days',
     { dryLaytime: true }), /manual despatch/);
   assert.throws(

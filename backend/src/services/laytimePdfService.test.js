@@ -33,9 +33,9 @@ it('uses synced rows for a draft PDF and keeps closed and classic reports on sto
   assert.equal(draftLaytimePdfPort(port, 1), port);
   const closed = { ...port, locked: true };
   assert.equal(draftLaytimePdfPort(closed, 2), closed);
-  const deductions = [{ activity: 'Weather', duration: '3', ltPartial: '100' }];
+  const deductions = [{ activity: 'Weather', duration: '2', ltPartial: '100' }];
   const fullyDeducted = draftLaytimePdfPort({ ...port, deductions }, 2);
-  assert.equal(fullyDeducted.actualLaytime, '0.0000');
+  assert.equal(fullyDeducted.actualLaytime, '3.0000');
   assert.equal(fullyDeducted.ttlDemurrage, '0.00');
 });
 
@@ -57,8 +57,8 @@ it('saved Dry Detention PDF keeps whichever amount was saved and the manual over
   assert.equal(draft.ttlDemurrageManual, '2500.00');
   assert.equal(draftLaytimePdfPort({ ...saved, ttlDemurrage: '0.00' }, 3).ttlDemurrage, '0.00');
   const tanker = draftLaytimePdfPort(port, 2);
-  assert.equal(tanker.timeToDemurrage, '45.0000');
-  assert.equal(tanker.ttlDemurrage, '2250.00');
+  assert.equal(tanker.timeToDemurrage, '48.0000');
+  assert.equal(tanker.ttlDemurrage, '2400.00');
   const conflicted = draftLaytimePdfPort({ ...port, reversible: '1', norTendered: 'malformed' }, 3);
   assert.match(conflicted.calculationNote, /both Detention and Reversible/i);
   assert.equal(conflicted.actualLaytime, port.actualLaytime);

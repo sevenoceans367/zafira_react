@@ -597,10 +597,6 @@ export default function OpsVcLaytimePage() {
         nextDrafts[port.key] = unit
           ? draftFromPort(port, unit, { tanker, dryLaytime })
           : draftFromPort(port, null, { recompute: false });
-        const next = nextDrafts[port.key];
-        if (tanker && unit === 'hours' && port.key === preferred && port.canEdit && next.detention) {
-          nextDrafts[port.key] = { ...applyLegacyDetentionToggle(next), legacyDetentionTogglePending: true };
-        }
       });
       setDrafts((current) => {
         if (preferredKey) {
@@ -648,7 +644,7 @@ export default function OpsVcLaytimePage() {
         const previous = current[port.previousCargoKey];
         const target = current[port.key];
         if (!previous?.reversible || !target) return current;
-        const laytimeAllowed = String(previous.actualLaytime ?? '').trim();
+        const laytimeAllowed = String(previous.laytimeAllowed ?? '').trim();
         if (!laytimeAllowed || !isBlankOrFiniteNumber(laytimeAllowed)) return current;
         return {
           ...current,
@@ -685,7 +681,7 @@ export default function OpsVcLaytimePage() {
       const next = usesEditorLayout
         ? recomputeTankerPortDraft(base, rateUnit, { dryLaytime: isDryLayout })
         : recomputePortDraft(base, rateUnit);
-      if (usesEditorLayout && (isDryLayout || rateUnit === 'hours')) {
+      if (usesEditorLayout && isDryLayout) {
         const toggled = previous.detention !== base.detention;
         return {
           ...current,

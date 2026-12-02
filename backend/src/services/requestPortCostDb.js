@@ -184,13 +184,16 @@ function parseAdjRows(rows) {
 
 async function getVendorRow(pool, code) {
   if (!code) return null;
+  // Legacy keys vendors by CODE; v5 worksheets can store the numeric VENDORID
+  // on port-cost legs (the Contract Finance grid accepts both), so match either.
   const [[row]] = await pool.query(
     `SELECT CODE, NAME, VENDORID, STREET_1, CITY, COUNTRY, CITY_POSTAL_CODE, BANKING_DETAILS
      FROM vendor_master
-     WHERE CODE = ?
+     WHERE CODE = ? OR CAST(VENDORID AS CHAR) = ?
+     ORDER BY (CODE = ?) DESC
      LIMIT 1`,
-    [code],
-  ).catch(() => [[null]]);
+    [code, String(code), code],
+  );
   return row || null;
 }
 
@@ -515,7 +518,7 @@ function mapDraftRequest(row, lineRows, adjRows) {
     netAmt: money2(row.NET_AMT),
     exchangeRate: str(row.EXCHANGE_RATE),
     exchangeDate: blankDate(row.EXCHANGE_DATE),
-    exchangeCurrency: str(row.EXCHANGE_CURRENCY) || 'USD',
+    exchangeCurrency: str(row.EXCHANGE_CURRENCY),
     bankingId: str(row.VENDOR_SLAVEID),
     paymentStatus: str(row.PAYMENT_STATUS) || 'payment_payable',
     accLCode: str(row.ACC_L_CODE),
@@ -833,7 +836,7 @@ export async function dbGetRequestPortCostForm({
   });
   const approval = await getApproverContext(pool, userId, approvalCols);
 
-  const vendorBanking = await getVendorBankingByCode(pool, vendorId);
+  const vendorBanking = await getVendorBankingByCode(pool, vendor?.CODE || vendorId);
   const ports = await getPortNames(pool, latest?.FCAID || compare.FCAID)
     .catch(() => ({ loadPorts: '', dischargePorts: '' }));
 
@@ -989,7 +992,8 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
   const netAmt = money2(payload.netAmt ?? payload.txtNET);
   // EXCHANGE_RATE is DECIMAL(12,5); Legacy stores the rate unrounded (back-solved to 5 dp).
   const exchangeRate = Number(parseAmount(payload.exchangeRate ?? payload.txtExchangeRate ?? 1).toFixed(5));
-  const exchangeCurrency = str(payload.exchangeCurrency || payload.selExchangeCurrency || 'USD') || 'USD';
+  // Legacy saves the selected currency as-is (blank when none is chosen).
+  const exchangeCurrency = str(payload.exchangeCurrency || payload.selExchangeCurrency);
   const bankingId = str(payload.bankingId || payload.selBankingID);
   const paymentStatus = str(payload.paymentStatus || payload.payment_status);
   const accLCode = str(payload.accLCode || payload.selAccountLedgre);
@@ -1356,74 +1360,162 @@ export async function dbReopenRequestPortCost(reqId) {
   return { msg: 0, reqId: id };
 }
 
+
+/**
+ * Data for the payment PDF — Bainbridge Legacy allPdf.php req_pdf() (id=6).
+ * Legacy passes name = "<NAME> : <cost desc>" and vendorid = the id CSV vendor.
+ */
 export async function dbGetRequestPortCostForPdf(reqId) {
   const pool = getPool();
   const id = str(reqId);
   if (!id) throw Object.assign(new Error('Request id is required.'), { status: 400 });
 
   const [[row]] = await pool.query(
-    `SELECT r.*,
-            vm.NAME AS VENDOR_NAME, vm.STREET_1, vm.CITY, vm.COUNTRY, vm.CITY_POSTAL_CODE,
-            vim.VESSEL_NAME, m.VOYAGE_NO, c.MESSAGE AS NOM_MESSAGE
-     FROM request_master r
-     LEFT JOIN vendor_master vm ON vm.CODE = r.VENDOR
-     LEFT JOIN freight_cost_estimate_compare c ON c.COMID = r.COMID AND c.MODULEID = r.MODULEID
-     LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
-     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = COALESCE(r.VESSELID, m.VESSEL_IMO_ID)
-     WHERE r.REQ_ID = ? AND r.MODULEID = ? AND r.MCOMPANYID = ?
-     LIMIT 1`,
+    `SELECT * FROM request_master WHERE REQ_ID = ? AND MODULEID = ? AND MCOMPANYID = ? LIMIT 1`,
     [id, MODULE_ID, COMPANY_ID],
   );
-  if (!row) {
-    throw Object.assign(new Error('Request not found.'), { status: 404 });
-  }
+  if (!row) throw Object.assign(new Error('Request not found.'), { status: 404 });
+
+  const comId = str(row.COMID);
+  const [[estimate]] = await pool.query(
+    `SELECT m.VOYAGE_NO, vim.VESSEL_NAME
+     FROM freight_cost_estimete_master m
+     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
+     WHERE m.COMID = ? AND m.MODULEID = ?
+     ORDER BY m.FCAID DESC LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  const [[compare]] = await pool.query(
+    `SELECT MESSAGE FROM freight_cost_estimate_compare WHERE COMID = ? AND MODULEID = ? LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  const vendor = await getVendorRow(pool, row.VENDOR);
+
+  // Company letterhead: vendor_master row of freight_invoice_master.SHIP_OWNER.
+  const [[owner]] = await pool.query(
+    `SELECT vm.NAME, vm.PHONE, vm.EMAILID, vm.FOOTER_DETAILS
+     FROM freight_invoice_master fi
+     INNER JOIN vendor_master vm ON vm.CODE = fi.SHIP_OWNER
+     WHERE fi.COMID = ? LIMIT 1`,
+    [comId],
+  ).catch(() => [[null]]);
+
+  // Every request for the same cost/vendor in REQ_ID order; Legacy prints
+  // "Amount Paid i" (REQ_TO_PAY) for each one before this request.
+  const [siblings] = await pool.query(
+    `SELECT REQ_ID, STATUS, VENDOR, PAYMENT_NO, REQ_TO_PAY
+     FROM request_master
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND LOGIN = 'INTERNAL_USER'
+       AND NAME = ? AND NAME_ID = ? AND GRADEID = ? AND VENDOR = ?
+     ORDER BY REQ_ID`,
+    [comId, MODULE_ID, COMPANY_ID, row.NAME, row.NAME_ID, row.GRADEID, row.VENDOR],
+  );
+  const before = siblings.filter((s) => Number(s.REQ_ID) < Number(row.REQ_ID));
 
   const [slaves] = await pool.query(
-    `SELECT DESCRIPTION, AMOUNT, IDENTIFY, ORC_ID
-     FROM request_master_slave
-     WHERE REQ_ID = ?
-     ORDER BY IDENTIFY, REQ_SLAVEID`,
+    `SELECT DESCRIPTION, AMOUNT, IDENTIFY FROM request_master_slave
+     WHERE REQ_ID = ? AND AMOUNT > 0 ORDER BY REQUEST_SLAVE1ID`,
     [id],
-  ).catch(() => [[]]);
+  );
+  const [adjs] = await pool.query(
+    `SELECT a.DESCRIPTION, a.AMOUNT, a.IDENTIFY, vim.VESSEL_NAME
+     FROM request_adj_slave a
+     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = a.VESSEL
+     WHERE a.REQ_ID = ? AND a.AMOUNT > 0 ORDER BY a.REQUEST_SLAVE1ID`,
+    [id],
+  );
 
-  const vendorAddress = [
-    row.VENDOR_NAME,
-    row.STREET_1,
-    row.CITY,
-    row.COUNTRY,
-    row.CITY_POSTAL_CODE,
-  ].map(str).filter(Boolean).join(', ');
+  let bank = null;
+  if (parseAmount(row.NET_AMT) < 0) {
+    const [[company]] = await pool.query(
+      `SELECT * FROM banking_details WHERE BD_ID = ? LIMIT 1`,
+      [row.VENDOR_SLAVEID || 0],
+    );
+    if (company) {
+      bank = {
+        kind: 'company',
+        lines: [
+          `ACCOUNT NAME : ${str(company.NAME)}`,
+          `ADDRESS : ${str(company.ADDRESS)}`,
+          ...(str(company.AC_NO) ? [`ACCOUNT NO. : ${str(company.AC_NO)}`] : []),
+          `BANK NAME : ${str(company.BANK)}`,
+          `BANK ADDRESS : ${str(company.B_ADDRESS)}`,
+          `SWIFT CODE : ${str(company.BANK_SWIFT_CODE)}`,
+          ...(str(company.IFSC) ? [`IFSC : ${str(company.IFSC)}`] : []),
+          ...(str(company.IBAN_NO) ? [`IBAN NO. : ${str(company.IBAN_NO)}`] : []),
+        ],
+      };
+    }
+  } else if (str(row.VENDOR_SLAVEID)) {
+    const [[vb]] = await pool.query(
+      `SELECT s.NAME, s.ADDRESS, s.ACCOUNTNO, s.IBAN_NO, s.IBAN_REMARKS, s.BANK_NAME,
+              s.BANK_ADDRESS, s.SWIFT_CODE, s.US_CORRES_BANK
+       FROM vendor_master_slave s
+       INNER JOIN vendor_master vm ON vm.VENDORID = s.VENDORID
+       WHERE vm.CODE = ? AND s.RANDOMID = ? LIMIT 1`,
+      [vendor?.CODE || row.VENDOR, row.VENDOR_SLAVEID],
+    );
+    bank = {
+      kind: 'vendor',
+      lines: [
+        `Beneficiary Name : ${str(vb?.NAME)}`,
+        `Beneficiary Address : ${str(vb?.ADDRESS)}`,
+        `Beneficiary Account No : ${str(vb?.ACCOUNTNO)}`,
+        `IBAN No : ${str(vb?.IBAN_NO)}`,
+        `IBAN Remarks : ${str(vb?.IBAN_REMARKS)}`,
+        `Beneficiary Bank Name : ${str(vb?.BANK_NAME)}`,
+        `Beneficiary Bank Address : ${str(vb?.BANK_ADDRESS)}`,
+        `Beneficiary Bank Swift Code : ${str(vb?.SWIFT_CODE)}`,
+        `US Corresponding Bank : ${str(vb?.US_CORRES_BANK)}`,
+      ],
+    };
+  } else {
+    const text = str(row.BANKING_DETAILS) || str(vendor?.BANKING_DETAILS);
+    bank = { kind: 'text', lines: text ? [text] : [] };
+  }
 
+  const vendorNameFor = async (code) => str((await getVendorRow(pool, code))?.NAME);
+  const pendingEarlier = [];
+  for (const s of before.filter((r) => Number(r.STATUS) === 1)) {
+    pendingEarlier.push({
+      vendorName: await vendorNameFor(s.VENDOR),
+      paymentNo: str(s.PAYMENT_NO),
+      reqToPay: str(s.REQ_TO_PAY),
+    });
+  }
+
+  const voyageNo = str(estimate?.VOYAGE_NO);
   return {
     reqId: String(row.REQ_ID),
-    paymentNo: str(row.PAYMENT_NO),
-    accountType: str(row.ACCOUNT_TYPE),
-    costName: str(row.NAME),
+    costType: str(row.NAME),
     costDesc: str(row.COST_DESC),
-    date: blankDate(row.DATE),
-    invoiceDate: blankDate(row.INVOICE_DATE),
+    accountType: str(row.ACCOUNT_TYPE),
+    paymentNo: str(row.PAYMENT_NO),
     cpDate: blankDate(row.CP_DATE),
-    vendorName: str(row.VENDOR_NAME || row.VENDOR),
-    vendorAddress,
-    voyageNo: str(row.VOYAGE_NO),
-    nomMessage: str(row.NOM_MESSAGE),
-    vesselName: str(row.VESSEL_NAME),
-    currency: str(row.EXCHANGE_CURRENCY) || 'USD',
-    exchangeRate: money2(row.EXCHANGE_RATE),
-    outstanding: money2(row.TTL_OUTSTANDINGS),
-    balance: money2(row.BAL_OUTSTANDINGS),
-    invoiceAmt: money2(row.INVOICE_AMT),
-    requestedToPay: money2(row.REQ_TO_PAY),
-    netAmt: money2(row.NET_AMT),
+    date: row.DATE,
+    invoiceDate: row.INVOICE_DATE,
+    nomId: str(compare?.MESSAGE),
+    vesselName: str(estimate?.VESSEL_NAME),
+    vendorName: str(vendor?.NAME),
     remarks: str(row.REMARKS),
-    paymentStatus: str(row.PAYMENT_STATUS),
-    addRows: (slaves || []).filter((s) => str(s.IDENTIFY) === 'ADD').map((s) => ({
-      description: str(s.DESCRIPTION),
-      amount: money2(s.AMOUNT),
-    })),
-    subRows: (slaves || []).filter((s) => str(s.IDENTIFY) === 'SUB').map((s) => ({
-      description: str(s.DESCRIPTION),
-      amount: money2(s.AMOUNT),
-    })),
+    voyageNo,
+    invoiceAmt: row.INVOICE_AMT,
+    exchangeRate: row.EXCHANGE_RATE,
+    exchangeDate: row.EXCHANGE_DATE,
+    exchangeCurrency: str(row.EXCHANGE_CURRENCY),
+    balOutstandings: str(row.BAL_OUTSTANDINGS),
+    reqToPay: row.REQ_TO_PAY,
+    paidBefore: before.map((s) => s.REQ_TO_PAY),
+    adjAdd: adjs.filter((a) => a.IDENTIFY === 'ADD').map((a) => ({ description: `${str(a.VESSEL_NAME)}-${str(a.DESCRIPTION)}`, amount: str(a.AMOUNT) })),
+    adjSub: adjs.filter((a) => a.IDENTIFY === 'SUB').map((a) => ({ description: `${str(a.VESSEL_NAME)}-${str(a.DESCRIPTION)}`, amount: str(a.AMOUNT) })),
+    add: slaves.filter((s) => s.IDENTIFY === 'ADD').map((s) => ({ description: str(s.DESCRIPTION), amount: str(s.AMOUNT) })),
+    sub: slaves.filter((s) => s.IDENTIFY === 'SUB').map((s) => ({ description: str(s.DESCRIPTION), amount: str(s.AMOUNT) })),
+    bank,
+    pendingEarlier,
+    company: {
+      footer: str(owner?.FOOTER_DETAILS),
+      phone: str(owner?.PHONE),
+      email: str(owner?.EMAILID),
+    },
   };
 }

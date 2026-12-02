@@ -328,6 +328,13 @@ export function mapTcOpsExportRows(rows, page = 1, pageSize = 10) {
   }));
 }
 
+/** Class names for the frozen #, Voy No. and Vessel cells of a `stickyStart` glance table. */
+export const stickyColClasses = {
+  index: `${styles.stickyCol} ${styles.stickyIdx}`,
+  voyage: `${styles.stickyCol} ${styles.stickyVoy}`,
+  vessel: `${styles.stickyCol} ${styles.stickyVessel} ${styles.stickyEdge}`,
+};
+
 export function OpsVcGlanceTable({
   children,
   compact = false,
@@ -343,6 +350,8 @@ export function OpsVcGlanceTable({
   exportFilename,
   exportColumns,
   exportRows,
+  /** Freeze the leading columns marked with `stickyColClasses` while the rest scroll. */
+  stickyStart = false,
 }) {
   const accentClass = accent ? `zafira-accent-${accent}` : '';
   const toolbarStart = exportColumns ? (
@@ -365,6 +374,7 @@ export function OpsVcGlanceTable({
   return (
     <ScrollableTable
       flushTop={flushTop}
+      stickyStart={stickyStart}
       pageSize={pageSize}
       onPageSizeChange={onPageSizeChange}
       pageSizeOptions={PAGE_SIZE_OPTIONS}
@@ -374,7 +384,7 @@ export function OpsVcGlanceTable({
         <SopfPagination page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
       )}
     >
-      <table className={`${styles.grid} ${compact ? styles.gridCompact : ''} ${accentClass}`.trim()}>
+      <table className={[styles.grid, compact ? styles.gridCompact : '', stickyStart ? styles.gridSticky : '', accentClass].filter(Boolean).join(' ')}>
         {children}
       </table>
     </ScrollableTable>

@@ -451,6 +451,68 @@
   min-width: 720px;
 }
 
+/*
+ * Frozen leading columns (#, Voy No., Vessel) for `stickyStart` glance tables.
+ * `separate` borders keep each cell's border (incl. the accent rail) attached
+ * to the sticky cell. Fixed widths keep the `left` offsets aligned, so the
+ * frozen cells wrap long values instead of growing.
+ */
+.grid.gridSticky {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.gridSticky .stickyCol {
+  position: sticky;
+  z-index: 2;
+  box-sizing: border-box;
+  background: #fff;
+}
+
+.gridSticky thead th.stickyCol {
+  z-index: 3;
+  background: #fafbfc;
+}
+
+.gridSticky tbody tr:hover td.stickyCol {
+  background: #fafbfc;
+}
+
+.gridSticky .stickyIdx {
+  left: 0;
+  width: 52px;
+  min-width: 52px;
+  max-width: 52px;
+}
+
+.gridSticky .stickyVoy {
+  left: 52px;
+  width: 170px;
+  min-width: 170px;
+  max-width: 170px;
+}
+
+.gridSticky .stickyVessel {
+  left: 222px;
+  width: 200px;
+  min-width: 200px;
+  max-width: 200px;
+}
+
+.gridSticky tbody td.stickyVoy,
+.gridSticky tbody td.stickyVessel {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.gridSticky .stickyEdge {
+  box-shadow: inset -1px 0 0 #eceef2;
+}
+
+[data-scrolled-x='true'] .gridSticky .stickyEdge {
+  box-shadow: inset -1px 0 0 #dfe2e7, 8px 0 10px -8px rgba(20, 30, 50, 0.22);
+}
+
 .grid thead th {
   text-align: left;
   font-size: 10.5px;

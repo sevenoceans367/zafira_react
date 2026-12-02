@@ -48,6 +48,7 @@ import {
   formatLastUpdated,
   mapSpotOpsExportRows,
   portLines,
+  stickyColClasses,
 } from './OpsVcGlanceUi.jsx';
 import OpsVcTaskWidgets from './OpsVcTaskWidgets.jsx';
 import OpsVcStatusTabs from './OpsVcStatusTabs.jsx';
@@ -304,6 +305,7 @@ export default function OpsVcInOpsGlancePage() {
           <OpsVcGlanceTable
             accent="spot"
             flushTop
+            stickyStart
             page={page}
             pageSize={pageSize}
             total={total}
@@ -317,9 +319,9 @@ export default function OpsVcInOpsGlancePage() {
           >
               <thead>
                 <tr>
-                  <th style={{ width: 36 }}>#</th>
-                  <th>Voy No.</th>
-                  <th>Vessel</th>
+                  <th className={stickyColClasses.index}>#</th>
+                  <th className={stickyColClasses.voyage}>Voy No.</th>
+                  <th className={stickyColClasses.vessel}>Vessel</th>
                   <th>Status</th>
                   <th>CP Date</th>
                   <th>Operator</th>
@@ -354,8 +356,8 @@ export default function OpsVcInOpsGlancePage() {
                     : '';
                   return (
                     <tr key={row.comId}>
-                      <td className={styles.itemCell}>{(page - 1) * pageSize + index + 1}.</td>
-                      <td>
+                      <td className={`${styles.itemCell} ${stickyColClasses.index}`}>{(page - 1) * pageSize + index + 1}.</td>
+                      <td className={stickyColClasses.voyage}>
                         <div className={styles.opsCell}>
                           <span className={styles.primary}>
                             <span>{row.voyageNo || '—'}</span>
@@ -367,7 +369,7 @@ export default function OpsVcInOpsGlancePage() {
                           <span className={styles.sub}>{row.message || '—'}</span>
                         </div>
                       </td>
-                      <td className={row.isPeriod ? styles.periodVessel : undefined}>
+                      <td className={`${stickyColClasses.vessel}${row.isPeriod ? ` ${styles.periodVessel}` : ''}`}>
                         <div className={styles.opsCell}>
                           <span className={styles.primary}>{row.vesselName || '—'}</span>
                           <span className={styles.sub}>{row.vesselType || '—'}</span>

@@ -83,6 +83,26 @@ describe('frontend calcTcTotals', () => {
     assert.equal(totals.utilisationDays, '10');
   });
 
+  it('adds monthly CVE to voyage revenue while leaving hire at zero', () => {
+    const totals = calcTcTotals({
+      hirePeriods: [
+        { delDate: '08-11-2026 00:00', reDelDate: '05-12-2026 05:01', hireRate: '0' },
+      ],
+      offHires: [
+        { from: '09-11-2026 00:00', to: '09-11-2026 05:00', hireRate: '0' },
+      ],
+      cveMonth: '2000',
+      exchangeRate: '1',
+    });
+
+    assert.equal(totals.netTcDays, '27.0007');
+    assert.equal(totals.cve, '1800.05');
+    assert.equal(totals.nettHire, '0.00');
+    assert.equal(totals.netHirePerDay, '0.00');
+    assert.equal(totals.totalRev, '1800.05');
+    assert.equal(totals.profitPerDay, '66.67');
+  });
+
   it('does not reduce utilisation when off-hire To is missing', () => {
     const totals = calcTcTotals({
       hirePeriods: [

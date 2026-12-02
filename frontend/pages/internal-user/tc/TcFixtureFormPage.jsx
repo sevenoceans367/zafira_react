@@ -1518,6 +1518,7 @@ export default function TcFixtureFormPage({
       lessOffHire: formatResult(lessOffHire),
       nettTcRev: formatResult(netRev),
       netTcDays: netTcDays ? String(Number(netTcDays.toFixed(4))) : '0',
+      netHire: formatResult(Number(totals.nettHire) || 0),
       netHirePerDay: formatResult(netHirePerDay),
       bunkerDiffAmt: formatSignedResult(bunkerDiffAmt),
       refCharterers: formatResult(expensePartyTotals.refCharterers),
@@ -3289,6 +3290,10 @@ export default function TcFixtureFormPage({
                   <div className={styles.resRow}>
                     <span className={styles.resRowLabel}>Net TC Days</span>
                     <span className={styles.resRowVal}>{tcResults.netTcDays}</span>
+                  </div>
+                  <div className={styles.resRow}>
+                    <span className={styles.resRowLabel}>Net Hire (USD)</span>
+                    <span className={styles.resRowVal}>{tcResults.netHire}</span>
                   </div>
                   <div className={styles.resRow}>
                     <span className={styles.resRowLabel}>Net Hire/Day</span>

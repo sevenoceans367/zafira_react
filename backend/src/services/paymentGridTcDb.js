@@ -219,6 +219,46 @@ function action(key, label, variant, enabled, params = {}) {
   };
 }
 
+/**
+ * TC Contract Finance forms. Each opens with the query keys that Legacy
+ * payment_grid_tc.php puts on its link: comid, page, randomid, vendor,
+ * amount, desc, invtype, descId.
+ */
+export const TC_FORM_ROUTES = {
+  hireInvoice: '/internal-user/vc/ops-tc/hire-invoice',
+  hireStatement: '/internal-user/vc/ops-tc/hire-statement',
+  otherInvoice: '/internal-user/vc/ops-tc/other-invoice',
+  paymentAdvice: '/internal-user/vc/ops-tc/payment-advice',
+};
+
+const FORM_QUERY_KEYS = [
+  ['randomid', 'randomId'],
+  ['vendor', 'vendorId'],
+  ['amount', 'amount'],
+  ['desc', 'desc'],
+  ['invtype', 'invType'],
+  ['descId', 'descId'],
+];
+
+/** Link every enabled action to its form, with the query Legacy builds. */
+export function withTcFormLinks(sections, { comId, page = '1' }) {
+  return sections.map((section) => ({
+    ...section,
+    lines: section.lines.map((row) => ({
+      ...row,
+      actions: row.actions.map((item) => {
+        const route = TC_FORM_ROUTES[item.key];
+        if (!route || !item.enabled) return item;
+        const params = new URLSearchParams({ comid: String(comId), page: String(page || '1') });
+        for (const [queryKey, field] of FORM_QUERY_KEYS) {
+          if (item[field] != null && item[field] !== '') params.set(queryKey, String(item[field]));
+        }
+        return { ...item, migrated: true, href: `${route}?${params.toString()}` };
+      }),
+    })),
+  }));
+}
+
 function line({
   key,
   name,
@@ -518,7 +558,7 @@ async function loadVendorNames(pool, trips) {
   return names;
 }
 
-export async function dbGetPaymentGridTc(comId) {
+export async function dbGetPaymentGridTc(comId, { page = '1' } = {}) {
   const pool = getPool();
   if (!comId) {
     const error = new Error('COMID is required.');
@@ -570,6 +610,6 @@ export async function dbGetPaymentGridTc(comId) {
     fixtureTypeId: '',
     totalDays,
     costSheetId: await getLatestCostSheetId(pool, comId),
-    sections,
+    sections: withTcFormLinks(sections, { comId, page }),
   };
 }

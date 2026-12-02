@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTcPaymentGridSections, getOwnerRelatedName } from './paymentGridTcDb.js';
+import { buildTcPaymentGridSections, getOwnerRelatedName, withTcFormLinks } from './paymentGridTcDb.js';
 
 /** FUGA (COMID 318) worksheet trip, as stored in chartering_tc_estimate_slave1. */
 const FUGA_S1 = {
@@ -173,5 +173,35 @@ describe('getOwnerRelatedName', () => {
     const pool = poolReturning([{ NAME: 'War Risk Premium' }]);
     assert.equal(await getOwnerRelatedName(pool, ''), '');
     assert.equal(pool.calls.length, 0);
+  });
+});
+
+describe('withTcFormLinks', () => {
+  const sections = [{
+    key: 'ops-costs',
+    lines: [{
+      key: 'other-expense',
+      actions: [
+        { key: 'otherInvoice', enabled: true, migrated: false, randomId: '93761', vendorId: 'SO1272', amount: '1200', desc: 'Survey (Owner)', invType: 'Other Expense Invoice' },
+        { key: 'paymentAdvice', enabled: false, migrated: false },
+        { key: 'clubbed', enabled: true, migrated: false },
+      ],
+    }],
+  }];
+
+  it('links an enabled form action with the Legacy query keys and the page', () => {
+    const [first] = withTcFormLinks(sections, { comId: 318, page: '3' })[0].lines[0].actions;
+    assert.equal(first.migrated, true);
+    assert.equal(
+      first.href,
+      '/internal-user/vc/ops-tc/other-invoice?comid=318&page=3&randomid=93761&vendor=SO1272&amount=1200&desc=Survey+%28Owner%29&invtype=Other+Expense+Invoice',
+    );
+  });
+
+  it('leaves disabled actions and actions without a TC form unlinked', () => {
+    const [, disabled, unknown] = withTcFormLinks(sections, { comId: 318 })[0].lines[0].actions;
+    assert.equal(disabled.href, undefined);
+    assert.equal(disabled.migrated, false);
+    assert.equal(unknown.href, undefined);
   });
 });

@@ -125,8 +125,15 @@ import {
 import { getTcChecklist, saveTcChecklist } from '../services/tcChecklistService.js';
 import { getTcCostSheet, saveTcCostSheet } from '../services/tcCostSheetService.js';
 import { mergeVesselAttachments, vesselUpload } from '../utils/vesselAttachments.js';
+import tcHireStatementRoutes from './tcHireStatement.js';
+import tcHireInvoiceRoutes from './tcHireInvoice.js';
+import tcPaymentAdviceRoutes from './tcPaymentAdvice.js';
 
 const router = Router();
+
+router.use(tcHireStatementRoutes);
+router.use(tcHireInvoiceRoutes);
+router.use(tcPaymentAdviceRoutes);
 
 function parseBodyJsonField(body, key) {
   const value = body?.[key];
@@ -1201,7 +1208,7 @@ router.post('/ops-tc/checklist', asyncHandler(async (req, res) => {
 
 router.get('/ops-tc/payment-grid', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
-  res.json(await getPaymentGridTc(comId));
+  res.json(await getPaymentGridTc(comId, { page: req.query.page || '1' }));
 }));
 
 router.get('/ops-tc/soa-report', asyncHandler(async (req, res) => {

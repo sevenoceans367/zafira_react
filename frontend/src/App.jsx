@@ -50,6 +50,9 @@ import OpsTcInOpsGlancePage from '../pages/internal-user/ops/OpsTcInOpsGlancePag
 import OpsTcChecklistPage from '../pages/internal-user/ops/OpsTcChecklistPage.jsx';
 import OpsTcFixtureNotePage from '../pages/internal-user/ops/OpsTcFixtureNotePage.jsx';
 import OpsTcCostSheetPage from '../pages/internal-user/ops/OpsTcCostSheetPage.jsx';
+import OpsTcHireStatementPage from '../pages/internal-user/ops/OpsTcHireStatementPage.jsx';
+import OpsTcHireInvoicePage from '../pages/internal-user/ops/OpsTcHireInvoicePage.jsx';
+import OpsTcPaymentAdvicePage from '../pages/internal-user/ops/OpsTcPaymentAdvicePage.jsx';
 import OpsTcDocumentsPage from '../pages/internal-user/ops/OpsTcDocumentsPage.jsx';
 import OpsTcYearUpdationPage from '../pages/internal-user/ops/OpsTcYearUpdationPage.jsx';
 import CombinedSoaPayablePage from '../pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx';
@@ -213,6 +216,22 @@ export default function App() {
             <Route
               path="/internal-user/vc/ops-tc/payment-grid"
               element={<OpsVcPaymentGridPage profile="tc" />}
+            />
+            <Route
+              path="/internal-user/vc/ops-tc/hire-statement"
+              element={<OpsTcHireStatementPage />}
+            />
+            <Route
+              path="/internal-user/vc/ops-tc/hire-invoice"
+              element={<OpsTcHireInvoicePage />}
+            />
+            <Route
+              path="/internal-user/vc/ops-tc/payment-advice"
+              element={<OpsTcPaymentAdvicePage />}
+            />
+            <Route
+              path="/internal-user/vc/ops-tc/other-invoice"
+              element={<OpsVcOtherInvoicePage profile="tc" />}
             />
             <Route
               path="/internal-user/vc/ops-tc/soa-report"

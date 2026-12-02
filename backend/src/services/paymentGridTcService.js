@@ -49,8 +49,8 @@ function mockGrid() {
   };
 }
 
-export async function getPaymentGridTc(comId) {
-  if (isDbConfigured()) return dbGetPaymentGridTc(comId);
+export async function getPaymentGridTc(comId, options = {}) {
+  if (isDbConfigured()) return dbGetPaymentGridTc(comId, options);
   if (String(comId) !== MOCK_COMID) {
     const error = new Error('TC nomination not found.');
     error.status = 404;

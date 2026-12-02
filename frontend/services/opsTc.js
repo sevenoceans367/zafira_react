@@ -1,6 +1,6 @@
-const BASE = '/api/internal-user/vc';
+export const BASE = '/api/internal-user/vc';
 
-async function parseJson(response, fallbackMessage) {
+export async function parseJson(response, fallbackMessage) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.message || fallbackMessage);
@@ -8,7 +8,7 @@ async function parseJson(response, fallbackMessage) {
   return data;
 }
 
-function toQuery(params = {}) {
+export function toQuery(params = {}) {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value == null || value === '') return;
@@ -175,8 +175,8 @@ export async function deleteOpsTcDocument(comId, storedFiles) {
   return parseJson(response, 'Failed to delete document.');
 }
 
-export async function fetchPaymentGridTc(comId) {
-  const response = await fetch(`${BASE}/ops-tc/payment-grid${toQuery({ comId })}`);
+export async function fetchPaymentGridTc(comId, { page = '1' } = {}) {
+  const response = await fetch(`${BASE}/ops-tc/payment-grid${toQuery({ comId, page })}`);
   return parseJson(response, 'Failed to load Contract Finance.');
 }
 

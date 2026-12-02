@@ -1313,12 +1313,13 @@ export default function TcFixtureFormPage({
   const readOnly = mode === 'view';
   const listHref = backHref || returnTo || tcPath();
   // The recap panels recalculate live and Save persists the calculation, so
-  // SOPF and SOC TC Ops drop the Calculate link. TC Ops also trades the header
-  // Back and the footer Cancel for a single footer Back.
+  // SOPF and SOC TC Ops drop the Calculate link. Both exit through a footer
+  // Back instead of Cancel; TC Ops also drops its duplicate header Back.
   const fromTcOps = module === 'vc'
     && mode === 'edit'
     && returnTo.startsWith(appPath('/internal-user/vc/ops-tc/'));
   const showCalculate = mode === 'edit' && module !== 'sopf' && !fromTcOps;
+  const footerBack = module === 'sopf' || fromTcOps;
   const isDry = String(form.businessTypeId) === '3';
   // CONTRACT_TYPE is authoritative; ESTIMATE_TYPE / business type must not override explicit TC Out.
   const showSubCharter = form.contractType === 'tcinout';
@@ -3374,7 +3375,7 @@ export default function TcFixtureFormPage({
                   disabled={saving}
                 />
               ) : null}
-              {fromTcOps ? (
+              {footerBack ? (
                 <Button
                   variant="saveOutline"
                   icon="chevron-left"

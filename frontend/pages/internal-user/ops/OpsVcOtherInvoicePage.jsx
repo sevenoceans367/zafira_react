@@ -24,6 +24,7 @@ import {
   saveOtherInvoice,
 } from '../../../services/opsVc.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
+import { applyGstExclusivity, defaultTaxApplicable, gstLocks } from './otherInvoiceTax.js';
 import styles from './OpsVcOtherInvoicePage.module.css';
 
 const EMPTY_LINE = () => ({
@@ -436,7 +437,8 @@ export default function OpsVcOtherInvoicePage() {
         }
       : { ...defaults, selApprovers: defaults.selApprovers || [] };
 
-    setForm({
+    // PHP readonlytextbox() also runs on load, so stored SGST/CGST/IGST are normalised.
+    setForm(applyGstExclusivity({
       shipOwner: strOrEmpty(prefill.shipOwner),
       invType: strOrEmpty(prefill.invType || 'Interim'),
       manualVendorName: strOrEmpty(prefill.manualVendorName),
@@ -451,7 +453,7 @@ export default function OpsVcOtherInvoicePage() {
       remarks: strOrEmpty(prefill.remarks),
       atten: strOrEmpty(prefill.atten),
       grossAmt: strOrEmpty(prefill.grossAmt),
-      taxApplicable: strOrEmpty(prefill.taxApplicable ?? '2'),
+      taxApplicable: strOrEmpty(prefill.taxApplicable ?? defaultTaxApplicable(Boolean(current))),
       gstVat: strOrEmpty(prefill.gstVat ?? '1'),
       sgstPercent: strOrEmpty(prefill.sgstPercent),
       cgstPercent: strOrEmpty(prefill.cgstPercent),
@@ -462,7 +464,7 @@ export default function OpsVcOtherInvoicePage() {
       selApprovers: Array.isArray(prefill.selApprovers)
         ? prefill.selApprovers.map(String)
         : [],
-    });
+    }));
 
     setInvoiceId(strOrEmpty(current?.invoiceId));
     setInvoiceStatus(current?.status != null ? Number(current.status) : null);
@@ -553,6 +555,10 @@ export default function OpsVcOtherInvoicePage() {
 
   const updateField = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const updateGstField = (key, value) => {
+    setForm((current) => applyGstExclusivity({ ...current, [key]: value }));
   };
 
   const updateLine = (rows, setRows, lineId, patch) => {
@@ -806,6 +812,7 @@ export default function OpsVcOtherInvoicePage() {
 
   const taxEnabled = String(form.taxApplicable) === '1';
   const gstMode = String(form.gstVat) === '1';
+  const { sgstCgstLocked, igstLocked } = gstLocks(form);
   const status = invoiceStatus;
   const hasDraft = status != null && !Number.isNaN(status);
   const editableByCreator = !hasDraft || status === 0 || status === 2;
@@ -1147,7 +1154,8 @@ export default function OpsVcOtherInvoicePage() {
                           id="sgstPercent"
                           className={styles.input}
                           value={form.sgstPercent || ''}
-                          onChange={(event) => updateField('sgstPercent', event.target.value)}
+                          readOnly={sgstCgstLocked}
+                          onChange={(event) => updateGstField('sgstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="sgstAmount" label="SGST Amt">
@@ -1158,7 +1166,8 @@ export default function OpsVcOtherInvoicePage() {
                           id="cgstPercent"
                           className={styles.input}
                           value={form.cgstPercent || ''}
-                          onChange={(event) => updateField('cgstPercent', event.target.value)}
+                          readOnly={sgstCgstLocked}
+                          onChange={(event) => updateGstField('cgstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="cgstAmount" label="CGST Amt">
@@ -1169,7 +1178,8 @@ export default function OpsVcOtherInvoicePage() {
                           id="igstPercent"
                           className={styles.input}
                           value={form.igstPercent || ''}
-                          onChange={(event) => updateField('igstPercent', event.target.value)}
+                          readOnly={igstLocked}
+                          onChange={(event) => updateGstField('igstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="igstAmount" label="IGST Amt">

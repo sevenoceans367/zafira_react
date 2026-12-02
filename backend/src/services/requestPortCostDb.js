@@ -547,7 +547,7 @@ async function loadExistingRequests(pool, {
   });
 }
 
-async function loadPaidSummary(pool, {
+export async function loadPaidSummary(pool, {
   comId,
   nameKey,
   nameId,
@@ -572,14 +572,11 @@ async function loadPaidSummary(pool, {
   ).catch(() => [[]]);
 
   let totalPaid = 0;
-  let totalReqToPay = 0;
   for (const row of rows || []) {
     totalPaid += parseAmount(row.P_AMT);
-    totalReqToPay += parseAmount(row.REQ_TO_PAY);
   }
-  const balance = (rows || []).length
-    ? money2(outstandingAmount - totalReqToPay)
-    : money2(outstandingAmount);
+  // PHP request_port_cost.php setAmountTtlPayable: balOut = amount − Σ txtP_* (P_AMT).
+  const balance = money2(outstandingAmount - totalPaid);
 
   return {
     totalPaid: money2(totalPaid),

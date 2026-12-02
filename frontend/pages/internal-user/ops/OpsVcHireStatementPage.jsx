@@ -26,6 +26,7 @@ import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
 import { formatLastUpdated } from './OpsVcGlanceUi.jsx';
 import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
+import { computeHireStatementTotals, daysBetween, offhireFigures } from './hireStatementTotals.js';
 import docStyles from './OpsDocumentsPage.module.css';
 import styles from './OpsVcHireStatementPage.module.css';
 
@@ -97,10 +98,12 @@ const EMPTY_OFFHIRE = (hireRate = '') => ({
   reason: '',
   offFrom: '',
   offTo: '',
-  percent: '100',
+  // PHP invoice_hire.php l.1040: a new off-hire row starts with a blank % (read as 0).
+  percent: '',
   days: '',
   hireRate: hireRate === '' || hireRate == null ? '' : String(hireRate),
   amount: '',
+  bunkerRows: [EMPTY_BUNKER()],
 });
 
 const EMPTY_SURVEY = (description = '') => ({
@@ -128,22 +131,6 @@ function strOrEmpty(value) {
   return String(value).trim();
 }
 
-function parseDmyDateTime(value) {
-  const raw = String(value || '').trim();
-  const match = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:[ T]+(\d{1,2}):(\d{2}))?/);
-  if (!match) return null;
-  const [, dd, mm, yyyy, hh = '0', mi = '0'] = match;
-  const date = new Date(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(mi));
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function daysBetween(fromStr, toStr) {
-  const from = parseDmyDateTime(fromStr);
-  const to = parseDmyDateTime(toStr);
-  if (!from || !to) return 0;
-  return Math.max(0, (to.getTime() - from.getTime()) / 86400000);
-}
-
 function withClientIds(rows, factory) {
   if (!Array.isArray(rows) || !rows.length) return [factory()];
   return rows.map((row) => ({
@@ -158,7 +145,7 @@ function withClientIds(rows, factory) {
     reason: strOrEmpty(row.reason),
     offFrom: strOrEmpty(row.offFrom),
     offTo: strOrEmpty(row.offTo),
-    percent: row.percent == null || row.percent === '' ? '100' : String(row.percent),
+    percent: row.percent == null ? '' : String(row.percent),
     days: row.days == null || row.days === '' ? '' : String(row.days),
     hireRate: row.hireRate == null || row.hireRate === '' ? '' : String(row.hireRate),
     amount: row.amount == null || row.amount === '' ? '' : String(row.amount),
@@ -767,7 +754,10 @@ export default function OpsVcHireStatementPage() {
     setAdjSubRows(withClientIds(prefill.adjSubRows, EMPTY_ADJ_LINE));
     setHoldRows(withClientIds(prefill.holdRows, EMPTY_LINE));
     setSurveyRows(withClientIds(prefill.surveyRows, () => EMPTY_SURVEY()));
-    setOffhireRows(withClientIds(prefill.offhireRows, () => EMPTY_OFFHIRE(prefill.dailyHireRate)));
+    setOffhireRows(withClientIds(prefill.offhireRows, () => EMPTY_OFFHIRE(prefill.dailyHireRate)).map((row) => ({
+      ...row,
+      bunkerRows: withClientIds(row.bunkerRows, EMPTY_BUNKER),
+    })));
     setBunkerDelRows(withClientIds(prefill.bunkerDelRows, EMPTY_BUNKER));
     setBunkerRedelRows(withClientIds(prefill.bunkerRedelRows, EMPTY_BUNKER));
     setBunkerOverRows(withClientIds(prefill.bunkerOverRows, EMPTY_BUNKER));
@@ -822,66 +812,40 @@ export default function OpsVcHireStatementPage() {
     setOffhireRows((rows) => rows.map((row) => {
       if (row.id !== id) return row;
       const next = { ...row, ...patch };
-      if (patch.offFrom != null || patch.offTo != null) {
-        next.days = String(days5(daysBetween(next.offFrom, next.offTo)));
-      }
-      const percent = parseAmount(next.percent) || 100;
-      next.amount = String(money2(parseAmount(next.days) * parseAmount(next.hireRate) * (percent / 100)));
+      // PHP invoice_hire.php l.597-617: dated rows write span × % back into Days; amount = days × % × rate.
+      const figures = offhireFigures(next);
+      if (next.offFrom && next.offTo) next.days = figures.fieldDays;
+      next.amount = String(figures.amount);
       return next;
     }));
   };
 
+  const updateOffhireBunkers = (offId, change) => {
+    setOffhireRows((rows) => rows.map((row) => (
+      row.id === offId ? { ...row, bunkerRows: change(row.bunkerRows?.length ? row.bunkerRows : [EMPTY_BUNKER()]) } : row
+    )));
+  };
+
   const currency = form.exchangeCurrency || 'USD';
   const cur = moneyLabel(currency);
-  const totals = useMemo(() => {
-    const hireDays = days5(hireDayRows.reduce((sum, row) => sum + parseAmount(row.utilisedDays), 0));
-    const hireAmt = money2(hireDayRows.reduce((sum, row) => sum + parseAmount(row.hireAmt), 0));
-    const remainingDays = days5(hireDayRows.reduce((sum, row) => (
-      sum + Math.max(0, parseAmount(row.remainingDays) - parseAmount(row.utilisedDays))
-    ), 0));
-    const cveAmt = money2(((parseAmount(form.cve) * 12) / 365) * hireDays);
-    let grossHire = hireAmt;
-    if (form.chkBallastBonus) grossHire = money2(grossHire + parseAmount(context?.ballastBonus));
-    const addCommAmt = money2((grossHire * parseAmount(form.addCommPer)) / 100);
-    const broCommAmt = money2((grossHire * parseAmount(form.broCommPer)) / 100);
-    const addTotal = addRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const subTotal = subRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const adjAdd = adjAddRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const adjSub = adjSubRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const holdTotal = holdRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const surveyAdd = surveyRows.filter((row) => row.chkOwnerAcc).reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const surveyLess = surveyRows.filter((row) => !row.chkOwnerAcc).reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const bunkerDel = form.chkDelivery
-      ? bunkerDelRows.reduce((sum, row) => sum + money2(parseAmount(row.qty) * parseAmount(row.price)), 0)
-      : 0;
-    const bunkerRedel = form.chkRedelivery
-      ? bunkerRedelRows.reduce((sum, row) => sum + money2(parseAmount(row.qty) * parseAmount(row.price)), 0)
-      : 0;
-    const bunkerOver = form.chkOverconsp
-      ? bunkerOverRows.reduce((sum, row) => sum + money2(parseAmount(row.qty) * parseAmount(row.price)), 0)
-      : 0;
-    const offhireAmt = form.chkOffhire
-      ? offhireRows.reduce((sum, row) => sum + parseAmount(row.amount), 0)
-      : 0;
-    const finalAmt = money2(
-      grossHire + cveAmt + addTotal + adjAdd + holdTotal + surveyAdd + bunkerDel
-      - addCommAmt - broCommAmt - subTotal - adjSub - surveyLess - bunkerRedel - bunkerOver - offhireAmt,
-    );
-    return {
-      hireDays,
-      hireAmt,
-      remainingDays,
-      cveAmt,
-      addCommAmt,
-      broCommAmt,
-      finalAmt,
-      ballastBonus: parseAmount(context?.ballastBonus),
-    };
-  }, [
+  // PHP invoice_hire.php getFullClaculation: hire rows net of same-rate off-hire; CVE/commissions on the net figures.
+  const totals = useMemo(() => computeHireStatementTotals({
+    form,
+    hireDayRows,
+    offhireRows,
+    addRows,
+    subRows,
+    adjAddRows,
+    adjSubRows,
+    holdRows,
+    surveyRows,
+    bunkerDelRows,
+    bunkerRedelRows,
+    bunkerOverRows,
+    ballastBonus: context?.ballastBonus,
+  }), [
     addRows, adjAddRows, adjSubRows, bunkerDelRows, bunkerOverRows, bunkerRedelRows,
-    context?.ballastBonus, form.addCommPer, form.broCommPer, form.chkBallastBonus,
-    form.chkDelivery, form.chkOffhire, form.chkOverconsp, form.chkRedelivery, form.cve,
-    hireDayRows, holdRows, offhireRows, subRows, surveyRows,
+    context?.ballastBonus, form, hireDayRows, holdRows, offhireRows, subRows, surveyRows,
   ]);
 
   const auth = useMemo(() => {
@@ -960,14 +924,30 @@ export default function OpsVcHireStatementPage() {
       append('existingUpload', form.upload);
       append('existingUploadName', form.uploadName);
       fd.append('selApprovers', JSON.stringify(form.selApprovers || []));
-      fd.append('hireDayRows', JSON.stringify(hireDayRows));
+      // PHP saves txtInvDay_/txtInvHire_ (net of same-rate off-hire) into invoice_hire_slave8.
+      fd.append('hireDayRows', JSON.stringify(hireDayRows.map((row, index) => ({
+        ...row,
+        utilisedDays: totals.hireRows[index]?.invDays ?? row.utilisedDays,
+        hireAmt: totals.hireRows[index]?.invHire ?? row.hireAmt,
+      }))));
       fd.append('addRows', JSON.stringify(addRows));
       fd.append('subRows', JSON.stringify(subRows));
       fd.append('adjAddRows', JSON.stringify(adjAddRows));
       fd.append('adjSubRows', JSON.stringify(adjSubRows));
       fd.append('holdRows', JSON.stringify(holdRows));
       fd.append('surveyRows', JSON.stringify(surveyRows));
-      fd.append('offhireRows', JSON.stringify(offhireRows));
+      fd.append('offhireRows', JSON.stringify(offhireRows.map((row) => {
+        const figures = offhireFigures(row);
+        return {
+          ...row,
+          days: figures.fieldDays,
+          amount: figures.amount,
+          bunkerRows: (row.bunkerRows || []).map((bunker) => ({
+            ...bunker,
+            amount: money2(parseAmount(bunker.qty) * parseAmount(bunker.price)),
+          })),
+        };
+      })));
       fd.append('bunkerDelRows', JSON.stringify(bunkerDelRows.map((row) => ({
         ...row,
         amount: money2(parseAmount(row.qty) * parseAmount(row.price)),
@@ -1376,7 +1356,7 @@ export default function OpsVcHireStatementPage() {
                   </tr>
                 </thead>
                   <tbody>
-                    {hireDayRows.map((row) => (
+                    {hireDayRows.map((row, index) => (
                       <tr key={row.id || row.randomId}>
                         <td><input className={styles.input} readOnly value={row.dailyRate ?? ''} /></td>
                         <td className={styles.dateCell}>
@@ -1398,8 +1378,8 @@ export default function OpsVcHireStatementPage() {
                             onChange={(value) => updateHireDay(row.id || row.randomId, { hireTo: value })}
                           />
                         </td>
-                        <td><input className={styles.input} readOnly value={row.utilisedDays || ''} /></td>
-                        <td><input className={styles.input} readOnly value={money2(row.hireAmt).toFixed(2)} /></td>
+                        <td><input className={styles.input} readOnly value={totals.hireRows[index]?.invDays ?? ''} /></td>
+                        <td><input className={styles.input} readOnly value={(totals.hireRows[index]?.invHire ?? 0).toFixed(2)} /></td>
                       </tr>
                     ))}
                 </tbody>
@@ -1588,7 +1568,8 @@ export default function OpsVcHireStatementPage() {
                     <span />
                   </div>
                   {offhireRows.map((row, index) => (
-                    <div key={row.id} className={styles.offhireRow}>
+                    <React.Fragment key={row.id}>
+                    <div className={styles.offhireRow}>
                       <textarea
                         className={`${styles.textarea} ${styles.textareaSmall}`}
                         placeholder="Off hire reason..."
@@ -1619,7 +1600,7 @@ export default function OpsVcHireStatementPage() {
                       <input className={styles.input} value={row.percent || ''} disabled={!editableByCreator} onChange={(event) => updateOffhire(row.id, { percent: event.target.value })} />
                       <input className={styles.input} value={row.days || ''} disabled={!editableByCreator} onChange={(event) => updateOffhire(row.id, { days: event.target.value })} />
                       <input className={styles.input} value={row.hireRate || ''} disabled={!editableByCreator} onChange={(event) => updateOffhire(row.id, { hireRate: event.target.value })} />
-                      <input className={styles.input} readOnly value={money2(row.amount).toFixed(2)} />
+                      <input className={styles.input} readOnly value={offhireFigures(row).amount.toFixed(2)} />
                       <div className={styles.rowActions}>
                         <RowDelButton title="Remove row" onClick={() => removeOrKeep(setOffhireRows, () => EMPTY_OFFHIRE(form.dailyHireRate), row.id)} disabled={!editableByCreator} />
                         {index === offhireRows.length - 1 ? (
@@ -1627,6 +1608,20 @@ export default function OpsVcHireStatementPage() {
                         ) : null}
                       </div>
                     </div>
+                    {/* PHP invoice_hire.php l.1040 row_offhireBunker_: owner's bunkers per off-hire (ownersbunkercal). */}
+                    <BunkerSection
+                      rows={row.bunkerRows?.length ? row.bunkerRows : [EMPTY_BUNKER()]}
+                      bunkerOptions={bunkerOptions}
+                      disabled={!editableByCreator}
+                      onAdd={() => updateOffhireBunkers(row.id, (list) => [...list, EMPTY_BUNKER()])}
+                      onRemove={(bunkerId) => updateOffhireBunkers(row.id, (list) => (
+                        list.length <= 1 ? [EMPTY_BUNKER()] : list.filter((bunker) => bunker.id !== bunkerId)
+                      ))}
+                      onUpdate={(bunkerId, patch) => updateOffhireBunkers(row.id, (list) => list.map((bunker) => (
+                        bunker.id === bunkerId ? { ...bunker, ...patch } : bunker
+                      )))}
+                    />
+                    </React.Fragment>
                   ))}
                 </div>
               ) : null}

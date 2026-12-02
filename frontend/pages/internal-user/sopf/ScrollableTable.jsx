@@ -84,6 +84,11 @@ export default function ScrollableTable({
   pageSize = null,
   onPageSizeChange = null,
   pageSizeOptions = PAGE_SIZE_OPTIONS,
+  /**
+   * When true, the table freezes its leading columns (position: sticky), so the
+   * left fade is dropped and `data-scrolled-x` is exposed for an edge shadow.
+   */
+  stickyStart = false,
 }) {
   const wrapRef = useRef(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -153,7 +158,10 @@ export default function ScrollableTable({
         !hasToolbar && flushTop ? styles.tableCardFlush : '',
         cardClassName,
       ].filter(Boolean).join(' ')}>
-        <div className={`${styles.tableScroll} ${canLeft ? styles.fadeLeft : ''} ${canRight ? styles.fadeRight : ''}`.trim()}>
+        <div
+          className={`${styles.tableScroll} ${canLeft && !stickyStart ? styles.fadeLeft : ''} ${canRight ? styles.fadeRight : ''}`.trim()}
+          data-scrolled-x={stickyStart && canLeft ? 'true' : undefined}
+        >
           <div className={styles.tableWrap} ref={wrapRef} data-ops-hscroll>
             {children}
           </div>

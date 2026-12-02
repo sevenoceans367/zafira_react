@@ -290,7 +290,7 @@ it('formats calculated demurrage to two decimals', () => {
   assert.equal(formatMoneyDisplay(0), '0.00');
 });
 
-it('recalculates Tanker Detention as ordinary Laytime and preserves stored mode conflicts', () => {
+it('settles Tanker Detention on counted hours in days and preserves stored mode conflicts', () => {
   const conflict = validateTankerLaytimeDraft(baseDraft({ detention: true, reversible: true }));
   assert.equal(conflict.ok, false);
   assert.match(conflict.message, /both Detention and Reversible/i);
@@ -307,7 +307,8 @@ it('recalculates Tanker Detention as ordinary Laytime and preserves stored mode 
     }],
   }));
   assert.equal(detention.actualLaytime, '48.0000');
-  assert.equal(detention.ttlDemurrage, '0.00');
+  assert.equal(detention.timeToDemurrage, '48.0000');
+  assert.equal(detention.ttlDemurrage, '2400.00');
   assert.equal(detention.calcError, '');
   assert.equal(detention.historicalFinancials, false);
   const historical = recomputeTankerPortDraft(baseDraft({ detention: true, reversible: true,
@@ -376,7 +377,7 @@ it('shows the legacy Tanker settlement for the prefilled, edited and despatch al
   assert.equal(despatch.ttlDemurrage, '0.00');
 });
 
-it('uses entered allowance and receiving deductions on Tanker recalculation with Detention checked', () => {
+it('settles Tanker Detention on counted hours less local and carried deductions, ignoring allowance', () => {
   const plain = recomputeTankerPortDraft(baseDraft({
     detention: true,
     laytimeAllowed: '',
@@ -387,9 +388,9 @@ it('uses entered allowance and receiving deductions on Tanker recalculation with
       ltCounts: true, ltPartial: '100',
     }],
   }));
-  assert.equal(plain.timeToDemurrage, '00.00');
+  assert.equal(plain.timeToDemurrage, '48.0000');
   assert.equal(plain.detentionDeductionTime, '0.0000');
-  assert.equal(plain.ttlDemurrage, '0.00');
+  assert.equal(plain.ttlDemurrage, '2400.00');
   assert.equal(plain.timeToDespatch, '00.00');
   assert.equal(plain.ttlDespatch, '0.00');
 
@@ -401,12 +402,12 @@ it('uses entered allowance and receiving deductions on Tanker recalculation with
     }],
   });
   assert.equal(deducted.actualLaytime, '48.0000');
-  assert.equal(deducted.timeToDemurrage, '00.00');
+  assert.equal(deducted.timeToDemurrage, '46.0000');
   assert.equal(deducted.detentionDeductionTime, '2.0000');
-  assert.equal(deducted.ttlDemurrage, '0.00');
+  assert.equal(deducted.ttlDemurrage, '2300.00');
 
   const allowanceChanged = recomputeTankerPortDraft({ ...deducted, laytimeAllowed: '10' });
-  assert.equal(allowanceChanged.ttlDemurrage, '1800.00');
+  assert.equal(allowanceChanged.ttlDemurrage, '2300.00');
 
   const receiving = recomputeTankerPortDraft(baseDraft({
     detention: true,
@@ -423,9 +424,9 @@ it('uses entered allowance and receiving deductions on Tanker recalculation with
     deductions: [{ activity: 'Weather', start: '01-01-2026 00:00', end: '01-01-2026 06:00', ltPartial: '100' }],
   }));
   assert.equal(receiving.actualLaytime, '78.0000');
-  assert.equal(receiving.detentionDeductionTime, '6.0000');
-  assert.equal(receiving.timeToDemurrage, '48.0000');
-  assert.equal(receiving.ttlDemurrage, '2400.00');
+  assert.equal(receiving.detentionDeductionTime, '10.0000');
+  assert.equal(receiving.timeToDemurrage, '68.0000');
+  assert.equal(receiving.ttlDemurrage, '3400.00');
   assert.equal(receiving.ttlDespatch, '0.00');
   assert.equal(recomputeTankerPortDraft({ ...receiving, detention: false }).detentionDeductionTime, undefined);
 });

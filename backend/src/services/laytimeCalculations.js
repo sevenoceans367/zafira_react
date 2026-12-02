@@ -115,7 +115,9 @@ export function weightedDeductionHours(rows) {
   return sumWeightedDeductions(calculatedDeductions(rows, true));
 }
 
-// The Legacy Detention checkbox writes only the money field.
+// The Dry Legacy Detention checkbox writes only the money field. Tanker does not use it:
+// Bainbridge multiplies hours by the daily rate there (48 h × $1,200 = $57,600), a Legacy
+// defect, so Tanker Detention always settles as counted hours ÷ 24 × daily rate.
 export function applyLegacyDetentionToggle(draft) {
   if (draft.calcUnavailable || draft.calcError) return draft;
   const actual = num(draft.actualLaytime);
@@ -136,7 +138,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const reversible = editor && truthyLaytimeFlag(draft.reversible);
   const deductions = calculatedDeductions(draft.deductions, editor);
   const sumDeductionPartial = sumWeightedDeductions(deductions);
-  const carriedDeduction = editor && !legacyWorksheet && (dryLaytime || detentionMode) ? num(draft.deductionHoursExtra) : 0;
+  const carriedDeduction = editor && !legacyDry && (dryLaytime || detentionMode) ? num(draft.deductionHoursExtra) : 0;
   const weightedDeduction = (sumDeductionPartial + carriedDeduction) / divider;
   // Dry rounds summed hours before converting the deduction to two decimal days.
   const localDeductionHours = legacyDry ? round4(sumDeductionPartial) : sumDeductionPartial;
@@ -225,7 +227,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
 
   // Detention settles all counted actual in the pool, less weighted deductions.
   const detentionTime = sum / divider + actualExtra - weightedDeduction;
-  if (detentionMode && !legacyWorksheet) {
+  if (detentionMode && !legacyDry) {
     timeToDemurrage = Math.max(0, detentionTime).toFixed(4);
     timeToDespatch = '00.00';
     ttlDemurrage = calcDetentionAmount(Math.max(0, detentionTime), demRate, rateUnit);
@@ -237,7 +239,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   if (detentionMode) {
     if (!String(draft.demurrageRate ?? '').trim() || !Number.isFinite(Number(draft.demurrageRate)) || demRate < 0) {
       calcError = 'Detention requires a valid daily rate before saving.';
-    } else if (!legacyWorksheet && round4(detentionTime) < 0) {
+    } else if (!legacyDry && round4(detentionTime) < 0) {
       calcError = 'Deductions exceed the counted time on Detention.';
     }
   } else if (editor && !dryLaytime && financialUnknown) {

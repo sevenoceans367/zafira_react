@@ -57,8 +57,8 @@ it('saved Dry Detention PDF keeps whichever amount was saved and the manual over
   assert.equal(draft.ttlDemurrageManual, '2500.00');
   assert.equal(draftLaytimePdfPort({ ...saved, ttlDemurrage: '0.00' }, 3).ttlDemurrage, '0.00');
   const tanker = draftLaytimePdfPort(port, 2);
-  assert.equal(tanker.timeToDemurrage, '45.0000');
-  assert.equal(tanker.ttlDemurrage, '2250.00');
+  assert.equal(tanker.timeToDemurrage, '48.0000');
+  assert.equal(tanker.ttlDemurrage, '2400.00');
   const conflicted = draftLaytimePdfPort({ ...port, reversible: '1', norTendered: 'malformed' }, 3);
   assert.match(conflicted.calculationNote, /both Detention and Reversible/i);
   assert.equal(conflicted.actualLaytime, port.actualLaytime);

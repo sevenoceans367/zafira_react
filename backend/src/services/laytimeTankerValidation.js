@@ -295,7 +295,7 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
   if (result.calcError) {
     throw Object.assign(new Error(result.calcError), { status: 422 });
   }
-  const settled = (dryLaytime || rateUnit === 'hours') && options.legacyDetentionTogglePending === true
+  const settled = dryLaytime && options.legacyDetentionTogglePending === true
     ? applyLegacyDetentionToggle(result) : result;
   // Legacy omits the disabled despatch rate and amount when saving Dry Detention.
   return dryLaytime && truthyLaytimeFlag(fields.detention)

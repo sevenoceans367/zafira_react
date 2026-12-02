@@ -467,7 +467,7 @@ export default function OpsVcPaymentGridPage({ profile: profileKey }) {
     : `${Number(kpis.expenseCount) || 0} expense${(Number(kpis.expenseCount) || 0) === 1 ? '' : 's'}`;
   const incomeSub = `${Number(kpis.incomeCount) || 0} line item${(Number(kpis.incomeCount) || 0) === 1 ? '' : 's'}`;
   const tceValue = kpis.tce != null
-    ? `${formatMoney(kpis.tce) || '$0'}/day`
+    ? `${formatMoney(kpis.tce, { signed: kpis.tce < 0 }) || '$0'}/day`
     : '—';
 
   const summaryTiles = (

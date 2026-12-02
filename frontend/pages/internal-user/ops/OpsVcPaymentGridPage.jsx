@@ -46,6 +46,12 @@ function StatusChip({ tone, label }) {
   );
 }
 
+/** Summary tile figure; values past 11 characters shrink to the tile width. */
+function TileValue({ text }) {
+  const long = String(text).length > 11;
+  return <div className={long ? `${styles.stValue} ${styles.stValueLong}` : styles.stValue}>{text}</div>;
+}
+
 function dash(value) {
   const text = value == null ? '' : String(value).trim();
   return text || '—';
@@ -482,7 +488,7 @@ export default function OpsVcPaymentGridPage({ profile: profileKey }) {
           </span>
           <span className={styles.stLabel}>Total Income</span>
         </div>
-        <div className={styles.stValue}>{formatMoney(kpis.incomeTotal) || '$0'}</div>
+        <TileValue text={formatMoney(kpis.incomeTotal) || '$0'} />
         <div className={styles.stSub}>{incomeSub}</div>
       </div>
 
@@ -496,7 +502,7 @@ export default function OpsVcPaymentGridPage({ profile: profileKey }) {
           </span>
           <span className={styles.stLabel}>Total Expenses</span>
         </div>
-        <div className={styles.stValue}>{formatMoney(kpis.expenseTotal) || '$0'}</div>
+        <TileValue text={formatMoney(kpis.expenseTotal) || '$0'} />
         <div className={styles.stSub}>{expenseSub}</div>
       </div>
 
@@ -510,7 +516,7 @@ export default function OpsVcPaymentGridPage({ profile: profileKey }) {
           </span>
           <span className={styles.stLabel}>Net Result</span>
         </div>
-        <div className={styles.stValue}>{formatMoney(kpis.net, { signed: true }) || '$0'}</div>
+        <TileValue text={formatMoney(kpis.net, { signed: true }) || '$0'} />
         <div className={styles.stSub}>Income − Expenses (incl. Hire)</div>
       </div>
 
@@ -525,7 +531,7 @@ export default function OpsVcPaymentGridPage({ profile: profileKey }) {
           </span>
           <span className={styles.stLabel}>TCE</span>
         </div>
-        <div className={styles.stValue}>{tceValue}</div>
+        <TileValue text={tceValue} />
       </div>
     </div>
   );

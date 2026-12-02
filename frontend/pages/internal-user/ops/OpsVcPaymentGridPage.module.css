@@ -177,6 +177,16 @@
   line-height: 1;
   color: var(--pg-num-grey);
   margin: 0 0 6px;
+  white-space: nowrap;
+}
+
+/* Seven-figure amounts with cents (e.g. -$1,258,866.78) scale to the tile width instead of clipping. */
+.summaryTile {
+  container-type: inline-size;
+}
+
+.stValueLong {
+  font-size: clamp(18px, 10.5cqi, 24px);
 }
 
 .stSub {

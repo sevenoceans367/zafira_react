@@ -50,6 +50,7 @@ import {
   saveAgencyLetterTc,
 } from '../services/agencyLetterTcService.js';
 import { getPaymentGridTc } from '../services/paymentGridTcService.js';
+import { getTcSoaReport } from '../services/tcSoaReportService.js';
 import { getPaymentGridVc } from '../services/paymentGridVcService.js';
 import { getVoyageStatus } from '../services/voyageStatusService.js';
 import {
@@ -1212,6 +1213,11 @@ router.get('/ops-tc/agency-letter/:genAgencyTcId/pdf', asyncHandler(async (_req,
 router.get('/ops-tc/payment-grid', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
   res.json(await getPaymentGridTc(comId));
+}));
+
+router.get('/ops-tc/soa-report', asyncHandler(async (req, res) => {
+  const comId = req.query.comId || req.query.comid;
+  res.json(await getTcSoaReport(comId));
 }));
 
 router.get('/ops-tc/compare-sheets', asyncHandler(async (req, res) => {

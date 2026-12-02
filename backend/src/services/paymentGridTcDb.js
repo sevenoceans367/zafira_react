@@ -44,7 +44,7 @@ async function getVendorName(pool, code) {
   return row?.NAME || '';
 }
 
-async function getExpenseTypeName(pool, id) {
+export async function getExpenseTypeName(pool, id) {
   if (!id) return '';
   const [[row]] = await pool.query(
     `SELECT EXPENSE_TYPE FROM expense_type_master WHERE EXPENSETYPEID = ? LIMIT 1`,
@@ -171,7 +171,7 @@ async function getOtherExpensePayment(pool, comId, randomId, vendorId) {
 }
 
 /** Same label the TC Ops glance row shows (master of the finalised compare row). */
-async function getContractTypeLabel(pool, comId) {
+export async function getContractTypeLabel(pool, comId) {
   const hasContractType = await ensureTcContractTypeColumn(pool);
   const [[row]] = await pool.query(
     `SELECT m.PERIODID,
@@ -195,7 +195,7 @@ async function getContractTypeLabel(pool, comId) {
 }
 
 /** Latest TC worksheet the glance row offers (estimate-process sheets excluded). */
-async function getLatestCostSheetId(pool, comId) {
+export async function getLatestCostSheetId(pool, comId) {
   const [[row]] = await pool.query(
     `SELECT COST_SHEETID
      FROM cost_sheettc_name_master

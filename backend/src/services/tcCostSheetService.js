@@ -34,6 +34,7 @@ const MOCK_SHEET = {
     brokerComm: '1.25',
     exchangeRate: '1',
     cveMonth: '0',
+    contractType: 'tcout',
   },
   trips: [
     {
@@ -76,6 +77,7 @@ const MOCK_SHEET = {
       offHires: [],
       otherIncome: [],
       otherExpenses: [],
+      tcInExpenses: null,
     },
   ],
   lookups: {

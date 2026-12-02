@@ -16,6 +16,7 @@ import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
 import {
   downloadRequestPortCostPdf,
   fetchRequestPortCostForm,
+  fetchRequestPortCostVendorBanking,
   saveRequestPortCost,
 } from '../../../services/opsVc.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
@@ -597,6 +598,32 @@ export default function OpsVcRequestPortCostPage() {
   const bankingDetail = !isRecover && selectedBanking ? selectedBanking : null;
   const showCreateBanking = !isRecover && vendorBankList.length === 0;
   const showAccountLedger = String(name || context?.costDesc || '').includes('Test Payment');
+  // Legacy links to updatevendor.php?id=<vendor>; v5 opens that vendor's edit form in a new
+  // tab so the payment being entered here is kept, then picks up the new banks on return.
+  const createBankingHref = context?.vendorInternalId
+    ? `/internal-user/vc/masters/vendor?${new URLSearchParams({ edit: context.vendorInternalId, from: 'payment' })}`
+    : '/internal-user/vc/masters/vendor';
+
+  const bankVendorId = context?.vendorId || '';
+  useEffect(() => {
+    if (!showCreateBanking || !bankVendorId) return undefined;
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchRequestPortCostVendorBanking(bankVendorId)
+        .then((rows) => {
+          if (!cancelled && Array.isArray(rows) && rows.length) setVendorBanking(rows);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [showCreateBanking, bankVendorId]);
 
   const voyageHint = useMemo(() => {
     const voy = String(voyageNo || context?.voyageNo || '');
@@ -1158,7 +1185,10 @@ export default function OpsVcRequestPortCostPage() {
                     variant="outline"
                     icon="plus"
                     label="Create Banking Details"
-                    href={appPath('/internal-user/vc/masters/vendor')}
+                    title="Opens this vendor's bank details in a new tab; the list here updates when you come back"
+                    href={createBankingHref}
+                    target="_blank"
+                    rel="noopener"
                   />
                 </Field>
               ) : (

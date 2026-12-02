@@ -197,6 +197,13 @@ async function getVendorRow(pool, code) {
   return row || null;
 }
 
+/** Vendor banks for the form's Banking Details list (refetched after the vendor master is edited). */
+export async function dbGetRequestPortCostVendorBanking(vendorId) {
+  const pool = getPool();
+  const vendor = await getVendorRow(pool, str(vendorId));
+  return getVendorBankingByCode(pool, vendor?.CODE || str(vendorId));
+}
+
 /**
  * Legacy getVendorBankingDetails: vendor banks by vendor CODE; option value is
  * vendor_master_slave.RANDOMID (stored in request_master.VENDOR_SLAVEID),

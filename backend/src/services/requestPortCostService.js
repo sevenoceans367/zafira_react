@@ -1,8 +1,8 @@
 import { isDbConfigured } from '../config.js';
-import { dbGetVendorBanking } from './genericFinancesDb.js';
 import {
   dbDeleteRequestPortCost,
   dbGetRequestPortCostForm,
+  dbGetRequestPortCostVendorBanking,
   dbReceiveRequestPortCostPayment,
   dbReopenRequestPortCost,
   dbSaveRequestPortCost,
@@ -29,7 +29,7 @@ export async function saveRequestPortCost(payload = {}, options = {}) {
 
 export async function getRequestPortCostVendorBanking(vendorId) {
   requireDb();
-  return dbGetVendorBanking(vendorId);
+  return dbGetRequestPortCostVendorBanking(vendorId);
 }
 
 export async function receiveRequestPortCostPayment(reqId, body = {}, options = {}) {

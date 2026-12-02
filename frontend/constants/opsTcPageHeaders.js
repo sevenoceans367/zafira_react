@@ -17,6 +17,7 @@ const PAGES = {
   'agency-letter': 'Letters',
   documents: 'Documents',
   'payment-grid': 'Contract Finance',
+  'soa-report': 'Voyage Cashflow',
 };
 
 const GLANCE_TAB_TITLES = {
@@ -39,6 +40,7 @@ export function resolveOpsTcHeader(pathname, search = '') {
     || pageId === 'agency-letter'
     || pageId === 'documents'
     || pageId === 'payment-grid'
+    || pageId === 'soa-report'
   ) {
     return {
       title: label,

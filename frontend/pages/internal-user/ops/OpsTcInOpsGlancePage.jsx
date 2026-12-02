@@ -667,7 +667,7 @@ export default function OpsTcInOpsGlancePage() {
                         F&amp;A
                       </ChipLink>
                       <ChipLink
-                        to={appPath(`/internal-user/vc/ops/soa-report?comid=${encodeURIComponent(row.comId)}&page=${pageContext}`)}
+                        to={appPath(`/internal-user/vc/ops-tc/soa-report?comid=${encodeURIComponent(row.comId)}&page=${pageContext}`)}
                       >
                         <CashflowChipIcon />
                         Voyage Cashflow

@@ -388,7 +388,7 @@ export default function OpsVcPaymentGridPage({ profile: profileKey }) {
   }, [profile, page]);
 
   const cashHref = useMemo(() => {
-    if (!comId || !profile.cashRoute) return '';
+    if (!comId) return '';
     const params = new URLSearchParams();
     params.set('comid', comId);
     params.set('page', String(page || '1'));

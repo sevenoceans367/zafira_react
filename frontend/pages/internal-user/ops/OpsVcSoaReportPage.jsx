@@ -1,18 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
-import { fetchSoaReport } from '../../../services/opsVc.js';
-import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
+import { CONTRACT_FINANCE_PROFILES } from './contractFinanceProfiles.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import OpsVcSoaReportHeaderActions from './OpsVcSoaReportHeaderActions.jsx';
 import styles from './OpsVcSoaReportPage.module.css';
-
-const BACK_PATHS = {
-  1: '/internal-user/vc/ops/in-ops-glance',
-  2: '/internal-user/vc/ops/in-ops-glance?tab=post-ops',
-  3: '/internal-user/vc/ops/in-ops-glance?tab=history',
-};
 
 function parseMoney(value) {
   if (value == null || value === '') return null;
@@ -355,9 +348,11 @@ function SoaSectionTable({ section, variant }) {
 }
 
 /**
- * Spot Ops Voyage Cashflow — Statement of Accounts (legacy soa_report.php).
+ * Voyage Cashflow (Statement of Accounts) for Spot Ops (legacy soa_report.php)
+ * and TC Ops. `profile` names a CONTRACT_FINANCE_PROFILES entry.
  */
-export default function OpsVcSoaReportPage() {
+export default function OpsVcSoaReportPage({ profile: profileKey }) {
+  const profile = CONTRACT_FINANCE_PROFILES[profileKey];
   const [searchParams] = useSearchParams();
   const comId = searchParams.get('comid') || searchParams.get('comId') || '';
   const page = searchParams.get('page') || '1';
@@ -368,11 +363,13 @@ export default function OpsVcSoaReportPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState('');
 
   const backHref = useMemo(() => {
-    const path = BACK_PATHS[Number(page)] || BACK_PATHS[1];
+    const path = profile.backPaths[Number(page)] || profile.backPaths[1];
     return appPath(path);
-  }, [page]);
+  }, [profile, page]);
 
   const financeHref = useMemo(() => {
     if (!comId) return '';
@@ -381,8 +378,21 @@ export default function OpsVcSoaReportPage() {
     params.set('page', String(page || '1'));
     const voyageNo = voyageNoParam || data?.voyageNo || '';
     if (voyageNo) params.set('voyage_no', voyageNo);
-    return appPath(`/internal-user/vc/ops/payment-grid?${params.toString()}`);
-  }, [comId, page, voyageNoParam, data?.voyageNo]);
+    return appPath(`${profile.financeRoute}?${params.toString()}`);
+  }, [profile, comId, page, voyageNoParam, data?.voyageNo]);
+
+  const pdf = useMemo(() => (comId ? profile.soaPdf(comId) : null), [profile, comId]);
+  const handlePdfDownload = useCallback(async () => {
+    setPdfBusy(true);
+    setPdfError('');
+    try {
+      await pdf.download();
+    } catch (err) {
+      setPdfError(err.message || 'Failed to generate Voyage Cashflow PDF.');
+    } finally {
+      setPdfBusy(false);
+    }
+  }, [pdf]);
 
   const kpis = useMemo(
     () => (data ? buildKpis(data.receivables, data.payables) : null),
@@ -392,16 +402,11 @@ export default function OpsVcSoaReportPage() {
   const worksheetHref = useMemo(() => {
     if (!comId || !data?.costSheetId) return '';
     return appPath(
-      `/internal-user/vc/ops/cost-sheet?comid=${encodeURIComponent(comId)}&cost_sheet_id=${encodeURIComponent(data.costSheetId)}&page=${encodeURIComponent(page || '1')}`,
+      `${profile.worksheetRoute}?comid=${encodeURIComponent(comId)}&cost_sheet_id=${encodeURIComponent(data.costSheetId)}&page=${encodeURIComponent(page || '1')}`,
     );
-  }, [comId, data?.costSheetId, page]);
+  }, [profile, comId, data?.costSheetId, page]);
 
-  const contractType = getFixtureTypeLabel(data?.fixtureTypeId);
-  const cashflowBreadcrumbs = useMemo(() => ([
-    { label: 'SOC', href: appPath('/internal-user/vc') },
-    { label: 'Spot Ops', href: appPath('/internal-user/vc/ops/in-ops-glance') },
-    { label: 'Voyage Cashflow' },
-  ]), []);
+  const contractType = profile.contractTypeLabel(data);
   const cashflowCrumb = contractType ? `${contractType} Cashflow` : 'Cashflow';
 
   useEffect(() => {
@@ -416,7 +421,7 @@ export default function OpsVcSoaReportPage() {
       setLoading(true);
       setError('');
       try {
-        const result = await fetchSoaReport(comId);
+        const result = await profile.fetchSoaReport(comId);
         if (!cancelled) setData(result);
       } catch (err) {
         if (!cancelled) {
@@ -430,7 +435,7 @@ export default function OpsVcSoaReportPage() {
     return () => {
       cancelled = true;
     };
-  }, [comId]);
+  }, [profile, comId]);
 
   return (
     <div className={`zafira-page ${styles.page}`}>
@@ -440,17 +445,21 @@ export default function OpsVcSoaReportPage() {
         voyageNo={data?.voyageNo || voyageNoParam || ''}
         vesselName={data?.vesselName || ''}
         worksheetHref={worksheetHref}
-        breadcrumbs={cashflowBreadcrumbs}
+        breadcrumbs={profile.cashflowBreadcrumbs}
         currentPage={cashflowCrumb}
       />
       <OpsVcSoaReportHeaderActions
         backHref={backHref}
         financeHref={financeHref}
         comId={comId}
+        pdfHref={pdf?.href || ''}
+        onPdf={pdf?.download ? handlePdfDownload : undefined}
+        pdfBusy={pdfBusy}
         disabled={loading}
       />
       {loading ? <LoadingOverlay active label="Loading Voyage Cashflow…" /> : null}
       {error ? <div className={styles.error}>{error}</div> : null}
+      {pdfError ? <div className={styles.error}>{pdfError}</div> : null}
 
       {data ? (
         <>

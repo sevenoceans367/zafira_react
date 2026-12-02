@@ -173,7 +173,7 @@ export default function App() {
             <Route path="/internal-user/vc/ops/checklist" element={<OpsVcChecklistPage />} />
             <Route path="/internal-user/vc/ops/laytime" element={<OpsVcLaytimePage />} />
             <Route path="/internal-user/vc/ops/bunker" element={<OpsVcBunkerPage />} />
-            <Route path="/internal-user/vc/ops/soa-report" element={<OpsVcSoaReportPage />} />
+            <Route path="/internal-user/vc/ops/soa-report" element={<OpsVcSoaReportPage profile="spot" />} />
             <Route
               path="/internal-user/vc/ops/post-ops"
               element={<Navigate to="/internal-user/vc/ops/in-ops-glance?tab=post-ops" replace />}
@@ -214,6 +214,10 @@ export default function App() {
             <Route
               path="/internal-user/vc/ops-tc/payment-grid"
               element={<OpsVcPaymentGridPage profile="tc" />}
+            />
+            <Route
+              path="/internal-user/vc/ops-tc/soa-report"
+              element={<OpsVcSoaReportPage profile="tc" />}
             />
             <Route
               path="/internal-user/vc/ops-tc/post-ops"

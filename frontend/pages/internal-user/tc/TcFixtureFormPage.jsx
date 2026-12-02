@@ -1312,6 +1312,14 @@ export default function TcFixtureFormPage({
 
   const readOnly = mode === 'view';
   const listHref = backHref || returnTo || tcPath();
+  // The recap panels recalculate live and Save persists the calculation, so
+  // SOPF and SOC TC Ops drop the Calculate link. Both exit through a footer
+  // Back instead of Cancel; TC Ops also drops its duplicate header Back.
+  const fromTcOps = module === 'vc'
+    && mode === 'edit'
+    && returnTo.startsWith(appPath('/internal-user/vc/ops-tc/'));
+  const showCalculate = mode === 'edit' && module !== 'sopf' && !fromTcOps;
+  const footerBack = module === 'sopf' || fromTcOps;
   const isDry = String(form.businessTypeId) === '3';
   // CONTRACT_TYPE is authoritative; ESTIMATE_TYPE / business type must not override explicit TC Out.
   const showSubCharter = form.contractType === 'tcinout';
@@ -2548,7 +2556,7 @@ export default function TcFixtureFormPage({
   return (
     <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       <TcFormHeaderActions
-        listHref={module === 'sopf' ? undefined : listHref}
+        listHref={module === 'sopf' || fromTcOps ? undefined : listHref}
         disabled={saving || loading}
         onGeneratePdf={mode !== 'add' ? handleGeneratePdf : undefined}
         pdfLoading={pdfLoading}
@@ -3358,7 +3366,7 @@ export default function TcFixtureFormPage({
                   disabled={saving}
                 />
               ) : null}
-              {mode === 'edit' ? (
+              {showCalculate ? (
                 <Button
                   variant="saveOutline"
                   icon="calculator"
@@ -3367,14 +3375,24 @@ export default function TcFixtureFormPage({
                   disabled={saving}
                 />
               ) : null}
-              <Button
-                variant="saveOutline"
-                icon="x-lg"
-                label="Cancel"
-                href={listHref}
-                disabled={saving}
-                ariaLabel="Cancel"
-              />
+              {footerBack ? (
+                <Button
+                  variant="saveOutline"
+                  icon="chevron-left"
+                  label="Back"
+                  href={listHref}
+                  disabled={saving}
+                />
+              ) : (
+                <Button
+                  variant="saveOutline"
+                  icon="x-lg"
+                  label="Cancel"
+                  href={listHref}
+                  disabled={saving}
+                  ariaLabel="Cancel"
+                />
+              )}
             </div>
           </div>
       </form>

@@ -139,7 +139,9 @@ export default function CostSheetEstimatePage({
         marketPrices: lookupsForType.marketPrices ?? {},
       };
       setLookups(nextLookups);
-      let nextForm = applyEstimateCalculations(toFormState(data), nextLookups);
+      // _worksheet: shared calculator runs the updatecost_sheet_tci.php rules (hire From/To,
+      // Final Hire-age in Voyage Earnings, supply bunkers, laytime actuals, hire invoices).
+      let nextForm = applyEstimateCalculations({ ...toFormState(data), _worksheet: true }, nextLookups);
       if (nextForm.periodId && !offHireRowsHaveData(nextForm.offHireRows)) {
         try {
           const periodData = await fetchPeriodPrefill(nextForm.periodId);

@@ -45,8 +45,11 @@ function toNumber(input) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function freightAmount(qty, flatRate, wsRate) {
-  return (toNumber(qty) * toNumber(flatRate) * toNumber(wsRate)) / 100;
+/** PHP addestimate.php:5440: Qty × Flat × WS / 100 × Distance Leg / Total Distance; NaN / Infinity → 0. */
+function freightAmount(qty, flatRate, wsRate, disLeg, totalDis) {
+  const amount = (((toNumber(qty) * toNumber(flatRate) * toNumber(wsRate)) / 100) * toNumber(disLeg))
+    / toNumber(totalDis);
+  return Number.isFinite(amount) ? amount : 0;
 }
 
 function formatAddComm(per, amount) {
@@ -162,7 +165,13 @@ function buildLayout(payload = {}) {
       overageFlat: lump ? '' : joinAdjustment(adjustments, (item) => value(item.overageFlatRate)),
       overageWs: lump ? '' : joinAdjustment(adjustments, (item) => value(item.overageWSRate)),
       overageAmt: lump ? '' : joinAdjustment(adjustments, (item) => formatAmount(
-        freightAmount(item.overageQty, item.overageFlatRate, item.overageWSRate),
+        freightAmount(
+          item.overageQty,
+          item.overageFlatRate,
+          item.overageWSRate,
+          item.overageDisLeg,
+          item.overageTotalDis,
+        ),
       )),
       freight: lump ? '' : value(c.freight),
       qty: value(c.qty),

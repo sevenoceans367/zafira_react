@@ -456,6 +456,8 @@ export default function EstimateDetailSections({
         || keys.includes('demmDaysLp')
         || keys.includes('demmRateDp')
         || keys.includes('demmRateLp')
+        || keys.includes('ddcLpAddComm')
+        || keys.includes('ddcDpAddComm')
       ) {
         // Keep typed Demm. Days/Rate — do not re-run putDaysToDemurrageDispatch
         scheduleMode = 'demurrageManual';
@@ -1766,6 +1768,7 @@ export default function EstimateDetailSections({
                 <th>Demm. Rate</th>
                 <th>Estimated($)</th>
                 <th>Actual($)</th>
+                <th>Add Comm(%)</th>
                 <th>Net Value($)</th>
               </tr>
             </thead>
@@ -1813,6 +1816,15 @@ export default function EstimateDetailSections({
                       value={leg.ddcLpReal || leg.ddcLpEst || ''}
                       readOnly
                       placeholder="0.00"
+                    />
+                  </td>
+                  <td>
+                    {/* PHP txtLPADDComm_ (addestimate.php:1519/1526) */}
+                    <input
+                      value={leg.ddcLpAddComm || ''}
+                      readOnly={readOnly}
+                      placeholder="0.00"
+                      onChange={(e) => updateRow('portLegs', leg.id, { ddcLpAddComm: e.target.value })}
                     />
                   </td>
                   <td>
@@ -1864,6 +1876,15 @@ export default function EstimateDetailSections({
                     />
                   </td>
                   <td>
+                    {/* PHP txtDPADDComm_ (addestimate.php:1519/1526) */}
+                    <input
+                      value={leg.ddcDpAddComm || ''}
+                      readOnly={readOnly}
+                      placeholder="0.00"
+                      onChange={(e) => updateRow('portLegs', leg.id, { ddcDpAddComm: e.target.value })}
+                    />
+                  </td>
+                  <td>
                     <input value={leg.ddcDpNett || ''} readOnly placeholder="0.00" />
                   </td>
                 </tr>,
@@ -1871,7 +1892,7 @@ export default function EstimateDetailSections({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={4} />
+                <td colSpan={5} />
                 <td className={styles.demurrageTotalLabel}>Total Net Value($)</td>
                 <td>
                   <input

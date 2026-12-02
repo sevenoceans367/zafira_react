@@ -393,6 +393,8 @@ function mapPortLeg(row, index) {
 
   return {
     id: pickRowId(row.RANDOMID, row.FCA_SLAVEID, row.FCA_SLVID) || `${row.FCAID}-${index}`,
+    // Stored slave1 RANDOMID, written back unchanged on save (laytime_master key)
+    slaveRandomId: row.RANDOMID != null ? String(row.RANDOMID) : '',
     fromPortId: row.FROM_PORT,
     toPortId: row.TO_PORT,
     navMethod: row.DIS_TYPE != null && row.DIS_TYPE !== '' ? String(row.DIS_TYPE) : '',
@@ -439,6 +441,9 @@ function mapPortLeg(row, index) {
     ddcDpReal: row.DDCDP_REALCOST ?? '',
     ddcLpNett: row.DDCLP_NETCOST ?? '',
     ddcDpNett: row.DDCDP_NETCOST ?? '',
+    // PHP txtLPADDComm_ / txtDPADDComm_ ← DDCLP_COMM / DDCDP_COMM (updatecost_sheet_tci.php:2284)
+    ddcLpAddComm: row.DDCLP_COMM ?? '',
+    ddcDpAddComm: row.DDCDP_COMM ?? '',
     demmDaysLp: row.DEMMDAYSLP ?? '',
     demmRateLp: row.DEMMRATELP ?? '',
     demmDaysDp: row.DEMMDAYSDP ?? '',
@@ -672,7 +677,8 @@ function mapOffHireRow(row, bunkers = [], index = 0) {
       qty: b.BUNKERQTY ?? '',
       price: b.BUNKERPRICE ?? '',
       amount: b.BUNKERAMT ?? '',
-      calc: Number(b.CHECK_BUNKER_CAL) !== 0,
+      // PHP ChkOFFHireCal checked only when CHECK_BUNKER_CAL == 1 (updateestimate.php:3553)
+      calc: Number(b.CHECK_BUNKER_CAL) === 1,
     })),
   };
 }
@@ -1033,12 +1039,17 @@ function mapEstimateDetail(
       ? String(master.GAS_MARKET)
       : '1',
     gasLumsum: master.GAS_LUMSUM ?? '',
-    // PHP rdoMMarket: 1 = Freight $/MT, 2 = LS — infer from saved lumpsum vs cargo rate.
-    dryMarket: Number(master.ESTIMATE_TYPE) === 3
-      && Number(master.LUMPSUMAMT || master.LUMSUM || 0) > 0
-      && !(Number(master.CARGO_RATE || 0) > 0)
-      ? '2'
-      : '1',
+    // PHP rdoMMarket ← RDO_MARKER (dryout.inc.php:20544 var_45): 1 = Freight $/MT, 2 = LS.
+    // Rows saved before RDO_MARKER was written: infer from saved lumpsum vs cargo rate.
+    dryMarket: (() => {
+      const marker = Number(master.RDO_MARKER);
+      if (marker === 1 || marker === 2) return String(marker);
+      return Number(master.ESTIMATE_TYPE) === 3
+        && Number(master.LUMPSUMAMT || master.LUMSUM || 0) > 0
+        && !(Number(master.CARGO_RATE || 0) > 0)
+        ? '2'
+        : '1';
+    })(),
     dfQty: master.DF_QUANTITY ?? master.DF_QTY ?? master.DEAD_FREIGHT_QTY ?? '',
     addnlPremium: master.ADDNL_PRENIUM ?? '',
     baseRateFloat: master.BASERATE_FLOAT ?? '',
@@ -1481,6 +1492,62 @@ function formatPeriodDate(value) {
   return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
 }
 
+/**
+ * Voyage Worksheet demurrage Actual — PHP getLayTimeValuesBasedOnComID
+ * (functions_internal_user_dryout.inc.php:16095) per slave1 leg as in updatecost_sheet_tci.php:2243-2256:
+ * LP = FROM_PORT, DP = TO_PORT, slave1 RANDOMID, SUBMITID = 5, REVERSIBLE != 1.
+ * Value = manual demurrage (else calculated); when 0 → −despatch (manual else calculated).
+ */
+export async function attachLegLaytimeValues(pool, detail, comId) {
+  if (!comId || !(detail.portLegs || []).length) return detail;
+  const [rows] = await pool.query(
+    `SELECT PORT, PORTID, RANDOMID, COUNT(*) AS CNT,
+            SUM(TTL_DEMURRAGE) AS SUM1, SUM(TTL_DEMURRAGE_MANUAL) AS MANU_SUM1,
+            SUM(TTL_DESPATCH) AS SUM2, SUM(TTL_DESPATCH_MANUAL) AS MANU_SUM2
+     FROM laytime_master
+     WHERE COMID = ? AND SUBMITID = 5 AND REVERSIBLE != 1
+     GROUP BY PORT, PORTID, RANDOMID`,
+    [comId],
+  );
+  const byKey = new Map(rows.map((row) => [`${row.PORT}|${row.PORTID}|${row.RANDOMID}`, row]));
+  const amountOf = (row) => {
+    const n = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+    const dem = n(row.MANU_SUM1) !== 0 ? n(row.MANU_SUM1) : n(row.SUM1);
+    const des = n(row.MANU_SUM2) !== 0 ? n(row.MANU_SUM2) : n(row.SUM2);
+    return (dem !== 0 ? dem : -Math.abs(des)).toFixed(2);
+  };
+  const portLegs = detail.portLegs.map((leg) => {
+    const lp = byKey.get(`LP|${leg.fromPortId}|${leg.slaveRandomId}`);
+    const dp = byKey.get(`DP|${leg.toPortId}|${leg.slaveRandomId}`);
+    return {
+      ...leg,
+      lpLaytimeIs: lp ? Number(lp.CNT) || 0 : 0,
+      lpLaytimeCost: lp ? amountOf(lp) : '',
+      dpLaytimeIs: dp ? Number(dp.CNT) || 0 : 0,
+      dpLaytimeCost: dp ? amountOf(dp) : '',
+    };
+  });
+  return { ...detail, portLegs };
+}
+
+/** Voyage Worksheet hire invoices — PHP updatecost_sheet_tci.php:3698 (shown under Final Hire-age). */
+export async function loadWorksheetHireInvoices(pool, comId, fcaId) {
+  if (!comId) return [];
+  const [rows] = await pool.query(
+    `SELECT INVOICE_TYPE, INVOICE_NO, FINAL_AMT, P_AMT, INVOICEID
+     FROM invoice_hire_master
+     WHERE MODULEID = ? AND MCOMPANYID = ? AND COMID = ? AND STATUS = 1 AND FCAID <= ?
+     ORDER BY INVOICEID`,
+    [appContext.moduleId, appContext.companyId, comId, fcaId],
+  );
+  return rows.map((row) => ({
+    invoiceId: row.INVOICEID,
+    invoiceNo: row.INVOICE_NO ?? '',
+    invoiceType: row.INVOICE_TYPE ?? '',
+    pAmt: row.P_AMT ?? '',
+  }));
+}
+
 export async function dbGetEstimateDetail(id) {
   const pool = getPool();
   await ensureEstimateNoColumn(pool);
@@ -1698,6 +1765,9 @@ export async function dbGetEstimateDetail(id) {
   detail = applyMasterTankWsPorts(detail, rows[0]);
   detail = await enrichTankerWsPortNames(pool, detail);
   detail = await resolveScntForDetail(detail);
+  // Fixed voyage (COMID): laytime actuals per leg + hire invoices for the Voyage Worksheet
+  detail = await attachLegLaytimeValues(pool, detail, rows[0].COMID);
+  detail.hireInvoices = await loadWorksheetHireInvoices(pool, rows[0].COMID, id);
   return detail;
 }
 
@@ -2856,6 +2926,20 @@ async function updateMasterEstimateFields(connection, fcaId, payload, opts = {})
     'TC_RE_DELIVERY_RANGE = ?',
     'TC_DELIVERY_DATE = ?',
     'TC_RE_DELIVERY_DATE = ?',
+    // PHP updateTCITemplateDetailsNew / updateTCICostSheetDetails
+    // (functions_internal_user_dryout.inc.php:20017 / 42713) result heads + rdoMMarket
+    'RDO_MARKER = ?',
+    'GROSS_HIERAGE_AMOUNT = ?',
+    'HIERAGE_CVE = ?',
+    'HIERAGE_CVE_AMOUNT = ?',
+    'FINAL_HIERAGE_AMOUNT = ?',
+    'HIREAGE_PER_AMT = ?',
+    'HIREAGE_NETT_AMT = ?',
+    'HIERAGE_BROKER_AMT = ?',
+    'TC_HIRE_DAYS = ?',
+    'TOTAL_ORC_EXP_AMT = ?',
+    'TOTAL_VOYAGE_EARNING = ?',
+    'NET_DAILY_PROFIT = ?',
   ];
 
   const tankWs = resolveTankWsPorts(payload);
@@ -2995,6 +3079,18 @@ async function updateMasterEstimateFields(connection, fcaId, payload, opts = {})
     payload.tcRedeliveryRange || null,
     toDbDateTime(payload.tcDeliveryDate),
     toDbDateTime(payload.tcRedeliveryDate),
+    Number(payload.dryMarket) === 2 ? 2 : 1, // RDO_MARKER ← rdoMMarket (1 Freight $/MT, 2 Lumpsum)
+    numOrNull(payload.grossHireargeAmt), // ← txtGrossHireargeAmt
+    numOrNull(payload.cvePerMonth), // HIERAGE_CVE ← txtHireargeCVE (= txtCVE)
+    numOrNull(payload.hireageCveAmt), // ← txtHireargeCVEAMT
+    numOrNull(payload.netHireage), // FINAL_HIERAGE_AMOUNT ← txtFinalHireargeAmt
+    numOrNull(payload.hireagePercentAmt), // ← txtHireargePercentAmt
+    numOrNull(payload.nettHireargeAmt), // ← txtNettHireargeAmt
+    numOrNull(payload.hireageBroPercentAmt), // ← txtHireargeBroPercentAmt
+    numOrNull(payload.totalHireDays), // TC_HIRE_DAYS ← txtTotalVoyageDays
+    numOrNull(payload.operationalExpenses), // TOTAL_ORC_EXP_AMT ← txtTotalOperationalCost
+    numOrNull(payload.profitLoss), // TOTAL_VOYAGE_EARNING ← txtGTTLVoyageEarnings (= txtPL)
+    numOrNull(payload.nettDailyTce), // NET_DAILY_PROFIT ← txtNettDailyProfit
   ];
 
   if (opts.includeAttachment) {
@@ -3041,8 +3137,8 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
         BG_NON_SECA, BG_SECA, BUNKER_GRADE_LP, BUNKER_GRADE_DP, BUNKER_GRADE_TP,
         CHARTERERACCOUNT, CHK_MAND, SEL_CARGO_LP, SEL_CARGO_DP,
         PORT_COSTTP_VENDOR, PORT_COSTLP_VENDOR, PORT_COSTDP_VENDOR,
-        DDCLP_VENDOR, DDCDP_VENDOR
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        DDCLP_VENDOR, DDCDP_VENDOR, DDCLP_COMM, DDCDP_COMM
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         fcaId,
         leg.fromPortId || null,
@@ -3078,7 +3174,10 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
         numOrNull(leg.discPortIdleDays),
         numOrNull(leg.transitIdleDays),
         numOrNull(leg.seaDays),
-        randomId(),
+        // PHP keeps txtFCASlaveRandomID_ (dryout.inc.php:42792) — laytime_master links on it
+        leg.slaveRandomId != null && String(leg.slaveRandomId).trim() !== ''
+          ? String(leg.slaveRandomId).trim()
+          : randomId(),
         numOrNull(leg.secaDistance),
         numOrNull(leg.secaDays),
         numOrNull(leg.transitPortCost),
@@ -3109,6 +3208,9 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
         leg.dpPortVendorId || null,
         leg.ddcLpVendorId || null,
         leg.ddcDpVendorId || null,
+        // PHP txtLPADDComm_ / txtDPADDComm_ (dryout.inc.php:42811)
+        numOrNull(leg.ddcLpAddComm),
+        numOrNull(leg.ddcDpAddComm),
       ],
     );
   }
@@ -3552,7 +3654,8 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
           numOrNull(bunker.qty),
           numOrNull(bunker.price),
           numOrNull(bunker.amount),
-          bunker.calc === false ? 0 : 1,
+          // PHP ChkOFFHireCal_ posts 1 only when checked (unchecked by default)
+          bunker.calc === true || String(bunker.calc) === '1' ? 1 : 0,
         ],
       );
     }

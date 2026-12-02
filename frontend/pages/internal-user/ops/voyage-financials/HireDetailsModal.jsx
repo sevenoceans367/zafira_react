@@ -66,7 +66,8 @@ function newOffBunker() {
     qty: '',
     price: '',
     amount: '',
-    calc: true,
+    // PHP ChkOFFHireCal unchecked by default (updatecost_sheet_tci.php:4166)
+    calc: false,
   };
 }
 
@@ -110,7 +111,7 @@ export default function HireDetailsModal({
   );
   const bunkerOnOwner = offHireRows.reduce((sum, row) => (
     sum + (row.bunkers || []).reduce(
-      (bSum, b) => (b.calc === false ? bSum : bSum + (Number(b.amount) || 0)),
+      (bSum, b) => (b.calc === true ? bSum + (Number(b.amount) || 0) : bSum),
       0,
     )
   ), 0);
@@ -564,6 +565,13 @@ export default function HireDetailsModal({
                 <Field label="Final Hireage" hero>
                   <input value={form.netHireage || form.finalHireargeAmt || ''} readOnly placeholder="0.00" />
                 </Field>
+                {/* PHP updatecost_sheet_tci.php:3880-3897: hire invoices in red under Final Hire-age;
+                    any "Final" invoice → Σ amounts replace Final Hire-age in Voyage Earnings / P&L */}
+                {(form.hireInvoices || []).map((invoice) => (
+                  <Field key={invoice.invoiceId} label={`${invoice.invoiceNo}(${invoice.invoiceType})`}>
+                    <input value={invoice.pAmt ?? ''} readOnly placeholder="0.00" style={{ color: 'red' }} />
+                  </Field>
+                ))}
               </div>
 
               <div className={styles.divider} />
@@ -767,7 +775,7 @@ export default function HireDetailsModal({
                               <input
                                 type="checkbox"
                                 className={styles.ownerChk}
-                                checked={bunker.calc !== false}
+                                checked={bunker.calc === true}
                                 disabled={readOnly}
                                 title="On owner's account"
                                 onChange={(e) => patchOffHireBunker(row.id, bunker.id, { calc: e.target.checked })}

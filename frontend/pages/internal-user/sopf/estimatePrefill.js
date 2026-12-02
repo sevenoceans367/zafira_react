@@ -330,7 +330,8 @@ export function applyPeriodPrefillToForm(current, periodData) {
             qty: b.qty || '',
             price: b.price || '',
             amount: b.amount || '',
-            calc: b.calc !== false,
+            // PHP ChkOFFHireCal checked only when period CHK_OWNER_ACCOUNT == 1 (addestimate.php:7563)
+            calc: b.calc === true,
           }))
           : base.bunkers,
       };

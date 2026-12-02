@@ -50,6 +50,8 @@ export const ESTIMATE_DISTANCE_FIELDS = new Set([
   'ballastDist',
   'minDistance',
   'oveDistance',
+  'minDisLeg',
+  'oveDisLeg',
 ]);
 
 /** Sanitize a decimal estimate field (days/dist → 3 dp, other decimals → 2 dp). */
@@ -187,6 +189,11 @@ export const ESTIMATE_DECIMAL_FIELDS = new Set([
   'oveWs',
   'minDistance',
   'oveDistance',
+  'minDisLeg',
+  'oveDisLeg',
+  // demurrage ADD comm % (PHP txtLPADDComm_ / txtDPADDComm_)
+  'ddcLpAddComm',
+  'ddcDpAddComm',
   // gas / float fields
   'gasBaltic',
   'gasBaseRate',

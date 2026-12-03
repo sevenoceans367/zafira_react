@@ -202,6 +202,13 @@ export function daysBetween(endValue, startValue) {
   return (end.getTime() - start.getTime()) / 86400000;
 }
 
+/** Trip Schedule dates are d-m-Y H:i (updatetcestimatecal.php:240); a bare date is midnight. */
+export function withMidnightTime(value) {
+  const str = String(value ?? '').trim();
+  if (!hasDateValue(str)) return '';
+  return /^\d{1,2}-\d{1,2}-\d{4}$/.test(str) ? `${str} 00:00` : str;
+}
+
 /**
  * Pick hire rate for an off-hire from the trip period whose date range covers
  * the off-hire (prefer From, else To). Falls back to first period rate / hireFixPer.
@@ -278,6 +285,19 @@ function offHireBunkerTotal(row = {}) {
 export function resolveXRate(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Save payload calc: totals plus hire-currency inputs. The X-RATE-converted ballast/ILOHC
+ * totals must not replace their inputs, or the backend re-applies X-RATE on every save.
+ */
+export function mergeTcCalcForSave(calcInputs = {}, totals = {}) {
+  return {
+    ...calcInputs,
+    ...totals,
+    ballastBonus: calcInputs.ballastBonus,
+    ilohcAmt: calcInputs.ilohcAmt,
+  };
 }
 
 export function calcTcTotals(input = {}) {

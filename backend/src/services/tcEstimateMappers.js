@@ -27,7 +27,8 @@ export function toDbDate(value, withTime = false) {
   const str = String(value).trim();
   const dmyTime = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?)?$/);
   if (dmyTime) {
-    const [, day, month, year, hh = '08', mm = '00'] = dmyTime;
+    // PHP strtotime('d-m-Y') is midnight; 08:00 is only the empty-date sentinel.
+    const [, day, month, year, hh = '00', mm = '00'] = dmyTime;
     const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
     return withTime ? `${date} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00` : date;
   }
@@ -38,7 +39,7 @@ export function toDbDate(value, withTime = false) {
   if (timeMatch) {
     return `${parsed} ${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}:00`;
   }
-  return `${parsed} 08:00:00`;
+  return `${parsed} 00:00:00`;
 }
 
 /** Format DB datetime as dd-mm-yyyy HH:mm (legacy calc page). */
@@ -109,6 +110,12 @@ export function dailyGrossHire(hireFixPer, exchangeRate) {
   const rate = Number(exchangeRate);
   const exchange = Number.isFinite(rate) && rate !== 0 ? rate : 1;
   return formatNumber(Number(hireFixPer || 0) * exchange);
+}
+
+/** Pure X-RATE multiplier (frontend resolveXRate): finite number as-is (incl. 0); blank/invalid → 0. */
+export function resolveXRate(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
 }
 
 export function isTcSentToOps(comId) {
@@ -402,43 +409,55 @@ export function computeTcInFinalHireage(tcIn = {}) {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   };
+  const period = (tcIn.periods && tcIn.periods[0]) || null;
+  const terms = period?.terms || tcIn.terms || {};
+  // Hire-currency X-RATE (owner PR #32): same multiplier as frontend calcTcInFinalHireage.
+  const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
   const hires = tcIn.hires || [];
   const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
   const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
   let offHireDays = 0;
   let offHireAmt = 0;
-  let ownerBunker = num(tcIn.bunkerOnOwner);
+  let ownerBunker = 0;
+  let hasBunkerRows = false;
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
       days = daysBetween(row.to, row.from);
     }
-    const amount = days * num(row.hireRate);
-    if (hasDateValue(row.from)) offHireDays += days;
+    const amount = days * num(row.hireRate) * xrate;
+    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
+    offHireDays += days;
     offHireAmt += amount;
-    if (!tcIn.bunkerOnOwner && Array.isArray(row.bunkers)) {
+    if (Array.isArray(row.bunkers) && row.bunkers.length) {
+      hasBunkerRows = true;
       for (const bunker of row.bunkers) {
+        // ChkOFFHireCal (updatetcestimatecal.php:1886): only owner's-account bunkers reduce hire.
         if (bunker.onOwner || bunker.calc) {
           ownerBunker += (num(bunker.qty) * num(bunker.price)) || num(bunker.amount);
         }
       }
     }
   }
+  // Stored total only when no bunker rows are loaded (relational legacy load has none).
+  if (!hasBunkerRows) ownerBunker = num(tcIn.bunkerOnOwner);
   const offHireCveMonth = num(tcIn.offHireCveMonth);
-  const offHireCveAmt = ((offHireCveMonth * 12) / 365) * offHireDays;
+  const offHireCveAmt = ((offHireCveMonth * 12) / 365) * Number(offHireDays.toFixed(2)) * xrate;
   const lessOffHire = offHireAmt + offHireCveAmt + ownerBunker;
-  const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0);
+  const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
   const finalHireage = nettPlusCve
     + num(tcIn.awrpCost)
     + delTotal
     - reDelTotal
     - lessOffHire
-    + num(tcIn.ilohc);
+    + (num(tcIn.ilohc) * xrate);
   return {
     finalHireage: finalHireage.toFixed(2),
     lessOffHire: lessOffHire.toFixed(2),
     offHireCveAmt: offHireCveAmt.toFixed(2),
-    bunkerOnOwner: ownerBunker ? ownerBunker.toFixed(2) : (tcIn.bunkerOnOwner || ''),
+    bunkerOnOwner: hasBunkerRows
+      ? (ownerBunker ? ownerBunker.toFixed(2) : '')
+      : (tcIn.bunkerOnOwner || ''),
   };
 }
 
@@ -569,6 +588,9 @@ export function mapTcDetail(row, extras = {}) {
     noOfTrip: row.NO_OF_TRIP != null ? String(row.NO_OF_TRIP) : '',
     delDate: formatDateDMY(row.DEL_DATE),
     reDelDate: formatDateDMY(row.RE_DEL_DATE),
+    // Trip Schedule master fallback keeps d-m-Y H:i (updatetcestimatecal.php:240-241).
+    delDateTime: formatDateDMY(row.DEL_DATE) ? formatDateTimeDMY(row.DEL_DATE) : '',
+    reDelDateTime: formatDateDMY(row.RE_DEL_DATE) ? formatDateTimeDMY(row.RE_DEL_DATE) : '',
     durOptPer: row.DUR_OPT_PER != null ? String(row.DUR_OPT_PER) : '',
     commOptPer: row.COMM_OPT_PER != null ? String(row.COMM_OPT_PER) : '',
     laycanFrom: formatDateDMY(row.LAYCAN_FROM),
@@ -837,6 +859,9 @@ export function calcTcTotals(input = {}) {
     return Number.isFinite(n) ? n : 0;
   };
 
+  // Hire-currency X-RATE (owner PR #32), same rule as frontend calcTcTotals; omitted → 1.
+  const xrate = resolveXRate(input.exchangeRate ?? 1);
+
   let hireIncome = 0;
   let tcDays = 0;
   const hirePeriods = Array.isArray(input.hirePeriods) ? input.hirePeriods : [];
@@ -851,7 +876,7 @@ export function calcTcTotals(input = {}) {
     }
     const hireRate = num(period.hireRate);
     // Each txtHireAmt is rounded to cents, and gross hire is their sum (updatecost_sheet_tc.php:2044, :2097).
-    const amount = Number((hireRate * days).toFixed(2));
+    const amount = Number((hireRate * days * xrate).toFixed(2));
     hireIncome += amount;
     tcDays += days;
     return {
@@ -863,10 +888,11 @@ export function calcTcTotals(input = {}) {
 
   if (!hirePeriods.length) {
     tcDays = num(input.tcDays);
+    // dailyGrossHire is already USD (HIRE_FIX_PER × EXCHANGE_RATE); do not multiply again.
     hireIncome = num(input.dailyGrossHire) * tcDays;
   }
 
-  const ballastBonus = num(input.ballastBonus ?? input.ballastBonusAmt);
+  const ballastBonus = num(input.ballastBonus ?? input.ballastBonusAmt) * xrate;
   const commissionBase = hireIncome + ballastBonus;
   const addCommPct = num(input.addCommPct);
   const brokerCommPct = num(input.brokerCommPct);
@@ -912,7 +938,8 @@ export function calcTcTotals(input = {}) {
       }
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
-      lessOffHire += days * num(row.hireRate) + bunkerAmt;
+      // Hire portion is hire-currency; bunkers stay USD.
+      lessOffHire += (days * num(row.hireRate) * xrate) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -925,11 +952,12 @@ export function calcTcTotals(input = {}) {
   const hasCveMonth = input.cveMonth != null && String(input.cveMonth).trim() !== '';
   // PHP: empty txtCVEM → CVE amount 0 (do not keep a stale CVE_EST).
   const cveMonth = num(input.cveMonth);
-  const cve = hasCveMonth
+  const cveRaw = hasCveMonth
     ? (cveMonth / 30) * utilisationDays
     : (input.cveMonth != null ? 0 : num(input.cve));
+  const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
-  const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd);
+  const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
   // Legacy reads CVE, less off-hire and bunker difference back from their 2-decimal fields; Net Rev stays
   // the unrounded JS value (updatecost_sheet_tc.php:2228-2253).
   const cents = (value) => Number(Number(value).toFixed(2));

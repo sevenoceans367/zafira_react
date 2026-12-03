@@ -32,6 +32,7 @@ function costSheetToDetail(data) {
     period: header.period || trip.period || '',
     noOfTrip: header.noOfTrip || trip.noOfTrip || '',
     periodId: header.periodId || '',
+    contractType: header.contractType || '',
     hireFixPer: header.hireFixPer || trip.dailyGrossHire || '',
     addComm: header.addComm || trip.addCommPct || '',
     brokerComm: header.brokerComm || trip.brokerCommPct || '',
@@ -83,7 +84,8 @@ export function formToCostSheetBody(payload, sheetMeta) {
   const tripPayload = {
     slave1Id: firstTrip.slave1Id || '',
     randomId: firstTrip.randomId || '',
-    // payload.calc = form.calc + totals + the TC In scalars (tcFinalHireage, tcFinalVendor, tcCpDate, …).
+    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars
+    // (tcFinalHireage, tcFinalVendor, tcCpDate, …) and the worksheet vendors.
     ...payload.calc,
     delDate: form.hirePeriods?.[0]?.delDate || form.calc?.delDate || '',
     reDelDate: form.hirePeriods?.[0]?.reDelDate || form.calc?.reDelDate || '',
@@ -115,12 +117,12 @@ export function formToCostSheetBody(payload, sheetMeta) {
     exchangeRate: form.calc?.exchangeRate || '1',
     exchangeCurrency: form.calc?.exchangeCurrency || 'USD',
     nettHireInvoice: totals.nettHireInvoice || '',
-    // Always sent so the server rewrites (or, for TC Out, clears) this trip's TC In rows as Legacy does.
-    tcInExpenses: payload.tcInExpenses ?? null,
   };
+  // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
+  if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
 
   return {
-    contractType: payload.contractType || '',
+    contractType: payload.contractType,
     header: {
       tripTc: form.calc?.tripTc || detail?.tripTc || '',
       period: form.calc?.period || detail?.period || '',
@@ -173,30 +175,27 @@ export default function OpsTcCostSheetPage() {
         let detail = costSheetToDetail(sheet);
         // Prefer the full estimate payload: the sheet's own TCOUTID (edit/closed), or on create the latest
         // TCOUTID it copies. Legacy cost_sheet_tc.php renders a new sheet from that trip, TC In rows and vendors included.
+        // Fail loudly: a silent fallback would show, then save, a sheet without the estimate's TC-In data.
         const loadFrom = sheet.tcOutId || sheet.sourceTcOutId;
         if (loadFrom) {
-          try {
-            const estimate = await fetchTcEstimate(loadFrom);
-            if (!cancelled && estimate) {
-              detail = {
-                ...estimate,
-                tripTc: sheet.header?.tripTc || estimate.tripTc,
-                period: sheet.header?.period || estimate.period,
-                noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
-                periodId: sheet.header?.periodId || estimate.periodId,
-              };
-              // Legacy shows the master's TRIP_TC / PERIOD / NO_OF_TRIP (txtTripTC, txtPeriod, txtNoOfTrips);
-              // slave1's *_EST copies hold '' / 0 because Legacy writes them from undefined variables.
-              detail.calc = {
-                ...(estimate.calc || {}),
-                tripTc: detail.tripTc || '',
-                period: detail.period || '',
-                noOfTrip: detail.noOfTrip || '',
-              };
-            }
-          } catch {
-            // Keep mapped cost-sheet detail if estimate fetch fails.
-          }
+          const estimate = await fetchTcEstimate(loadFrom);
+          if (cancelled) return;
+          if (!estimate) throw new Error('TC estimate for this cost sheet was not found.');
+          detail = {
+            ...estimate,
+            tripTc: sheet.header?.tripTc || estimate.tripTc,
+            period: sheet.header?.period || estimate.period,
+            noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
+            periodId: sheet.header?.periodId || estimate.periodId,
+          };
+          // Legacy shows the master's TRIP_TC / PERIOD / NO_OF_TRIP (txtTripTC, txtPeriod, txtNoOfTrips);
+          // slave1's *_EST copies hold '' / 0 because Legacy writes them from undefined variables.
+          detail.calc = {
+            ...(estimate.calc || {}),
+            tripTc: detail.tripTc || '',
+            period: detail.period || '',
+            noOfTrip: detail.noOfTrip || '',
+          };
         }
         if (!cancelled) setInitialDetail(detail);
       } catch (err) {

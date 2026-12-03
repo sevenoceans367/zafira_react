@@ -9,8 +9,10 @@ import {
   fetchPeriodTcInDetails,
   fetchTcEstimate,
   fetchTcLookups,
+  mergeTcCalcForSave,
   resolveXRate,
   saveTcCalculation,
+  withMidnightTime,
 } from '../../../services/tcEstimates.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
 import WorksheetActionFooter from '../WorksheetActionFooter.jsx';
@@ -152,8 +154,8 @@ function emptyTcIn(detail = {}, calc = {}) {
     redeliveryPort: calc.tcRedeliveryPort || detail.reDelRange || '',
     hires: [{
       ...EMPTY_TC_IN_HIRE,
-      deliveryDate: detail.delDate || '',
-      redeliveryDate: detail.reDelDate || '',
+      deliveryDate: withMidnightTime(detail.delDateTime || detail.delDate),
+      redeliveryDate: withMidnightTime(detail.reDelDateTime || detail.reDelDate),
       // Hire stays blank until the user enters it in Hire Recap.
       dailyHire: '',
       addCommPct: detail.addComm || '',
@@ -207,8 +209,8 @@ function initFromDetail(detail) {
     ? detail.hirePeriods.map((row) => ({ ...EMPTY_HIRE, ...row }))
     : [];
   if (!hirePeriods.length) {
-    const delDate = base.delDate || detail?.delDate || '';
-    const reDelDate = base.reDelDate || detail?.reDelDate || '';
+    const delDate = withMidnightTime(base.delDate || detail?.delDateTime || detail?.delDate);
+    const reDelDate = withMidnightTime(base.reDelDate || detail?.reDelDateTime || detail?.reDelDate);
     // Prefer date-derived days (PHP always recomputes from del/redel). Never treat fixture Period as TC days.
     const daysFromDates = delDate && reDelDate ? legacyDays(reDelDate, delDate) : 0;
     hirePeriods = [{
@@ -544,8 +546,7 @@ export default function TcCalculatePage({
     const payload = {
       contractType: form.contractType || 'tcout',
       calc: {
-        ...form.calc,
-        ...totals,
+        ...mergeTcCalcForSave(form.calc, totals),
         delDate: first.delDate || '',
         reDelDate: first.reDelDate || '',
         otherIncome: String(incomeTotal),

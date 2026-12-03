@@ -26,7 +26,7 @@ test('Dry rounds quantity divided by rate before adding turn hours and reversibl
   assert.equal(calcDryLaytimeAllowed({ loadedQty: '1000', loadedRate: '' }), '');
 });
 
-test('Dry keeps actual gross, deducts weighted time from demurrage excess and keeps row durations in hours', () => {
+test('Dry deducts weighted deduction time from actual and keeps row durations in hours', () => {
   const result = recomputeTankerPortDraft({
     laytimeAllowed: '1',
     actualLaytimeExtra: '0.125',
@@ -46,12 +46,13 @@ test('Dry keeps actual gross, deducts weighted time from demurrage excess and ke
   assert.equal(result.activities[1].cumulative, '0.00');
   assert.equal(result.deductions[0].cumulative, '6.0000');
   assert.equal(hoursDurationToDays(result.deductions[0].cumulative), '0.2500');
-  assert.equal(result.actualLaytime, '1.6250');
+  // 1.5 counted + 0.125 carried − 0.25 deducted = 1.375 days used.
+  assert.equal(result.actualLaytime, '1.3750');
   assert.equal(result.timeToDemurrage, '0.3750');
   assert.equal(result.ttlDemurrage, '7500.00');
 });
 
-test('Dry deductions do not change despatch', () => {
+test('Dry deductions increase despatch', () => {
   const result = recomputeTankerPortDraft({
     laytimeAllowed: '2',
     despatchRate: '10000',
@@ -59,9 +60,10 @@ test('Dry deductions do not change despatch', () => {
     deductions: [deduction],
   }, 'days', { dryLaytime: true });
 
-  assert.equal(result.actualLaytime, '1.5000');
-  assert.equal(result.timeToDespatch, '0.5000');
-  assert.equal(result.ttlDespatch, '5000.00');
+  // 1.5 counted − 0.25 deducted = 1.25 days used, 0.75 under the 2 days allowed.
+  assert.equal(result.actualLaytime, '1.2500');
+  assert.equal(result.timeToDespatch, '0.7500');
+  assert.equal(result.ttlDespatch, '7500.00');
   assert.equal(result.timeToDemurrage, '00.00');
 });
 
@@ -104,7 +106,7 @@ test('Dry keeps historical duration-only activity and deduction rows in hours', 
   }, 'days', { dryLaytime: true });
   assert.equal(result.activities[0].duration, '24');
   assert.equal(result.deductions[0].duration, '6');
-  assert.equal(result.actualLaytime, '1.0000');
+  assert.equal(result.actualLaytime, '0.7500');
   assert.equal(result.timeToDemurrage, '0.2500');
 });
 
@@ -188,11 +190,13 @@ test('Dry Detention checkbox prices gross actual days and rate edits return to o
   assert.equal(edited.ttlDespatch, '600.00');
 });
 
-// Values captured from committed Bainbridge d4dd2d5 getFinalCalculation on 2 Dec 2026.
-test('Dry matches the Bainbridge Legacy scenario matrix', () => {
+// Bainbridge d4dd2d5 scenarios (2 Dec 2026). Deductions follow the Zafira Legacy rule since
+// 3 Dec 2026, so S02, S05, S06 and S09 differ from Bainbridge, which ignores them below laytime.
+test('Dry scenario matrix with deductions reducing time used', () => {
   const day = (d, h = '00:00') => `${String(d).padStart(2, '0')}-12-2026 ${h}`;
-  const run = ({ allowed, carry = '', acts, deds = [], reversible = false }) => recomputeTankerPortDraft({
+  const run = ({ allowed, carry = '', acts, deds = [], reversible = false, detention = false }) => recomputeTankerPortDraft({
     reversible,
+    detention,
     laytimeAllowed: allowed,
     actualLaytimeExtra: carry,
     demurrageRate: '1200',
@@ -202,31 +206,37 @@ test('Dry matches the Bainbridge Legacy scenario matrix', () => {
   }, 'days', { dryLaytime: true });
   const pick = (r) => [r.actualLaytime, r.timeToDemurrage, r.timeToDespatch, r.ttlDemurrage, r.ttlDespatch];
 
-  // S02: 3 h weather at 50% leaves actual at 2.0000 and despatch at $150.
+  // S02: 3 h weather at 50% = 0.0625 day off time used; despatch rises from Bainbridge's $150.
   assert.deepEqual(pick(run({ allowed: '2.2500', acts: [[day(1), day(3)]], deds: [[day(1), day(1, '03:00'), '50']] })),
-    ['2.0000', '00.00', '0.2500', '0.00', '150.00']);
-  // S03 / S04: deductions reduce the demurrage excess at four decimals.
+    ['1.9375', '00.00', '0.3125', '0.00', '187.50']);
+  // S03 / S04: over laytime the money matches Bainbridge; time used is now net.
   assert.deepEqual(pick(run({ allowed: '2.0000', acts: [[day(1), day(4)]], deds: [[day(2), day(2, '12:00')]] })),
-    ['3.0000', '0.5000', '00.00', '600.00', '0.00']);
+    ['2.5000', '0.5000', '00.00', '600.00', '0.00']);
   assert.deepEqual(pick(run({ allowed: '2.0000', acts: [[day(1), day(4)]], deds: [[day(2), day(2, '03:00'), '50']] })),
-    ['3.0000', '0.9375', '00.00', '1125.00', '0.00']);
-  // S06: deductions never increase despatch.
+    ['2.9375', '0.9375', '00.00', '1125.00', '0.00']);
+  // S06: a 1-day deduction under laytime adds a day of despatch (Bainbridge: $600).
   assert.deepEqual(pick(run({ allowed: '3.0000', acts: [[day(1), day(3)]], deds: [[day(2), day(3)]] })),
-    ['2.0000', '00.00', '1.0000', '0.00', '600.00']);
-  // S09: reversible receiving port with Bainbridge's gross carried actual.
+    ['1.0000', '00.00', '2.0000', '0.00', '1200.00']);
+  // S09: reversible receiving port; this port's 6 h deduction reduces the pooled time used.
   assert.deepEqual(pick(run({ allowed: '3.2500', carry: '2.0000', acts: [[day(4), day(5, '06:00')]], deds: [[day(4), day(4, '06:00')]] })),
-    ['3.2500', '00.00', '00.00', '0.00', '0.00']);
-  // S05: deductions larger than the excess keep Bainbridge's negative demurrage, reversible or not.
+    ['3.0000', '00.00', '0.2500', '0.00', '150.00']);
+  // S05: a deduction larger than the excess earns despatch instead of negative demurrage, reversible or not.
   for (const reversible of [false, true]) {
     const crossover = run({ allowed: '2.0000', acts: [[day(1), day(3, '12:00')]], deds: [[day(2), day(3)]], reversible });
     assert.equal(crossover.calcError, '');
     assert.notEqual(crossover.calcUnavailable, true);
-    assert.deepEqual(pick(crossover), ['2.5000', '-0.5000', '00.00', '-600.00', '0.00']);
+    assert.deepEqual(pick(crossover), ['1.5000', '00.00', '0.5000', '0.00', '300.00']);
   }
+  // Deductions larger than all counted time are invalid and block the calculation.
+  const overDeducted = run({ allowed: '2.0000', acts: [[day(1), day(1, '12:00')]], deds: [[day(2), day(3)]] });
+  assert.equal(overDeducted.calcUnavailable, true);
+  assert.match(overDeducted.calcError, /Deductions exceed the time that counts as laytime/);
 
   // S11: ticking Detention charges gross actual; unticking returns the ordinary amount, not 0 or gross excess.
   const s11 = run({ allowed: '2.0000', acts: [[day(1), day(4)]], deds: [[day(2), day(2, '12:00')]] });
-  assert.equal(applyLegacyDetentionToggle({ ...s11, detention: true }).ttlDemurrage, '3600.00');
+  const s11Detention = run({ allowed: '2.0000', acts: [[day(1), day(4)]], deds: [[day(2), day(2, '12:00')]], detention: true });
+  assert.equal(s11Detention.actualLaytime, '3.0000');
+  assert.equal(applyLegacyDetentionToggle(s11Detention).ttlDemurrage, '3600.00');
   assert.equal(applyLegacyDetentionToggle({ ...s11, detention: false }).ttlDemurrage, '600.00');
 });
 
@@ -257,4 +267,39 @@ test('both Detention and Reversible keep stored totals and block recalculation',
   assert.equal(result.calcUnavailable, true);
   assert.match(result.calcError, /both Detention and Reversible/i);
   assert.equal(result.ttlDemurrage, '999.00');
+});
+
+test('Dry once on demurrage: deduction time after laytime expires is not deducted', () => {
+  const run = (deductions) => recomputeTankerPortDraft({
+    laytimeAllowed: '2.0000',
+    demurrageRate: '1000',
+    despatchRate: '500',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '05-12-2026 00:00', ltCounts: true, ltPartial: '100' }],
+    deductions,
+  }, 'days', { dryLaytime: true });
+  // Laytime expires 03-12 00:00. A 12 h deduction on 04-12 is on demurrage and does not count.
+  const after = run([{ activity: 'Rain', start: '04-12-2026 00:00', end: '04-12-2026 12:00', ltPartial: '100' }]);
+  assert.equal(after.deductions[0].cumulative, '0.0000');
+  assert.equal(after.deductions[0].onDemurrageHours, '12.0000');
+  assert.equal(after.deductionsOnDemurrageHours, '12.0000');
+  assert.equal(after.actualLaytime, '4.0000');
+  assert.equal(after.timeToDemurrage, '2.0000');
+  assert.equal(after.ttlDemurrage, '2000.00');
+  // The same rain on 01-12 is inside laytime and counts in full.
+  const before = run([{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 12:00', ltPartial: '100' }]);
+  assert.equal(before.deductions[0].cumulative, '12.0000');
+  assert.equal(before.deductionsOnDemurrageHours, '0.0000');
+  assert.equal(before.actualLaytime, '3.5000');
+  assert.equal(before.ttlDemurrage, '1500.00');
+  // 48 h at 50% from 02-12 12:00: 1.5 days used by then, laytime runs at half rate and
+  // expires 03-12 12:00, so 12 of the 24 weighted hours count.
+  const straddle = run([{ activity: 'Rain', start: '02-12-2026 12:00', end: '04-12-2026 12:00', ltPartial: '50' }]);
+  assert.equal(straddle.deductions[0].cumulative, '12.0000');
+  assert.equal(straddle.deductions[0].onDemurrageHours, '12.0000');
+  assert.equal(straddle.actualLaytime, '3.5000');
+  assert.equal(straddle.timeToDemurrage, '1.5000');
+  // Undated deductions cannot be placed in time, so they count in full.
+  const undated = run([{ activity: 'Rain', duration: '12', ltPartial: '100' }]);
+  assert.equal(undated.deductions[0].cumulative, '12.0000');
+  assert.equal(undated.actualLaytime, '3.5000');
 });

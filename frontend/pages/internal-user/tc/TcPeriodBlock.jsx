@@ -462,12 +462,13 @@ export default function TcPeriodBlock({
                     <div className={styles.offhireBunkersInner}>
                       <div
                         className={styles.fieldGrid}
-                        style={{ '--cols': '1.2fr 0.8fr 0.9fr 1fr 44px' }}
+                        style={{ '--cols': isTcIn ? '1.2fr 0.8fr 0.9fr 1fr 0.9fr 44px' : '1.2fr 0.8fr 0.9fr 1fr 44px' }}
                       >
                         <div className={styles.fgHead}>Grade</div>
                         <div className={styles.fgHead}>Qty (MT)</div>
                         <div className={styles.fgHead}>Price (/MT)</div>
                         <div className={styles.fgHead}>Amount</div>
+                        {isTcIn ? <div className={styles.fgHead}>On Owner&apos;s Account</div> : null}
                         <div className={styles.fgHead} />
                         {(row.bunkers?.length ? row.bunkers : [emptyOffBunker]).map((bunker, bIndex) => {
                           const sorted = sortBunkersVlsfoFirst(bunkerOptions);
@@ -518,6 +519,20 @@ export default function TcPeriodBlock({
                               <div className={styles.fgCell}>
                                 <input value={bunker.amount || ''} readOnly className={styles.inputReadonly} />
                               </div>
+                              {isTcIn ? (
+                                <div className={styles.fgCell}>
+                                  {/* ChkOFFHireCal: unchecked by default; only checked rows reduce TC In hire. */}
+                                  <input
+                                    type="checkbox"
+                                    className={styles.expenseChk}
+                                    checked={bunker.onOwner === true}
+                                    onChange={(e) => onPatchOffBunker(index, bIndex, { onOwner: e.target.checked })}
+                                    disabled={readOnly}
+                                    aria-label="On owner's account"
+                                    title="On owner's account"
+                                  />
+                                </div>
+                              ) : null}
                               <div className={styles.fgCell}>
                                 {!readOnly ? (
                                   <div className="rowActions">

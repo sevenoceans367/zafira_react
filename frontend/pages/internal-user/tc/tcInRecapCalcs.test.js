@@ -17,7 +17,9 @@ import {
   resolveHireRow,
   resolveXRate,
   syncRedeliveryFromDelivery,
+  applyTcInCveMonthToHires,
 } from './tcInRecapCalcs.js';
+import { calcTcTotals, mergeTcCalcForSave, withMidnightTime } from '../../../services/tcEstimates.js';
 
 /** Mimic patchTerms: prior normalized terms + explicit primary clear. */
 function clearPrimary(priorTerms, key, empty = '') {
@@ -620,7 +622,8 @@ describe('TC In X-RATE hire-currency multiplier', () => {
         ilohcUsd: '250',
       }),
       hires: [{ voyageDays: '10', dailyHire: '10000' }],
-      offHires: [{ days: '2', hireRate: '10000', bunkers: [{ qty: '1', price: '100' }] }],
+      // Owner's-account bunker (ChkOFFHireCal ticked) reduces hire; unticked rows do not.
+      offHires: [{ days: '2', hireRate: '10000', bunkers: [{ qty: '1', price: '100', onOwner: true }] }],
     }],
     preTc: { expenses: [{ amount: '50' }] },
     expenses: [{ amount: '75', addToTotal: true }],
@@ -632,7 +635,7 @@ describe('TC In X-RATE hire-currency multiplier', () => {
     const cve = ((500 * 12) / 365) * 10;
     assert.equal(gross.totalHirePayable, (100000 + 1000 + cve + 250).toFixed(2));
     assert.equal(gross.tripHireAmt, '100000.00');
-    // off-hire hire 20000 + bunker 100
+    // off-hire hire 20000 + owner's-account bunker 100
     assert.equal(gross.lessOffHire, '20100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
@@ -826,5 +829,161 @@ describe('dated trip days', () => {
     const row = resolveHireRow({ voyageDays: '25', dailyHire: '10000' }, { keepDays: true });
     assert.equal(row.voyageDays, '25');
     assert.equal(row.hireage, '250000.00');
+  });
+});
+
+// Legacy getFinalCalculation TC In block (updatetcestimatecal.php:1852-1910).
+describe('TC In Less Off Hire (Legacy getFinalCalculation)', () => {
+  it('F-11: off-hire CVE uses typed days of every row, dated or not', () => {
+    // OffhireDays = Σ txtTCOffHireDays_ = 3 → 1500 × 12 / 365 × 3 = 147.95
+    const typedOnly = calcTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '3', hireRate: '' }],
+      offHireCveMonth: '1500',
+    });
+    assert.equal(typedOnly.offHireCveAmt, '147.95');
+    assert.equal(typedOnly.lessOffHire, '147.95');
+
+    // Dated row (2 days) + typed row (1 day) → 3 days; hire 2×100 + 1×100.
+    const mixed = calcTcInFinalHireage({
+      hires: [],
+      offHires: [
+        { from: '01-11-2026 00:00', to: '03-11-2026 00:00', hireRate: '100' },
+        { days: '1', hireRate: '100' },
+      ],
+      offHireCveMonth: '1500',
+    });
+    assert.equal(mixed.offHireCveAmt, '147.95');
+    assert.equal(mixed.lessOffHire, '447.95');
+  });
+
+  it('A2-6: only owner-flagged bunkers count, and rows beat a stored total', () => {
+    const tcIn = {
+      hires: [],
+      offHires: [{
+        days: '1',
+        hireRate: '0',
+        bunkers: [{ qty: '10', price: '500' }, { qty: '2', price: '100', onOwner: true }],
+      }],
+      bunkerOnOwner: '9999',
+    };
+    const final = calcTcInFinalHireage(tcIn);
+    assert.equal(final.bunkerOnOwner, '200.00');
+    assert.equal(final.lessOffHire, '200.00');
+    // A2-1 popup uses the same rule.
+    assert.equal(calcTcInGrossHireExpense(tcIn).lessOffHire, '200.00');
+
+    const unflagged = calcTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '1', hireRate: '0', bunkers: [{ qty: '10', price: '500' }] }],
+    });
+    assert.equal(unflagged.bunkerOnOwner, '');
+    assert.equal(unflagged.lessOffHire, '0.00');
+  });
+
+  it('A2-6: stored Bunker on Owner is used only when no bunker rows are loaded', () => {
+    const final = calcTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '1', hireRate: '0' }],
+      bunkerOnOwner: '750',
+    });
+    assert.equal(final.bunkerOnOwner, '750');
+    assert.equal(final.lessOffHire, '750.00');
+  });
+
+  it('A2-1: popup Less Off-Hire includes the off-hire CVE like Final TC In Hireage', () => {
+    const tcIn = { hires: [], offHires: [{ days: '3', hireRate: '100' }], offHireCveMonth: '1500' };
+    assert.equal(calcTcInGrossHireExpense(tcIn).lessOffHire, calcTcInFinalHireage(tcIn).lessOffHire);
+    assert.equal(calcTcInGrossHireExpense(tcIn).lessOffHire, '447.95');
+  });
+});
+
+describe('TC-03 TC In bunker differential', () => {
+  const tcIn = {
+    recapVersion: 1,
+    hires: [{ deliveryDate: '08-11-2026 00:00', redeliveryDate: '30-11-2026 00:00', dailyHire: '10000' }],
+    deliveryBunkers: [{ bunkerId: '1', qty: '12', price: '500' }],
+    redeliveryBunkers: [{ bunkerId: '1', qty: '12', price: '400' }],
+  };
+
+  it('reaches dialog Net Hire Expense, the parent reference row and Final TC In Hireage', () => {
+    // txtFinalHireargeAmt: 220,000 + ΣDel 6,000 − ΣReDel 4,800 = 221,200
+    const gross = calcTcInGrossHireExpense(tcIn);
+    assert.equal(gross.bunkerDifferential, '1200.00');
+    assert.equal(gross.netHireExpense, '221200.00');
+    assert.equal(resolveNetHireInExpenseForContract('tcinout', tcIn), '221200.00');
+    assert.equal(calcTcInFinalHireage(tcIn).finalHireage, '221200.00');
+  });
+});
+
+describe('TC-05 dialog CVE/Month feeds per-leg CVE', () => {
+  const leg = { deliveryDate: '08-11-2026 00:00', redeliveryDate: '30-11-2026 00:00', dailyHire: '10000' };
+
+  it('recomputes each leg CVE amount (3000 × 12 / 365 × 22 = 2169.86)', () => {
+    const [row] = applyTcInCveMonthToHires([{ ...leg, voyageDays: '22', cveMonth: '0' }], '3000');
+    assert.equal(row.cveMonth, '3000');
+    assert.equal(row.cveAmt, '2169.86');
+    assert.equal(row.voyageDays, '22');
+  });
+
+  it('a terms edit reaches Final TC In Hireage (patchTerms path)', () => {
+    const prev = syncPeriodOneToLegacy({
+      recapVersion: 1,
+      periods: [{ terms: { cveMonth: '0' }, hires: [{ ...leg, cveMonth: '0' }] }],
+    });
+    const p0 = {
+      ...prev.periods[0],
+      terms: normalizeTcInTerms({ ...prev.periods[0].terms, cveMonth: '3000' }),
+    };
+    p0.hires = applyTcInCveMonthToHires(p0.hires, '3000');
+    const next = syncPeriodOneToLegacy({ ...prev, terms: p0.terms, periods: [p0] });
+    assert.equal(calcTcInFinalHireage(next).finalHireage, '222169.86');
+  });
+});
+
+describe('TC-01 Trip Schedule keeps d-m-Y H:i', () => {
+  it('adds 00:00 to a bare date and keeps explicit times and empty sentinels', () => {
+    assert.equal(withMidnightTime('08-11-2026'), '08-11-2026 00:00');
+    assert.equal(withMidnightTime('08-11-2026 09:05'), '08-11-2026 09:05');
+    assert.equal(withMidnightTime(''), '');
+    assert.equal(withMidnightTime('01-01-1970'), '');
+    assert.equal(withMidnightTime('01-01-1970 08:00'), '');
+  });
+
+  it('copies master-only dates into the TC In recap with 00:00, keeping a master time', () => {
+    const fresh = buildTcInRecapDraft({ delDate: '08-11-2026', reDelDate: '30-11-2026' }, null);
+    assert.equal(fresh.hires[0].deliveryDate, '08-11-2026 00:00');
+    assert.equal(fresh.hires[0].redeliveryDate, '30-11-2026 00:00');
+    assert.equal(fresh.hires[0].voyageDays, '22');
+
+    const timed = buildTcInRecapDraft({
+      delDate: '08-11-2026', delDateTime: '08-11-2026 09:05', reDelDate: '30-11-2026',
+    }, null);
+    assert.equal(timed.hires[0].deliveryDate, '08-11-2026 09:05');
+  });
+
+  it('shows 00:00 on a retained date-only draft when reopened', () => {
+    const reopened = buildTcInRecapDraft({}, {
+      recapVersion: 1,
+      periods: [{
+        terms: {},
+        hires: [{ deliveryDate: '08-11-2026', redeliveryDate: '30-11-2026 09:05', dailyHire: '10000' }],
+      }],
+    });
+    assert.equal(reopened.periods[0].hires[0].deliveryDate, '08-11-2026 00:00');
+    assert.equal(reopened.periods[0].hires[0].redeliveryDate, '30-11-2026 09:05');
+  });
+});
+
+describe('F-3 TC calc save payload keeps hire-currency inputs', () => {
+  it('does not replace ballast bonus / ILOHC inputs with X-RATE-converted totals', () => {
+    const inputs = { exchangeRate: '1.1', ballastBonus: '1000', ilohcAmt: '250', cveMonth: '0' };
+    const totals = calcTcTotals(inputs);
+    assert.equal(totals.ballastBonus, '1100.00');
+    assert.equal(totals.ilohcAmt, '275.00');
+    const calc = mergeTcCalcForSave(inputs, totals);
+    assert.equal(calc.ballastBonus, '1000');
+    assert.equal(calc.ilohcAmt, '250');
+    assert.equal(calc.nettHireInvoice, totals.nettHireInvoice);
   });
 });

@@ -14,6 +14,7 @@ import {
   EMPTY_TC_IN_PERIOD,
   EMPTY_TC_IN_PRE_EXP,
   applyMatchedTripRatesToOffHires,
+  applyTcInCveMonthToHires,
   bunkerAmount,
   buildTcInRecapDraft,
   calcTcInFinalHireage,
@@ -246,7 +247,8 @@ function gradeSelectClass(name) {
 }
 
 function sumBunkerAmounts(rows = []) {
-  const total = (rows || []).reduce((sum, row) => sum + (Number(row.amount) || (Number(row.qty) || 0) * (Number(row.price) || 0)), 0);
+  // txtTCDelAmount = qty × price (updatetcestimatecal.php:2436); no stale stored amount.
+  const total = (rows || []).reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.price) || 0), 0);
   return total.toFixed(2);
 }
 
@@ -553,6 +555,8 @@ export default function TcInHireRecapModal({
     const periods = [...(prev.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
     const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
     p0.terms = normalizeTcInTerms({ ...(p0.terms || {}), [key]: value });
+    // The visible CVE term drives each leg's CVE amount in Final TC In Hireage.
+    if (key === 'cveMonth') p0.hires = applyTcInCveMonthToHires(p0.hires || [], value);
     periods[0] = p0;
     return syncPeriodOneToLegacy({ ...prev, terms: p0.terms, periods });
   });
@@ -629,7 +633,8 @@ export default function TcInHireRecapModal({
     rows[offIndex] = row;
     p0.offHires = rows;
     periods[0] = p0;
-    return syncPeriodOneToLegacy({ ...prev, periods, offHires: rows });
+    // Edited bunker rows now own Bunker on Owner; drop the loaded total so it cannot resurface.
+    return syncPeriodOneToLegacy({ ...prev, periods, offHires: rows, bunkerOnOwner: '' });
   });
 
   const patchOffBunker = (offIndex, bunkerIndex, fields) => updateOffBunkers(offIndex, (bunkers) => {
@@ -775,7 +780,13 @@ export default function TcInHireRecapModal({
     setDraft((prev) => {
       const periods = [...(prev.periods || [])];
       const p = { ...(periods[periodIndex] || emptyTcInPeriodExtension()) };
-      p.hires = [...(p.hires || []), { ...EMPTY_TC_IN_HIRE }];
+      // A new primary-period leg inherits the visible CVE/Month term.
+      p.hires = [
+        ...(p.hires || []),
+        periodIndex === 0
+          ? { ...EMPTY_TC_IN_HIRE, cveMonth: p.terms?.cveMonth ?? '' }
+          : { ...EMPTY_TC_IN_HIRE },
+      ];
       periods[periodIndex] = p;
       if (periodIndex === 0) {
         return syncPeriodOneToLegacy({ ...prev, periods, hires: p.hires });
@@ -1743,7 +1754,7 @@ export default function TcInHireRecapModal({
                                 />
                               </div>
                               <div className={styles.fgCell}>
-                                <input value={row.amount || ''} readOnly className={styles.inputReadonly} placeholder="0.00" />
+                                <input value={bunkerAmount(row)} readOnly className={styles.inputReadonly} placeholder="0.00" />
                               </div>
                               <div className={styles.fgCell}>
                                 {!readOnly ? (
@@ -1873,6 +1884,10 @@ export default function TcInHireRecapModal({
                 <div className={styles.tcinResRow}>
                   <span className={styles.tcinResLabel}>Less Off-Hire</span>
                   <span className={styles.tcinResVal}>{money(grossCalc.lessOffHire)}</span>
+                </div>
+                <div className={styles.tcinResRow}>
+                  <span className={styles.tcinResLabel}>Bunker Differential</span>
+                  <span className={styles.tcinResVal}>{money(grossCalc.bunkerDifferential)}</span>
                 </div>
                 <div className={styles.tcinResRow}>
                   <span className={styles.tcinResLabel}>Net TC Days</span>

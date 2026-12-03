@@ -21,6 +21,7 @@ import {
   resolveXRate,
   saveTcCalculation,
   updateTcEstimate,
+  withMidnightTime,
 } from '../../../services/tcEstimates.js';
 import { fetchVesselEstimatePrefill } from '../../../services/estimateDetail.js';
 import { fetchPeriodContract } from '../../../services/periodContracts.js';
@@ -782,8 +783,8 @@ function emptyTcIn(detail = {}, calc = {}) {
     redeliveryPort: calc.tcRedeliveryPort || detail.reDelRange || '',
     hires: [{
       ...EMPTY_TC_IN_HIRE,
-      deliveryDate: detail.delDate || '',
-      redeliveryDate: detail.reDelDate || '',
+      deliveryDate: withMidnightTime(detail.delDateTime || detail.delDate),
+      redeliveryDate: withMidnightTime(detail.reDelDateTime || detail.reDelDate),
       // Hire stays blank until the user enters it in Hire Recap (modal seeds blank too).
       dailyHire: '',
       addCommPct: detail.addComm || '',
@@ -826,8 +827,9 @@ function normalizeCapexFields(detail = {}) {
     ? detail.hirePeriods.map((row) => resolveHirePeriod({ ...EMPTY_HIRE, ...row }))
     : [{
       ...EMPTY_HIRE,
-      delDate: detail.delDate || calc.delDate || '',
-      reDelDate: detail.reDelDate || calc.reDelDate || '',
+      // Master fallback keeps d-m-Y H:i, 00:00 when only a date exists (updatetcestimatecal.php:240-241).
+      delDate: withMidnightTime(detail.delDateTime || detail.delDate || calc.delDate),
+      reDelDate: withMidnightTime(detail.reDelDateTime || detail.reDelDate || calc.reDelDate),
       days: detail.durFixPer || '',
       hireRate: detail.hireFixPer || '',
     }].map(resolveHirePeriod);
@@ -1436,8 +1438,8 @@ export default function TcFixtureFormPage({
       const resolved = resolveHirePeriod(row, exchange);
       const seeded = {
         ...resolved,
-        delDate: hasDateValue(resolved.delDate) ? resolved.delDate : (form.delDate || ''),
-        reDelDate: hasDateValue(resolved.reDelDate) ? resolved.reDelDate : (form.reDelDate || ''),
+        delDate: hasDateValue(resolved.delDate) ? resolved.delDate : withMidnightTime(form.delDate),
+        reDelDate: hasDateValue(resolved.reDelDate) ? resolved.reDelDate : withMidnightTime(form.reDelDate),
         days: Number(resolved.days) ? resolved.days : (form.durFixPer || resolved.days || ''),
         // Seed missing rate from Hire Fix (same field PHP schedule uses), not exchanged daily gross.
         hireRate: Number(resolved.hireRate) ? resolved.hireRate : (form.hireFixPer || ''),
@@ -1488,16 +1490,11 @@ export default function TcFixtureFormPage({
     const netRev = Number(totals.totalRev) || 0;
     const nettRev = Number(totals.nettRev) || 0;
     const lessOffHire = Number(totals.lessOffHire) || 0;
-    // Waterfall display: Total Revenue → Less Off Hire → Net Revenue (= PHP totalRev)
-    const grossRev = netRev + lessOffHire;
     const bunkerDiffAmt = Number(totals.bunkerDiffAmt) || 0;
     // PHP Total Expenses — excludes Pre-TC (shown only on Adj Profit).
     const totalExp = voyageExp;
     const voyageEarn = Number(totals.voyageEarn);
-    // TC Earnings = Σ trip days × hire rate only (exclude ballast, CVE, etc.).
-    const hireIncome = Number(totals.hireIncome) || 0;
-    const tcEarnings = Number.isFinite(hireIncome) ? hireIncome : 0;
-    // Voyage P&L still drives Adj. Pre TC and Daily P&L.
+    // TC Earnings = txtVoyageEarnings = Total Rev − Total Expenses (updatetcestimatecal.php:743).
     const profit = Number.isFinite(voyageEarn) ? voyageEarn : (netRev - voyageExp);
     const profitAdjPreTc = profit - itineraryExpenseTotal;
     const utilisationDays = Number(totals.utilisationDays) || 0;
@@ -1508,11 +1505,16 @@ export default function TcFixtureFormPage({
     const netTcDays = Number(totals.netTcDays ?? totals.utilisationDays) || 0;
     const netHirePerDay = Number(totals.netHirePerDay) || 0;
 
+    // Legacy waterfall (updatetcestimatecal.php:581-649): Nett Rev → Less Off hire → CVE → ILOHC
+    // → Nett Hire to invoice → Other Income → Total Rev.
     return {
       nettRev: formatResult(nettRev),
-      totalRev: formatResult(grossRev),
       lessOffHire: formatResult(lessOffHire),
-      nettTcRev: formatResult(netRev),
+      cve: formatResult(Number(totals.cve) || 0),
+      ilohcAmt: formatResult(Number(totals.ilohcAmt) || 0),
+      nettHireInvoice: formatResult(Number(totals.nettHireInvoice) || 0),
+      otherIncome: formatResult(Number(otherIncomeChartererTotal) || 0),
+      totalRev: formatResult(netRev),
       netTcDays: netTcDays ? String(Number(netTcDays.toFixed(4))) : '0',
       netHire: formatResult(Number(totals.nettHire) || 0),
       netHirePerDay: formatResult(netHirePerDay),
@@ -1521,7 +1523,7 @@ export default function TcFixtureFormPage({
       refOwners: formatResult(expensePartyTotals.refOwners),
       netHireInExpense: tcInNetHireExpense,
       totalExp: formatResult(totalExp),
-      profit: formatResult(tcEarnings),
+      profit: formatResult(profit),
       profitAdjPreTc: formatResult(profitAdjPreTc),
       profitPerDay,
       utilisationDays: totals.utilisationDays || '0',
@@ -1959,6 +1961,8 @@ export default function TcFixtureFormPage({
         baseContractType,
         calc: {
           ...(existing?.calc || form.calc || {}),
+          // Server totals apply the same X-RATE as tcResults (form.exchangeRate), not a stale calc rate.
+          exchangeRate: form.exchangeRate ?? (existing?.calc || form.calc || {}).exchangeRate,
           ballastBonus: form.ballastBonus ?? '',
           cveMonth: form.cveMonth ?? '',
           ilohcAmt: form.ilohcUsd ?? '',
@@ -2883,11 +2887,9 @@ export default function TcFixtureFormPage({
                           options={OWNER_CHARTERER_OPTIONS}
                           value={row.notes || ''}
                           onChange={(v) => {
+                            // markCheckBox (updatetcestimatecal.php:2627) only ticks Add to TTL; never clears it.
                             const isOwner = String(v || '').toLowerCase() === 'owner';
-                            patchOtherExpense(index, {
-                              notes: v,
-                              addToTotal: isOwner,
-                            });
+                            patchOtherExpense(index, isOwner ? { notes: v, addToTotal: true } : { notes: v });
                           }}
                           disabled={readOnly}
                           className={ownerChipClass(row.notes)}
@@ -2910,7 +2912,7 @@ export default function TcFixtureFormPage({
                           className={styles.expenseChk}
                           checked={row.addToTotal === true}
                           onChange={(e) => patchOtherExpense(index, { addToTotal: e.target.checked })}
-                          disabled={readOnly || String(row.notes || '').toLowerCase() !== 'owner'}
+                          disabled={readOnly}
                           title="Add to total"
                         />
                       </div>
@@ -3273,16 +3275,32 @@ export default function TcFixtureFormPage({
               <CollapsiblePanel title="Revenue" defaultOpen className={styles.resultsBlock}>
                 <div className={styles.resultsBody}>
                   <div className={`${styles.resRow} ${styles.resRowAccent}`}>
-                    <span className={styles.resRowLabel}>Total Revenue</span>
-                    <span className={styles.resRowVal}>{tcResults.totalRev}</span>
+                    <span className={styles.resRowLabel}>Nett Rev</span>
+                    <span className={styles.resRowVal}>{tcResults.nettRev}</span>
                   </div>
                   <div className={styles.resRow}>
                     <span className={styles.resRowLabel}>Less Off Hire (incl bunkers)</span>
                     <span className={styles.resRowVal}>{tcResults.lessOffHire}</span>
                   </div>
+                  <div className={styles.resRow}>
+                    <span className={styles.resRowLabel}>CVE</span>
+                    <span className={styles.resRowVal}>{tcResults.cve}</span>
+                  </div>
+                  <div className={styles.resRow}>
+                    <span className={styles.resRowLabel}>ILOHC</span>
+                    <span className={styles.resRowVal}>{tcResults.ilohcAmt}</span>
+                  </div>
+                  <div className={styles.resRow}>
+                    <span className={styles.resRowLabel}>Nett Hire to Invoice</span>
+                    <span className={styles.resRowVal}>{tcResults.nettHireInvoice}</span>
+                  </div>
+                  <div className={styles.resRow}>
+                    <span className={styles.resRowLabel}>Other Income</span>
+                    <span className={styles.resRowVal}>{tcResults.otherIncome}</span>
+                  </div>
                   <div className={`${styles.resRow} ${styles.resRowAccentOrange}`}>
-                    <span className={styles.resRowLabel}>Net Revenue</span>
-                    <span className={styles.resRowVal}>{tcResults.nettTcRev}</span>
+                    <span className={styles.resRowLabel}>Total Revenue</span>
+                    <span className={styles.resRowVal}>{tcResults.totalRev}</span>
                   </div>
                   <div className={styles.resRow}>
                     <span className={styles.resRowLabel}>Net TC Days</span>

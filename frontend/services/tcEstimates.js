@@ -298,10 +298,12 @@ export function calcTcTotals(input = {}) {
     const hasDel = hasDateValue(period.delDate);
     const hasReDel = hasDateValue(period.reDelDate);
     if (hasDel && hasReDel) {
-      days = daysBetween(period.reDelDate, period.delDate);
+      // Legacy getTimeDiff rounds days to 5 decimals (updatecost_sheet_tc.php:1993).
+      days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
-    const amount = hireRate * days * xrate;
+    // Each txtHireAmt is rounded to cents, and gross hire is their sum (updatecost_sheet_tc.php:2044, :2097).
+    const amount = Number((hireRate * days * xrate).toFixed(2));
     hireIncome += amount;
     tcDays += days;
     return {
@@ -376,7 +378,10 @@ export function calcTcTotals(input = {}) {
   const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
   const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
-  const nettHireInvoice = nettRev - lessOffHire + cve + bunkerDiffAmt + ilohcAmt;
+  // Legacy reads CVE, less off-hire and bunker difference back from their 2-decimal fields; Net Rev stays
+  // the unrounded JS value (updatecost_sheet_tc.php:2228-2253).
+  const cents = (value) => Number(Number(value).toFixed(2));
+  const nettHireInvoice = nettRev - cents(lessOffHire) + cents(cve) + cents(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
   const voyageEarn = totalRev - totalExp;

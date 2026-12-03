@@ -8,6 +8,12 @@ import { formatDaysRateAmount, resolveBunkerProductAmount } from './tcPeriodAmou
 
 export { resolveXRate };
 
+/** Legacy getTimeDiff (updatecost_sheet_tc.php:1983): date-derived days are rounded to 5 decimals. */
+function legacyDays(end, start) {
+  const days = daysBetween(end, start);
+  return Number.isFinite(days) ? Number(days.toFixed(5)) : 0;
+}
+
 export const EMPTY_TC_IN_HIRE = {
   deliveryDate: '',
   redeliveryDate: '',
@@ -84,7 +90,7 @@ export function applyMatchedTripRatesToOffHires(offHires = [], hires = []) {
     if (matched == null) return row;
     let days = Number(row.days) || 0;
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from) || days;
+      days = legacyDays(row.to, row.from) || days;
     }
     return {
       ...row,
@@ -244,7 +250,7 @@ export function resolveHireRow(row = {}, opts = {}) {
     && hasDateValue(row.deliveryDate)
     && hasDateValue(row.redeliveryDate)
   ) {
-    voyageDays = daysBetween(row.redeliveryDate, row.deliveryDate);
+    voyageDays = legacyDays(row.redeliveryDate, row.deliveryDate);
   }
   const dailyHire = num(row.dailyHire);
   const hireage = dailyHire * voyageDays;
@@ -311,7 +317,7 @@ export function calcTcInFinalHireage(tcIn = {}) {
     const hasFrom = hasDateValue(row.from);
     const hasTo = hasDateValue(row.to);
     if (hasFrom && hasTo) {
-      days = daysBetween(row.to, row.from);
+      days = legacyDays(row.to, row.from);
     }
     const amount = days * num(row.hireRate) * xrate;
     if (hasFrom) offHireDays += days;
@@ -360,7 +366,7 @@ export function calcTcInGrossHireExpense(tcIn = {}) {
   const offHires = (period?.offHires || tcIn.offHires || []).map((row) => {
     let days = num(row.days);
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from);
+      days = legacyDays(row.to, row.from);
     }
     const amount = days * num(row.hireRate) * xrate;
     let bunkerAmt = 0;
@@ -749,7 +755,7 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
       : (row.hireRate || detail.hireFixPer || '');
     let days = Number(row.days) || 0;
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from) || days;
+      days = legacyDays(row.to, row.from) || days;
     }
     return {
       ...EMPTY_TC_IN_OFF,

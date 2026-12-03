@@ -22,6 +22,7 @@ import {
   resolveTcInExpensesForWrite,
   shouldPreserveStoredDormantJson,
   mapOtherIncomeRow,
+  vendorCode,
   withCanonicalTcInFinalHireage,
 } from './tcEstimateMappers.js';
 import {
@@ -501,12 +502,12 @@ async function loadCalcExtras(pool, slave1Id) {
     };
   }
   const [incomeRows] = await pool.query(
-    `SELECT DESCRIPTION, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT DESCRIPTION, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 1`,
     [slave1Id],
   );
   const [expenseRows] = await pool.query(
-    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 2`,
     [slave1Id],
   );
@@ -648,10 +649,10 @@ async function loadCalcExtras(pool, slave1Id) {
           grossHireage: r.GROSS_HIERAGE != null ? String(r.GROSS_HIERAGE) : '',
           addCommPct: r.ADD_COMM != null ? String(r.ADD_COMM) : '',
           addCommAmt: r.ADD_COMM_AMT != null ? String(r.ADD_COMM_AMT) : '',
-          addCommVendor: r.ADD_COMM_VENDOR != null ? String(r.ADD_COMM_VENDOR) : '',
+          addCommVendor: vendorCode(r.ADD_COMM_VENDOR),
           brokerCommPct: r.BROKERAGE_COMM != null ? String(r.BROKERAGE_COMM) : '',
           brokerCommAmt: r.BROKERAGE_COMM_AMT != null ? String(r.BROKERAGE_COMM_AMT) : '',
-          brokerVendor: r.BRO_COMM_VENDOR != null ? String(r.BRO_COMM_VENDOR) : '',
+          brokerVendor: vendorCode(r.BRO_COMM_VENDOR),
           nettHireage: r.NET_HIERAGE != null ? String(r.NET_HIERAGE) : '',
           cveMonth: r.CVE_MONTH != null ? String(r.CVE_MONTH) : '',
           cveAmt: r.CVE_AMOUNT != null ? String(r.CVE_AMOUNT) : '',
@@ -695,6 +696,7 @@ async function loadCalcExtras(pool, slave1Id) {
       description: r.DESCRIPTION ?? '',
       addToTotal: Number(r.CHK_ADDTTL || 0) === 1,
       amount: r.OTHER_AMT != null ? String(r.OTHER_AMT) : '',
+      vendor: vendorCode(r.OTHER_EXP_VENDOR),
     })),
     offHires: offHireRows.map((r, index) => ({
       reason: r.OFF_REASON ?? '',
@@ -1642,6 +1644,20 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
       }
     }
   }
+}
+
+/**
+ * Voyage Worksheet save of one trip's TC In section, through the estimate's child writer.
+ * Legacy updateTCCostSheetDetails deletes chartering_tc_estimate_slave2/3/4 for the trip and
+ * re-inserts what the page posts (F:25268-25523). TC Out sheets post no TC In rows, so they are cleared;
+ * the recap JSON on the sheet master is refreshed so a reload shows what was saved.
+ */
+export async function writeWorksheetTcIn(connection, { tcOutId, slave1Id, contractType, tcInExpenses, finalHireage }) {
+  const active = contractType === 'tcinout' && tcInExpenses
+    ? withCanonicalTcInFinalHireage(tcInExpenses, finalHireage)
+    : null;
+  await replaceCalcChildren(connection, slave1Id, { tcInExpenses: active });
+  if (active) await persistTcInRecapJson(connection, tcOutId, active);
 }
 
 export async function dbSaveTcCalculation(tcOutId, body = {}) {

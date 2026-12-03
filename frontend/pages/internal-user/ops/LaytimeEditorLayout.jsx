@@ -245,7 +245,7 @@ export default function LaytimeEditorLayout({
                       value={value}
                       onChange={(date) => patchDraft(entity
                         ? { entityRows: setTankerEntityValue(draft.entityRows, key, date) }
-                        : { [key]: date })}
+                        : { [key]: date }, { recompute: isDry && (key === 'vesselArrived' || key === 'vesselSailed') })}
                       disabled={locked}
                       ariaLabel={label}
                       invalid={invalid}
@@ -256,13 +256,12 @@ export default function LaytimeEditorLayout({
               {isDry ? (
                 <div className={styles.ltTimingCell}>
                   <label className={styles.ltDetailLabel} htmlFor="totalDaysAtPort">Total Days at Port</label>
+                  {/* Bainbridge calculates this from Vessel Arrived and Vessel Sailed. */}
                   <TextInput
                     id="totalDaysAtPort"
-                    inputMode="decimal"
-                    value={draft.totalDaysAtPort}
-                    onChange={(event) => patchDraft({ totalDaysAtPort: event.target.value })}
+                    value={draft.totalDaysAtPort ?? ''}
+                    readOnly
                     disabled={locked}
-                    aria-invalid={!isBlankOrFiniteNumber(draft.totalDaysAtPort)}
                   />
                 </div>
               ) : null}

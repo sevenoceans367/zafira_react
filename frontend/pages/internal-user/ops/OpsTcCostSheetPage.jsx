@@ -32,6 +32,7 @@ function costSheetToDetail(data) {
     period: header.period || trip.period || '',
     noOfTrip: header.noOfTrip || trip.noOfTrip || '',
     periodId: header.periodId || '',
+    contractType: header.contractType || '',
     hireFixPer: header.hireFixPer || trip.dailyGrossHire || '',
     addComm: header.addComm || trip.addCommPct || '',
     brokerComm: header.brokerComm || trip.brokerCommPct || '',
@@ -68,8 +69,8 @@ function formToCostSheetBody(payload, sheetMeta) {
   const tripPayload = {
     slave1Id: firstTrip.slave1Id || '',
     randomId: firstTrip.randomId || '',
-    ...form.calc,
-    ...totals,
+    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars.
+    ...payload.calc,
     delDate: form.hirePeriods?.[0]?.delDate || form.calc?.delDate || '',
     reDelDate: form.hirePeriods?.[0]?.reDelDate || form.calc?.reDelDate || '',
     tcDays: totals.tcDays || form.hirePeriods?.[0]?.days || '',
@@ -100,8 +101,11 @@ function formToCostSheetBody(payload, sheetMeta) {
     exchangeRate: form.calc?.exchangeRate || '1',
     exchangeCurrency: form.calc?.exchangeCurrency || 'USD',
   };
+  // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
+  if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
 
   return {
+    contractType: payload.contractType,
     header: {
       tripTc: form.calc?.tripTc || detail?.tripTc || '',
       period: form.calc?.period || detail?.period || '',
@@ -152,21 +156,18 @@ export default function OpsTcCostSheetPage() {
 
         let detail = costSheetToDetail(sheet);
         // Prefer full estimate payload when a sheet TCOUTID already exists (edit/closed).
+        // Fail loudly: a silent fallback would show, then save, a sheet without the estimate's TC-In data.
         if (sheet.tcOutId) {
-          try {
-            const estimate = await fetchTcEstimate(sheet.tcOutId);
-            if (!cancelled && estimate) {
-              detail = {
-                ...estimate,
-                tripTc: sheet.header?.tripTc || estimate.tripTc,
-                period: sheet.header?.period || estimate.period,
-                noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
-                periodId: sheet.header?.periodId || estimate.periodId,
-              };
-            }
-          } catch {
-            // Keep mapped cost-sheet detail if estimate fetch fails.
-          }
+          const estimate = await fetchTcEstimate(sheet.tcOutId);
+          if (cancelled) return;
+          if (!estimate) throw new Error('TC estimate for this cost sheet was not found.');
+          detail = {
+            ...estimate,
+            tripTc: sheet.header?.tripTc || estimate.tripTc,
+            period: sheet.header?.period || estimate.period,
+            noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
+            periodId: sheet.header?.periodId || estimate.periodId,
+          };
         }
         if (!cancelled) setInitialDetail(detail);
       } catch (err) {

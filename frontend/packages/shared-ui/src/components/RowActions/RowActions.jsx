@@ -49,11 +49,13 @@ export function RowAddButton({
 
 /**
  * Global delete-row control — same layout as COA (× icon, red, hover tint).
+ * `outlined` adds the neutral resting border used beside list-grid edit/view icons.
  */
 export function RowDelButton({
   type = 'button',
   className = '',
   label,
+  outlined = false,
   title = label || 'Delete row',
   'aria-label': ariaLabel,
   children,
@@ -62,7 +64,7 @@ export function RowDelButton({
   return (
     <button
       type={type}
-      className={joinClasses(styles.rowDel, label && styles.labeled, className)}
+      className={joinClasses(styles.rowDel, outlined && styles.outlined, label && styles.labeled, className)}
       title={title}
       aria-label={ariaLabel || title}
       {...props}

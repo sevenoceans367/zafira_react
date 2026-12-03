@@ -2,7 +2,7 @@
  * Laytime editor validation and safe recompute for Tanker and Dry.
  */
 
-import { hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
+import { dryDaysAtPort, hoursBetweenDmy, parseDmyDateTimeMs, recomputePortDraft, rowIsEmpty } from './laytimeCalculations.js';
 import { listTankerEntityMatches } from './laytimeTankerHelpers.js';
 import { laytimeBillingBlock, laytimeModeConflict, TANKER_ALLOWANCE_REQUIRED, validateLaytimeEditorMode } from './laytimeOptions.js';
 
@@ -269,7 +269,9 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   if (blocked) return { ...draft, calcUnavailable: true, calcError: blocked, historicalFinancials: true };
   if (locked) return draft;
   const check = tankerCalcInputsValid(draft, { dryLaytime });
-  const next = check.ok ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false }) : draft;
+  const next = check.ok
+    ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime })
+    : { ...draft, ...(dryLaytime && { totalDaysAtPort: dryDaysAtPort(draft.vesselArrived, draft.vesselSailed) }) };
   const calcError = check.ok ? next.calcError : '';
   if (!check.ok || calcError) {
     return {

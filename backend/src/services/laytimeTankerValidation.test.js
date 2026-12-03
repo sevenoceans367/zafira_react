@@ -21,7 +21,8 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const activities = [{ activity: 'Loading', duration: '100', ltCounts: true, ltPartial: '100', cumulative: '1' }];
   const deductions = [{ activity: 'Weather', duration: '4', ltPartial: '100' }];
   const result = calculateLaytimeForSave(fields, activities, deductions, 'hours');
-  assert.equal(result.actualLaytime, '100.0000');
+  // 100 h counted − 4 h deduction = 96 h used; 24 h over the 72 h allowed.
+  assert.equal(result.actualLaytime, '96.0000');
   assert.equal(result.ttlDemurrage, '20000.00');
   assert.equal(result.activities[0].cumulative, '-28.0000');
   const defaulted = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '' }], deductions, 'hours');
@@ -40,8 +41,14 @@ it('derives stored financials and cumulatives from weighted rows, ignoring submi
   const zero = calculateLaytimeForSave(fields, [{ ...activities[0], ltPartial: '0' }], [], 'hours');
   assert.equal(zero.actualLaytime, '0.0000');
   assert.equal(zero.activities[0].ltPartial, '0');
-  assert.throws(() => calculateLaytimeForSave(fields, [{ ...activities[0], duration: '74' }], deductions, 'hours'),
-    /Deductions exceed the time on demurrage/);
+  // A deduction larger than the excess earns despatch: 74 − 4 = 70 h used, 2 h under the 72 h allowed.
+  const crossover = calculateLaytimeForSave({ ...fields, despatchRate: '12000' }, [{ ...activities[0], duration: '74' }], deductions, 'hours');
+  assert.equal(crossover.actualLaytime, '70.0000');
+  assert.equal(crossover.timeToDemurrage, '00.00');
+  assert.equal(crossover.timeToDespatch, '2.0000');
+  assert.equal(crossover.ttlDespatch, '1000.00');
+  assert.throws(() => calculateLaytimeForSave(fields, [{ ...activities[0], duration: '3' }], deductions, 'hours'),
+    /Deductions exceed the time that counts as laytime/);
   assert.equal(verifyRowDurations([{ activity: 'Bad duration', duration: '-1' }], 'Activity').ok, false);
   assert.equal(validateTankerLaytimePayload(basePayload({
     activities: [{ activity: 'Conflicting flags', ltCounts: true, ltNoCounts: true }],
@@ -101,8 +108,18 @@ it('rejects conflicting modes and saves either the checkbox result or a later re
   const act = [{ activity: 'Loading', duration: '48', ltCounts: true, ltPartial: '100' }];
   const deductions = [{ activity: 'Weather', duration: '8', ltPartial: '50' }];
   const dry = calculateLaytimeForSave(fields, act, deductions, 'days', { dryLaytime: true });
-  assert.equal(dry.actualLaytime, '1.8300');
+  // Dry Detention keeps actual time gross.
+  assert.equal(dry.actualLaytime, '2.0000');
   assert.equal(dry.ttlDemurrage, '0.00');
+  // Dry deductions reduce time used, so one larger than the excess earns despatch (2.5 − 1 = 1.5 of 2 days).
+  const dryCrossover = calculateLaytimeForSave({ loadedQty: '2000', loadedRate: '1000', demurrageRate: '1200', despatchRate: '600' },
+    [{ activity: 'Loading', duration: '60', ltCounts: true, ltPartial: '100' }],
+    [{ activity: 'Weather', duration: '24', ltPartial: '100' }], 'days', { dryLaytime: true });
+  assert.equal(dryCrossover.actualLaytime, '1.5000');
+  assert.equal(dryCrossover.timeToDemurrage, '00.00');
+  assert.equal(dryCrossover.ttlDemurrage, '0.00');
+  assert.equal(dryCrossover.timeToDespatch, '0.5000');
+  assert.equal(dryCrossover.ttlDespatch, '300.00');
   // Tanker Detention: (48 h counted − 4 h weighted deduction) ÷ 24 × $1,200/day.
   const tanker = calculateLaytimeForSave(fields, act, deductions, 'hours');
   assert.equal(tanker.actualLaytime, '48.0000');
@@ -112,11 +129,12 @@ it('rejects conflicting modes and saves either the checkbox result or a later re
   const toggled = calculateLaytimeForSave({ ...fields, ttlDemurrage: '1' }, act, deductions, 'hours',
     { legacyDetentionTogglePending: true });
   assert.equal(toggled.ttlDemurrage, '2200.00');
+  // The predecessor's saved 30 h is already net of its deductions: 48 + 30 − 4 = 74 h.
   const pooled = calculateLaytimeForSave(fields, act, deductions, 'hours',
-    { laytimeAllowedExtra: '72', actualLaytimeExtra: '30', deductionHoursExtra: 2 });
+    { laytimeAllowedExtra: '72', actualLaytimeExtra: '30' });
   assert.equal(pooled.actualLaytime, '78.0000');
-  assert.equal(pooled.timeToDemurrage, '72.0000');
-  assert.equal(pooled.ttlDemurrage, '3600.00');
+  assert.equal(pooled.timeToDemurrage, '74.0000');
+  assert.equal(pooled.ttlDemurrage, '3700.00');
   assert.throws(() => calculateLaytimeForSave({ ...fields, ttlDespatchManual: '600.00' }, act, [], 'days',
     { dryLaytime: true }), /manual despatch/);
   assert.throws(
@@ -126,7 +144,7 @@ it('rejects conflicting modes and saves either the checkbox result or a later re
 });
 
 it('settles Tanker from the entered allowance and the receiving port deductions', () => {
-  const options = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48', deductionHoursExtra: 24 };
+  const options = { laytimeAllowedExtra: '72', actualLaytimeExtra: '48' };
   const fields = { laytimeAllowed: '24', demurrageRate: '600', despatchRate: '600', firstCargoCall: false };
   const activities = [{ activity: 'Discharge', duration: '30', ltCounts: true }];
   const calculate = (allowance, deductions = []) =>
@@ -139,7 +157,11 @@ it('settles Tanker from the entered allowance and the receiving port deductions'
   assert.equal(edited.activities[0].cumulative, '-6.0000');
   assert.equal(calculate('72').ttlDemurrage, '150.00');
   assert.equal(calculate('96').ttlDespatch, '450.00');
-  assert.equal(calculate('24', [{ activity: 'Weather', duration: '4', ltPartial: '50' }]).timeToDemurrage, '52.0000');
+  const weather = calculate('24', [{ activity: 'Weather', duration: '4', ltPartial: '50' }]);
+  assert.equal(weather.actualLaytime, '76.0000');
+  assert.equal(weather.timeToDemurrage, '52.0000');
+  // Despatch side: 96 h allowed − (78 − 2) h used = 20 h.
+  assert.equal(calculate('96', [{ activity: 'Weather', duration: '4', ltPartial: '50' }]).timeToDespatch, '20.0000');
   assert.throws(() => calculate(''), /hours allowed for this port/);
 });
 
@@ -350,4 +372,18 @@ describe('ordinary nomination letter pick', () => {
       { KIND_ATTN_TO: 'pda', PORT: 'LP', vendorName: 'PDA' },
     ], { hasLpDp: false }), null);
   });
+});
+
+it('saves only the deduction hours before laytime expires (once on demurrage)', () => {
+  const activities = [{ activity: 'Loading', start: '01-06-2026 00:00', end: '05-06-2026 04:00', duration: '100.0000', ltCounts: true, ltPartial: '100' }];
+  const deductions = [
+    { activity: 'Rain early', start: '02-06-2026 00:00', end: '02-06-2026 04:00', duration: '4.0000', ltPartial: '100' },
+    { activity: 'Rain late', start: '04-06-2026 06:00', end: '04-06-2026 10:00', duration: '4.0000', ltPartial: '100' },
+  ];
+  const result = calculateLaytimeForSave({ laytimeAllowed: '72', demurrageRate: '24000' }, activities, deductions, 'hours');
+  // Early rain delays expiry to 04-06 04:00; late rain starts after it and is on demurrage.
+  assert.deepEqual(result.deductions.map((row) => row.cumulative), ['4.0000', '0.0000']);
+  assert.equal(result.actualLaytime, '96.0000');
+  assert.equal(result.timeToDemurrage, '24.0000');
+  assert.equal(result.ttlDemurrage, '24000.00');
 });

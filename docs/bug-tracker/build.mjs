@@ -21,7 +21,7 @@ const KINDS = [
   ['route', 'Routes & actions'],
   ['bug', 'Bugs'],
 ];
-const STATUS = { open: 'Open', pr: 'Fix in PR', owner: 'Owner decision' };
+const STATUS = { open: 'Open', pr: 'Fix in PR', owner: 'Owner decision', fixed: 'Fixed', kept: 'Kept (owner)' };
 const SEV = { high: 'High', med: 'Medium', low: 'Low' };
 const SEV_RANK = { high: 0, med: 1, low: 2 };
 
@@ -35,6 +35,8 @@ const stats = {
   open: count((i) => i.status === 'open'),
   pr: count((i) => i.status === 'pr'),
   owner: count((i) => i.status === 'owner'),
+  fixed: count((i) => i.status === 'fixed'),
+  kept: count((i) => i.status === 'kept'),
   highOpen: count((i) => i.sev === 'high' && i.status === 'open'),
 };
 
@@ -42,11 +44,14 @@ const prLinks = (prs) => prs.split(/[,\s]+/).filter(Boolean)
   .map((p) => `<a href="${REPO}/pull/${esc(p.replace('#', ''))}">${esc(p)}</a>`).join(' ');
 
 function renderIssue(i) {
-  const status = i.pr
+  // Fixed issues keep their PR list; `pr` alone means the fix is still in an open PR.
+  const status = i.status === 'fixed'
+    ? `<span class="status st-fixed">${STATUS.fixed}${i.pr ? ` ${prLinks(i.pr)}` : ''}</span>`
+    : i.status !== 'kept' && i.pr
     ? `<span class="status st-pr">${STATUS.pr} ${prLinks(i.pr)}</span>`
     : `<span class="status st-${i.status}">${STATUS[i.status]}</span>`;
   const partial = i.partial ? '<span class="partial">Partial</span>' : '';
-  const notes = [i.refs && linkPrs(esc(i.refs)), i.partial && `Partial: ${esc(i.partial)}`].filter(Boolean).join(' · ');
+  const notes = [i.refs && linkPrs(esc(i.refs)), i.fixedIn && `Fixed: ${linkPrs(esc(i.fixedIn))}`, i.decision && `Decision: ${esc(i.decision)}`, i.partial && `Partial: ${esc(i.partial)}`].filter(Boolean).join(' · ');
   return `<article class="issue" id="${esc(i.id)}" data-status="${i.status}" data-kind="${i.kind}" data-sev="${i.sev}">
   <div class="issue-head"><a class="id" href="#${esc(i.id)}">${esc(i.id)}</a><span class="sev sev-${i.sev}">${SEV[i.sev]}</span><h4>${esc(i.title)}</h4>${partial}${status}</div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>${esc(i.legacy)}</dd></div><div><dt>Zafira v5</dt><dd>${esc(i.modern)}</dd></div></dl>
@@ -89,7 +94,7 @@ const css = `
   --paper: #faf7f2; --card: #ffffff; --card-2: #f4efe7; --ink: #1c1915; --muted: #5f594f; --line: #e4ddd2;
   --accent: #8a3b12;
   --high: #a8261a; --high-bg: #fbe5e1; --med: #8c5a06; --med-bg: #fbefd6; --low: #555b63; --low-bg: #eceef0;
-  --open: #3d362d; --open-bg: #ebe5db; --pr: #17663a; --pr-bg: #dff2e6; --owner: #64409a; --owner-bg: #eee6f8;
+  --open: #3d362d; --open-bg: #ebe5db; --pr: #17663a; --pr-bg: #dff2e6; --owner: #64409a; --owner-bg: #eee6f8; --fixed: #0f5f6b; --fixed-bg: #d9f0f2; --kept: #555b63; --kept-bg: #eceef0;
   --k-calc: #1f5fa8; --k-wiring: #8a3b12; --k-route: #17663a; --k-bug: #a8261a;
 }
 @media (prefers-color-scheme: dark) {
@@ -98,7 +103,7 @@ const css = `
     --paper: #161412; --card: #1f1c19; --card-2: #28241f; --ink: #eee9e1; --muted: #a9a195; --line: #37322b;
     --accent: #f0a77c;
     --high: #ff9a8b; --high-bg: #3b1f1b; --med: #f2c36b; --med-bg: #362a14; --low: #b4bac2; --low-bg: #2a2c30;
-    --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340;
+    --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340; --fixed: #7fd3de; --fixed-bg: #12302f; --kept: #b4bac2; --kept-bg: #2a2c30;
     --k-calc: #8fbaf0; --k-wiring: #f0a77c; --k-route: #84d9a5; --k-bug: #ff9a8b;
   }
 }
@@ -107,7 +112,7 @@ const css = `
   --paper: #161412; --card: #1f1c19; --card-2: #28241f; --ink: #eee9e1; --muted: #a9a195; --line: #37322b;
   --accent: #f0a77c;
   --high: #ff9a8b; --high-bg: #3b1f1b; --med: #f2c36b; --med-bg: #362a14; --low: #b4bac2; --low-bg: #2a2c30;
-  --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340;
+  --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340; --fixed: #7fd3de; --fixed-bg: #12302f; --kept: #b4bac2; --kept-bg: #2a2c30;
   --k-calc: #8fbaf0; --k-wiring: #f0a77c; --k-route: #84d9a5; --k-bug: #ff9a8b;
 }
 * { box-sizing: border-box; }
@@ -127,7 +132,7 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .stat b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: 13px; }
-.stat.s-open b { color: var(--open); } .stat.s-pr b { color: var(--pr); } .stat.s-owner b { color: var(--owner); } .stat.s-high b { color: var(--high); }
+.stat.s-open b { color: var(--open); } .stat.s-pr b { color: var(--pr); } .stat.s-owner b { color: var(--owner); } .stat.s-fixed b { color: var(--fixed); } .stat.s-high b { color: var(--high); }
 .controls { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .controls input { flex: 1 1 220px; min-width: 0; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
@@ -157,8 +162,8 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .id { font: 600 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); text-decoration: none; min-width: 64px; }
 .sev, .status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; text-decoration: none; }
 .sev-high { color: var(--high); background: var(--high-bg); } .sev-med { color: var(--med); background: var(--med-bg); } .sev-low { color: var(--low); background: var(--low-bg); }
-.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); }
-.st-pr a { color: inherit; }
+.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept { color: var(--kept); background: var(--kept-bg); }
+.st-pr a, .st-fixed a { color: inherit; }
 .partial { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 7px; color: var(--med); border: 1px solid currentColor; white-space: nowrap; }
 .prs { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .prs a { white-space: nowrap; }
@@ -188,18 +193,20 @@ const body = `<div class="wrap">
 <h1>${esc(data.meta.title)}</h1>
 <p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>${esc(data.meta.modern)}</code> with <code>${esc(data.meta.legacy)}</code>. Updated ${esc(data.meta.updated)}.</p>
 <p class="lede">${esc(data.meta.method)} Entries marked “filed” keep their step-by-step reproductions in the <a href="${FILED_LOG}">original bug log</a>.</p>
-${data.meta.prs ? `<p class="prs">Open fix PRs, none merged: ${data.meta.prs.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
+${data.meta.merged ? `<p class="prs">Merged and deployed: ${data.meta.merged.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
+${data.meta.prs ? `<p class="prs">Open fix PRs: ${data.meta.prs.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
 <div class="stats">
   <div class="stat"><b>${stats.total}</b><span>issues</span></div>
   <div class="stat s-open"><b>${stats.open}</b><span>open</span></div>
   <div class="stat s-pr"><b>${stats.pr}</b><span>fix in an open PR</span></div>
   <div class="stat s-owner"><b>${stats.owner}</b><span>need an owner decision</span></div>
+  <div class="stat s-fixed"><b>${stats.fixed}</b><span>fixed on main</span></div>
   <div class="stat s-high"><b>${stats.highOpen}</b><span>high severity, no fix yet</span></div>
 </div>
 <nav class="toc" aria-label="Pages">${toc}</nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
-  ${seg('status', [['all', 'All'], ['open', 'Open'], ['pr', 'Fix in PR'], ['owner', 'Owner']])}
+  ${seg('status', [['all', 'All'], ['open', 'Open'], ['pr', 'Fix in PR'], ['owner', 'Owner'], ['fixed', 'Fixed'], ['kept', 'Kept']])}
   ${seg('kind', [['all', 'All kinds'], ...KINDS.map(([k, l]) => [k, l.split(' ')[0]])])}
   ${seg('sev', [['all', 'Any severity'], ['high', 'High'], ['med', 'Med'], ['low', 'Low']])}
   <span class="shown" id="shown"></span>
@@ -269,4 +276,4 @@ const fragIdx = process.argv.indexOf('--fragment');
 if (fragIdx !== -1 && process.argv[fragIdx + 1]) {
   writeFileSync(process.argv[fragIdx + 1], `${title}\n${style}\n${body}\n${script}\n`);
 }
-console.log(`tracker: ${stats.total} issues (${stats.open} open, ${stats.pr} in PR, ${stats.owner} owner), ${data.rejected.length} rejected`);
+console.log(`tracker: ${stats.total} issues (${stats.open} open, ${stats.pr} in PR, ${stats.owner} owner, ${stats.fixed} fixed, ${stats.kept} kept), ${data.rejected.length} rejected`);

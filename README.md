@@ -50,4 +50,4 @@ npm run build
 
 ## Legacy parity bug tracker
 
-The [parity tracker](docs/bug-tracker/index.html) lists every confirmed difference from Bainbridge Legacy, grouped by page and by calculation, wiring, route or bug, with open, fix-in-PR and owner-decision status. Open the HTML file in a browser. The data lives in `docs/bug-tracker/issues.json`; edit it and run `node docs/bug-tracker/build.mjs` to regenerate the page. Keep IDs stable. `validate-open-bugs.mjs` and `validate-tc-recap.mjs` re-run the filed reproductions.
+The [parity tracker](docs/bug-tracker/index.html) lists every confirmed difference from Bainbridge Legacy, grouped by page and by calculation, wiring, route or bug, with open, fix-in-PR, fixed, kept and owner-decision status. Open the HTML file in a browser. The data lives in `docs/bug-tracker/issues.json`; edit it and run `node docs/bug-tracker/build.mjs` to regenerate the page. Keep IDs stable. `validate-open-bugs.mjs` re-runs the filed reproductions that are still open. The TC Recap reproductions were dropped once their fixes shipped in PR #76; the unit tests in `frontend/pages/internal-user/tc/tcInRecapCalcs.test.js` cover them.

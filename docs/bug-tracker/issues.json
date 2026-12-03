@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Zafira v5 parity tracker",
-    "modern": "zafira_react origin/main 2dd6cbe",
+    "modern": "zafira_react origin/main da84aef",
     "legacy": "Bainbridge Legacy PHP d4dd2d5 (canonical)",
     "updated": "2026-12-03",
     "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated.",
@@ -9,10 +9,6 @@
       {
         "n": 56,
         "label": "spot estimate, worksheet, sensitivity"
-      },
-      {
-        "n": 57,
-        "label": "TC recap and X-RATE"
       },
       {
         "n": 58,
@@ -27,18 +23,6 @@
         "label": "reports"
       },
       {
-        "n": 44,
-        "label": "TC-04"
-      },
-      {
-        "n": 45,
-        "label": "TC-02"
-      },
-      {
-        "n": 46,
-        "label": "TC-06"
-      },
-      {
         "n": 71,
         "label": "TC letters"
       },
@@ -49,6 +33,12 @@
       {
         "n": 73,
         "label": "TC worksheet save"
+      }
+    ],
+    "merged": [
+      {
+        "n": 76,
+        "label": "TC recap calc flow (with #44, #45, #46, #57)"
       }
     ]
   },
@@ -579,194 +569,211 @@
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "Trip Schedule loses the midnight time on master-only records",
       "legacy": "d-m-Y H:i, 00:00 kept",
       "modern": "date-only display; date-only write becomes 08:00",
       "where": "tcEstimateMappers.js 562, TcFixtureFormPage.jsx 821",
       "refs": "filed 2 Dec + follow-up",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-02",
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "pr": "#45",
       "title": "Editing delivery overwrites the redelivery price",
       "legacy": "independent prices → differential $1,200",
       "modern": "copies $500 → $0",
       "where": "TcInHireRecapModal.jsx 667",
-      "refs": "filed 2 Dec · fix proposed in open PR #45"
+      "refs": "filed 2 Dec · fix proposed in open PR #45",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-03",
       "page": "sopf-tc",
       "kind": "wiring",
       "sev": "low",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC In bunker differential absent from two expense displays",
       "legacy": "final bunker-adjusted hireage $221,200",
       "modern": "both Net Hire lines show $220,000 while Final shows $221,200",
       "where": "tcInRecapCalcs.js 304/354/543",
       "refs": "filed 2 Dec (REVIEW)",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-04",
       "page": "sopf-tc",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "pr": "#44",
       "title": "TC In dialog adds a full month of CVE to a shorter trip",
       "legacy": "$3,000 × 12/365 × 22 = $2,169.86",
       "modern": "+$3,000",
       "where": "tcInRecapCalcs.js 379",
-      "refs": "filed 2 Dec · open PR #44 prorates, but a blank field with a retained per-leg value still misbehaves"
+      "refs": "filed 2 Dec · open PR #44 prorates, but a blank field with a retained per-leg value still misbehaves",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-05",
       "page": "sopf-tc",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "Editing TC In CVE leaves the amount used by parent P&L stale",
       "legacy": "recalculates per-leg amount and final hireage",
       "modern": "parent Final TC In Hireage keeps old row CVE",
       "where": "TcInHireRecapModal.jsx 560",
       "refs": "filed 2 Dec · A1 could not reproduce in source; recheck",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-06",
       "page": "sopf-tc",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "pr": "#46",
       "title": "Editing Days in a dated trip changes the row only",
       "legacy": "dated trip stays 22 d / $220,000",
       "modern": "row $250,000, summary $220,000",
       "where": "TcPeriodBlock.jsx 280",
-      "refs": "filed 2 Dec · fix proposed in open PR #46"
+      "refs": "filed 2 Dec · fix proposed in open PR #46",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-07",
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "high",
-      "status": "pr",
+      "status": "fixed",
       "title": "X-RATE applied on screen but dropped on save; ballast bonus compounds each save",
       "legacy": "no multiplier (owner chose multiplier in PR #32)",
       "modern": "hire 10,000 × 30 × 1.1: screen 330,000, saved 300,000; ballast 100,000 → 110,000 → 121,000 across saves",
       "where": "backend tcEstimateMappers.js calcTcTotals / computeTcInFinalHireage; TcCalculatePage.jsx 434; tcCostSheetDb.js 165",
       "refs": "F-3, A1-01, A1-02, A2-3 · fix keeps PR #32 semantics in both calculators",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-08",
       "page": "sopf-tc",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC In off-hire CVE ignores rows entered as typed days",
       "legacy": "Σ all off-hire days → 3 d at 1,500/month = 147.95",
       "modern": "only rows with From date → 0",
       "where": "tcInRecapCalcs.js 317, tcEstimateMappers.js 409; updatetcestimatecal.php 1838-1872",
       "refs": "F-11, A1-05, A2-2",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-09",
       "page": "sopf-tc",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "Fixture page 'TC Earnings' shows hire income, Calculate shows voyage earnings",
       "legacy": "TC Earnings = txtVoyageEarnings",
       "modern": "300,000 on fixture vs 377,500 on Calculate",
       "where": "TcFixtureFormPage.jsx tcResults; updatetcestimatecal.php 743",
       "refs": "A1-03",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-10",
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "Owner/Charterer dropdown clears the Add-to-TTL tick",
       "legacy": "markCheckBox only ticks",
       "modern": "addToTotal = isOwner → a ticked 500 expense drops out",
       "where": "TcFixtureFormPage.jsx patchOtherExpense; updatetcestimatecal.php 2627",
       "refs": "A1-06",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-11",
       "page": "sopf-tc",
       "kind": "wiring",
       "sev": "low",
-      "status": "pr",
+      "status": "fixed",
       "title": "'Total Revenue' row is not Legacy Total Rev",
       "legacy": "Total Rev after off-hire 277,500",
       "modern": "377,500 (Legacy value appears as 'Net Revenue')",
       "where": "TcFixtureFormPage.jsx tcResults; updatetcestimatecal.php 652/741",
       "refs": "A1-08",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-12",
       "page": "sopf-tc",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC In off-hire bunkers have no owner-account checkbox",
       "legacy": "ChkOFFHireCal per bunker (default off) decides deduction",
       "modern": "no checkbox → never deducted from Final; popup deducts all and omits off-hire CVE",
       "where": "TcPeriodBlock.jsx 480-520, tcInRecapCalcs.js; updatetcestimatecal.php 1148, 1883-1906",
       "refs": "A2-1",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-13",
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "Owner-bunker total frozen once a stored value exists",
       "legacy": "recomputed from ticked rows every calc",
       "modern": "stored 5,000 wins after editing the bunker to 7,000",
       "where": "tcInRecapCalcs.js 308/319, tcEstimateMappers.js 402/411",
       "refs": "A2-6",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
       "id": "TC-14",
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "low",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC In bunker grid shows an amount the total ignores",
       "legacy": "amount always qty × price",
       "modern": "grid falls back to stored amount",
       "where": "tcInRecapCalcs.js bunkerAmount",
       "refs": "A2-8 (PARTIAL)",
-      "pr": "#57"
+      "pr": "#57",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
       "id": "TC-15",
       "page": "sopf-tc",
       "kind": "calc",
       "sev": "low",
-      "status": "owner",
+      "status": "fixed",
       "title": "'Net Hire In Expense' / 'Gross Hire Expense' lines have no Legacy row",
       "legacy": "parent Total Expenses = Add-to-TTL + Final Hireage (matches)",
-      "modern": "popup lines use gross hire and full CVE, disagree with Final on screen",
+      "modern": "popup Net Hire Expense = Final TC In Hire-age (573,936.88 in the FUGA case), same as the parent row",
       "where": "calcTcInGrossHireExpense",
-      "refs": "A1-04, A2-7 · added by PR #37/#54"
+      "refs": "A1-04, A2-7 · added by PR #37/#54",
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA).",
+      "partial": "Gross Hire Expense (Final Hire-age + Pre-TC + TC expenses) is still a v5-only line",
+      "pr": "#76"
     },
     {
       "id": "TC-16",
@@ -785,12 +792,13 @@
       "page": "sopf-tc",
       "kind": "calc",
       "sev": "med",
-      "status": "owner",
+      "status": "kept",
       "title": "TC Out off-hire bunker counted twice when From is set (Legacy bug, copied)",
       "legacy": "2 d × 10,000 + 5,000 bunker → 30,000 (should be 25,000)",
       "modern": "30,000 (deliberate port)",
       "where": "tcEstimates.js 361-363",
-      "refs": "A2-4 · fix both or keep parity"
+      "refs": "A2-4 · fix both or keep parity",
+      "decision": "owner, 3 Dec 2026: keep matching Legacy for now"
     },
     {
       "id": "TC-18",
@@ -1292,8 +1300,8 @@
       "modern": "first open shows/stores 590,000; cost-sheet edits to TC In not saved",
       "where": "OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884",
       "refs": "F-8, A2-9",
-      "pr": "#57, #73",
-      "partial": "#57 covers the TC In section only; #73 also writes the vendors and Net Hire to invoice"
+      "pr": "#73",
+      "partial": "TC In section shipped with PR #57 (in PR #76, deployed 3 Dec 2026); PR #73 (open) also writes the vendors and Net Hire to invoice"
     },
     {
       "id": "TCO-02",
@@ -2019,6 +2027,61 @@
       "modern": "admin/admin and a fixed agent code",
       "where": "authService.js 104-146",
       "refs": "A11-07 · security hardening"
+    },
+    {
+      "page": "sopf-tc",
+      "id": "TC-19",
+      "kind": "wiring",
+      "sev": "high",
+      "status": "fixed",
+      "pr": "#76",
+      "title": "TC In popup AD Comm, Brokerage and Ballast Bonus never reach the hire legs",
+      "legacy": "per-leg txtHireargePercent_ / txtHireargeBroPercent_ / txtBallastBonus_ feed Final Hire-age: ballast 5,000 → +4,812.50, AD Comm 3.75 → 5 → −7,562.50",
+      "modern": "terms edited in TC Terms only; Final Hire-age, Total Expenses and slave2 rows unchanged (saved ballast 0, brokerage 0)",
+      "where": "TcInHireRecapModal.jsx patchTerms; tcInRecapCalcs.js applyTcInTermsToHires",
+      "refs": "TC recap flow audit 3 Dec (F2)",
+      "fixedIn": "PR #76, main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA) incl. save → reload and slave2 row."
+    },
+    {
+      "page": "sopf-tc",
+      "id": "TC-20",
+      "kind": "calc",
+      "sev": "med",
+      "status": "fixed",
+      "pr": "#76",
+      "title": "TC In popup has no CVE Off Hire input",
+      "legacy": "CVE Off Hire (Per Month) × 12/365 × off-hire days reduces TC In hire: 1,200 × 1.5 d → 59.18",
+      "modern": "no input; off-hire CVE always 0",
+      "where": "TcPeriodBlock.jsx; updatetcestimatecal.php 1178-1181",
+      "refs": "TC recap flow audit 3 Dec (F4)",
+      "fixedIn": "PR #76, main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA) incl. save → reload."
+    },
+    {
+      "page": "sopf-tc",
+      "id": "TC-21",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "fixed",
+      "pr": "#76",
+      "title": "TC Recap save writes TC_OFF_HIRE and TC_CVE_AMOUNT_OFFHIRE as 0",
+      "legacy": "saves TC In Off Hire 36,059.18 and CVE Off Hire Amt 59.18",
+      "modern": "loaded '0.00' in calc overrides the live values on save",
+      "where": "TcFixtureFormPage.jsx save payload; tcEstimateDb.js slave1 update",
+      "refs": "found while certifying PR #76",
+      "fixedIn": "PR #76, main da84aef, deployed 3 Dec 2026. DB-checked on the clone after save."
+    },
+    {
+      "page": "sopf-tc",
+      "id": "TC-22",
+      "kind": "calc",
+      "sev": "low",
+      "status": "kept",
+      "title": "ILOHC and CVE reach Total Revenue but not Net Hire or Net Hire/Day",
+      "legacy": "Nett Hire = hire − AD Comm − brokerage (no ILOHC/CVE); no Net Hire/Day field",
+      "modern": "same Nett Hire; Net Hire/Day = Nett Rev ÷ Net TC Days, display-only (no DB column)",
+      "where": "TcFixtureFormPage.jsx tcResults; services/tcEstimates.js calcTcTotals",
+      "refs": "original report that started the TC recap flow audit",
+      "decision": "owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days"
     }
   ],
   "rejected": [

@@ -10,7 +10,7 @@
   --paper: #faf7f2; --card: #ffffff; --card-2: #f4efe7; --ink: #1c1915; --muted: #5f594f; --line: #e4ddd2;
   --accent: #8a3b12;
   --high: #a8261a; --high-bg: #fbe5e1; --med: #8c5a06; --med-bg: #fbefd6; --low: #555b63; --low-bg: #eceef0;
-  --open: #3d362d; --open-bg: #ebe5db; --pr: #17663a; --pr-bg: #dff2e6; --owner: #64409a; --owner-bg: #eee6f8;
+  --open: #3d362d; --open-bg: #ebe5db; --pr: #17663a; --pr-bg: #dff2e6; --owner: #64409a; --owner-bg: #eee6f8; --fixed: #0f5f6b; --fixed-bg: #d9f0f2; --kept: #555b63; --kept-bg: #eceef0;
   --k-calc: #1f5fa8; --k-wiring: #8a3b12; --k-route: #17663a; --k-bug: #a8261a;
 }
 @media (prefers-color-scheme: dark) {
@@ -19,7 +19,7 @@
     --paper: #161412; --card: #1f1c19; --card-2: #28241f; --ink: #eee9e1; --muted: #a9a195; --line: #37322b;
     --accent: #f0a77c;
     --high: #ff9a8b; --high-bg: #3b1f1b; --med: #f2c36b; --med-bg: #362a14; --low: #b4bac2; --low-bg: #2a2c30;
-    --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340;
+    --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340; --fixed: #7fd3de; --fixed-bg: #12302f; --kept: #b4bac2; --kept-bg: #2a2c30;
     --k-calc: #8fbaf0; --k-wiring: #f0a77c; --k-route: #84d9a5; --k-bug: #ff9a8b;
   }
 }
@@ -28,7 +28,7 @@
   --paper: #161412; --card: #1f1c19; --card-2: #28241f; --ink: #eee9e1; --muted: #a9a195; --line: #37322b;
   --accent: #f0a77c;
   --high: #ff9a8b; --high-bg: #3b1f1b; --med: #f2c36b; --med-bg: #362a14; --low: #b4bac2; --low-bg: #2a2c30;
-  --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340;
+  --open: #e2dbcf; --open-bg: #312c26; --pr: #84d9a5; --pr-bg: #163222; --owner: #cdb0f5; --owner-bg: #2d2340; --fixed: #7fd3de; --fixed-bg: #12302f; --kept: #b4bac2; --kept-bg: #2a2c30;
   --k-calc: #8fbaf0; --k-wiring: #f0a77c; --k-route: #84d9a5; --k-bug: #ff9a8b;
 }
 * { box-sizing: border-box; }
@@ -48,7 +48,7 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .stat b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: 13px; }
-.stat.s-open b { color: var(--open); } .stat.s-pr b { color: var(--pr); } .stat.s-owner b { color: var(--owner); } .stat.s-high b { color: var(--high); }
+.stat.s-open b { color: var(--open); } .stat.s-pr b { color: var(--pr); } .stat.s-owner b { color: var(--owner); } .stat.s-fixed b { color: var(--fixed); } .stat.s-high b { color: var(--high); }
 .controls { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .controls input { flex: 1 1 220px; min-width: 0; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
@@ -78,8 +78,8 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .id { font: 600 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); text-decoration: none; min-width: 64px; }
 .sev, .status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; text-decoration: none; }
 .sev-high { color: var(--high); background: var(--high-bg); } .sev-med { color: var(--med); background: var(--med-bg); } .sev-low { color: var(--low); background: var(--low-bg); }
-.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); }
-.st-pr a { color: inherit; }
+.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept { color: var(--kept); background: var(--kept-bg); }
+.st-pr a, .st-fixed a { color: inherit; }
 .partial { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 7px; color: var(--med); border: 1px solid currentColor; white-space: nowrap; }
 .prs { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .prs a { white-space: nowrap; }
@@ -108,20 +108,22 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <body>
 <div class="wrap">
 <h1>Zafira v5 parity tracker</h1>
-<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>zafira_react origin/main 2dd6cbe</code> with <code>Bainbridge Legacy PHP d4dd2d5 (canonical)</code>. Updated 2026-12-03.</p>
+<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>zafira_react origin/main da84aef</code> with <code>Bainbridge Legacy PHP d4dd2d5 (canonical)</code>. Updated 2026-12-03.</p>
 <p class="lede">11 Haiku module auditors + Fable independent P&amp;L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated. Entries marked “filed” keep their step-by-step reproductions in the <a href="https://github.com/sevenoceans367/zafira_react/blob/2dd6cbe/docs/bug-tracker/index.html">original bug log</a>.</p>
-<p class="prs">Open fix PRs, none merged: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a> TC recap and X-RATE · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/44">#44</a> TC-04 · <a href="https://github.com/sevenoceans367/zafira_react/pull/45">#45</a> TC-02 · <a href="https://github.com/sevenoceans367/zafira_react/pull/46">#46</a> TC-06 · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save</p>
+<p class="prs">Merged and deployed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a> TC recap calc flow (with #44, #45, #46, #57)</p>
+<p class="prs">Open fix PRs: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save</p>
 <div class="stats">
-  <div class="stat"><b>147</b><span>issues</span></div>
+  <div class="stat"><b>151</b><span>issues</span></div>
   <div class="stat s-open"><b>33</b><span>open</span></div>
-  <div class="stat s-pr"><b>82</b><span>fix in an open PR</span></div>
-  <div class="stat s-owner"><b>32</b><span>need an owner decision</span></div>
+  <div class="stat s-pr"><b>68</b><span>fix in an open PR</span></div>
+  <div class="stat s-owner"><b>30</b><span>need an owner decision</span></div>
+  <div class="stat s-fixed"><b>18</b><span>fixed on main</span></div>
   <div class="stat s-high"><b>2</b><span>high severity, no fix yet</span></div>
 </div>
-<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>18</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>23</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>1</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>12</span></a></nav>
+<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>22</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>23</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>1</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>12</span></a></nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
-  <div class="seg" role="group" aria-label="status" data-filter="status"><button type="button" data-value="all" aria-pressed="true">All</button><button type="button" data-value="open" aria-pressed="false">Open</button><button type="button" data-value="pr" aria-pressed="false">Fix in PR</button><button type="button" data-value="owner" aria-pressed="false">Owner</button></div>
+  <div class="seg" role="group" aria-label="status" data-filter="status"><button type="button" data-value="all" aria-pressed="true">All</button><button type="button" data-value="open" aria-pressed="false">Open</button><button type="button" data-value="pr" aria-pressed="false">Fix in PR</button><button type="button" data-value="owner" aria-pressed="false">Owner</button><button type="button" data-value="fixed" aria-pressed="false">Fixed</button><button type="button" data-value="kept" aria-pressed="false">Kept</button></div>
   <div class="seg" role="group" aria-label="kind" data-filter="kind"><button type="button" data-value="all" aria-pressed="true">All kinds</button><button type="button" data-value="calc" aria-pressed="false">Calculations</button><button type="button" data-value="wiring" aria-pressed="false">Wiring</button><button type="button" data-value="route" aria-pressed="false">Routes</button><button type="button" data-value="bug" aria-pressed="false">Bugs</button></div>
   <div class="seg" role="group" aria-label="sev" data-filter="sev"><button type="button" data-value="all" aria-pressed="true">Any severity</button><button type="button" data-value="high" aria-pressed="false">High</button><button type="button" data-value="med" aria-pressed="false">Med</button><button type="button" data-value="low" aria-pressed="false">Low</button></div>
   <span class="shown" id="shown"></span>
@@ -320,101 +322,121 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 </section>
 <section class="page" id="p-sopf-tc">
 <header class="page-head">
-  <h2>Time Charter recap <span class="count" data-total="18">18</span></h2>
+  <h2>Time Charter recap <span class="count" data-total="22">22</span></h2>
   <p class="path">SOPF › Time Charter › Edit TC Recap / Calculate / TC In Hire Recap</p>
   <p class="src"><span>Modern</span> <code>services/tcEstimates.js, tc/tcInRecapCalcs.js, backend tcEstimateMappers.js</code></p>
   <p class="src"><span>Legacy</span> <code>addtcestimate.php, updatetcestimatecal.php</code></p>
 </header>
-<div class="kind-group" data-kind="calc"><h3><span class="kind kind-calc">Calculations</span></h3><article class="issue" id="TC-04" data-status="pr" data-kind="calc" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-04">TC-04</a><span class="sev sev-med">Medium</span><h4>TC In dialog adds a full month of CVE to a shorter trip</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/44">#44</a></span></div>
+<div class="kind-group" data-kind="calc"><h3><span class="kind kind-calc">Calculations</span></h3><article class="issue" id="TC-04" data-status="fixed" data-kind="calc" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-04">TC-04</a><span class="sev sev-med">Medium</span><h4>TC In dialog adds a full month of CVE to a shorter trip</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/44">#44</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>$3,000 × 12/365 × 22 = $2,169.86</dd></div><div><dt>Zafira v5</dt><dd>+$3,000</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js 379</code><span class="refs">filed 2 Dec · open <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a> prorates, but a blank field with a retained per-leg value still misbehaves</span></p>
+  <p class="meta"><code>tcInRecapCalcs.js 379</code><span class="refs">filed 2 Dec · open <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a> prorates, but a blank field with a retained per-leg value still misbehaves · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article>
-<article class="issue" id="TC-06" data-status="pr" data-kind="calc" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-06">TC-06</a><span class="sev sev-med">Medium</span><h4>Editing Days in a dated trip changes the row only</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/46">#46</a></span></div>
+<article class="issue" id="TC-06" data-status="fixed" data-kind="calc" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-06">TC-06</a><span class="sev sev-med">Medium</span><h4>Editing Days in a dated trip changes the row only</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/46">#46</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>dated trip stays 22 d / $220,000</dd></div><div><dt>Zafira v5</dt><dd>row $250,000, summary $220,000</dd></div></dl>
-  <p class="meta"><code>TcPeriodBlock.jsx 280</code><span class="refs">filed 2 Dec · fix proposed in open <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a></span></p>
+  <p class="meta"><code>TcPeriodBlock.jsx 280</code><span class="refs">filed 2 Dec · fix proposed in open <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a> · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-08" data-status="pr" data-kind="calc" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-08">TC-08</a><span class="sev sev-med">Medium</span><h4>TC In off-hire CVE ignores rows entered as typed days</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-08" data-status="fixed" data-kind="calc" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-08">TC-08</a><span class="sev sev-med">Medium</span><h4>TC In off-hire CVE ignores rows entered as typed days</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Σ all off-hire days → 3 d at 1,500/month = 147.95</dd></div><div><dt>Zafira v5</dt><dd>only rows with From date → 0</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js 317, tcEstimateMappers.js 409; updatetcestimatecal.php 1838-1872</code><span class="refs">F-11, A1-05, A2-2</span></p>
+  <p class="meta"><code>tcInRecapCalcs.js 317, tcEstimateMappers.js 409; updatetcestimatecal.php 1838-1872</code><span class="refs">F-11, A1-05, A2-2 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-17" data-status="owner" data-kind="calc" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-17">TC-17</a><span class="sev sev-med">Medium</span><h4>TC Out off-hire bunker counted twice when From is set (Legacy bug, copied)</h4><span class="status st-owner">Owner decision</span></div>
+<article class="issue" id="TC-17" data-status="kept" data-kind="calc" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-17">TC-17</a><span class="sev sev-med">Medium</span><h4>TC Out off-hire bunker counted twice when From is set (Legacy bug, copied)</h4><span class="status st-kept">Kept (owner)</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>2 d × 10,000 + 5,000 bunker → 30,000 (should be 25,000)</dd></div><div><dt>Zafira v5</dt><dd>30,000 (deliberate port)</dd></div></dl>
-  <p class="meta"><code>tcEstimates.js 361-363</code><span class="refs">A2-4 · fix both or keep parity</span></p>
+  <p class="meta"><code>tcEstimates.js 361-363</code><span class="refs">A2-4 · fix both or keep parity · Decision: owner, 3 Dec 2026: keep matching Legacy for now</span></p>
 </article>
-<article class="issue" id="TC-15" data-status="owner" data-kind="calc" data-sev="low">
-  <div class="issue-head"><a class="id" href="#TC-15">TC-15</a><span class="sev sev-low">Low</span><h4>'Net Hire In Expense' / 'Gross Hire Expense' lines have no Legacy row</h4><span class="status st-owner">Owner decision</span></div>
-  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>parent Total Expenses = Add-to-TTL + Final Hireage (matches)</dd></div><div><dt>Zafira v5</dt><dd>popup lines use gross hire and full CVE, disagree with Final on screen</dd></div></dl>
-  <p class="meta"><code>calcTcInGrossHireExpense</code><span class="refs">A1-04, A2-7 · added by <a href="https://github.com/sevenoceans367/zafira_react/pull/37">PR #37</a>/#54</span></p>
+<article class="issue" id="TC-20" data-status="fixed" data-kind="calc" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-20">TC-20</a><span class="sev sev-med">Medium</span><h4>TC In popup has no CVE Off Hire input</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>CVE Off Hire (Per Month) × 12/365 × off-hire days reduces TC In hire: 1,200 × 1.5 d → 59.18</dd></div><div><dt>Zafira v5</dt><dd>no input; off-hire CVE always 0</dd></div></dl>
+  <p class="meta"><code>TcPeriodBlock.jsx; updatetcestimatecal.php 1178-1181</code><span class="refs">TC recap flow audit 3 Dec (F4) · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a>, main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA) incl. save → reload.</span></p>
+</article>
+<article class="issue" id="TC-15" data-status="fixed" data-kind="calc" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TC-15">TC-15</a><span class="sev sev-low">Low</span><h4>'Net Hire In Expense' / 'Gross Hire Expense' lines have no Legacy row</h4><span class="partial">Partial</span><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>parent Total Expenses = Add-to-TTL + Final Hireage (matches)</dd></div><div><dt>Zafira v5</dt><dd>popup Net Hire Expense = Final TC In Hire-age (573,936.88 in the FUGA case), same as the parent row</dd></div></dl>
+  <p class="meta"><code>calcTcInGrossHireExpense</code><span class="refs">A1-04, A2-7 · added by <a href="https://github.com/sevenoceans367/zafira_react/pull/37">PR #37</a>/#54 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA). · Partial: Gross Hire Expense (Final Hire-age + Pre-TC + TC expenses) is still a v5-only line</span></p>
 </article>
 <article class="issue" id="TC-16" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TC-16">TC-16</a><span class="sev sev-low">Low</span><h4>AWRP cost in TC In hireage has no Legacy term</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>none</dd></div><div><dt>Zafira v5</dt><dd>added from stored values only</dd></div></dl>
   <p class="meta"><code>tcInRecapCalcs.js 337</code><span class="refs">A1-07</span></p>
+</article>
+<article class="issue" id="TC-22" data-status="kept" data-kind="calc" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TC-22">TC-22</a><span class="sev sev-low">Low</span><h4>ILOHC and CVE reach Total Revenue but not Net Hire or Net Hire/Day</h4><span class="status st-kept">Kept (owner)</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Nett Hire = hire − AD Comm − brokerage (no ILOHC/CVE); no Net Hire/Day field</dd></div><div><dt>Zafira v5</dt><dd>same Nett Hire; Net Hire/Day = Nett Rev ÷ Net TC Days, display-only (no DB column)</dd></div></dl>
+  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; services/tcEstimates.js calcTcTotals</code><span class="refs">original report that started the TC recap flow audit · Decision: owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days</span></p>
 </article></div>
-<div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="TC-05" data-status="pr" data-kind="wiring" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-05">TC-05</a><span class="sev sev-med">Medium</span><h4>Editing TC In CVE leaves the amount used by parent P&amp;L stale</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="TC-19" data-status="fixed" data-kind="wiring" data-sev="high">
+  <div class="issue-head"><a class="id" href="#TC-19">TC-19</a><span class="sev sev-high">High</span><h4>TC In popup AD Comm, Brokerage and Ballast Bonus never reach the hire legs</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>per-leg txtHireargePercent_ / txtHireargeBroPercent_ / txtBallastBonus_ feed Final Hire-age: ballast 5,000 → +4,812.50, AD Comm 3.75 → 5 → −7,562.50</dd></div><div><dt>Zafira v5</dt><dd>terms edited in TC Terms only; Final Hire-age, Total Expenses and slave2 rows unchanged (saved ballast 0, brokerage 0)</dd></div></dl>
+  <p class="meta"><code>TcInHireRecapModal.jsx patchTerms; tcInRecapCalcs.js applyTcInTermsToHires</code><span class="refs">TC recap flow audit 3 Dec (F2) · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a>, main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA) incl. save → reload and slave2 row.</span></p>
+</article>
+<article class="issue" id="TC-05" data-status="fixed" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-05">TC-05</a><span class="sev sev-med">Medium</span><h4>Editing TC In CVE leaves the amount used by parent P&amp;L stale</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>recalculates per-leg amount and final hireage</dd></div><div><dt>Zafira v5</dt><dd>parent Final TC In Hireage keeps old row CVE</dd></div></dl>
-  <p class="meta"><code>TcInHireRecapModal.jsx 560</code><span class="refs">filed 2 Dec · A1 could not reproduce in source; recheck</span></p>
+  <p class="meta"><code>TcInHireRecapModal.jsx 560</code><span class="refs">filed 2 Dec · A1 could not reproduce in source; recheck · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article>
-<article class="issue" id="TC-09" data-status="pr" data-kind="wiring" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-09">TC-09</a><span class="sev sev-med">Medium</span><h4>Fixture page 'TC Earnings' shows hire income, Calculate shows voyage earnings</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-09" data-status="fixed" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-09">TC-09</a><span class="sev sev-med">Medium</span><h4>Fixture page 'TC Earnings' shows hire income, Calculate shows voyage earnings</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>TC Earnings = txtVoyageEarnings</dd></div><div><dt>Zafira v5</dt><dd>300,000 on fixture vs 377,500 on Calculate</dd></div></dl>
-  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; updatetcestimatecal.php 743</code><span class="refs">A1-03</span></p>
+  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; updatetcestimatecal.php 743</code><span class="refs">A1-03 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article>
-<article class="issue" id="TC-12" data-status="pr" data-kind="wiring" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-12">TC-12</a><span class="sev sev-med">Medium</span><h4>TC In off-hire bunkers have no owner-account checkbox</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-12" data-status="fixed" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-12">TC-12</a><span class="sev sev-med">Medium</span><h4>TC In off-hire bunkers have no owner-account checkbox</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>ChkOFFHireCal per bunker (default off) decides deduction</dd></div><div><dt>Zafira v5</dt><dd>no checkbox → never deducted from Final; popup deducts all and omits off-hire CVE</dd></div></dl>
-  <p class="meta"><code>TcPeriodBlock.jsx 480-520, tcInRecapCalcs.js; updatetcestimatecal.php 1148, 1883-1906</code><span class="refs">A2-1</span></p>
+  <p class="meta"><code>TcPeriodBlock.jsx 480-520, tcInRecapCalcs.js; updatetcestimatecal.php 1148, 1883-1906</code><span class="refs">A2-1 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article>
 <article class="issue" id="TC-18" data-status="open" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-18">TC-18</a><span class="sev sev-med">Medium</span><h4>Off-hire bunker owner flag not written to chartering_tc_estimate_slave5</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>IS_OWNER_ACCOUNT per bunker row</dd></div><div><dt>Zafira v5</dt><dd>kept only in TC_IN_RECAP_JSON</dd></div></dl>
   <p class="meta"><code>tcEstimateDb.js</code><span class="refs">fix-wave note (#57), not Fable-verified</span></p>
 </article>
-<article class="issue" id="TC-03" data-status="pr" data-kind="wiring" data-sev="low">
-  <div class="issue-head"><a class="id" href="#TC-03">TC-03</a><span class="sev sev-low">Low</span><h4>TC In bunker differential absent from two expense displays</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
-  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>final bunker-adjusted hireage $221,200</dd></div><div><dt>Zafira v5</dt><dd>both Net Hire lines show $220,000 while Final shows $221,200</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js 304/354/543</code><span class="refs">filed 2 Dec (REVIEW)</span></p>
+<article class="issue" id="TC-21" data-status="fixed" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-21">TC-21</a><span class="sev sev-med">Medium</span><h4>TC Recap save writes TC_OFF_HIRE and TC_CVE_AMOUNT_OFFHIRE as 0</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>saves TC In Off Hire 36,059.18 and CVE Off Hire Amt 59.18</dd></div><div><dt>Zafira v5</dt><dd>loaded '0.00' in calc overrides the live values on save</dd></div></dl>
+  <p class="meta"><code>TcFixtureFormPage.jsx save payload; tcEstimateDb.js slave1 update</code><span class="refs">found while certifying <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a>, main da84aef, deployed 3 Dec 2026. DB-checked on the clone after save.</span></p>
 </article>
-<article class="issue" id="TC-11" data-status="pr" data-kind="wiring" data-sev="low">
-  <div class="issue-head"><a class="id" href="#TC-11">TC-11</a><span class="sev sev-low">Low</span><h4>'Total Revenue' row is not Legacy Total Rev</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-03" data-status="fixed" data-kind="wiring" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TC-03">TC-03</a><span class="sev sev-low">Low</span><h4>TC In bunker differential absent from two expense displays</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>final bunker-adjusted hireage $221,200</dd></div><div><dt>Zafira v5</dt><dd>both Net Hire lines show $220,000 while Final shows $221,200</dd></div></dl>
+  <p class="meta"><code>tcInRecapCalcs.js 304/354/543</code><span class="refs">filed 2 Dec (REVIEW) · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
+</article>
+<article class="issue" id="TC-11" data-status="fixed" data-kind="wiring" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TC-11">TC-11</a><span class="sev sev-low">Low</span><h4>'Total Revenue' row is not Legacy Total Rev</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Total Rev after off-hire 277,500</dd></div><div><dt>Zafira v5</dt><dd>377,500 (Legacy value appears as 'Net Revenue')</dd></div></dl>
-  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; updatetcestimatecal.php 652/741</code><span class="refs">A1-08</span></p>
+  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; updatetcestimatecal.php 652/741</code><span class="refs">A1-08 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article></div>
 
-<div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="TC-07" data-status="pr" data-kind="bug" data-sev="high">
-  <div class="issue-head"><a class="id" href="#TC-07">TC-07</a><span class="sev sev-high">High</span><h4>X-RATE applied on screen but dropped on save; ballast bonus compounds each save</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="TC-07" data-status="fixed" data-kind="bug" data-sev="high">
+  <div class="issue-head"><a class="id" href="#TC-07">TC-07</a><span class="sev sev-high">High</span><h4>X-RATE applied on screen but dropped on save; ballast bonus compounds each save</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no multiplier (owner chose multiplier in PR #32)</dd></div><div><dt>Zafira v5</dt><dd>hire 10,000 × 30 × 1.1: screen 330,000, saved 300,000; ballast 100,000 → 110,000 → 121,000 across saves</dd></div></dl>
-  <p class="meta"><code>backend tcEstimateMappers.js calcTcTotals / computeTcInFinalHireage; TcCalculatePage.jsx 434; tcCostSheetDb.js 165</code><span class="refs">F-3, A1-01, A1-02, A2-3 · fix keeps <a href="https://github.com/sevenoceans367/zafira_react/pull/32">PR #32</a> semantics in both calculators</span></p>
+  <p class="meta"><code>backend tcEstimateMappers.js calcTcTotals / computeTcInFinalHireage; TcCalculatePage.jsx 434; tcCostSheetDb.js 165</code><span class="refs">F-3, A1-01, A1-02, A2-3 · fix keeps <a href="https://github.com/sevenoceans367/zafira_react/pull/32">PR #32</a> semantics in both calculators · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-01" data-status="pr" data-kind="bug" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-01">TC-01</a><span class="sev sev-med">Medium</span><h4>Trip Schedule loses the midnight time on master-only records</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-01" data-status="fixed" data-kind="bug" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-01">TC-01</a><span class="sev sev-med">Medium</span><h4>Trip Schedule loses the midnight time on master-only records</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>d-m-Y H:i, 00:00 kept</dd></div><div><dt>Zafira v5</dt><dd>date-only display; date-only write becomes 08:00</dd></div></dl>
-  <p class="meta"><code>tcEstimateMappers.js 562, TcFixtureFormPage.jsx 821</code><span class="refs">filed 2 Dec + follow-up</span></p>
+  <p class="meta"><code>tcEstimateMappers.js 562, TcFixtureFormPage.jsx 821</code><span class="refs">filed 2 Dec + follow-up · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-02" data-status="pr" data-kind="bug" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-02">TC-02</a><span class="sev sev-med">Medium</span><h4>Editing delivery overwrites the redelivery price</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/45">#45</a></span></div>
+<article class="issue" id="TC-02" data-status="fixed" data-kind="bug" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-02">TC-02</a><span class="sev sev-med">Medium</span><h4>Editing delivery overwrites the redelivery price</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/45">#45</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>independent prices → differential $1,200</dd></div><div><dt>Zafira v5</dt><dd>copies $500 → $0</dd></div></dl>
-  <p class="meta"><code>TcInHireRecapModal.jsx 667</code><span class="refs">filed 2 Dec · fix proposed in open <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a></span></p>
+  <p class="meta"><code>TcInHireRecapModal.jsx 667</code><span class="refs">filed 2 Dec · fix proposed in open <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a> · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-10" data-status="pr" data-kind="bug" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-10">TC-10</a><span class="sev sev-med">Medium</span><h4>Owner/Charterer dropdown clears the Add-to-TTL tick</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-10" data-status="fixed" data-kind="bug" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-10">TC-10</a><span class="sev sev-med">Medium</span><h4>Owner/Charterer dropdown clears the Add-to-TTL tick</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>markCheckBox only ticks</dd></div><div><dt>Zafira v5</dt><dd>addToTotal = isOwner → a ticked 500 expense drops out</dd></div></dl>
-  <p class="meta"><code>TcFixtureFormPage.jsx patchOtherExpense; updatetcestimatecal.php 2627</code><span class="refs">A1-06</span></p>
+  <p class="meta"><code>TcFixtureFormPage.jsx patchOtherExpense; updatetcestimatecal.php 2627</code><span class="refs">A1-06 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-13" data-status="pr" data-kind="bug" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-13">TC-13</a><span class="sev sev-med">Medium</span><h4>Owner-bunker total frozen once a stored value exists</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-13" data-status="fixed" data-kind="bug" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-13">TC-13</a><span class="sev sev-med">Medium</span><h4>Owner-bunker total frozen once a stored value exists</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>recomputed from ticked rows every calc</dd></div><div><dt>Zafira v5</dt><dd>stored 5,000 wins after editing the bunker to 7,000</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js 308/319, tcEstimateMappers.js 402/411</code><span class="refs">A2-6</span></p>
+  <p class="meta"><code>tcInRecapCalcs.js 308/319, tcEstimateMappers.js 402/411</code><span class="refs">A2-6 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
-<article class="issue" id="TC-14" data-status="pr" data-kind="bug" data-sev="low">
-  <div class="issue-head"><a class="id" href="#TC-14">TC-14</a><span class="sev sev-low">Low</span><h4>TC In bunker grid shows an amount the total ignores</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
+<article class="issue" id="TC-14" data-status="fixed" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TC-14">TC-14</a><span class="sev sev-low">Low</span><h4>TC In bunker grid shows an amount the total ignores</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>amount always qty × price</dd></div><div><dt>Zafira v5</dt><dd>grid falls back to stored amount</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js bunkerAmount</code><span class="refs">A2-8 (PARTIAL)</span></p>
+  <p class="meta"><code>tcInRecapCalcs.js bunkerAmount</code><span class="refs">A2-8 (PARTIAL) · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article></div>
 </section>
 <section class="page" id="p-soc-ws">
@@ -699,9 +721,9 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
   <p class="meta"><code>compareSheetsTcDb.js</code><span class="refs">fix-wave note (#59), not Fable-verified</span></p>
 </article></div>
 <div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="TCO-01" data-status="pr" data-kind="wiring" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TCO-01">TCO-01</a><span class="sev sev-med">Medium</span><h4>TC Cost Sheet doesn't load or save the TC-In section</h4><span class="partial">Partial</span><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a> <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a></span></div>
+  <div class="issue-head"><a class="id" href="#TCO-01">TCO-01</a><span class="sev sev-med">Medium</span><h4>TC Cost Sheet doesn't load or save the TC-In section</h4><span class="partial">Partial</span><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>hire-in rows + Final Hire-age in Total Expenses → Voyage Earnings 70,000</dd></div><div><dt>Zafira v5</dt><dd>first open shows/stores 590,000; cost-sheet edits to TC In not saved</dd></div></dl>
-  <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884</code><span class="refs">F-8, A2-9 · Partial: #57 covers the TC In section only; #73 also writes the vendors and Net Hire to invoice</span></p>
+  <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884</code><span class="refs">F-8, A2-9 · Partial: TC In section shipped with PR #57 (in PR #76, deployed 3 Dec 2026); PR #73 (open) also writes the vendors and Net Hire to invoice</span></p>
 </article></div>
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="TCO-02" data-status="pr" data-kind="route" data-sev="high">
   <div class="issue-head"><a class="id" href="#TCO-02">TCO-02</a><span class="sev sev-high">High</span><h4>TC Hire Invoice, Hire Statement, Other Invoice and Payment Advice are not ported</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a></span></div>

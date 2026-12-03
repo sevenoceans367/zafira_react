@@ -680,44 +680,27 @@ async function coaProrateShare(db, { fcaId, vendorId, isCoa, quantity }) {
   return (amount) => money2((amount * vendorQty) / totalQty);
 }
 
-/** COA flag and quantity exactly as the invoice screen derives them (dbGetFreightInvoiceForm). */
-async function invoiceCoaContext(db, { comId, fcaId, quantityFromId }) {
-  const [[master]] = await db.query(
-    `SELECT * FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1`,
-    [fcaId],
-  ).catch(() => [[null]]);
-  const [[compare]] = await db.query(
-    `SELECT * FROM freight_cost_estimate_compare WHERE COMID = ? AND MODULEID = ? LIMIT 1`,
-    [comId, MODULE_ID],
-  ).catch(() => [[null]]);
-  // The screen joins the master over the compare row, so the master's COA columns win there.
-  const isCoa = Boolean(master?.COAID || compare?.COAAID || Number(master?.QTY_TYPE_RADIO) === 2);
-  const quantity = quantityFromId
-    || Number(master?.BL_QTY_FREIGHT)
-    || Number(master?.QUANTITY)
-    || Number(master?.TANK_QUANTITY)
-    || 0;
-  return { isCoa, quantity };
-}
-
 /**
  * The invoice screen can be stale: a laytime may have been reopened or re-closed with a new
- * amount, or COA quantities changed, after the screen loaded. Every checked laytime row,
- * including $0 rows, must still bill what the screen would show now: the closed laytime amount,
- * or its COA share when Prorate is ticked.
+ * amount after the screen loaded. Every checked laytime row, including $0 rows, must still match
+ * its closed laytime. An unprorated row bills the closed amount itself. A prorated COA row bills
+ * a share of the full amount the screen loaded, so that full amount must still match, and the
+ * share must have its sign and be no larger. The share's quantities are not re-derived here
+ * (COA follow-up: no COA voyage exists yet to verify them against).
  */
-export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows, { fcaId, vendorId, quantityFromId = 0 } = {}) {
-  if (!demRows.length) return;
-  const share = demRows.some((row) => row.prorate)
-    ? await coaProrateShare(conn, { fcaId, vendorId, ...await invoiceCoaContext(conn, { comId, fcaId, quantityFromId }) })
-    : null;
+export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows) {
   for (const row of demRows) {
     const current = await getLaytimeDemDesAmount(conn, comId, row.portId, row.port, row.randomId, { lock: true });
-    const expected = row.prorate && share ? share(current) : current;
-    if (Math.abs(expected - row.amount) >= 0.005) {
+    const shareFits = current === 0
+      ? Math.abs(row.amount) < 0.005
+      : Math.sign(row.amount) === Math.sign(current) && Math.abs(row.amount) <= Math.abs(current) + 0.005;
+    const matches = row.prorate
+      ? row.fullAmount != null && Math.abs(current - row.fullAmount) < 0.005 && shareFits
+      : Math.abs(current - row.amount) < 0.005;
+    if (!matches) {
       throw Object.assign(new Error(
         `The ${row.port === 'DP' ? 'discharge' : 'load'} port laytime changed after this invoice was opened `
-        + `(invoice USD ${money2(row.amount).toFixed(2)}, now USD ${expected.toFixed(2)}). Reload the invoice before saving.`,
+        + `(invoice USD ${money2(row.amount).toFixed(2)}, closed laytime USD ${current.toFixed(2)}). Reload the invoice before saving.`,
       ), { status: 409 });
     }
   }
@@ -2263,7 +2246,7 @@ export async function dbSaveFreightInvoice(payload = {}, { userId = appContext.u
   try {
     await connection.beginTransaction();
     // VC In does not store the rows, but they still count in its total.
-    await assertDemRowsMatchClosedLaytime(connection, comId, demRows, { fcaId, vendorId, quantityFromId: parsed.quantity });
+    await assertDemRowsMatchClosedLaytime(connection, comId, demRows);
 
     let invoiceId;
     let creatorLoginId = userId;

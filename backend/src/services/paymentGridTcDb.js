@@ -66,9 +66,19 @@ export async function getOwnerRelatedName(pool, id) {
   return row?.NAME || String(id);
 }
 
-async function getPaymentSummary(pool, sql, params) {
+/**
+ * Legacy `SELECT sum(P_AMT), P_DATE ... ORDER BY <id> DESC` (payment_grid_tc.php): the total, and the P_DATE
+ * of the first matching row, which is what that GROUP BY-less query returns. Two subqueries, so MySQL's
+ * ONLY_FULL_GROUP_BY mode accepts it.
+ */
+export function paymentSummarySql(table, idColumn, where) {
+  return `SELECT (SELECT SUM(P_AMT) FROM ${table} WHERE ${where}) AS P_AMT,
+     (SELECT P_DATE FROM ${table} WHERE ${where} ORDER BY ${idColumn} ASC LIMIT 1) AS P_DATE`;
+}
+
+async function getPaymentSummary(pool, table, idColumn, where, params) {
   try {
-    const [[row]] = await pool.query(sql, params);
+    const [[row]] = await pool.query(paymentSummarySql(table, idColumn, where), [...params, ...params]);
     return {
       totalPaid: money(row?.P_AMT),
       lastPaidDate: blankPaymentDate(row?.P_DATE),
@@ -107,7 +117,8 @@ async function getUserAuthorities(pool) {
         || flag('HIRE_STSTMENT_CHK_ACC'),
     };
   } catch {
-    return { canHireInvoice: true, canHireStatement: true };
+    // No readable rights: show no hire form buttons rather than all of them.
+    return { canHireInvoice: false, canHireStatement: false };
   }
 }
 
@@ -127,12 +138,11 @@ async function hasNegativeHirePayable(pool, comId) {
 
 /** Payments recorded against the whole nomination, one summary per Legacy row type. */
 async function getNominationPayments(pool, comId) {
-  const summary = (table, orderBy, identity) => getPaymentSummary(
+  const summary = (table, idColumn, identity) => getPaymentSummary(
     pool,
-    `SELECT SUM(P_AMT) AS P_AMT, P_DATE
-     FROM ${table}
-     WHERE COMID = ?${identity ? ' AND INV_IDENTITY = ?' : ''}
-     ORDER BY ${orderBy} DESC`,
+    table,
+    idColumn,
+    `COMID = ?${identity ? ' AND INV_IDENTITY = ?' : ''}`,
     identity ? [comId, identity] : [comId],
   );
   return {
@@ -144,29 +154,58 @@ async function getNominationPayments(pool, comId) {
   };
 }
 
-async function getOtherExpensePayment(pool, comId, randomId, vendorId) {
+const OTHER_PAYMENT_WHERE = "COMID = ? AND INV_IDENTITY = 'Other Payment' AND RANDOMID = ? AND VENDOR = ?";
+
+/**
+ * Other Expense paid (payment_grid_tc.php:379-421): the payment advices for this expense line, matched on the
+ * description id and short description (else the short description alone), plus the vendor's payment
+ * requests. The date is the advice's.
+ */
+async function getOtherExpensePayment(pool, comId, randomId, vendorId, descId, desc) {
   if (!vendorId) return { ...NO_PAYMENT };
-  const pay = await getPaymentSummary(
+  const shortDesc = String(desc || '').trim();
+  let pay = await getPaymentSummary(
     pool,
-    `SELECT SUM(P_AMT) AS P_AMT, P_DATE
-     FROM payment_tcother_master
-     WHERE COMID = ? AND INV_IDENTITY = 'Other Payment'
-       AND RANDOMID = ? AND VENDOR = ?
-     ORDER BY PAYMENTID DESC`,
-    [comId, randomId, vendorId],
+    'payment_tcother_master',
+    'PAYMENTID',
+    `${OTHER_PAYMENT_WHERE} AND DESCID = ? AND SHORT_DESC = ?`,
+    [comId, randomId, vendorId, descId, shortDesc],
   );
-  const req = await getPaymentSummary(
-    pool,
-    `SELECT SUM(P_AMT) AS P_AMT, P_DATE
-     FROM request_mastertc
-     WHERE COMID = ? AND VENDOR = ?
-     ORDER BY REQ_ID DESC`,
-    [comId, vendorId],
-  );
+  // PHP empty(): only a NULL sum (no advice) falls back.
+  if (pay.totalPaid === '') {
+    pay = await getPaymentSummary(
+      pool,
+      'payment_tcother_master',
+      'PAYMENTID',
+      `${OTHER_PAYMENT_WHERE} AND SHORT_DESC = ?`,
+      [comId, randomId, vendorId, shortDesc],
+    );
+  }
+  const req = await getPaymentSummary(pool, 'request_mastertc', 'REQ_ID', 'COMID = ? AND VENDOR = ?', [comId, vendorId]);
   const sum = (Number(pay.totalPaid) || 0) + (Number(req.totalPaid) || 0);
   return {
     totalPaid: sum ? String(sum) : (pay.totalPaid || req.totalPaid || ''),
-    lastPaidDate: pay.lastPaidDate || req.lastPaidDate || '',
+    lastPaidDate: pay.lastPaidDate,
+  };
+}
+
+/**
+ * Other Income received (payment_grid_tc.php:337-356): the line's payment advices, else what its Other Income
+ * Invoices received; the date follows the same choice.
+ */
+async function getOtherIncomePayment(pool, comId, randomId, vendorId) {
+  if (!vendorId) return { ...NO_PAYMENT };
+  const pay = await getPaymentSummary(pool, 'payment_tcother_master', 'PAYMENTID', OTHER_PAYMENT_WHERE, [comId, randomId, vendorId]);
+  const inv = await getPaymentSummary(
+    pool,
+    'invoice_tcother_master',
+    'INVOICEID',
+    "COMID = ? AND RANDOMID = ? AND VENDOR = ? AND INV_IDENTITY = 'Other Income Invoice'",
+    [comId, randomId, vendorId],
+  );
+  return {
+    totalPaid: pay.totalPaid !== '' ? pay.totalPaid : inv.totalPaid,
+    lastPaidDate: !pay.lastPaidDate && inv.lastPaidDate ? inv.lastPaidDate : pay.lastPaidDate,
   };
 }
 
@@ -362,6 +401,7 @@ function tripLines(trip, { vendorNames, paid, authorities, showHirePaymentAdvice
       vendorId,
       vendorName,
       amount,
+      ...row.paid,
       actions: vendorName
         ? [
           action('otherInvoice', 'Invoice', 'info', true, {
@@ -485,20 +525,37 @@ async function loadTrip(pool, comId, s1) {
     [slave1Id],
   ).catch(() => [[]]);
 
+  const randomId = str(s1.RANDOMID);
   const otherExpense = [];
   for (const row of expenseRows || []) {
+    const expenseName = await getExpenseTypeName(pool, row.EXPENSETYPEID);
+    const ownerName = await getOwnerRelatedName(pool, row.DESCRIPTION);
     otherExpense.push({
       ...row,
-      expenseName: await getExpenseTypeName(pool, row.EXPENSETYPEID),
-      ownerName: await getOwnerRelatedName(pool, row.DESCRIPTION),
-      paid: await getOtherExpensePayment(pool, comId, str(s1.RANDOMID), str(row.OTHER_EXP_VENDOR)),
+      expenseName,
+      ownerName,
+      paid: await getOtherExpensePayment(
+        pool,
+        comId,
+        randomId,
+        str(row.OTHER_EXP_VENDOR),
+        str(row.DESCRIPTION),
+        `${expenseName} (${ownerName})`,
+      ),
+    });
+  }
+  const incomeLines = [];
+  for (const row of otherIncome || []) {
+    incomeLines.push({
+      ...row,
+      paid: await getOtherIncomePayment(pool, comId, randomId, str(row.OTHER_EXP_VENDOR)),
     });
   }
 
   return {
     s1,
     ownerBrokers: ownerBrokers || [],
-    otherIncome: otherIncome || [],
+    otherIncome: incomeLines,
     otherExpense,
   };
 }

@@ -235,11 +235,11 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const applied = editor && !detentionMode && allowanceKnown
     ? deductionHoursBeforeExpiry(activities, weightedDeductions, { allowedHours: laytimeAllowed * divider, startUsedHours: actualExtra * divider })
     : null;
-  const deductions = applied
-    ? weightedDeductions.map((row, i) => (num(row.cumulative) - applied[i] > 0.00005
+  // Rows come back from the previous recompute, so drop any earlier on-demurrage split first.
+  const deductions = weightedDeductions.map(({ onDemurrageHours: _previous, ...row }, i) => (
+    applied && num(row.cumulative) - applied[i] > 0.00005
       ? { ...row, cumulative: applied[i].toFixed(4), onDemurrageHours: round4(num(row.cumulative) - applied[i]).toFixed(4) }
-      : row))
-    : weightedDeductions;
+      : row));
   const deductionsOnDemurrageHours = round4(deductions.reduce((acc, row) => acc + num(row.onDemurrageHours), 0));
   // A saved reversible predecessor's actual is already net of its deductions, so only
   // this port's rows are deducted here.
@@ -255,7 +255,8 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   // time comparison treats numeric zero as blank, then prices despatch separately.
   const hasActivity = legacyDry || (editor ? (draft.activities || []).some((row) => !rowIsEmpty(row)
     && (String(row.start || '').trim() === '') === (String(row.end || '').trim() === '')) : activities.length > 0);
-  const dryZeroBoundary = legacyDry && (laytimeAllowed === 0 || actualLaytime === 0);
+  // Time fully removed by deductions is ordinary despatch, so it shows the time saved.
+  const dryZeroBoundary = legacyDry && (laytimeAllowed === 0 || (actualLaytime === 0 && deductionTime === 0));
   if (!hasActivity && (!editor || actualExtra === 0)) {
     if (allowanceKnown && laytimeAllowed > 0) {
       timeToDemurrage = '00.00';

@@ -499,3 +499,21 @@ it('Tanker once on demurrage: deductions after laytime expires, or after a rever
   assert.equal(detention.timeToDemurrage, '96.0000');
   assert.equal(detention.deductionsOnDemurrageHours, '0.0000');
 });
+
+it('clears the once-on-demurrage note when a later edit brings the deduction back inside laytime', () => {
+  const draft = baseDraft({
+    laytimeAllowed: '10', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Counting', start: '01-06-2026 00:00', end: '01-06-2026 12:00', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-06-2026 11:00', end: '01-06-2026 12:00', ltPartial: '100' }],
+  });
+  const clipped = recomputeTankerPortDraft(draft);
+  assert.equal(clipped.deductions[0].cumulative, '0.0000');
+  assert.equal(clipped.deductionsOnDemurrageHours, '1.0000');
+  // The editor feeds the previous result back in; raising the allowance to 20 h puts the rain inside laytime.
+  const raised = recomputeTankerPortDraft({ ...clipped, laytimeAllowed: '20' });
+  assert.equal(raised.deductions[0].cumulative, '1.0000');
+  assert.equal(raised.deductions[0].onDemurrageHours, undefined);
+  assert.equal(raised.deductionsOnDemurrageHours, '0.0000');
+  assert.equal(raised.timeToDespatch, '9.0000');
+  assert.equal(raised.ttlDespatch, '900.00');
+});

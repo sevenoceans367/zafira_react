@@ -303,3 +303,15 @@ test('Dry once on demurrage: deduction time after laytime expires is not deducte
   assert.equal(undated.deductions[0].cumulative, '12.0000');
   assert.equal(undated.actualLaytime, '3.5000');
 });
+
+test('Dry time fully removed by deductions shows the time saved next to the despatch amount', () => {
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '2', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '02-12-2026 00:00', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '02-12-2026 00:00', ltPartial: '100' }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '2.0000');
+  assert.equal(result.ttlDespatch, '4800.00');
+  assert.equal(result.timeToDemurrage, '00.00');
+});

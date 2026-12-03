@@ -69,7 +69,13 @@ function num(value, digits = 2) {
 function deductionsOnDemurrage(port) {
   const total = Number(port.deductionsOnDemurrageHours);
   if (Number.isFinite(total) && total > 0) return total;
-  return (port.deductions || []).reduce((acc, row) => acc + (Number(row.onDemurrageHours) || 0), 0);
+  // A closed port prints stored rows, whose net is the applied hours: the rest fell on demurrage.
+  return (port.deductions || []).reduce((acc, row) => {
+    if (row.onDemurrageHours != null) return acc + (Number(row.onDemurrageHours) || 0);
+    const weighted = (Number(row.duration) * Number(row.ltPartial)) / 100;
+    const net = Number(row.cumulative);
+    return Number.isFinite(weighted) && Number.isFinite(net) && weighted - net > 0.00005 ? acc + (weighted - net) : acc;
+  }, 0);
 }
 
 function dash(value) {
@@ -303,7 +309,8 @@ function renderPort(doc, form, port) {
     const onDemurrageHours = deductionsOnDemurrage(port);
     if (onDemurrageHours > 0) {
       doc.font('Helvetica').fontSize(8).fillColor(MUTED)
-        .text(`${onDemurrageHours.toFixed(2)} h of deductions fall after laytime expired and are not deducted (once on demurrage, always on demurrage).`);
+        .text(`${onDemurrageHours.toFixed(2)} h of deductions fall after laytime expired and are not deducted (once on demurrage, always on demurrage).`,
+          doc.page.margins.left, doc.y + 4, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
     }
   }
 

@@ -1701,6 +1701,30 @@
       "refs": "found in the 3 Dec hand-read · pre-existing"
     },
     {
+      "id": "TCO-35",
+      "page": "tc-ops",
+      "kind": "calc",
+      "sev": "med",
+      "status": "open",
+      "title": "TC In hire row broker commission is computed on hire-age; Legacy computes it on gross hire-age (hire-age + ballast bonus)",
+      "legacy": "updatecost_sheet_tc.php:2321 and updatetcestimatecal.php:2290 use txtGrossHireargeAmt",
+      "modern": "brokerCommAmt = hireage x brokerCommPct / 100",
+      "where": "frontend/pages/internal-user/tc/tcInRecapCalcs.js resolveHireRow (line 260)",
+      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy"
+    },
+    {
+      "id": "TCO-36",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Worksheet save deletes revenue off-hire bunker rows (chartering_estimate_tc_slave5 IDENTITY OFF<n>) that the fixture page writes",
+      "legacy": "off-hire bunkers kept in chartering_estimate_tc_slave7",
+      "modern": "replaceTripChildren deletes all slave5 rows and re-inserts DEL/REDEL only",
+      "where": "backend/src/services/tcCostSheetDb.js replaceTripChildren vs tcEstimateDb.js OFF<n> writer",
+      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing, on main · latent: 0 OFF rows in the clone, prod not counted"
+    },
+    {
       "id": "CR-01",
       "page": "coa",
       "kind": "calc",

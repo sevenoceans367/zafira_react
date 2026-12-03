@@ -1,0 +1,24 @@
+master
+  master.TRIP_TC: "" -> null
+  master.PERIOD: "" -> null
+  master.CONTRACT_TYPE: null -> "tcinout"
+trip 1 slave1
+  slave1.TRIP_TC_EST: "" -> null
+  slave1.PERIOD_TC_EST: "" -> null
+  slave1.NO_OF_TRIP_EST: "0" -> "5"
+  slave1.DEL_DATE_EST: "1970-01-01T02:30:00" -> "2026-03-03T13:06:00"
+  slave1.REDEL_DATE_EST: "1970-01-01T02:30:00" -> "2026-10-21T18:31:00"
+  slave1.TC_DAYS_EST: "0.0000" -> "232.2257"
+  slave1.ADD_COMM_VENDOR: "0" -> null
+  slave1.BROKER_COMM_VENDOR: "0" -> null
+  chartering_estimate_tc_slave2: 4 -> 4 rows, identical
+  chartering_estimate_tc_slave3: 0 -> 0 rows, identical
+  chartering_estimate_tc_slave5: 4 -> 4 rows, identical
+  chartering_estimate_tc_slave7: 0 -> 0 rows, identical
+  chartering_estimate_tc_slave8: 1 -> 1 rows, identical
+  chartering_tc_estimate_slave2: 1 -> 1 rows
+    - {"RANDOMID":"64369","CP_DATE":null,"PORT_DELIVERY":null,"PORT_REDELIVERY":null,"TC_DELIVERY_DATE":"2025-11-07T03:30:00","TC_REDELIVERY_DATE":"2026-10-21T18:31:00","TC_RATE":"12750.000","TD_DAYS":"348.62569","HIERAGE":"4444977.55","BALLAST_BONUS":"0.000","GROSS_HIERAGE":"4444977.55","ADD_COMM":"3.75","ADD_COMM_AMT":"166686.66","ADD_COMM_VENDOR":"0","BROKERAGE_COMM":"0.00","BROKERAGE_COMM_AMT":"0.00","BRO_COMM_VENDOR":"0","NET_HIERAGE":"4278290.89","CVE_MONTH":"1500.00","CVE_AMOUNT":"17192.50","CVE_MONTH_OFFHIRE":null,"CVE_AMOUNT_OFFHIRE":null,"BUNKERS_ON_OWNER":null,"OFF_HIRE":null,"FINAL_HIERAGE":null,"FINAL_HIERAGE_VENDOR":null}
+    + {"RANDOMID":"64369","CP_DATE":null,"PORT_DELIVERY":null,"PORT_REDELIVERY":null,"TC_DELIVERY_DATE":"2025-11-07T03:30:00","TC_REDELIVERY_DATE":"2026-10-21T18:31:00","TC_RATE":"12750.000","TD_DAYS":"348.62569","HIERAGE":"4444977.55","BALLAST_BONUS":"0.000","GROSS_HIERAGE":"4444977.55","ADD_COMM":"3.75","ADD_COMM_AMT":"166686.66","ADD_COMM_VENDOR":null,"BROKERAGE_COMM":"0.00","BROKERAGE_COMM_AMT":"0.00","BRO_COMM_VENDOR":null,"NET_HIERAGE":"4278290.89","CVE_MONTH":"1500.00","CVE_AMOUNT":"17192.50","CVE_MONTH_OFFHIRE":null,"CVE_AMOUNT_OFFHIRE":null,"BUNKERS_ON_OWNER":null,"OFF_HIRE":null,"FINAL_HIERAGE":null,"FINAL_HIERAGE_VENDOR":null}
+  chartering_tc_estimate_slave3: 4 -> 4 rows, identical
+  chartering_tc_estimate_slave4: 0 -> 0 rows, identical
+  chartering_tc_estimate_slave5: 0 -> 0 rows, identical

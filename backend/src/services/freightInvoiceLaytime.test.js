@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertDemRowsMatchClosedLaytime, laytimeSettlementAmount } from './freightInvoiceDb.js';
+import { assertDemRowsMatchClosedLaytime, invoiceVoyageIsCoa, laytimeSettlementAmount } from './freightInvoiceDb.js';
 
 const closed = (fields) => ({
   TTL_DEMURRAGE: '0.00', TTL_DESPATCH: '0.00', TTL_DEMURRAGE_MANUAL: null, TTL_DESPATCH_MANUAL: null,
@@ -58,16 +58,32 @@ describe('freight invoice save checks billed laytime rows', () => {
 
   it('checks a prorated COA row against the full amount it was taken from', async () => {
     const share = { ...row, amount: 250, fullAmount: 1000, prorate: 1 };
-    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [share]);
+    const coa = { isCoa: true };
+    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [share], coa);
     // Re-closed at $2,000 after the screen loaded.
-    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(2000)]), '33', [share]), /closed laytime USD 2000\.00/);
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(2000)]), '33', [share], coa), /closed laytime USD 2000\.00/);
     // A share with the wrong sign, or larger than the whole amount, is refused.
-    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: -250 }]), /changed/);
-    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: 1200 }]), /changed/);
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: -250 }], coa), /changed/);
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: 1200 }], coa), /changed/);
     // Prorate unticked bills the full amount.
-    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: 1000, prorate: 0 }]);
+    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: 1000, prorate: 0 }], coa);
     // A prorated row without the full amount (tab opened before this change) must reload.
-    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, fullAmount: null }]), /Reload the invoice/);
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, fullAmount: null }], coa), /Reload the invoice/);
+  });
+
+  it('bills the whole amount when a row is marked prorated on a voyage that is not a COA', async () => {
+    const flagged = { ...row, amount: 250, fullAmount: 1000, prorate: 1 };
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [flagged]), /invoice USD 250\.00, closed laytime USD 1000\.00/);
+    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...flagged, amount: 1000 }]);
+  });
+
+  it('reads the COA flag the way the invoice screen does', () => {
+    assert.equal(invoiceVoyageIsCoa({ COAID: null, QTY_TYPE_RADIO: '1' }, { COAID: null, QTY_TYPE_RADIO: '1' }), false);
+    assert.equal(invoiceVoyageIsCoa({ COAID: '7' }, {}), true);
+    // Only the nominated estimate (joined into the compare row) is a COA.
+    assert.equal(invoiceVoyageIsCoa({ COAID: null }, { COAID: '7' }), true);
+    assert.equal(invoiceVoyageIsCoa(null, { QTY_TYPE_RADIO: '2' }), true);
+    assert.equal(invoiceVoyageIsCoa({}, { COAAID: '3' }), true);
   });
 
   it('checks $0 rows too, so a laytime closed after loading is not billed as $0', async () => {

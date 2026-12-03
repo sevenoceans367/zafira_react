@@ -688,13 +688,15 @@ async function coaProrateShare(db, { fcaId, vendorId, isCoa, quantity }) {
  * share must have its sign and be no larger. The share's quantities are not re-derived here
  * (COA follow-up: no COA voyage exists yet to verify them against).
  */
-export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows) {
+export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows, { isCoa = false } = {}) {
   for (const row of demRows) {
+    // Prorate only exists on COA voyages; anywhere else the row bills the whole amount.
+    const prorated = isCoa && row.prorate;
     const current = await getLaytimeDemDesAmount(conn, comId, row.portId, row.port, row.randomId, { lock: true });
     const shareFits = current === 0
       ? Math.abs(row.amount) < 0.005
       : Math.sign(row.amount) === Math.sign(current) && Math.abs(row.amount) <= Math.abs(current) + 0.005;
-    const matches = row.prorate
+    const matches = prorated
       ? row.fullAmount != null && Math.abs(current - row.fullAmount) < 0.005 && shareFits
       : Math.abs(current - row.amount) < 0.005;
     if (!matches) {
@@ -704,6 +706,36 @@ export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows) {
       ), { status: 409 });
     }
   }
+}
+
+/**
+ * COA voyage flag as the invoice screen derives it. `compare` is the compare row joined with its
+ * nominated estimate, whose COAID and QTY_TYPE_RADIO replace the compare row's own columns.
+ */
+export function invoiceVoyageIsCoa(master, compare) {
+  return Boolean(
+    master?.COAID
+    || compare?.COAID
+    || compare?.COAAID
+    || Number(master?.QTY_TYPE_RADIO) === 2
+    || Number(compare?.QTY_TYPE_RADIO) === 2,
+  );
+}
+
+async function invoiceVoyageIsCoaForSave(db, comId, fcaId) {
+  const [[compare]] = await db.query(
+    `SELECT c.*, m.COAID, m.QTY_TYPE_RADIO
+     FROM freight_cost_estimate_compare c
+     LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
+     WHERE c.COMID = ? AND c.MODULEID = ?
+     LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  const [[master]] = await db.query(
+    `SELECT * FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1`,
+    [fcaId],
+  );
+  return invoiceVoyageIsCoa(master, compare);
 }
 
 async function hasOtherDemInvoice(pool, comId, portLabel, portKind) {
@@ -1655,13 +1687,7 @@ export async function dbGetFreightInvoiceForm({
 
   const vesselName = str(compare.VESSEL_NAME);
   const estimateType = Number(master?.ESTIMATE_TYPE || compare.ESTIMATE_TYPE || 0);
-  const isCoa = Boolean(
-    master?.COAID
-    || compare.COAID
-    || compare.COAAID
-    || Number(master?.QTY_TYPE_RADIO) === 2
-    || Number(compare.QTY_TYPE_RADIO) === 2,
-  );
+  const isCoa = invoiceVoyageIsCoa(master, compare);
 
   const draft = await findDraftInvoice(pool, {
     invoiceId: str(invoiceIdParam),
@@ -2246,7 +2272,8 @@ export async function dbSaveFreightInvoice(payload = {}, { userId = appContext.u
   try {
     await connection.beginTransaction();
     // VC In does not store the rows, but they still count in its total.
-    await assertDemRowsMatchClosedLaytime(connection, comId, demRows);
+    const isCoa = demRows.some((row) => row.prorate) && await invoiceVoyageIsCoaForSave(connection, comId, fcaId);
+    await assertDemRowsMatchClosedLaytime(connection, comId, demRows, { isCoa });
 
     let invoiceId;
     let creatorLoginId = userId;

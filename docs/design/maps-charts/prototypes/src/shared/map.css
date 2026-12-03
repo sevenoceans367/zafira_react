@@ -1,0 +1,41 @@
+html, body { margin: 0; height: 100%; }
+body { font: 400 13px/1.4 'Inter', 'Segoe UI', system-ui, sans-serif; color: #1b2430; background: #e9edf2; }
+#map { position: absolute; inset: 0; }
+
+.chrome, .legend {
+  position: absolute; z-index: 1000; background: rgba(255, 255, 255, .95); border: 1px solid #dde3ea;
+  border-radius: 10px; box-shadow: 0 4px 16px rgba(16, 24, 40, .12); color: #1b2430;
+}
+[data-map-style='dark'] .chrome, [data-map-style='dark'] .legend { background: rgba(21, 30, 41, .94); border-color: #2a3849; color: #e6ebf2; }
+.chrome { top: 16px; left: 16px; padding: 12px 14px; display: grid; gap: 4px; max-width: 300px; }
+.chrome-tag { font: 600 11px/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #f4652c; }
+.chrome-title { font-weight: 700; font-size: 15px; }
+.chrome-detail { color: #667085; font-size: 12px; }
+[data-map-style='dark'] .chrome-detail { color: #98a6b8; }
+.seg { display: inline-flex; margin-top: 6px; border: 1px solid #dde3ea; border-radius: 7px; overflow: hidden; width: max-content; }
+[data-map-style='dark'] .seg { border-color: #2a3849; }
+.seg a, .seg span { padding: 5px 12px; font-weight: 600; font-size: 12px; color: inherit; text-decoration: none; }
+.seg a[aria-current='true'] { background: #274670; color: #fff; }
+.seg .off { color: #a3acb9; cursor: not-allowed; }
+.legend { left: 16px; bottom: 16px; padding: 10px 12px; display: grid; gap: 5px; font-size: 12px; }
+.legend div { display: flex; align-items: center; gap: 8px; }
+.ln { display: inline-block; width: 22px; height: 0; border-top: 3px solid #f4652c; }
+.ln-leg { border-top: 2px solid #274670; opacity: .7; }
+[data-map-style='dark'] .ln-leg { border-color: #9bb8e2; }
+.tri { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 13px solid #274670; margin: 0 5px; }
+[data-map-style='dark'] .tri { border-bottom-color: #e6ebf2; }
+
+/* Vessel and port markers: identical DOM on every option. */
+.vm, .pm { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; pointer-events: auto; }
+.vm svg { width: 20px; height: 20px; fill: #274670; stroke: #fff; stroke-width: 1.4px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+[data-map-style='dark'] .vm svg { fill: #e6ebf2; stroke: #0e141c; }
+.vm span, .pm span {
+  position: absolute; left: 24px; white-space: nowrap; font: 700 11px/1 'Inter', sans-serif; letter-spacing: .02em;
+  color: #1b2430; background: rgba(255, 255, 255, .92); padding: 3px 6px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+[data-map-style='dark'] .vm span, [data-map-style='dark'] .pm span { color: #e6ebf2; background: rgba(21, 30, 41, .92); }
+.pm i { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 3px solid #f4652c; box-sizing: content-box; }
+.pm span { left: 20px; font-weight: 600; }
+/* MapLibre positions the marker element itself; keep the inner layout identical. */
+.maplibregl-marker .vm, .maplibregl-marker .pm { position: relative; transform: none; }
+.leaflet-div-icon-reset { background: none; border: 0; }

@@ -1,12 +1,15 @@
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
+import { requireTcContractTypeSchema } from '../migrations/tcContractTypeMigration.js';
 import {
   formatDateDMY,
   formatDateTimeDMY,
   mapCalcRow,
+  normalizeContractType,
   nullIfEmpty,
   toDbDate,
 } from './tcEstimateMappers.js';
+import { dbLoadTcInExpenses, persistCostSheetTcIn, resolveCostSheetTcIn } from './tcEstimateDb.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -145,24 +148,26 @@ async function loadTripExtras(pool, slave1Id) {
   };
 }
 
-async function loadTrips(pool, tcOutId) {
+async function loadTrips(pool, master) {
   const [rows] = await pool.query(
     `SELECT * FROM chartering_tc_estimate_slave1 WHERE TCOUTID = ? ORDER BY TC_SLAVE1ID ASC`,
-    [tcOutId],
+    [master.TCOUTID],
   );
   const trips = [];
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const calc = mapCalcRow(row);
     const extras = await loadTripExtras(pool, row.TC_SLAVE1ID);
     if (!extras.hirePeriods.length && (calc.delDate || calc.reDelDate || calc.dailyGrossHire)) {
-      const rate = Number(calc.dailyGrossHire) || 0;
-      const exchange = Number(calc.exchangeRate);
-      const ex = Number.isFinite(exchange) && exchange !== 0 ? exchange : 1;
+      // Legacy seeds DAILY_GROSS_HIRE_EST × EXCHANGE_RATE (cost_sheet_tc.php:368) because it has no
+      // X-RATE step; here the row stays in hire currency and calcTcTotals applies X-RATE (PR #32).
+      const hireRate = master.HIRE_FIX_PER != null && String(master.HIRE_FIX_PER).trim() !== ''
+        ? String(master.HIRE_FIX_PER)
+        : String(calc.dailyGrossHire || '');
       extras.hirePeriods = [{
         delDate: calc.delDate || '',
         reDelDate: calc.reDelDate || '',
         days: calc.tcDays || '',
-        hireRate: (rate * ex).toFixed(2),
+        hireRate,
         amount: '',
         randomId: row.RANDOMID != null ? String(row.RANDOMID) : randomId(),
       }];
@@ -171,6 +176,8 @@ async function loadTrips(pool, tcOutId) {
       ...calc,
       randomId: row.RANDOMID != null ? String(row.RANDOMID) : '',
       ...extras,
+      // TC-In section rides on the first trip (cost_sheet_tc.php TC In block, :947-1013).
+      ...(index === 0 ? { tcInExpenses: await dbLoadTcInExpenses(pool, master, row) } : {}),
     });
   }
   return trips;
@@ -217,6 +224,7 @@ async function mapHeader(pool, master, comId) {
     brokerComm: master.BROKER_COMM != null ? String(master.BROKER_COMM) : '',
     exchangeRate: master.EXCHANGE_RATE != null ? String(master.EXCHANGE_RATE) : '1',
     cveMonth: master.CVE_MONTH != null ? String(master.CVE_MONTH) : '',
+    contractType: normalizeContractType(master.CONTRACT_TYPE),
   };
 }
 
@@ -268,7 +276,7 @@ export async function dbGetTcCostSheet(comId, costSheetId) {
   }
 
   const header = await mapHeader(pool, master, comId);
-  const trips = await loadTrips(pool, master.TCOUTID);
+  const trips = await loadTrips(pool, master);
 
   let periodContracts = [];
   try {
@@ -316,7 +324,9 @@ export async function dbGetTcCostSheet(comId, costSheetId) {
     sourceTcOutId: mode === 'create' ? master.TCOUTID : null,
     tcOutId: mode === 'create' ? null : master.TCOUTID,
     header,
-    trips: trips.length ? trips : [emptyTrip(header)],
+    trips: trips.length
+      ? trips
+      : [{ ...emptyTrip(header), tcInExpenses: await dbLoadTcInExpenses(pool, master, null) }],
     lookups: { periodContracts, bunkers, expenseTypes },
   };
 }
@@ -490,8 +500,8 @@ function sumAmounts(rows = []) {
   return total ? total.toFixed(2) : '';
 }
 
-async function upsertTrip(connection, tcOutId, trip, header) {
-  let fields = tripSlave1Fields(trip, header);
+async function upsertTrip(connection, tcOutId, trip, header, extraFields = {}) {
+  let fields = { ...tripSlave1Fields(trip, header), ...extraFields };
   let slave1Id = trip.slave1Id ? Number(trip.slave1Id) : null;
 
   if (slave1Id) {
@@ -540,6 +550,32 @@ async function upsertTrip(connection, tcOutId, trip, header) {
   return slave1Id;
 }
 
+/**
+ * Upsert sheet trips; the first carries the TC-In section, saved as dbSaveTcCalculation saves it
+ * (contract type, slave1 TC_* columns, TC In child rows, Hire Recap JSON).
+ */
+async function saveTrips(connection, tcOutId, trips, header, contractType) {
+  const ids = [];
+  for (const [index, trip] of trips.entries()) {
+    if (index > 0) {
+      ids.push(await upsertTrip(connection, tcOutId, trip, header));
+      continue;
+    }
+    const tcIn = await resolveCostSheetTcIn(connection, {
+      tcOutId,
+      priorSlave1Id: trip.slave1Id || null,
+      contractType,
+      hasTcInKey: Object.prototype.hasOwnProperty.call(trip, 'tcInExpenses'),
+      tcInExpenses: trip.tcInExpenses,
+      calc: trip,
+    });
+    const slave1Id = await upsertTrip(connection, tcOutId, trip, header, tcIn.fields);
+    await persistCostSheetTcIn(connection, tcOutId, slave1Id, tcIn);
+    ids.push(slave1Id);
+  }
+  return ids;
+}
+
 async function cloneMasterRow(connection, source, overrides = {}) {
   const skip = new Set(['TCOUTID']);
   const payload = {};
@@ -566,6 +602,8 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
   }
 
   const pool = getPool();
+  // Contract type is written as on the estimate save; refuse before any write if the column is absent.
+  await requireTcContractTypeSchema(pool);
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -629,9 +667,13 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
         );
       }
 
-      for (const trip of trips) {
-        await upsertTrip(connection, tcOutId, { ...trip, slave1Id: null }, header);
-      }
+      await saveTrips(
+        connection,
+        tcOutId,
+        trips.map((trip) => ({ ...trip, slave1Id: null })),
+        header,
+        body.contractType,
+      );
     } else {
       tcOutId = existing.TCOUTID;
       await connection.query(
@@ -662,11 +704,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
         ],
       );
 
-      const keepIds = [];
-      for (const trip of trips) {
-        const slave1Id = await upsertTrip(connection, tcOutId, trip, header);
-        keepIds.push(slave1Id);
-      }
+      const keepIds = await saveTrips(connection, tcOutId, trips, header, body.contractType);
 
       if (keepIds.length) {
         const placeholders = keepIds.map(() => '?').join(',');

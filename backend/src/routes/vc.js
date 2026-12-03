@@ -1233,7 +1233,7 @@ router.post('/ops-tc/checklist', asyncHandler(async (req, res) => {
 
 router.get('/ops-tc/payment-grid', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
-  res.json(await getPaymentGridTc(comId, { page: req.query.page || '1' }));
+  res.json(await getPaymentGridTc(comId, { page: req.query.page || '1', userId: getRequestUser(req)?.id }));
 }));
 
 router.get('/ops-tc/soa-report', asyncHandler(async (req, res) => {

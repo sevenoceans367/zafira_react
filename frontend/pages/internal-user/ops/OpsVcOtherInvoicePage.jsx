@@ -76,8 +76,8 @@ function NativeSelect({ value, options, onChange, label }) {
       onChange={(event) => onChange(event.target.value)}
     >
       <option value="">----Select From List----</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>{option.label}</option>
+      {options.map((option, index) => (
+        <option key={`${index}-${option.value}`} value={option.value}>{option.label}</option>
       ))}
     </select>
   );

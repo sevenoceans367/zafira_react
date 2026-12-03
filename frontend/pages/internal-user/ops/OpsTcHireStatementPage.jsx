@@ -32,7 +32,7 @@ import styles from './OpsVcHireStatementPage.module.css';
 
 const SOC = { label: 'SOC', href: appPath('/internal-user/vc') };
 const TC_OPS = { label: 'TC Ops', href: appPath('/internal-user/vc/ops-tc/in-ops-glance') };
-const BREADCRUMBS = [SOC, TC_OPS, { label: 'Contract Finance' }, { label: 'Hire Statement' }];
+const BASE_CRUMBS = [SOC, TC_OPS];
 
 const blankLine = () => ({ orcId: '', description: '', amount: '', chkOwnerAcc: false });
 const blankAdj = () => ({ orcId: '', fixtureNo: '', vessel: '', description: '', amount: '' });
@@ -247,7 +247,7 @@ export default function OpsTcHireStatementPage() {
   if (!form || !data || !calc) {
     return (
       <div className={`zafira-page ${styles.page}`}>
-        <VoyageOpsHeading title="Hire Statement" breadcrumbs={BREADCRUMBS} />
+        <VoyageOpsHeading title="Hire Statement" breadcrumbs={[...BASE_CRUMBS, { label: 'Contract Finance', href: backHref }]} />
         <OpsVcBackHeaderActions backHref={backHref} />
         {loading ? <LoadingOverlay show label="Loading hire statement..." /> : null}
         {error ? <div className={styles.error}>{error}</div> : null}
@@ -337,7 +337,7 @@ export default function OpsTcHireStatementPage() {
         voyageNo={data.tcNo}
         vesselName={`${data.vesselName}${data.vendorName ? ` · ${data.vendorName}` : ''}`}
         worksheetHref={worksheetHref}
-        breadcrumbs={BREADCRUMBS}
+        breadcrumbs={[...BASE_CRUMBS, { label: 'Contract Finance', href: backHref }]}
       />
       <OpsVcBackHeaderActions backHref={backHref} disabled={saving} />
       {loading || saving ? <LoadingOverlay show label={saving ? 'Saving hire statement...' : 'Loading hire statement...'} /> : null}

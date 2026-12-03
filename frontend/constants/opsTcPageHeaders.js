@@ -82,7 +82,6 @@ export function resolveOpsTcHeader(pathname, search = '') {
         SOC,
         OPS_TC,
         { label: 'Contract Finance', href: contractFinanceHref(search) },
-        { label: formLabel },
       ],
     };
   }

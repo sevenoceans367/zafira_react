@@ -78,7 +78,7 @@ async function getPaymentSummary(pool, sql, params) {
   }
 }
 
-async function getUserAuthorities(pool) {
+async function getUserAuthorities(pool, userId = appContext.userId) {
   const fields = [
     'HIRE_INVOICE_CHK_CRETR',
     'HIRE_INVOICE_CHK_APP_1',
@@ -94,7 +94,7 @@ async function getUserAuthorities(pool) {
        FROM approval_matrix
        WHERE MCOMPANYID = ? AND LOGINID = ?
        LIMIT 1`,
-      [COMPANY_ID, appContext.userId],
+      [COMPANY_ID, userId],
     );
     const flag = (key) => Number(row?.[key]) === 1;
     return {
@@ -558,7 +558,7 @@ async function loadVendorNames(pool, trips) {
   return names;
 }
 
-export async function dbGetPaymentGridTc(comId, { page = '1' } = {}) {
+export async function dbGetPaymentGridTc(comId, { page = '1', userId } = {}) {
   const pool = getPool();
   if (!comId) {
     const error = new Error('COMID is required.');
@@ -597,7 +597,7 @@ export async function dbGetPaymentGridTc(comId, { page = '1' } = {}) {
     trips,
     vendorNames: await loadVendorNames(pool, trips),
     paid: await getNominationPayments(pool, comId),
-    authorities: await getUserAuthorities(pool),
+    authorities: await getUserAuthorities(pool, userId ?? appContext.userId),
     showHirePaymentAdvice: await hasNegativeHirePayable(pool, comId),
   });
 

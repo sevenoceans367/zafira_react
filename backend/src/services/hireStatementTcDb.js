@@ -1408,7 +1408,9 @@ export async function loadTcHireForm(pool, { comId, randomId, page = '1', invoic
     bankingId: rep?.VENDOR_SLAVEID ? String(rep.VENDOR_SLAVEID) : '',
     bankingDetailId: rep?.BANKINGDETAILID ? String(rep.BANKINGDETAILID) : '',
     paymentStatus: str(rep?.PAYMENT_STATUS) || 'payment_payable',
-    selApprovers: parseApprovers(rep?.APPROVERS),
+    // Legacy's <select multiple> can only post listed approvers, so drop carried-over ids that are not listed.
+    selApprovers: parseApprovers(rep?.APPROVERS)
+      .filter((id) => auth.approvers.some((row) => String(row.id) === id)),
     upload: recMode ? str(shown.UPLOAD) : '',
     uploadName: recMode ? str(shown.UPLOAD_NAME) : '',
     chkOffhire: rep ? Number(rep.CHK_OFFHIRE) === 1 : true,

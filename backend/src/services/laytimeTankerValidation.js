@@ -283,7 +283,6 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
     laytimeAllowed,
     firstCargoCall: fields.firstCargoCall,
     laytimeAllowedExtra: options.laytimeAllowedExtra,
-    deductionHoursExtra: options.deductionHoursExtra,
     demurrageRate: fields.demurrageRate,
     despatchRate: fields.despatchRate,
     detention: fields.detention,
@@ -293,7 +292,7 @@ export function calculateLaytimeForSave(fields, activities, deductions, rateUnit
     vesselSailed: fields.vesselSailed,
     activities: calculateRows(activities).map((row) => ({ ...row, ...laytimeActivityCountDefaults(row) })),
     deductions: calculateRows(deductions),
-  }, rateUnit, { editor: true, dryLaytime: options.dryLaytime, deductFromActual: false });
+  }, rateUnit, { editor: true, dryLaytime: options.dryLaytime });
   if (result.calcError) {
     throw Object.assign(new Error(result.calcError), { status: 422 });
   }

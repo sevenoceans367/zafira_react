@@ -37,7 +37,7 @@ function baseDraft(overrides = {}) {
   };
 }
 
-it('applies Tanker deductions once to excess time and leaves actual and despatch unchanged', () => {
+it('deducts Tanker deductions once from time used, on both the demurrage and despatch side', () => {
   const draft = baseDraft({
     demurrageRate: '20000', despatchRate: '10000',
     activities: [{
@@ -49,8 +49,9 @@ it('applies Tanker deductions once to excess time and leaves actual and despatch
       ltPartial: '100',
     }],
   });
+  // 100 h counted − 4 h deduction = 96 h used, 24 h over the 72 h allowed.
   const demurrage = recomputeTankerPortDraft(draft);
-  assert.equal(demurrage.actualLaytime, '100.0000');
+  assert.equal(demurrage.actualLaytime, '96.0000');
   assert.equal(demurrage.timeToDemurrage, '24.0000');
   assert.equal(demurrage.ttlDemurrage, '20000.00');
 
@@ -58,9 +59,17 @@ it('applies Tanker deductions once to excess time and leaves actual and despatch
     ...draft,
     activities: [{ ...draft.activities[0], end: '03-06-2026 12:00' }],
   });
-  assert.equal(despatch.actualLaytime, '60.0000');
-  assert.equal(despatch.timeToDespatch, '12.0000');
-  assert.equal(despatch.ttlDespatch, '5000.00');
+  // 60 h counted − 4 h deduction = 56 h used, 16 h under the 72 h allowed.
+  assert.equal(despatch.actualLaytime, '56.0000');
+  assert.equal(despatch.timeToDespatch, '16.0000');
+  assert.equal(despatch.ttlDespatch, '6666.67');
+
+  const excess = recomputeTankerPortDraft({
+    ...draft,
+    activities: [{ ...draft.activities[0], end: '01-06-2026 02:00' }],
+  });
+  assert.equal(excess.calcUnavailable, true);
+  assert.match(excess.calcError, /Deductions exceed the time that counts as laytime/);
 });
 
 it('prices Tanker despatch in days when no time counts, not as Legacy hours × daily rate', () => {
@@ -351,7 +360,6 @@ it('shows the legacy Tanker settlement for the prefilled, edited and despatch al
     firstCargoCall: false,
     laytimeAllowedExtra: '72',
     actualLaytimeExtra: '48',
-    deductionHoursExtra: 24,
     demurrageRate: '600',
     despatchRate: '600',
     activities: [{
@@ -377,7 +385,7 @@ it('shows the legacy Tanker settlement for the prefilled, edited and despatch al
   assert.equal(despatch.ttlDemurrage, '0.00');
 });
 
-it('settles Tanker Detention on counted hours less local and carried deductions, ignoring allowance', () => {
+it('settles Tanker Detention on counted hours less this port deductions, ignoring allowance', () => {
   const plain = recomputeTankerPortDraft(baseDraft({
     detention: true,
     laytimeAllowed: '',
@@ -415,7 +423,6 @@ it('settles Tanker Detention on counted hours less local and carried deductions,
     laytimeAllowed: '24',
     laytimeAllowedExtra: '72',
     actualLaytimeExtra: '48',
-    deductionHoursExtra: 4,
     demurrageRate: '1200',
     activities: [{
       activity: 'Loading', start: '01-01-2026 00:00', end: '02-01-2026 06:00',
@@ -423,10 +430,11 @@ it('settles Tanker Detention on counted hours less local and carried deductions,
     }],
     deductions: [{ activity: 'Weather', start: '01-01-2026 00:00', end: '01-01-2026 06:00', ltPartial: '100' }],
   }));
+  // The predecessor's saved 48 h is already net of its own deductions: 30 + 48 − 6 = 72 h.
   assert.equal(receiving.actualLaytime, '78.0000');
-  assert.equal(receiving.detentionDeductionTime, '10.0000');
-  assert.equal(receiving.timeToDemurrage, '68.0000');
-  assert.equal(receiving.ttlDemurrage, '3400.00');
+  assert.equal(receiving.detentionDeductionTime, '6.0000');
+  assert.equal(receiving.timeToDemurrage, '72.0000');
+  assert.equal(receiving.ttlDemurrage, '3600.00');
   assert.equal(receiving.ttlDespatch, '0.00');
   assert.equal(recomputeTankerPortDraft({ ...receiving, detention: false }).detentionDeductionTime, undefined);
 });

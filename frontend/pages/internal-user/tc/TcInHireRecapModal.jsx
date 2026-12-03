@@ -570,23 +570,17 @@ export default function TcInHireRecapModal({
       || Object.prototype.hasOwnProperty.call(fields, 'reDelDate')
       || Object.prototype.hasOwnProperty.call(fields, 'deliveryDate')
       || Object.prototype.hasOwnProperty.call(fields, 'redeliveryDate');
-    const rateChanging = Object.prototype.hasOwnProperty.call(fields, 'hireRate')
-      || Object.prototype.hasOwnProperty.call(fields, 'dailyHire');
     hires[index] = resolveHireRow(
       { ...hires[index], ...mapHirePatchToTcIn(fields) },
       { keepDays: !datesChanging },
     );
     p0.hires = hires;
-    // When trip dates/rates change, refresh Rate/Day on off-hire rows that fall inside a trip leg.
-    if (datesChanging || rateChanging) {
-      p0.offHires = applyMatchedTripRatesToOffHires(p0.offHires || [], hires);
-    }
+    // Off-hire Rate/Day is its own typed input (txtTCOffHireRate_); trip edits never rewrite it.
     periods[0] = p0;
     return syncPeriodOneToLegacy({
       ...prev,
       periods,
       hires,
-      offHires: p0.offHires,
     });
   });
 
@@ -602,14 +596,7 @@ export default function TcInHireRecapModal({
       days = daysBetween(next.to, next.from) || days;
     }
     next.days = days ? String(Number(days.toFixed(4))) : (Object.prototype.hasOwnProperty.call(fields, 'days') ? String(next.days ?? '') : '');
-    if (datesChanging && !Object.prototype.hasOwnProperty.call(fields, 'hireRate')) {
-      const matched = matchedTripHireRateForOffHire({
-        from: next.from,
-        to: next.to,
-        hirePeriods: tcInHiresAsTripPeriods(p0.hires || []),
-      });
-      if (matched != null) next.hireRate = matched;
-    }
+    // From/To only set the days; the Rate/Day the user typed stays (Legacy txtTCOffHireRate_).
     next.amount = formatDaysRateAmount(days, next.hireRate, {
       priorAmount: next.amount,
       daysRaw: next.days,
@@ -778,10 +765,11 @@ export default function TcInHireRecapModal({
     setDraft((prev) => {
       const periods = [...(prev.periods || [])];
       const p = { ...(periods[periodIndex] || emptyTcInPeriodExtension()) };
-      const lastRate = p.offHires?.[p.offHires.length - 1]?.hireRate
-        || p.hires?.[0]?.dailyHire
-        || p.hires?.[0]?.hireRate
-        || '';
+      // Legacy adds a TC In off-hire row with a blank Rate/Day (updatetcestimatecal.php addTCOffHire).
+      // Extension periods keep their earlier prefill until Add Period is reworked (F6).
+      const lastRate = periodIndex === 0
+        ? ''
+        : (p.offHires?.[p.offHires.length - 1]?.hireRate || p.hires?.[0]?.dailyHire || p.hires?.[0]?.hireRate || '');
       p.offHires = [...(p.offHires || []), {
         ...EMPTY_TC_IN_OFF,
         hireRate: lastRate,

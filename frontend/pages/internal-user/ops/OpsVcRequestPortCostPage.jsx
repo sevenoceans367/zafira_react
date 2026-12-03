@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
   AttachmentDropzone,
@@ -459,7 +460,9 @@ function PaidPaymentModal({ request, canPay, costDesc, onClose, onSubmit }) {
   const [amountPaid, setAmountPaid] = useState(
     request?.pAmt != null ? money2(request.pAmt).toFixed(2) : amountToPay.toFixed(2),
   );
-  const [amountPaidEx, setAmountPaidEx] = useState(strOrEmpty(request?.pAmtEx));
+  const [amountPaidEx, setAmountPaidEx] = useState(
+    parseAmount(request?.pAmtEx) !== 0 ? money2(request.pAmtEx).toFixed(2) : '',
+  );
   const [existing, setExisting] = useState(() => (request?.paymentAttachments || []).map((item, index) => ({
     key: `${item.file}-${index}`,
     file: item.file,
@@ -500,10 +503,20 @@ function PaidPaymentModal({ request, canPay, costDesc, onClose, onSubmit }) {
     }
   };
 
-  return (
-    <div className={fi.modalBackdrop} role="presentation" onClick={onClose}>
+  const hold = Boolean(request?.paymentHold);
+  const dateField = (
+    <div className={fi.paymentField}>
+      <label htmlFor="ppDate">Date</label>
+      <DmyDateInput id="ppDate" value={date} onChange={setDate} />
+    </div>
+  );
+
+  // Portal to <body> so the dialog and its backdrop sit above the app sidebar (z-index 1000+).
+  return createPortal(
+    <div className={fi.page}>
+    <div className={`${fi.modalBackdrop} ${s.paidBackdrop}`} role="presentation" onClick={onClose}>
       <div
-        className={fi.paymentModal}
+        className={`${fi.paymentModal} ${hold ? s.paidModalSmall : s.paidModal}`}
         role="dialog"
         aria-modal="true"
         aria-label="Paid Payment"
@@ -513,20 +526,27 @@ function PaidPaymentModal({ request, canPay, costDesc, onClose, onSubmit }) {
         <h4 className={s.paidTitle}>
           Paid Payment{request?.paymentNo ? ` — ${request.paymentNo}` : ''}
         </h4>
-        {request?.paymentHold ? (
-          <p className={s.paidHold}>Payment Hold</p>
+        {hold ? (
+          <div className={s.paidHoldBox}>
+            <p className={s.paidHold}>Payment Hold</p>
+            <p className={s.paidHoldText}>
+              This request is an accrual (Payment Hold), so it cannot be marked as paid.
+            </p>
+            <div className={s.paidFooter}>
+              <Button variant="outline" label="Close" onClick={onClose} />
+            </div>
+          </div>
         ) : (
           <form onSubmit={handleSubmit}>
             {error ? <div className={fi.modalError}>{error}</div> : null}
-            <div className={s.paidGrid}>
+            {/* USD only: one row of three. With an exchange currency: two rows of two
+                (Amount To Pay | Date, then the two Amount Paid fields side by side). */}
+            <div className={`${s.paidGrid} ${showExchange ? s.paidGridTwo : ''}`}>
               <div className={fi.paymentField}>
                 <label htmlFor="ppAmountToPay">Amount To Pay</label>
                 <input id="ppAmountToPay" className={fi.paymentReadonly} value={amountToPay.toFixed(2)} readOnly />
               </div>
-              <div className={fi.paymentField}>
-                <label htmlFor="ppDate">Date</label>
-                <DmyDateInput id="ppDate" value={date} onChange={setDate} />
-              </div>
+              {showExchange ? dateField : null}
               <div className={fi.paymentField}>
                 <label htmlFor="ppAmountPaid">Amount Paid (USD)</label>
                 <input
@@ -551,6 +571,7 @@ function PaidPaymentModal({ request, canPay, costDesc, onClose, onSubmit }) {
                   />
                 </div>
               ) : null}
+              {showExchange ? null : dateField}
               <div className={`${fi.paymentField} ${s.paidWide}`}>
                 <label htmlFor="ppRemarks">Remarks</label>
                 <textarea
@@ -572,17 +593,21 @@ function PaidPaymentModal({ request, canPay, costDesc, onClose, onSubmit }) {
               onRemoveExisting={(_item, index) => setExisting((current) => current.filter((_, i) => i !== index))}
             />
 
-            <div className={fi.paymentFooter}>
-              {canPay ? (
-                <Button type="submit" variant="primary" label={saving ? 'Saving…' : 'Submit'} disabled={saving} />
-              ) : (
+            <div className={s.paidFooter}>
+              {canPay ? null : (
                 <span className={s.paidNoAccess}>Only users with payment access can record a payment.</span>
               )}
+              <Button variant="outline" label="Close" onClick={onClose} disabled={saving} />
+              {canPay ? (
+                <Button type="submit" variant="primary" label={saving ? 'Saving…' : 'Submit'} disabled={saving} />
+              ) : null}
             </div>
           </form>
         )}
       </div>
     </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -590,7 +615,7 @@ function PaidPaymentsCard({ num, rows, onPaidPayment, onPdf }) {
   return (
     <PaymentCard num={num} title="Paid Payment">
       <div className={fi.tableWrap} id="request-port-cost-approved">
-        <table className={fi.existingTable}>
+        <table className={`${fi.existingTable} ${s.paidTable}`}>
           <thead>
             <tr>
               <th>Fixture No</th>

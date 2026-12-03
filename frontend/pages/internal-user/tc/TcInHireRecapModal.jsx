@@ -19,7 +19,6 @@ import {
   buildTcInRecapDraft,
   calcTcInFinalHireage,
   calcTcInGrossHireExpense,
-  syncRedeliveryFromDelivery,
   emptyTcInPeriodExtension,
   hasSavedTcInRecap,
   matchedTripHireRateForOffHire,
@@ -655,23 +654,8 @@ export default function TcInHireRecapModal({
       : []
   ), { open: false });
 
-  const redeliveryBunkerDateFromDraft = (prev = {}) => {
-    const hireRows = hiresToPeriodRows(prev.periods?.[0]?.hires || prev.hires || []);
-    const last = hireRows[hireRows.length - 1];
-    return last?.reDelDate || '';
-  };
-
-  /** Same as TC Out: editing Delivery also refreshes Redelivery from those lines. */
-  const withRedeliveryCopiedFromDelivery = (prev, deliveryRows) => ({
-    ...prev,
-    deliveryBunkers: deliveryRows,
-    redeliveryBunkers: syncRedeliveryFromDelivery(
-      deliveryRows,
-      prev.redeliveryBunkers,
-      redeliveryBunkerDateFromDraft(prev),
-    ),
-  });
-
+  // Delivery and Redelivery are independent tables, as in Legacy (getDelBunkerCalculation /
+  // getReDelBunkerCalculation); editing one never rewrites the other.
   const patchBunker = (kind, index, fields) => {
     if (readOnly) return;
     setDraft((prev) => {
@@ -683,9 +667,6 @@ export default function TcInHireRecapModal({
       }
       next.amount = bunkerAmount(next);
       rows[index] = next;
-      if (kind === 'deliveryBunkers') {
-        return withRedeliveryCopiedFromDelivery(prev, rows);
-      }
       return { ...prev, [kind]: rows };
     });
   };
@@ -717,9 +698,6 @@ export default function TcInHireRecapModal({
         rows[rows.length - 1] = last;
       }
       rows.push({ ...EMPTY_TC_IN_BUNKER });
-      if (kind === 'deliveryBunkers') {
-        return withRedeliveryCopiedFromDelivery(prev, rows);
-      }
       return { ...prev, [kind]: rows };
     });
   };
@@ -730,9 +708,6 @@ export default function TcInHireRecapModal({
       const rows = [...(prev[kind] || [])];
       rows.splice(index, 1);
       const nextRows = rows.length ? rows : [{ ...EMPTY_TC_IN_BUNKER }];
-      if (kind === 'deliveryBunkers') {
-        return withRedeliveryCopiedFromDelivery(prev, nextRows);
-      }
       return { ...prev, [kind]: nextRows };
     });
   };

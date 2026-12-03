@@ -114,9 +114,9 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <p class="prs">Open fix PRs: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save</p>
 <div class="stats">
   <div class="stat"><b>164</b><span>issues</span></div>
-  <div class="stat s-open"><b>41</b><span>open</span></div>
+  <div class="stat s-open"><b>42</b><span>open</span></div>
   <div class="stat s-pr"><b>68</b><span>fix in an open PR</span></div>
-  <div class="stat s-owner"><b>34</b><span>need an owner decision</span></div>
+  <div class="stat s-owner"><b>32</b><span>need an owner decision</span></div>
   <div class="stat s-fixed"><b>18</b><span>fixed on main</span></div>
   <div class="stat s-high"><b>3</b><span>high severity, no fix yet</span></div>
 </div>
@@ -735,10 +735,10 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>per-row rule</dd></div><div><dt>Zafira v5</dt><dd>last − first</dd></div></dl>
   <p class="meta"><code>compareSheetsTcDb.js</code><span class="refs">fix-wave note (#59), not Fable-verified</span></p>
 </article>
-<article class="issue" id="TCO-25" data-status="owner" data-kind="calc" data-sev="low">
-  <div class="issue-head"><a class="id" href="#TCO-25">TCO-25</a><span class="sev sev-low">Low</span><h4>Contract Finance Hire Income = Net Hire to invoice + commissions, while Voyage Cashflow Daily Hire = gross hire</h4><span class="status st-owner">Owner decision</span></div>
+<article class="issue" id="TCO-25" data-status="kept" data-kind="calc" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TCO-25">TCO-25</a><span class="sev sev-low">Low</span><h4>Contract Finance Hire Income = Net Hire to invoice + commissions, while Voyage Cashflow Daily Hire = gross hire</h4><span class="status st-kept">Kept (owner)</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no amount column on payment_grid_tc.php</dd></div><div><dt>Zafira v5</dt><dd>FUGA 3,168,370.69 (CF) vs 3,135,046.81 (cashflow)</dd></div></dl>
-  <p class="meta"><code>paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · keep (ties CF to what is invoiced) or show gross hire?</span></p>
+  <p class="meta"><code>paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep</span></p>
 </article>
 <article class="issue" id="TCO-27" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-27">TCO-27</a><span class="sev sev-low">Low</span><h4>Voyage Cashflow drops actual invoices/payments whose vendor has no current worksheet row</h4><span class="status st-owner">Owner decision</span></div>
@@ -860,10 +860,10 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>renders each trip with its own id; seeds a cent-rounded USD rate</dd></div><div><dt>Zafira v5</dt><dd>trip 1 from the estimate endpoint; full-precision X-RATE</dd></div></dl>
   <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js, tcEstimates.js calcTcTotals</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · 0 multi-trip sheets in Bainbridge (588) and prod (13)</span></p>
 </article>
-<article class="issue" id="TCO-33" data-status="owner" data-kind="bug" data-sev="low">
-  <div class="issue-head"><a class="id" href="#TCO-33">TCO-33</a><span class="sev sev-low">Low</span><h4>TC worksheet validation and defaults: a synthetic TC In recap shows no Final Hire-age vendor picker; a free-text expense description still needs a vendor; a new sheet pre-fills Hire Income with the charterer</h4><span class="status st-owner">Owner decision</span></div>
+<article class="issue" id="TCO-33" data-status="open" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TCO-33">TCO-33</a><span class="sev sev-low">Low</span><h4>TC worksheet validation and defaults: a synthetic TC In recap shows no Final Hire-age vendor picker; a free-text expense description still needs a vendor; a new sheet pre-fills Hire Income with the charterer</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>selTCVendor_1 always required; select loads blank for unlisted text; setVendorForNetHire only on updatecost_sheet_tc.php</dd></div><div><dt>Zafira v5</dt><dd>as described</dd></div></dl>
-  <p class="meta"><code>TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec</span></p>
+  <p class="meta"><code>TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep the charterer pre-fill on a new sheet; the picker and free-text items stay open</span></p>
 </article>
 <article class="issue" id="TCO-34" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-34">TCO-34</a><span class="sev sev-low">Low</span><h4>Vendor pickers list at most 1000 active vendors</h4><span class="status st-open">Open</span></div>

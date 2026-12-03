@@ -1585,12 +1585,12 @@
       "page": "tc-ops",
       "kind": "calc",
       "sev": "low",
-      "status": "owner",
+      "status": "kept",
       "title": "Contract Finance Hire Income = Net Hire to invoice + commissions, while Voyage Cashflow Daily Hire = gross hire",
       "legacy": "no amount column on payment_grid_tc.php",
       "modern": "FUGA 3,168,370.69 (CF) vs 3,135,046.81 (cashflow)",
       "where": "paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · keep (ties CF to what is invoiced) or show gross hire?"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep"
     },
     {
       "id": "TCO-26",
@@ -1681,12 +1681,12 @@
       "page": "tc-ops",
       "kind": "bug",
       "sev": "low",
-      "status": "owner",
+      "status": "open",
       "title": "TC worksheet validation and defaults: a synthetic TC In recap shows no Final Hire-age vendor picker; a free-text expense description still needs a vendor; a new sheet pre-fills Hire Income with the charterer",
       "legacy": "selTCVendor_1 always required; select loads blank for unlisted text; setVendorForNetHire only on updatecost_sheet_tc.php",
       "modern": "as described",
       "where": "TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep the charterer pre-fill on a new sheet; the picker and free-text items stay open"
     },
     {
       "id": "TCO-34",

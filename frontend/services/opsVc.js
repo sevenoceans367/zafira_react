@@ -247,25 +247,31 @@ export async function downloadRequestPortCostPdf(reqId) {
   );
 }
 
-export async function fetchOtherInvoiceForm(params = {}) {
-  const response = await fetch(`${BASE}/ops/other-invoice${toQuery(params)}`);
+const OTHER_INVOICE_ROUTES = { spot: 'ops', tc: 'ops-tc' };
+
+function otherInvoiceBase(profile = 'spot') {
+  return `${BASE}/${OTHER_INVOICE_ROUTES[profile] || OTHER_INVOICE_ROUTES.spot}/other-invoice`;
+}
+
+export async function fetchOtherInvoiceForm(params = {}, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}${toQuery(params)}`);
   return parseJson(response, 'Failed to load other invoice form.');
 }
 
-export async function saveOtherInvoice(formData) {
-  const response = await fetch(`${BASE}/ops/other-invoice`, { method: 'POST', body: formData });
+export async function saveOtherInvoice(formData, profile = 'spot') {
+  const response = await fetch(otherInvoiceBase(profile), { method: 'POST', body: formData });
   return parseJson(response, 'Failed to save other invoice.');
 }
 
-export async function fetchOtherInvoiceBanking(bdId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/banking/${encodeURIComponent(bdId)}`);
+export async function fetchOtherInvoiceBanking(bdId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/banking/${encodeURIComponent(bdId)}`);
   return parseJson(response, 'Failed to load banking details.');
 }
 
-export async function receiveOtherInvoicePayment(invoiceId, payload = {}) {
+export async function receiveOtherInvoicePayment(invoiceId, payload = {}, profile = 'spot') {
   const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
   const response = await fetch(
-    `${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/payment`,
+    `${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/payment`,
     isFormData
       ? { method: 'POST', body: payload }
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
@@ -273,24 +279,24 @@ export async function receiveOtherInvoicePayment(invoiceId, payload = {}) {
   return parseJson(response, 'Failed to record payment.');
 }
 
-export async function cancelOtherInvoice(invoiceId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/cancel`, { method: 'POST' });
+export async function cancelOtherInvoice(invoiceId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/cancel`, { method: 'POST' });
   return parseJson(response, 'Failed to cancel invoice.');
 }
 
-export async function reopenOtherInvoice(invoiceId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/reopen`, { method: 'POST' });
+export async function reopenOtherInvoice(invoiceId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/reopen`, { method: 'POST' });
   return parseJson(response, 'Failed to reopen invoice.');
 }
 
-export async function deleteOtherInvoice(invoiceId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}`, { method: 'DELETE' });
+export async function deleteOtherInvoice(invoiceId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}`, { method: 'DELETE' });
   return parseJson(response, 'Failed to delete invoice.');
 }
 
-export async function downloadOtherInvoicePdf(invoiceId) {
+export async function downloadOtherInvoicePdf(invoiceId, profile = 'spot') {
   return downloadPdf(
-    `${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/pdf`,
+    `${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/pdf`,
     `Other-Invoice-${invoiceId}.pdf`,
     'Failed to download other invoice PDF.',
   );

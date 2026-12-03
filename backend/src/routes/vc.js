@@ -634,102 +634,127 @@ router.get('/ops/request-port-cost/:reqId/pdf', asyncHandler(async (req, res) =>
   res.send(buffer);
 }));
 
-router.get('/ops/other-invoice', asyncHandler(async (req, res) => {
-  const user = getRequestUser(req);
-  res.json(await getOtherInvoiceForm({
-    id: req.query.id,
-    name: req.query.name,
-    amountTitle: req.query.amountTitle || req.query.amounttitle,
-    page: req.query.page || '1',
-    portType: req.query.portType || req.query.porttype,
-    randomId: req.query.randomId || req.query.randomid,
-    portId: req.query.portId || req.query.portid,
-    voyageNo: req.query.voyageNo || req.query.voyage_no || '',
-    userId: user?.id,
-    mgmtUser: resolveRequestIsMgmtUser(req),
+/** Other Invoice routes for both Ops families; the profile picks the invoice store. */
+for (const [prefix, profile] of [['/ops', 'spot'], ['/ops-tc', 'tc']]) {
+  router.get(`${prefix}/other-invoice`, asyncHandler(async (req, res) => {
+    const user = getRequestUser(req);
+    const q = req.query;
+    res.json(await getOtherInvoiceForm({
+      // Spot context: one comma id plus the cost-sheet leg.
+      id: q.id,
+      name: q.name,
+      amountTitle: q.amountTitle || q.amounttitle,
+      portType: q.portType || q.porttype,
+      portId: q.portId || q.portid,
+      voyageNo: q.voyageNo || q.voyage_no || '',
+      // TC context: the Contract Finance link keys.
+      comId: q.comId || q.comid,
+      vendorId: q.vendor,
+      amount: q.amount,
+      desc: q.desc,
+      invType: q.invtype || q.invType,
+      page: q.page || '1',
+      randomId: q.randomId || q.randomid,
+      userId: user?.id,
+      mgmtUser: resolveRequestIsMgmtUser(req),
+    }, profile));
   }));
-}));
 
-router.get('/ops/other-invoice/banking/:bdId', asyncHandler(async (req, res) => {
-  getRequestUser(req);
-  const detail = await getOtherInvoiceBanking(req.params.bdId);
-  if (!detail) {
-    res.status(404).json({ message: 'Banking details not found.' });
-    return;
-  }
-  res.json(detail);
-}));
+  router.get(`${prefix}/other-invoice/banking/:bdId`, asyncHandler(async (req, res) => {
+    getRequestUser(req);
+    const detail = await getOtherInvoiceBanking(req.params.bdId);
+    if (!detail) {
+      res.status(404).json({ message: 'Banking details not found.' });
+      return;
+    }
+    res.json(detail);
+  }));
 
-router.post('/ops/other-invoice', vesselUpload, asyncHandler(async (req, res) => {
-  const user = getRequestUser(req);
-  const body = parseOtherInvoiceBody(req.body || {});
-  const existingUpload = String(body.existingUpload || body.upload || body.txtCRMFILE || '')
-    .split(',').map((s) => s.trim()).filter(Boolean);
-  const existingUploadName = String(body.existingUploadName || body.uploadName || body.txtCRMNAME || '')
-    .split(',').map((s) => s.trim()).filter(Boolean);
-  const { attachment, attachmentName } = mergeVesselAttachments(
-    existingUpload,
-    existingUploadName,
-    req.files || [],
-  );
-  res.status(201).json(await saveOtherInvoice({ ...body, upload: attachment, uploadName: attachmentName }, { userId: user?.id }));
-}));
+  router.post(`${prefix}/other-invoice`, vesselUpload, asyncHandler(async (req, res) => {
+    const user = getRequestUser(req);
+    const body = parseOtherInvoiceBody(req.body || {});
+    const existingUpload = String(body.existingUpload || body.upload || body.txtCRMFILE || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const existingUploadName = String(body.existingUploadName || body.uploadName || body.txtCRMNAME || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const { attachment, attachmentName } = mergeVesselAttachments(
+      existingUpload,
+      existingUploadName,
+      req.files || [],
+    );
+    res.status(201).json(await saveOtherInvoice(
+      { ...body, upload: attachment, uploadName: attachmentName },
+      { userId: user?.id },
+      profile,
+    ));
+  }));
 
-router.post('/ops/other-invoice/:invoiceId/payment', (req, res, next) => {
-  const ct = String(req.headers['content-type'] || '');
-  if (!ct.includes('multipart/form-data')) {
-    next();
-    return;
-  }
-  ticketUpload(req, res, (err) => {
-    if (err) next(err);
-    else next();
-  });
-}, asyncHandler(async (req, res) => {
-  const user = getRequestUser(req);
-  const body = parseOtherInvoiceBody(req.body || {});
-  res.json(await receiveOtherInvoicePayment(req.params.invoiceId, {
-    amount: body.amount || body.txtP_PR,
-    paymentDate: body.paymentDate || body.txtP_Date || body.date,
-    remarks: body.remarks || body.txtP_Remarks || '',
-    paymentRows: body.paymentRows,
-    upload: body.upload,
-    uploadName: body.uploadName,
-  }, { userId: user?.id }));
-}));
+  router.post(`${prefix}/other-invoice/:invoiceId/payment`, (req, res, next) => {
+    const ct = String(req.headers['content-type'] || '');
+    if (!ct.includes('multipart/form-data')) {
+      next();
+      return;
+    }
+    ticketUpload(req, res, (err) => {
+      if (err) next(err);
+      else next();
+    });
+  }, asyncHandler(async (req, res) => {
+    const user = getRequestUser(req);
+    const body = parseOtherInvoiceBody(req.body || {});
+    const existingUpload = String(body.existingUpload || body.upload || body.txtCRMFILE1 || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const existingUploadName = String(body.existingUploadName || body.uploadName || body.txtCRMNAME1 || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const { attachment, attachmentName } = mergeVesselAttachments(
+      existingUpload,
+      existingUploadName,
+      req.files || [],
+    );
+    res.json(await receiveOtherInvoicePayment(req.params.invoiceId, {
+      amount: body.amount || body.txtP_PR,
+      paymentDate: body.paymentDate || body.txtP_Date || body.date,
+      remarks: body.remarks || body.txtP_Remarks || '',
+      paymentRows: body.paymentRows,
+      upload: attachment,
+      uploadName: attachmentName,
+    }, { userId: user?.id }, profile));
+  }));
 
-router.post('/ops/other-invoice/:invoiceId/cancel', asyncHandler(async (req, res) => {
-  if (!resolveRequestIsMgmtUser(req)) {
-    res.status(403).json({ message: 'Only management users can cancel invoices.' });
-    return;
-  }
-  const user = getRequestUser(req);
-  res.json(await cancelOtherInvoice(req.params.invoiceId, { userId: user?.id }));
-}));
+  router.post(`${prefix}/other-invoice/:invoiceId/cancel`, asyncHandler(async (req, res) => {
+    if (!resolveRequestIsMgmtUser(req)) {
+      res.status(403).json({ message: 'Only management users can cancel invoices.' });
+      return;
+    }
+    const user = getRequestUser(req);
+    res.json(await cancelOtherInvoice(req.params.invoiceId, { userId: user?.id }, profile));
+  }));
 
-router.post('/ops/other-invoice/:invoiceId/reopen', asyncHandler(async (req, res) => {
-  if (!resolveRequestIsMgmtUser(req)) {
-    res.status(403).json({ message: 'Only management users can reopen invoices.' });
-    return;
-  }
-  res.json(await reopenOtherInvoice(req.params.invoiceId));
-}));
+  // Reopen and permanent delete exist for Spot only; the TC store answers 404.
+  router.post(`${prefix}/other-invoice/:invoiceId/reopen`, asyncHandler(async (req, res) => {
+    if (!resolveRequestIsMgmtUser(req)) {
+      res.status(403).json({ message: 'Only management users can reopen invoices.' });
+      return;
+    }
+    res.json(await reopenOtherInvoice(req.params.invoiceId, profile));
+  }));
 
-router.delete('/ops/other-invoice/:invoiceId', asyncHandler(async (req, res) => {
-  if (!resolveRequestIsMgmtUser(req)) {
-    res.status(403).json({ message: 'Only management users can delete invoices.' });
-    return;
-  }
-  res.json(await deleteOtherInvoice(req.params.invoiceId));
-}));
+  router.delete(`${prefix}/other-invoice/:invoiceId`, asyncHandler(async (req, res) => {
+    if (!resolveRequestIsMgmtUser(req)) {
+      res.status(403).json({ message: 'Only management users can delete invoices.' });
+      return;
+    }
+    res.json(await deleteOtherInvoice(req.params.invoiceId, profile));
+  }));
 
-router.get('/ops/other-invoice/:invoiceId/pdf', asyncHandler(async (req, res) => {
-  getRequestUser(req);
-  const { buffer, filename } = await generateOtherInvoicePdf(req.params.invoiceId);
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(buffer);
-}));
+  router.get(`${prefix}/other-invoice/:invoiceId/pdf`, asyncHandler(async (req, res) => {
+    getRequestUser(req);
+    const { buffer, filename } = await generateOtherInvoicePdf(req.params.invoiceId, profile);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }));
+}
 
 router.get('/ops/hire-statement', asyncHandler(async (req, res) => {
   const user = getRequestUser(req);

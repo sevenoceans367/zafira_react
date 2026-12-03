@@ -34,7 +34,7 @@ export async function getRequestPortCostVendorBanking(vendorId) {
 
 export async function receiveRequestPortCostPayment(reqId, body = {}, options = {}) {
   requireDb();
-  return dbReceiveRequestPortCostPayment(reqId, body, options.userId);
+  return dbReceiveRequestPortCostPayment(reqId, body, options.userId, { mgmtUser: options.mgmtUser });
 }
 
 export async function deleteRequestPortCost(reqId) {

@@ -404,6 +404,24 @@ async function getContactPerson(pool, loginId) {
   return str(row?.CONTACT_PERSON);
 }
 
+/**
+ * Legacy options.php getPaymentInvoicePaymentDetails(): only a management user or a user with
+ * login.PAY_ACCESS = '1' may edit "Amount Paid" and submit the Paid Payment form.
+ */
+async function getPayAccess(pool, loginId, mgmtUser) {
+  if (mgmtUser) return true;
+  if (!loginId) return false;
+  const [[row]] = await pool.query(
+    `SELECT PAY_ACCESS FROM login WHERE LOGINID = ? LIMIT 1`,
+    [loginId],
+  ).catch(() => [[null]]);
+  return str(row?.PAY_ACCESS) === '1';
+}
+
+function splitCsv(value) {
+  return str(value).split(',').map((part) => part.trim()).filter(Boolean);
+}
+
 async function firePaymentAlerts(pool, {
   reqId,
   status,
@@ -630,12 +648,22 @@ async function loadExistingRequests(pool, {
       date: blankDate(row.DATE),
       vendorName: str(row.VENDOR_NAME || row.VENDOR),
       paymentStatus: str(row.PAYMENT_STATUS),
-      pAmt: money2(row.P_AMT),
+      pAmt: str(row.P_AMT) === '' ? null : money2(row.P_AMT),
+      pAmtEx: str(row.P_AMT_EX),
       pDate: blankDate(row.P_DATE),
+      pRemarks: str(row.P_REMARKS),
+      exchangeCurrency: str(row.EXCHANGE_CURRENCY),
+      paymentAttachments: splitCsv(row.ATTACHMENTS).map((file, index) => ({
+        file,
+        name: splitCsv(row.ATTACHMENTS_NAME)[index] || file,
+      })),
       creator: str(row.CREATOR_NAME || row.CREATOR),
       canDelete: Boolean(mgmt),
       canReopen: Boolean(mgmt),
-      canReceivePayment: !(parseAmount(row.P_AMT) > 0),
+      // Legacy shows "Paid Payment" on every approved row (it can be re-opened to correct it);
+      // an accrual (payment_hold) shows a "Payment Hold" notice instead of the form.
+      paymentHold: hold,
+      canReceivePayment: true,
       canPdf: true,
     };
   });
@@ -862,6 +890,8 @@ export async function dbGetRequestPortCostForm({
     currentRequest = mapDraftRequest(draft, lineRows, adjRows);
   }
 
+  const canPay = await getPayAccess(pool, userId, mgmtUser);
+
   const existingRequests = await loadExistingRequests(pool, {
     comId,
     nameKey,
@@ -959,6 +989,7 @@ export async function dbGetRequestPortCostForm({
       approver1: approval.approver1,
       approver2: approval.approver2,
       isMgmtUser: Boolean(mgmtUser),
+      canPay,
       sendForApprovalStatus: approval.sendForApprovalStatus,
       hasApp1: approval.hasApp1,
       hasApp2: approval.hasApp2,
@@ -1259,45 +1290,84 @@ export async function dbReceiveRequestPortCostPayment(
     name = '',
   } = {},
   userId = appContext.userId,
+  { mgmtUser = isMgmtUser() } = {},
 ) {
   const pool = getPool();
   const id = str(reqId);
   if (!id) throw Object.assign(new Error('Request id is required.'), { status: 400 });
 
-  const total = money2(amount);
-  if (!(total > 0)) {
-    throw Object.assign(new Error('Payment amount is required.'), { status: 400 });
+  // Legacy shows the Submit button only to management users or PAY_ACCESS = '1'.
+  if (!(await getPayAccess(pool, userId, mgmtUser))) {
+    throw Object.assign(new Error('You do not have access to record payments.'), { status: 403 });
   }
+
+  // Amount Paid may be negative: a recovery request (Net < 0) is "paid" with its negative
+  // Requested to Pay/Recover, which Legacy pre-fills.
+  if (str(amount) === '' || !Number.isFinite(Number(String(amount).replace(/,/g, '')))) {
+    throw Object.assign(new Error('Amount Paid is required.'), { status: 400 });
+  }
+  const total = money2(amount);
   const sqlDate = parseDmyToSqlDate(paymentDate);
   if (!sqlDate) {
     throw Object.assign(new Error('Payment date is required.'), { status: 400 });
   }
+  const totalEx = str(amountEx) === '' ? null : money2(amountEx);
 
-  const [result] = await pool.query(
-    `UPDATE request_master
-     SET P_REMARKS = ?, P_AMT = ?, P_AMT_EX = ?, P_DATE = ?,
-         ATTACHMENTS = ?, ATTACHMENTS_NAME = ?, ACC_USER = ?,
-         COST_DESC = COALESCE(NULLIF(?, ''), COST_DESC)
-     WHERE REQ_ID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
-    [
-      str(remarks),
-      total,
-      str(amountEx),
-      sqlDate,
-      str(upload),
-      str(uploadName),
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    // Legacy lists Paid Payment only on approved rows (STATUS >= 5) and refuses accruals
+    // (getPaymentInvoicePaymentDetails: PAYMENT_STATUS != 'payment_hold').
+    const [[row]] = await connection.query(
+      `SELECT REQ_ID, STATUS, PAYMENT_STATUS, ACCOUNT_TYPE, COST_DESC, PAYMENT_NO
+       FROM request_master
+       WHERE REQ_ID = ? AND MODULEID = ? AND MCOMPANYID = ? AND LOGIN = 'INTERNAL_USER'
+       LIMIT 1
+       FOR UPDATE`,
+      [id, MODULE_ID, COMPANY_ID],
+    );
+    if (!row) throw Object.assign(new Error('Request not found.'), { status: 404 });
+    if (Number(row.STATUS) < 5) {
+      throw Object.assign(new Error('Only approved payments can be marked as paid.'), { status: 409 });
+    }
+    if (str(row.PAYMENT_STATUS) === 'payment_hold') {
+      throw Object.assign(new Error('Payment Hold: an accrual cannot be marked as paid.'), { status: 409 });
+    }
+
+    const nextCostDesc = str(costDesc || name) || str(row.COST_DESC);
+    await connection.query(
+      `UPDATE request_master
+       SET P_REMARKS = ?, P_AMT = ?, P_AMT_EX = ?, P_DATE = ?,
+           ATTACHMENTS = ?, ATTACHMENTS_NAME = ?, ACC_USER = ?, COST_DESC = ?
+       WHERE REQ_ID = ?`,
+      [
+        str(remarks),
+        total,
+        totalEx,
+        sqlDate,
+        str(upload),
+        str(uploadName),
+        userId,
+        nextCostDesc,
+        id,
+      ],
+    );
+
+    await inactiveUserAlerts(connection, 'PAYMENT', id);
+    const userName = (await getContactPerson(connection, userId)) || 'User';
+    await saveRecentWork(
+      connection,
       userId,
-      str(costDesc || name),
-      id,
-      MODULE_ID,
-      COMPANY_ID,
-    ],
-  );
-  if (!result.affectedRows) {
-    throw Object.assign(new Error('Request not found.'), { status: 404 });
+      `${str(row.ACCOUNT_TYPE)} ${nextCostDesc} Payment (${str(row.PAYMENT_NO)}) payment received by ${userName}.`,
+    );
+    await connection.commit();
+  } catch (err) {
+    await connection.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    connection.release();
   }
 
-  await inactiveUserAlerts(pool, 'PAYMENT', id);
   return { msg: 3, reqId: id, amount: total };
 }
 

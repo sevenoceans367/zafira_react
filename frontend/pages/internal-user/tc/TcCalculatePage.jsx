@@ -605,13 +605,13 @@ export default function TcCalculatePage({
       detail,
     };
     if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
-      // Send the hire and off-hire rows as the page computed them for Final Hire-age, so the server's
-      // recomputation from these rows saves the figure the user saw (not older stored components).
+      // Send the hire rows as the page computed them for Final Hire-age: the server sums their nett hire-age
+      // and CVE, so older stored components would save a figure the user did not see. Off-hire rows stay as
+      // entered (the server recomputes them, and a computed '0.00' would save an empty row).
       const computed = calcTcInFinalHireage(form.tcInExpenses);
       payload.tcInExpenses = {
         ...form.tcInExpenses,
         hires: computed.hires,
-        offHires: computed.offHires,
         recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
           || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
           ? 'edited'

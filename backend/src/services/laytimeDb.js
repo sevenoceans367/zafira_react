@@ -15,7 +15,7 @@ import {
   validateTankerLaytimePayload,
 } from './laytimeTankerValidation.js';
 import { laytimeBillingBlock, laytimeModeConflict, REVERSIBLE_SUCCESSOR_REQUIRED } from './laytimeOptions.js';
-import { calcDryLaytimeAllowed, weightedDeductionHours } from './laytimeCalculations.js';
+import { calcDryLaytimeAllowed } from './laytimeCalculations.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -467,7 +467,7 @@ function hasReversibleSuccessor(tabs, current) {
 
 const usesReversibleCarry = (record) => Number(record?.REVERSIBLE ?? record?.REVERSIABLE) === 1;
 
-export function reversibleCarryFromRecord(record, incoming = {}, deductions = []) {
+export function reversibleCarryFromRecord(record, incoming = {}) {
   if (!usesReversibleCarry(record)) return {};
   if (laytimeModeConflict(record.DETENTION, '1')) {
     return { carryError: 'A preceding reversible port also has Detention on. Resolve its mode before calculating this port.' };
@@ -478,16 +478,12 @@ export function reversibleCarryFromRecord(record, incoming = {}, deductions = []
   if (![laytimeAllowedExtra, actualLaytimeExtra].every((v) => v.trim() && Number.isFinite(Number(v)))) {
     return { carryError: 'Save the preceding reversible port with valid allowance and actual time before calculating this port.' };
   }
-  // Saved actual already includes earlier ports and their deductions.
-  const deductionHoursExtra = (incoming.deductionHoursExtra || 0) + weightedDeductionHours(deductions);
-  return {
-    laytimeAllowedExtra, actualLaytimeExtra, predecessorLaytimeId: str(record.LAYTIME_ID),
-    ...(deductionHoursExtra !== 0 && { deductionHoursExtra }),
-  };
+  // Saved actual already includes earlier ports and is net of their deductions.
+  return { laytimeAllowedExtra, actualLaytimeExtra, predecessorLaytimeId: str(record.LAYTIME_ID) };
 }
 
 // Resolve explicitly saved predecessors in worksheet order. An ordinary port ends the chain.
-async function readReversibleCarry(tabs, current, { readRecord, readDeductions, isDry }) {
+async function readReversibleCarry(tabs, current, { readRecord }) {
   const chain = [];
   for (let previous = previousCargoWorksheetCall(tabs, current); previous; previous = previousCargoWorksheetCall(tabs, previous)) {
     const record = await readRecord(previous);
@@ -495,10 +491,9 @@ async function readReversibleCarry(tabs, current, { readRecord, readDeductions, 
     chain.push({ record, previous });
   }
   let carry = {};
-  for (const { record, previous } of chain.reverse()) {
+  for (const { record } of chain.reverse()) {
     if (carry.carryError) break;
-    const deductions = isDry ? [] : await readDeductions(previous, record);
-    carry = reversibleCarryFromRecord(record, carry, deductions);
+    carry = reversibleCarryFromRecord(record, carry);
   }
   return !carry.carryError && chain.some(({ record }) => Number(record.SUBMITID) !== 5)
     ? { ...carry, hasOpenPredecessor: true }
@@ -1146,7 +1141,6 @@ async function readLaytimeForm(pool, comId, actorId) {
   const hasLpDp = editor && portTabs.length > 0 && await agencyLetterHasColumn(pool, 'LP_DP');
   const ports = [];
   const records = new Map();
-  const deductionsByTab = new Map();
   for (const tab of portTabs) {
     const record = await loadLaytimeRecord(pool, comId, tab.portType, tab.portId, tab.randomId);
     records.set(tab, record);
@@ -1160,9 +1154,6 @@ async function readLaytimeForm(pool, comId, actorId) {
     const fields = mapMasterFields(record, sof, tab.defaults, sofDerived);
     const activities = await loadActivities(pool, laytimeId, sofId, sources);
     const deductions = await loadDeductions(pool, laytimeId);
-    if (editor) {
-      deductionsByTab.set(tab, deductions);
-    }
     const entityRows = await loadEntityRows(pool, laytimeId, sofId, sources);
     const operation = tab.portType === 'LP' ? 'Loading' : tab.portType === 'DP' ? 'Discharging' : 'Transit';
     const agent = editor
@@ -1177,8 +1168,6 @@ async function readLaytimeForm(pool, comId, actorId) {
 
     const carry = editor ? await readReversibleCarry(portTabs, tab, {
       readRecord: (previous) => records.get(previous),
-      readDeductions: (previous) => deductionsByTab.get(previous),
-      isDry,
     }) : {};
     const previous = tanker ? previousCargoWorksheetCall(portTabs, tab) : undefined;
     if (isDry && !locked && !laytimeBillingBlock({ ...fields, ...carry })) {
@@ -1632,9 +1621,7 @@ export async function dbSaveLaytime(payload = {}, user) {
       const current = { portType, portId, randomId };
       const readRecord = (tab) => loadLaytimeRecord(connection, comId, tab.portType, tab.portId, tab.randomId, true);
       const carry = await readReversibleCarry(tabs, current, {
-        isDry: dryLaytime,
         readRecord,
-        readDeductions: (_previous, record) => loadDeductions(connection, record.LAYTIME_ID),
       });
       await assertLaytimeSaveVersion(connection, expectedVersion, existing, { sof, carry });
       if (fields.reversible === '1' && !hasReversibleSuccessor(tabs, current)) {

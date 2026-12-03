@@ -449,7 +449,6 @@ function draftFromPort(port, rateUnit = 'days', { recompute = true, tanker = fal
     carryError: port.carryError,
     actualLaytimeExtra: port.actualLaytimeExtra ?? '',
     laytimeAllowedExtra: port.laytimeAllowedExtra ?? '',
-    deductionHoursExtra: port.deductionHoursExtra ?? 0,
     turnTime: port.turnTime ?? '',
     timeToDemurrage: port.timeToDemurrage ?? '',
     demurrageRate: port.demurrageRate ?? '',

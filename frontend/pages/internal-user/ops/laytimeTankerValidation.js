@@ -270,7 +270,7 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   if (locked) return draft;
   const check = tankerCalcInputsValid(draft, { dryLaytime });
   const next = check.ok
-    ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false })
+    ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime })
     : { ...draft, ...(dryLaytime && { totalDaysAtPort: dryDaysAtPort(draft.vesselArrived, draft.vesselSailed) }) };
   const calcError = check.ok ? next.calcError : '';
   if (!check.ok || calcError) {

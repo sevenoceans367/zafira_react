@@ -65,6 +65,13 @@ function num(value, digits = 2) {
   return n.toFixed(digits);
 }
 
+/** Weighted deduction hours that fell after laytime expired, from the recomputed rows. */
+function deductionsOnDemurrage(port) {
+  const total = Number(port.deductionsOnDemurrageHours);
+  if (Number.isFinite(total) && total > 0) return total;
+  return (port.deductions || []).reduce((acc, row) => acc + (Number(row.onDemurrageHours) || 0), 0);
+}
+
 function dash(value) {
   const s = String(value ?? '').trim();
   return s || '-';
@@ -283,14 +290,21 @@ function renderPort(doc, form, port) {
     doc.font('Helvetica-Bold').fontSize(9).fillColor(BLUE).text('Deductions');
     doc.moveDown(0.2);
     const deductionCols = [
-      { label: 'S.NO.', width: 28, align: 'center' }, { label: 'ACTIVITY', width: 150 },
+      { label: 'S.NO.', width: 28, align: 'center' }, { label: 'ACTIVITY', width: 115 },
       { label: 'DATE/TIME FROM', width: 95 }, { label: 'DATE/TIME TO', width: 95 },
-      { label: 'Duration', width: 65, align: 'center' }, { label: 'Remark', width: 145 },
+      { label: 'Duration', width: 60, align: 'center' }, { label: 'LT %', width: 35, align: 'center' },
+      { label: 'Net (hrs)', width: 50, align: 'center' }, { label: 'Remark', width: 100 },
     ];
     const deductionScale = tableHeader(doc, deductionCols);
     deductions.forEach((row, idx) => tableRow(doc, deductionCols, [
-      String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration), dash(row.notes),
+      String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration),
+      dash(row.ltPartial), dash(row.cumulative), dash(row.notes),
     ], deductionScale));
+    const onDemurrageHours = deductionsOnDemurrage(port);
+    if (onDemurrageHours > 0) {
+      doc.font('Helvetica').fontSize(8).fillColor(MUTED)
+        .text(`${onDemurrageHours.toFixed(2)} h of deductions fall after laytime expired and are not deducted (once on demurrage, always on demurrage).`);
+    }
   }
 
   if (port.calculationNote) {

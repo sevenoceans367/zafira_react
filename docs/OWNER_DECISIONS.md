@@ -5,7 +5,7 @@
 Dry and Tanker have one mode per port. Detention and Reversible are mutually exclusive. With both off, the port uses Standard.
 
 - **Reversible.** Dry pools the allowance and weighted counted time in days. Tanker carries weighted counted time in hours. Clicking the receiving Tanker port copies the preceding reversible port’s allowance into its editable field. The value in that field is the total allowance used by the calculation. Close contributing ports in voyage order. The first non-reversible port settles. Reversible is available when there is a following cargo call. A closed settlement must be reopened before its contributing ports can change.
-- **Standard settlement.** With allowance remaining, despatch is the time saved at the daily despatch rate. With excess actual time, subtract weighted deductions once from the excess and apply the daily demurrage rate. Dry includes deductions from contributing ports. Tanker applies the receiving port’s deductions.
+- **Standard settlement.** Actual time is weighted counted time, plus reversible carry, less weighted deductions. With allowance remaining, despatch is the time saved at the daily despatch rate. With excess actual time, demurrage is the excess at the daily demurrage rate. Each contributing port's saved actual time is already net of its own deductions.
 - **Detention settlement.** Charge weighted counted time less weighted deductions at the daily rate. The charge does not depend on allowance. Divide Tanker hours by 24 before applying the rate. When Detention receives reversible carry, it settles the pooled counted time and deductions and ends the chain. Despatch is zero. Deductions exceeding counted time require correction before saving.
 
 With 72 h allowed and 48 h counted at a reversible Tanker port and 30 h counted at the next port, the next port shows 78 h actual. Its prefilled 72 h gives 6 h demurrage. Entering 24 h gives 54 h demurrage. Entering 96 h gives 18 h despatch. At USD 600/day, the amounts are USD 150, USD 1,350, and USD 450 respectively, with no receiving-port deductions. On a Detention settlement with 6 h of weighted deductions, 72 h are chargeable at USD 1,200/day for USD 3,600.
@@ -19,19 +19,36 @@ the preceding reversible port’s allowance again. Closed records show their own
 stored allowance and settlement. Standard or Reversible Save/Close still
 requires hours on non-first Tanker ports.
 
-## Deduction application (demurrage)
+## Deduction application (Dry and Tanker)
 
-Tanker Laytime follows Zafira Legacy getFinalCalculation at pin 93c44b4, lines 449 to 470.
-Actual Laytime includes weighted counting time and reversible carry. The weighted
-deduction is applied once when calculating demurrage. Despatch uses the difference
-between allowed and actual time.
+Decided 3 Dec 2026. This replaces the Bainbridge rule, which only cut the demurrage excess.
+
+A deduction is time that does not count as laytime used. Its weighted time
+(duration × LT partial %) is subtracted once from Actual Laytime, at four decimals,
+before Actual is compared with the allowance. This follows Zafira Legacy Dry Out
+getFinalCalculation. So a deduction:
+
+- reduces demurrage when the port finishes over laytime;
+- increases despatch when the port finishes inside laytime;
+- turns into despatch when it is larger than the time over laytime. There is no
+  negative demurrage and no crossover block.
 
 With 72 hours allowed, 100 hours counted, a 4-hour weighted deduction, and a
-$20,000/day rate, demurrage is 24 hours or $20,000.
+$20,000/day rate, actual is 96 hours and demurrage is 24 hours, or $20,000. With
+60 hours counted instead, actual is 56 hours and despatch is 16 hours.
 
-When weighted deductions exceed the gross time on demurrage, Save blocks the
-negative calculated amount. The commercial treatment of that crossover still
-needs confirmation.
+**Once on demurrage, always on demurrage.** Deduction time after laytime expires
+does not count. Laytime is used at the weighted rate of the counting activities
+running at each moment, less the deductions running then, starting from any
+reversible carry. It expires when time used reaches the allowance. A deduction
+after that moment nets 0 h, and one that spans it counts only up to it. The
+Deductions table shows the hours actually deducted in Net Duration, with a note
+for the hours on demurrage. If any counting activity or deduction has no dates,
+the rows cannot be placed in time and all deductions count.
+
+Deductions larger than all counted time are a data error and block Save.
+Detention keeps its own rule (see above). The Activities cumulative column shows
+the remaining allowance from counted rows only, without deductions.
 
 Dry also blocks a financial save when there is counted time with zero allowance,
 or a counting activity with zero counted time and positive allowance. Legacy

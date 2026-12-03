@@ -14,7 +14,9 @@ import {
   shouldIncludeTcInInPayload,
   resolveNetHireInExpenseForContract,
   TC_IN_RECAP_SOURCE,
+  resolveHireRow,
   resolveXRate,
+  syncRedeliveryFromDelivery,
 } from './tcInRecapCalcs.js';
 
 /** Mimic patchTerms: prior normalized terms + explicit primary clear. */
@@ -626,13 +628,28 @@ describe('TC In X-RATE hire-currency multiplier', () => {
 
   it('defaults (rate 1) leave hire payable unchanged', () => {
     const gross = calcTcInGrossHireExpense(baseDraft);
-    // trip 100000 + ballast 1000 + cve 500 + ilohc 250
-    assert.equal(gross.totalHirePayable, '101750.00');
+    // PHP updatetcestimatecal.php: CVE = (month * 12 / 365) * voyage days, not the raw month.
+    const cve = ((500 * 12) / 365) * 10;
+    assert.equal(gross.totalHirePayable, (100000 + 1000 + cve + 250).toFixed(2));
     assert.equal(gross.tripHireAmt, '100000.00');
     // off-hire hire 20000 + bunker 100
     assert.equal(gross.lessOffHire, '20100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
+  });
+
+  it('prorates CVE/Month across voyage days instead of charging the flat month', () => {
+    const gross = calcTcInGrossHireExpense({
+      periods: [{
+        ...EMPTY_TC_IN_PERIOD,
+        terms: normalizeTcInTerms({ cveMonth: '3000', exchangeRate: '1' }),
+        hires: [{ voyageDays: '22', dailyHire: '10000' }],
+        offHires: [],
+      }],
+    });
+    const cve = ((3000 * 12) / 365) * 22;
+    assert.equal(gross.totalHirePayable, (220000 + cve).toFixed(2));
+    assert.notEqual(gross.totalHirePayable, '223000.00');
   });
 
   it('multiplies hire-currency USD fields by 1.5 and leaves bunkers/pre-tc/expenses', () => {
@@ -647,13 +664,15 @@ describe('TC In X-RATE hire-currency multiplier', () => {
       }],
     };
     const gross = calcTcInGrossHireExpense(draft);
-    assert.equal(gross.totalHirePayable, '152625.00'); // 101750 * 1.5
+    const cve = ((500 * 12) / 365) * 10 * 1.5;
+    const payable = 150000 + 1500 + cve + 375;
+    assert.equal(gross.totalHirePayable, payable.toFixed(2));
     assert.equal(gross.tripHireAmt, '150000.00');
     // off-hire hire 20000*1.5 + bunker 100
     assert.equal(gross.lessOffHire, '30100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
-    assert.equal(gross.netHireExpense, '122525.00'); // 152625 - 30100
+    assert.equal(gross.netHireExpense, (payable - 30100).toFixed(2));
   });
 
   it('zeros hire-currency USD fields when exchange rate is 0', () => {
@@ -732,5 +751,80 @@ describe('resolveNetHireInExpenseForContract (outer Expenses surface)', () => {
       resolveNetHireInExpenseForContract('tcinout', { recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC }),
       '0.00',
     );
+  });
+});
+
+describe('syncRedeliveryFromDelivery', () => {
+  it('keeps the redelivery price and date when delivery quantity changes', () => {
+    const next = syncRedeliveryFromDelivery(
+      [{ bunkerId: '1', qty: '12', price: '500', gradeName: 'VLSFO' }],
+      [{ bunkerId: '1', qty: '10', price: '400', bunkerDate: '30-11-2026', gradeName: 'VLSFO' }],
+      '01-12-2026',
+    );
+    assert.equal(next[0].price, '400');
+    assert.equal(next[0].qty, '12');
+    assert.equal(next[0].amount, '4800.00');
+    assert.equal(next[0].bunkerDate, '30-11-2026');
+  });
+
+  it('keeps an explicit zero price and does not reuse a price after the grade changes', () => {
+    const next = syncRedeliveryFromDelivery(
+      [
+        { bunkerId: '2', qty: '5', price: '300', gradeName: 'LSMGO' },
+        { bunkerId: '1', qty: '4', price: '500', gradeName: 'VLSFO' },
+      ],
+      [{ bunkerId: '1', qty: '1', price: '0', gradeName: 'VLSFO' }],
+      '',
+    );
+    assert.equal(next[0].price, '300');
+    assert.equal(next[0].amount, '1500.00');
+    assert.equal(next[1].price, '0');
+    assert.equal(next[1].qty, '4');
+    assert.equal(next[1].amount, '0.00');
+  });
+
+  it('seeds a blank redelivery from the delivery price', () => {
+    const next = syncRedeliveryFromDelivery(
+      [{ bunkerId: '1', qty: '10', price: '500' }],
+      [],
+      '30-11-2026',
+    );
+    assert.equal(next[0].price, '500');
+    assert.equal(next[0].amount, '5000.00');
+    assert.equal(next[0].bunkerDate, '30-11-2026');
+  });
+});
+
+describe('dated trip days', () => {
+  it('uses the date span for hire and the sidebar when a different day count is stored', () => {
+    const row = resolveHireRow({
+      deliveryDate: '01-11-2026 00:00',
+      redeliveryDate: '23-11-2026 00:00',
+      voyageDays: '25',
+      dailyHire: '10000',
+    }, { keepDays: true });
+    assert.equal(row.voyageDays, '22');
+    assert.equal(row.hireage, '220000.00');
+
+    const gross = calcTcInGrossHireExpense({
+      periods: [{
+        ...EMPTY_TC_IN_PERIOD,
+        hires: [{
+          deliveryDate: '01-11-2026 00:00',
+          redeliveryDate: '23-11-2026 00:00',
+          voyageDays: '25',
+          dailyHire: '10000',
+        }],
+        offHires: [],
+      }],
+    });
+    assert.equal(gross.tripDays, '22');
+    assert.equal(gross.tripHireAmt, '220000.00');
+  });
+
+  it('keeps a manual day count when the trip has no date pair', () => {
+    const row = resolveHireRow({ voyageDays: '25', dailyHire: '10000' }, { keepDays: true });
+    assert.equal(row.voyageDays, '25');
+    assert.equal(row.hireage, '250000.00');
   });
 });

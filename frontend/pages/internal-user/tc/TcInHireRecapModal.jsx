@@ -18,7 +18,7 @@ import {
   buildTcInRecapDraft,
   calcTcInFinalHireage,
   calcTcInGrossHireExpense,
-  copyDeliveryBunkersToRedelivery,
+  syncRedeliveryFromDelivery,
   emptyTcInPeriodExtension,
   hasSavedTcInRecap,
   matchedTripHireRateForOffHire,
@@ -127,13 +127,9 @@ const EMPTY_PERIOD_OFF = {
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 
 function resolveHirePeriod(row = {}, xrate = 1) {
-  // Prefer stored days (editable in TC In popup); fall back to date span when blank.
+  // PHP overwrites trip days from the date pair. Manual days apply only when a date is missing.
   let days = Number(row.days) || 0;
-  if (
-    (row.days === '' || row.days == null)
-    && hasDateValue(row.delDate)
-    && hasDateValue(row.reDelDate)
-  ) {
+  if (hasDateValue(row.delDate) && hasDateValue(row.reDelDate)) {
     days = daysBetween(row.reDelDate, row.delDate) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
@@ -150,13 +146,9 @@ function resolveHirePeriod(row = {}, xrate = 1) {
 }
 
 function resolveOffHirePeriod(row = {}, xrate = 1) {
-  // Prefer stored days (editable in TC In popup); fall back to date span when blank.
+  // PHP overwrites off-hire days from From/To when both are set.
   let days = Number(row.days) || 0;
-  if (
-    (row.days === '' || row.days == null)
-    && hasDateValue(row.from)
-    && hasDateValue(row.to)
-  ) {
+  if (hasDateValue(row.from) && hasDateValue(row.to)) {
     days = daysBetween(row.to, row.from) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
@@ -667,8 +659,9 @@ export default function TcInHireRecapModal({
   const withRedeliveryCopiedFromDelivery = (prev, deliveryRows) => ({
     ...prev,
     deliveryBunkers: deliveryRows,
-    redeliveryBunkers: copyDeliveryBunkersToRedelivery(
+    redeliveryBunkers: syncRedeliveryFromDelivery(
       deliveryRows,
+      prev.redeliveryBunkers,
       redeliveryBunkerDateFromDraft(prev),
     ),
   });

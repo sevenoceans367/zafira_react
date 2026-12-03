@@ -49,6 +49,8 @@ import {
   resolveNetHireInExpenseForContract,
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
+  copyDeliveryBunkersToRedelivery,
+  syncRedeliveryFromDelivery,
 } from './tcInRecapCalcs.js';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import styles from './TcPages.module.css';
@@ -1137,20 +1139,6 @@ function bunkerRowHasValues(row = {}) {
   );
 }
 
-/** Copy delivery bunker line items onto redelivery (same grades/qty/price); dates use redelivery. */
-function copyDeliveryBunkersToRedelivery(deliveryRows = [], reDelDate = '') {
-  const source = deliveryRows?.length ? deliveryRows : [{ ...EMPTY_BUNKER }];
-  return source.map((row) => ({
-    ...EMPTY_BUNKER,
-    bunkerId: row.bunkerId != null && String(row.bunkerId).trim() !== '' ? String(row.bunkerId) : '',
-    gradeName: row.gradeName || '',
-    qty: row.qty || '',
-    price: row.price || '',
-    amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
-    bunkerDate: reDelDate || '',
-  }));
-}
-
 function formatResult(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0.00';
@@ -1792,8 +1780,9 @@ export default function TcFixtureFormPage({
   const withRedeliveryCopiedFromDelivery = (prev, deliveryRows) => ({
     ...prev,
     deliveryBunkers: deliveryRows,
-    redeliveryBunkers: copyDeliveryBunkersToRedelivery(
+    redeliveryBunkers: syncRedeliveryFromDelivery(
       deliveryRows,
+      prev.redeliveryBunkers,
       redeliveryBunkerDateFromForm(prev),
     ),
   });

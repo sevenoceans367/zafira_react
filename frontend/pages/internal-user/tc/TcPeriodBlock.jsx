@@ -278,7 +278,7 @@ export default function TcPeriodBlock({
           <div className={styles.fgHead} />
           {hireRows.map((row, index) => {
             const resolved = hireTotals?.rows?.[index] || resolveHirePeriod(row);
-            const daysLocked = !isTcIn && Boolean(row.delDate && row.reDelDate);
+            const daysLocked = Boolean(row.delDate && row.reDelDate);
             return (
               <React.Fragment key={`${idPrefix}hire-${index}`}>
                 <div className={styles.fgCell}>
@@ -366,7 +366,7 @@ export default function TcPeriodBlock({
           {offRows.map((row, index) => {
             const resolved = resolveOffHire(row);
             const showBunkers = row.bunkersOpen || (row.bunkers || []).length > 0;
-            const offDaysLocked = !isTcIn && Boolean(row.from && row.to);
+            const offDaysLocked = Boolean(row.from && row.to);
             // Reason stays compact; From/To need room for dd-mm-yyyy HH:mm.
             const offCols = isTcIn
               ? '1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.55fr 0.75fr 0.85fr 44px'

@@ -236,14 +236,11 @@ function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function resolveHireRow(row = {}, opts = {}) {
+export function resolveHireRow(row = {}, _opts = {}) {
   let voyageDays = num(row.voyageDays);
-  // When keepDays is set (user edited Days), preserve voyageDays even if dates exist.
-  if (
-    !opts.keepDays
-    && hasDateValue(row.deliveryDate)
-    && hasDateValue(row.redeliveryDate)
-  ) {
+  // PHP getFinalCalculation overwrites txtTCdays from the date pair. A stored day
+  // count cannot disagree with that span, including when a caller passes keepDays.
+  if (hasDateValue(row.deliveryDate) && hasDateValue(row.redeliveryDate)) {
     voyageDays = daysBetween(row.redeliveryDate, row.deliveryDate);
   }
   const dailyHire = num(row.dailyHire);
@@ -284,16 +281,47 @@ export function bunkerRowHasValues(row = {}) {
 
 /** Same as TC Out: copy delivery bunker lines onto redelivery (dates use redelivery). */
 export function copyDeliveryBunkersToRedelivery(deliveryRows = [], reDelDate = '') {
+  return syncRedeliveryFromDelivery(deliveryRows, [], reDelDate);
+}
+
+function sameBunkerLine(prev, row) {
+  if (!prev) return false;
+  const prevId = String(prev.bunkerId || '').trim();
+  const nextId = String(row.bunkerId || '').trim();
+  if (prevId || nextId) return prevId === nextId;
+  return String(prev.gradeName || '') === String(row.gradeName || '');
+}
+
+/**
+ * Mirror delivery grade and quantity onto redelivery.
+ * Keep an existing redelivery price (including 0) and date for the same grade.
+ * PHP stores the two prices independently; a delivery qty edit must not reset price.
+ */
+export function syncRedeliveryFromDelivery(deliveryRows = [], existingRows = [], reDelDate = '') {
   const source = deliveryRows?.length ? deliveryRows : [{ ...EMPTY_TC_IN_BUNKER }];
-  return source.map((row) => ({
-    ...EMPTY_TC_IN_BUNKER,
-    bunkerId: row.bunkerId != null && String(row.bunkerId).trim() !== '' ? String(row.bunkerId) : '',
-    gradeName: row.gradeName || '',
-    qty: row.qty || '',
-    price: row.price || '',
-    amount: bunkerAmount(row),
-    bunkerDate: reDelDate || '',
-  }));
+  const existing = Array.isArray(existingRows) ? existingRows : [];
+  const used = new Set();
+  return source.map((row) => {
+    const prevIndex = existing.findIndex((prev, index) => !used.has(index) && sameBunkerLine(prev, row));
+    const prev = prevIndex >= 0 ? existing[prevIndex] : null;
+    if (prevIndex >= 0) used.add(prevIndex);
+    const prevPrice = prev ? prev.price : undefined;
+    const keepPrice = prev && prevPrice != null && String(prevPrice).trim() !== '';
+    const price = keepPrice ? prevPrice : (row.price || '');
+    const bunkerDate = prev && String(prev.bunkerDate || '').trim() !== ''
+      ? prev.bunkerDate
+      : (reDelDate || '');
+    const next = {
+      ...EMPTY_TC_IN_BUNKER,
+      bunkerId: row.bunkerId != null && String(row.bunkerId).trim() !== '' ? String(row.bunkerId) : '',
+      gradeName: row.gradeName || '',
+      qty: row.qty || '',
+      price,
+      bunkerDate,
+    };
+    next.amount = bunkerAmount(next);
+    return next;
+  });
 }
 
 export function calcTcInFinalHireage(tcIn = {}) {
@@ -377,9 +405,16 @@ export function calcTcInGrossHireExpense(tcIn = {}) {
 
   const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0) * xrate;
   const tripDays = hires.reduce((s, r) => s + num(r.voyageDays), 0);
+  // PHP updatetcestimatecal.php: txtHireargeCVEAMT = (CVE/month * 12 / 365) * voyage days.
+  // The period CVE field the operator edits wins; per-leg cveAmt is only the legacy fallback.
+  const termsCveMonth = terms.cveMonth ?? tcIn.cveMonth;
+  const hasTermsCve = termsCveMonth != null && String(termsCveMonth).trim() !== '';
+  const cveUsd = (hasTermsCve
+    ? ((num(termsCveMonth) * 12) / 365) * tripDays
+    : hires.reduce((s, r) => s + num(r.cveAmt), 0)) * xrate;
   const totalHirePayable = tripHire
     + (num(terms.ballastBonus ?? tcIn.ballastBonus) * xrate)
-    + (num(terms.cveMonth ?? tcIn.cveMonth) * xrate)
+    + cveUsd
     + (num(terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc) * xrate);
 
   const lessOffHire = offHires.reduce((s, r) => s + num(r.amount) + num(r.bunkerAmt), 0);

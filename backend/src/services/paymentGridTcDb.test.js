@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTcPaymentGridSections, getOwnerRelatedName, withTcFormLinks } from './paymentGridTcDb.js';
+import {
+  buildTcPaymentGridSections, getOwnerRelatedName, paymentSummarySql, withTcFormLinks,
+} from './paymentGridTcDb.js';
 
 /** FUGA (COMID 318) worksheet trip, as stored in chartering_tc_estimate_slave1. */
 const FUGA_S1 = {
@@ -203,5 +205,34 @@ describe('withTcFormLinks', () => {
     assert.equal(disabled.href, undefined);
     assert.equal(disabled.migrated, false);
     assert.equal(unknown.href, undefined);
+  });
+});
+
+describe('paid summary SQL', () => {
+  it('reads the total and the first row date without mixing an aggregate and a bare column', () => {
+    const sql = paymentSummarySql('invoice_tchire_master', 'INVOICEID', 'COMID = ?');
+    assert.match(sql, /\(SELECT SUM\(P_AMT\) FROM invoice_tchire_master WHERE COMID = \?\) AS P_AMT/);
+    assert.match(sql, /\(SELECT P_DATE FROM invoice_tchire_master WHERE COMID = \? ORDER BY INVOICEID ASC LIMIT 1\) AS P_DATE/);
+    assert.doesNotMatch(sql, /SUM\(P_AMT\) AS P_AMT, P_DATE/);
+  });
+
+  it('shows what an Other Income line received', () => {
+    const { sections } = buildTcPaymentGridSections({
+      trips: [{
+        s1: { TC_SLAVE1ID: 1, RANDOMID: '93761' },
+        ownerBrokers: [],
+        otherIncome: [{
+          DESCRIPTION: 'Ballast bonus',
+          OTHER_AMT: '5000.00',
+          OTHER_EXP_VENDOR: 'CH1058',
+          paid: { totalPaid: '300', lastPaidDate: '03-12-2026' },
+        }],
+        otherExpense: [],
+      }],
+      vendorNames: new Map([['CH1058', 'ARROWCOM']]),
+    });
+    const line = sections.find((s) => s.key === 'other-income').lines[0];
+    assert.equal(line.totalPaid, '300');
+    assert.equal(line.lastPaidDate, '03-12-2026');
   });
 });

@@ -125,7 +125,8 @@ const HOUR_MS = 3600000;
  * less the weighted rate of the deductions running then, starting from the carried time.
  * It expires when the time used reaches the allowance. Returns the weighted deduction
  * hours that fall before expiry, one per deduction row. Returns null when any counting
- * activity or deduction has no complete dates, because the rows cannot be placed in time.
+ * activity or deduction that has time has no complete dates, because the rows cannot be
+ * placed in time. Rows with no time add nothing and are skipped.
  */
 function deductionHoursBeforeExpiry(activities, deductions, { allowedHours, startUsedHours }) {
   const interval = (row) => {
@@ -243,10 +244,15 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const deductionsOnDemurrageHours = round4(deductions.reduce((acc, row) => acc + num(row.onDemurrageHours), 0));
   // A saved reversible predecessor's actual is already net of its deductions, so only
   // this port's rows are deducted here.
-  const deductionTime = round4(round4(sumWeightedDeductions(deductions)) / divider);
+  const deductionHours = round4(sumWeightedDeductions(deductions));
+  const deductionTime = round4(deductionHours / divider);
   const counted = dryLaytime || legacyTanker ? round4(sum / divider) : sum / divider;
   // Detention keeps actual gross: Dry charges gross time, Tanker deducts in detentionTime below.
-  const actualLaytime = round4(counted + actualExtra - (detentionMode ? 0 : deductionTime));
+  const deducting = !detentionMode && deductionHours !== 0;
+  // Deductions net against counted hours before the conversion to days, so the result is
+  // rounded once (1 h less 0.5 h is 0.0208 day, not 0.0417 − 0.0208 = 0.0209).
+  const netUsedHours = sum + actualExtra * divider - (deducting ? deductionHours : 0);
+  const actualLaytime = deducting ? round4(netUsedHours / divider) : round4(counted + actualExtra);
 
   let timeToDemurrage = '00.00';
   let timeToDespatch = '00.00';
@@ -309,7 +315,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     }
   } else if (editor && !dryLaytime && financialUnknown) {
     calcError = TANKER_ALLOWANCE_REQUIRED;
-  } else if (editor && actualLaytime < 0) {
+  } else if (editor && netUsedHours < -0.00005) {
     calcError = DEDUCTIONS_EXCEED_COUNTED_MESSAGE;
   }
   return {

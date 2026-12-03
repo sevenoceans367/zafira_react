@@ -315,3 +315,28 @@ test('Dry time fully removed by deductions shows the time saved next to the desp
   assert.equal(result.ttlDespatch, '4800.00');
   assert.equal(result.timeToDemurrage, '00.00');
 });
+
+test('Dry nets deductions in hours before converting to days, so it rounds once', () => {
+  const dry = (counted, deducted) => recomputeTankerPortDraft({
+    laytimeAllowed: '2', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: counted, ltCounts: true, ltPartial: '100' }],
+    deductions: deducted ? [{ activity: 'Rain', start: '01-12-2026 00:00', end: deducted, ltPartial: '100' }] : [],
+  }, 'days', { dryLaytime: true });
+  // 1 h less 0.5 h = 0.5 h = 0.0208 day (rounding each side first gave 0.0417 - 0.0208 = 0.0209).
+  const half = dry('01-12-2026 01:00', '01-12-2026 00:30');
+  assert.equal(half.actualLaytime, '0.0208');
+  assert.equal(half.timeToDespatch, '1.9792');
+  assert.equal(half.calcError, '');
+  // Without deductions the Bainbridge rounding is unchanged: 1 h = 0.0417 day.
+  assert.equal(dry('01-12-2026 01:00', '').actualLaytime, '0.0417');
+});
+
+test('a deduction larger than counted time is blocked even when the day values round close to zero', () => {
+  // 59 min counted vs 1 h deducted: 0.9833 h - 1 h is below zero.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '2', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:59', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 01:00', ltPartial: '100' }],
+  }, 'days', { dryLaytime: true });
+  assert.match(result.calcError, /Deductions exceed/);
+});

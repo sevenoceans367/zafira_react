@@ -1431,8 +1431,8 @@
       "legacy": "denies on failed lookup",
       "modern": "grants Hire Invoice/Statement",
       "where": "paymentGridTcDb.js getUserAuthorities",
-      "refs": "A8-13",
-      "pr": "#59"
+      "refs": "A8-13 · #69 f42d8ba: a failed rights lookup hides the hire buttons",
+      "pr": "#59, #69"
     },
     {
       "id": "TCO-13",
@@ -1579,6 +1579,126 @@
       "modern": "same in #73",
       "where": "TcCalculatePage.jsx worksheet pickers",
       "refs": "found building #73 · make it editable?"
+    },
+    {
+      "id": "TCO-25",
+      "page": "tc-ops",
+      "kind": "calc",
+      "sev": "low",
+      "status": "owner",
+      "title": "Contract Finance Hire Income = Net Hire to invoice + commissions, while Voyage Cashflow Daily Hire = gross hire",
+      "legacy": "no amount column on payment_grid_tc.php",
+      "modern": "FUGA 3,168,370.69 (CF) vs 3,135,046.81 (cashflow)",
+      "where": "paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · keep (ties CF to what is invoiced) or show gross hire?"
+    },
+    {
+      "id": "TCO-26",
+      "page": "tc-ops",
+      "kind": "calc",
+      "sev": "med",
+      "status": "open",
+      "title": "Voyage Cashflow overstates Invoiced when a receipt is recorded on an older hire invoice after a newer one exists",
+      "legacy": "cashflowtc.php running calculation",
+      "modern": "billed = receipts + latest due, so a late receipt raises Invoiced",
+      "where": "tcSoaReportDb.js runningStatementActuals",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · edge case of the running-statement rule"
+    },
+    {
+      "id": "TCO-27",
+      "page": "tc-ops",
+      "kind": "calc",
+      "sev": "low",
+      "status": "owner",
+      "title": "Voyage Cashflow drops actual invoices/payments whose vendor has no current worksheet row",
+      "legacy": "n/a (Spot SOA layout by decision)",
+      "modern": "same as the Spot SOA: actuals are matched to estimate rows by vendor",
+      "where": "tcSoaReportDb.js vendorLedger",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · parity with Spot SOA; change both or keep"
+    },
+    {
+      "id": "TCO-28",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "med",
+      "status": "open",
+      "title": "TC Letters: two agents at the same port share one tab, draft and saved-letter lookup",
+      "legacy": "agency_letter_inops_tc.php",
+      "modern": "port key and saved-letter query omit the agent",
+      "where": "agencyLetterDb.js loadLetterForPort, OpsVcAgencyLetterPage.jsx port key",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · Letters on hold"
+    },
+    {
+      "id": "TCO-29",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "TC letters saved before the tc_agency_letter migration (PORT/PORTID NULL) do not show in Saved Letters; added text columns stay latin1",
+      "legacy": "lists rows by PORT_OF_CALL",
+      "modern": "loader needs PORT = TC and PORTID",
+      "where": "tcAgencyLetterMigration.js, agencyLetterDb.js",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · clone has 0 such rows; prod not checked"
+    },
+    {
+      "id": "TCO-30",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Concurrency and stale keys on letters and TC forms: duplicate letter type or draft on parallel saves, a stale letter id can replace another letter's rows, stale form ids/keys are not scoped",
+      "legacy": "same (no locks)",
+      "modern": "shared Spot pattern, reachable by parallel tabs or direct API",
+      "where": "agencyLetterDb.js update/insert; hireInvoiceTcDb.js, hireStatementTcDb.js, tcPaymentAdviceDb.js, otherInvoiceDb.js saves",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec"
+    },
+    {
+      "id": "TCO-31",
+      "page": "tc-ops",
+      "kind": "route",
+      "sev": "low",
+      "status": "owner",
+      "title": "TC forms: a company with only Level 2 approvers cannot finish approval; a reopened paid Payment Advice counts its own payment",
+      "legacy": "same (hireinvoicetc.php:4089, payment_otherstc.php:1120)",
+      "modern": "same",
+      "where": "TC form approval status mapping; tcPaymentAdviceDb.js previous payments",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · Legacy parity, kept"
+    },
+    {
+      "id": "TCO-32",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "TC worksheet edge cases: multi-trip sheets show the estimate's last trip on trip 1; a stale new-sheet form can mix two source TCOUTIDs; X-RATE seeding rounds differently",
+      "legacy": "renders each trip with its own id; seeds a cent-rounded USD rate",
+      "modern": "trip 1 from the estimate endpoint; full-precision X-RATE",
+      "where": "OpsTcCostSheetPage.jsx, tcCostSheetDb.js, tcEstimates.js calcTcTotals",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · 0 multi-trip sheets in Bainbridge (588) and prod (13)"
+    },
+    {
+      "id": "TCO-33",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "owner",
+      "title": "TC worksheet validation and defaults: a synthetic TC In recap shows no Final Hire-age vendor picker; a free-text expense description still needs a vendor; a new sheet pre-fills Hire Income with the charterer",
+      "legacy": "selTCVendor_1 always required; select loads blank for unlisted text; setVendorForNetHire only on updatecost_sheet_tc.php",
+      "modern": "as described",
+      "where": "TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec"
+    },
+    {
+      "id": "TCO-34",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Vendor pickers list at most 1000 active vendors",
+      "legacy": "getVendorListNewUpdate: no limit",
+      "modern": "LIMIT 1000 (prod has 35; Bainbridge 3104)",
+      "where": "tcEstimateDb.js lookups charterers query",
+      "refs": "found in the 3 Dec hand-read · pre-existing"
     },
     {
       "id": "CR-01",
@@ -2027,6 +2147,18 @@
       "modern": "admin/admin and a fixed agent code",
       "where": "authService.js 104-146",
       "refs": "A11-07 · security hardening"
+    },
+    {
+      "id": "APP-13",
+      "page": "app",
+      "kind": "bug",
+      "sev": "high",
+      "status": "open",
+      "title": "API routes answer without a session: the VC router (and others, e.g. the TC estimates list) has no auth guard, and writes fall back to the configured user",
+      "legacy": "every page checks the internal session (logout_iu)",
+      "modern": "no guard on /api/internal-user/*; curl without a token returns 200",
+      "where": "backend/src/routes/api.js router.use(...), backend/src/index.js",
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec (blocker on #69-#73, pre-existing app-wide) · needs its own PR"
     },
     {
       "page": "sopf-tc",

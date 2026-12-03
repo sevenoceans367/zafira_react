@@ -1,6 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, DmyDateInput, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
+import {
+  Button,
+  CardSelect,
+  DmyDateInput,
+  Field,
+  LoadingOverlay,
+  RowAddButton,
+  RowDelButton,
+  useAlert,
+  useConfirm,
+} from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import {
   calcTcHireInvoice,
@@ -12,13 +22,13 @@ import {
   reopenTcHireInvoice,
   saveTcHireInvoice,
 } from '../../../services/tcHireInvoice.js';
+import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
-import styles from './OpsTcHireInvoicePage.module.css';
+import styles from './OpsVcHireStatementPage.module.css';
 
 const SOC = { label: 'SOC', href: appPath('/internal-user/vc') };
 const TC_OPS = { label: 'TC Ops', href: appPath('/internal-user/vc/ops-tc/in-ops-glance') };
-const BREADCRUMBS = [SOC, TC_OPS, { label: 'Contract Finance' }];
 
 const fmt = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? '' : Number(v).toFixed(2));
 const num = (v) => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
@@ -29,39 +39,78 @@ const today = () => {
 const line = () => ({ orcId: '', description: '', amount: '' });
 const adj = () => ({ orcId: '', fixtureNo: '', vessel: '', description: '', amount: '' });
 const bunker = () => ({ bunkerId: '', qty: '', price: '' });
+const hold = () => ({ description: '', amount: '' });
+const survey = () => ({ description: '', amount: '', chkOwnerAcc: false });
 const offRow = (rate) => ({
   reason: '', offFrom: '', offTo: '', percent: '100', days: '', rate: String(rate ?? ''), bunkers: [bunker()],
 });
 
+function Card({ num: n, title, children, className = '' }) {
+  return (
+    <section className={`${styles.card} ${className}`}>
+      <div className={styles.cardHead}>
+        <span className={styles.cardNum}>{n}</span>
+        <div className={styles.cardTitle}>{title}</div>
+      </div>
+      <div className={styles.cardBody}>{children}</div>
+    </section>
+  );
+}
 
-function Input({ value, onChange, disabled, readOnly, className = '', ...rest }) {
+function Input({ value, onChange, disabled, readOnly, placeholder, style }) {
   return (
     <input
-      className={`${styles.input} ${readOnly ? styles.ro : ''} ${className}`}
+      className={styles.input}
+      style={style}
       value={value ?? ''}
       disabled={disabled}
       readOnly={readOnly}
+      placeholder={placeholder}
       onChange={onChange ? (e) => onChange(e.target.value) : undefined}
-      {...rest}
     />
   );
 }
 
-function Sel({ value, onChange, options, disabled, placeholder = '---Select from list---' }) {
+/**
+ * Select over { value, label } options. Option ids are made unique (index + value) because cost types
+ * repeat LASER_CODE values and include blanks; the emitted value is still the original option value.
+ */
+function Select({ value, options, onChange, disabled, label }) {
+  const list = [{ id: '', name: 'Select' }, ...options.map((o, i) => ({ id: `${i}|${o.value}`, name: o.label }))];
+  const hit = options.findIndex((o) => String(o.value) === String(value ?? ''));
+  let selected = '';
+  if (value !== '' && value != null) selected = hit >= 0 ? `${hit}|${options[hit].value}` : String(value);
+  const pick = (id) => {
+    const m = /^(\d+)\|/.exec(id || '');
+    if (!m) { onChange(id || ''); return; }
+    onChange(String(options[Number(m[1])].value));
+  };
   return (
-    <select className={styles.select} value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{placeholder}</option>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <div className={styles.cardSelect}>
+      <CardSelect value={selected} options={list} placeholder="Select" ariaLabel={label} align="start" disabled={disabled} onChange={pick} />
+    </div>
   );
 }
 
-function FieldBox({ label, children, wide }) {
+/** One grid row: cells, then remove / add icon buttons (null hides a button). */
+function Row({ cols, style, children, onDel, onAdd }) {
   return (
-    <label className={`${styles.field} ${wide ? styles.wide : ''}`}>
-      <span>{label}</span>
+    <div className={`${styles.adjRow} ${cols || ''}`} style={style}>
       {children}
-    </label>
+      <div className={styles.rowActions}>
+        {onDel ? <RowDelButton title="Remove row" onClick={onDel} /> : null}
+        {onAdd ? <RowAddButton title="Add row" onClick={onAdd} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function TotalLine({ label, value, plain }) {
+  return (
+    <div className={styles.totalStrip} style={{ marginTop: 8, paddingTop: plain ? 0 : 8, borderTop: plain ? 'none' : undefined }}>
+      <span className={styles.tsl}>{label}</span>
+      <span className={styles.tsv} style={{ minWidth: 130, textAlign: 'right' }}>{value}</span>
+    </div>
   );
 }
 
@@ -87,42 +136,53 @@ function PaymentModal({ invoice, onClose, onSaved }) {
     } catch (err) { fail(err.message); } finally { setSaving(false); }
   };
   return (
-    <div className={styles.modalBack}>
-      <form className={styles.modal} onSubmit={submit}>
-        <h3 className={styles.cardTitle}>{invoice.paymentLabel} - {invoice.invoiceNo}</h3>
-        <FieldBox label="Invoice Amount"><Input value={fmt(invoice.amount)} readOnly /></FieldBox>
-        <FieldBox label="Main Remarks"><Input value={remarks} onChange={setRemarks} /></FieldBox>
-        <table className={styles.table}>
-          <thead><tr><th>#</th><th>Payment Date</th><th>Payment Remarks</th><th>Payment Received</th><th /></tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <tr key={i}>
-                <td>{i + 1}</td>
-                <td><DmyDateInput value={r.date} onChange={(v) => set(i, { date: v })} /></td>
-                <td><Input value={r.remarks} onChange={(v) => set(i, { remarks: v })} /></td>
-                <td><Input value={r.amount} onChange={(v) => set(i, { amount: v })} /></td>
-                <td>{rows.length > 1 ? <button type="button" className={styles.x} onClick={() => setRows(rows.filter((_, n) => n !== i))}>x</button> : null}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div><button type="button" className={styles.btn} onClick={() => setRows([...rows, { date: '', remarks: '', amount: '' }])}>Add</button></div>
-        <FieldBox label="Total Payment Received"><Input value={fmt(total)} readOnly /></FieldBox>
-        <div className={styles.links}>
-          {existing.map((f) => (
-            <span key={f.file}>
-              <a href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a>
-              <button type="button" className={styles.x} onClick={() => setExisting(existing.filter((x) => x.file !== f.file))}>x</button>
-            </span>
-          ))}
-        </div>
-        <FieldBox label="Attachments"><input type="file" multiple onChange={(e) => setFiles([...e.target.files])} /></FieldBox>
-        <div className={styles.actions}>
-          <Button type="button" variant="outline" label="Cancel" onClick={onClose} />
-          <Button type="submit" variant="primary" label={saving ? 'Saving…' : 'Submit'} disabled={saving} />
-        </div>
-      </form>
+    <div className={styles.modalBackdrop}>
+      <div className={styles.modal} style={{ width: 'min(760px, 100%)', maxHeight: '90vh', overflow: 'auto' }}>
+        <h3>{invoice.paymentLabel} - {invoice.invoiceNo}</h3>
+        <form onSubmit={submit}>
+          <div className={styles.modalField}><label>Invoice Amount</label><input readOnly value={fmt(invoice.amount)} /></div>
+          <div className={styles.modalField}><label>Main Remarks</label><input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
+          <div className={styles.tableWrap}>
+            <table className={styles.historyTable} style={{ minWidth: 0 }}>
+              <thead><tr><th>#</th><th>Payment Date</th><th>Payment Remarks</th><th>Payment Received</th><th /></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td className={styles.dateCell}><DmyDateInput id={`pd${i}`} className={styles.input} value={r.date} onChange={(v) => set(i, { date: v })} /></td>
+                    <td><Input value={r.remarks} onChange={(v) => set(i, { remarks: v })} /></td>
+                    <td><Input value={r.amount} onChange={(v) => set(i, { amount: v })} /></td>
+                    <td>
+                      <div className={styles.rowActions}>
+                        {rows.length > 1 ? <RowDelButton title="Remove row" onClick={() => setRows(rows.filter((_, n) => n !== i))} /> : null}
+                        {i === rows.length - 1 ? <RowAddButton title="Add" onClick={() => setRows([...rows, { date: '', remarks: '', amount: '' }])} /> : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.modalField} style={{ marginTop: 12 }}><label>Total Payment Received</label><input readOnly value={fmt(total)} /></div>
+          {existing.length ? (
+            <div className={styles.docLinks}>
+              {existing.map((f) => (
+                <div key={f.file} className={styles.docChip}>
+                  <span className={styles.docChipName}><a href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a></span>
+                  <span className={styles.docChipActs}>
+                    <button type="button" onClick={() => setExisting(existing.filter((x) => x.file !== f.file))}>Remove</button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <div className={styles.modalField} style={{ marginTop: 12 }}><label>Attachments</label><input type="file" multiple onChange={(e) => setFiles([...e.target.files])} /></div>
+          <div className={styles.modalActions}>
+            <Button type="button" variant="outline" label="Cancel" onClick={onClose} />
+            <Button type="submit" variant="primary" label={saving ? 'Saving…' : 'Submit'} disabled={saving} />
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
@@ -274,75 +334,97 @@ export default function OpsTcHireInvoicePage() {
   };
   const uploads = m.upload ? m.upload.split(',').map((f, i) => ({ file: f, name: m.uploadName.split(',')[i] || f })).filter((f) => f.file) : [];
 
-  const otherRows = (key, title, extraNote) => (
-    <div className={styles.section}>
-      <div className={styles.sectionTitle}>{title}{extraNote}</div>
+  const check = (label, checked, onChange) => (
+    <label className={styles.checkItem}>
+      <input type="checkbox" checked={checked} disabled={dis} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+
+  const otherRows = (key, title) => (
+    <>
+      <div className={styles.subhead}>{title}</div>
       {m[key].map((r, i) => (
-        // eslint-disable-next-line react/no-array-index-key
-        <div key={i} className={`${styles.row} ${styles.rowOther}`}>
-          {dis ? <span /> : <button type="button" className={styles.x} onClick={() => delRow(key, i, line)}>x</button>}
-          <Sel value={r.orcId} onChange={(v) => setRow(key, i, { orcId: v })} options={costOptions} disabled={dis} />
-          <Input value={r.description} onChange={(v) => setRow(key, i, { description: v })} disabled={dis} placeholder="Description..." />
-          <Input value={r.amount} onChange={(v) => setRow(key, i, { amount: v })} disabled={dis} placeholder="Amount" className={styles.num} />
-        </div>
+        <Row
+          key={i}
+          cols={styles.colsOthless}
+          onDel={dis ? null : () => delRow(key, i, line)}
+          onAdd={dis || i !== m[key].length - 1 ? null : () => addRow(key, line)}
+        >
+          <Select value={r.orcId} options={costOptions} disabled={dis} label={`${title} cost type`} onChange={(v) => setRow(key, i, { orcId: v })} />
+          <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} placeholder="Description..." value={r.description ?? ''} disabled={dis} onChange={(e) => setRow(key, i, { description: e.target.value })} />
+          <Input value={r.amount} onChange={(v) => setRow(key, i, { amount: v })} disabled={dis} placeholder="Amount" />
+        </Row>
       ))}
-      {!dis ? <button type="button" className={styles.btn} onClick={() => addRow(key, line)}>Add</button> : null}
-    </div>
+    </>
   );
 
   const adjRows = (key, title) => (
-    <div className={styles.section}>
-      <div className={styles.sectionTitle}>{title}</div>
-      <div className={`${styles.row} ${styles.rowAdj} ${styles.label}`}><span /><span>Cost type</span><span>Fixture no</span><span>Vessel</span><span>Description</span><span>Amount</span></div>
+    <>
+      <div className={styles.subhead}>{title}</div>
+      <div className={`${styles.adjHead} ${styles.colsAdjustment}`}><span>Cost type</span><span>Fixture no</span><span>Vessel</span><span>Description</span><span>Amount</span><span /></div>
       {m[key].map((r, i) => {
         const vessels = [...new Set(ctx.fixtures.filter((f) => f.id === r.fixtureNo && f.vesselName).map((f) => f.vesselName))];
         return (
-          // eslint-disable-next-line react/no-array-index-key
-          <div key={i} className={`${styles.row} ${styles.rowAdj}`}>
-            {dis ? <span /> : <button type="button" className={styles.x} onClick={() => delRow(key, i, adj)}>x</button>}
-            <Sel value={r.orcId} onChange={(v) => setRow(key, i, { orcId: v })} options={costOptions} disabled={dis} />
-            <Sel value={r.fixtureNo} onChange={(v) => setRow(key, i, { fixtureNo: v, vessel: '' })} options={fixtureOptions} disabled={dis} />
-            <Sel
+          <Row
+            key={i}
+            cols={styles.colsAdjustment}
+            onDel={dis ? null : () => delRow(key, i, adj)}
+            onAdd={dis || i !== m[key].length - 1 ? null : () => addRow(key, adj)}
+          >
+            <Select value={r.orcId} options={costOptions} disabled={dis} label="Cost type" onChange={(v) => setRow(key, i, { orcId: v })} />
+            <Select value={r.fixtureNo} options={fixtureOptions} disabled={dis} label="Fixture no" onChange={(v) => setRow(key, i, { fixtureNo: v, vessel: '' })} />
+            <Select
               value={r.vessel}
               onChange={(v) => setRow(key, i, { vessel: v })}
               options={[...new Set([...vessels, r.vessel].filter(Boolean))].map((v) => ({ value: v, label: v }))}
               disabled={dis}
+              label="Vessel"
             />
-            <Input value={r.description} onChange={(v) => setRow(key, i, { description: v })} disabled={dis} />
-            <Input value={r.amount} onChange={(v) => setRow(key, i, { amount: v })} disabled={dis} className={styles.num} />
-          </div>
+            <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} value={r.description ?? ''} disabled={dis} onChange={(e) => setRow(key, i, { description: e.target.value })} />
+            <Input value={r.amount} onChange={(v) => setRow(key, i, { amount: v })} disabled={dis} />
+          </Row>
         );
       })}
-      {!dis ? <button type="button" className={styles.btn} onClick={() => addRow(key, adj)}>Add</button> : null}
-    </div>
+    </>
+  );
+
+  const bunkerHead = (
+    <div className={`${styles.adjHead} ${styles.colsBunker}`}><span>Bunker Grade</span><span>Qty(MT)</span><span>Price(USD)</span><span>Amount(USD)</span><span /></div>
   );
 
   const bunkerBlock = (key, flagKey, title, totalKey) => (
-    <div className={styles.section}>
-      <label className={styles.chk}>
-        <input type="checkbox" checked={Boolean(m[flagKey])} disabled={dis} onChange={(e) => set({ [flagKey]: e.target.checked })} />
-        {title}
-      </label>
+    <>
+      {check(title, Boolean(m[flagKey]), (v) => set({ [flagKey]: v }))}
       {m[flagKey] ? (
-        <>
-          <div className={`${styles.row} ${styles.rowBunker} ${styles.label}`}><span /><span>Bunker Grade</span><span>Qty(MT)</span><span>Price(USD)</span><span>Amount(USD)</span></div>
+        <div className={styles.checkPanel}>
+          {bunkerHead}
           {m[key].map((r, i) => (
-            // eslint-disable-next-line react/no-array-index-key
-            <div key={i} className={`${styles.row} ${styles.rowBunker}`}>
-              {dis || key !== 'bunkerOverRows' ? <span /> : <button type="button" className={styles.x} onClick={() => delRow(key, i, bunker)}>x</button>}
-              <Sel value={r.bunkerId} onChange={(v) => setRow(key, i, { bunkerId: v })} options={gradeOptions} disabled={dis} />
-              <Input value={r.qty} onChange={(v) => setRow(key, i, { qty: v })} disabled={dis} className={styles.num} />
-              <Input value={r.price} onChange={(v) => setRow(key, i, { price: v })} disabled={dis} className={styles.num} />
-              <Input value={fmt(readOnlyView ? r.amount : t[totalKey]?.[i]?.amount ?? r.amount)} readOnly className={styles.num} />
-            </div>
+            <Row
+              key={i}
+              cols={styles.colsBunker}
+              onDel={dis || key !== 'bunkerOverRows' ? null : () => delRow(key, i, bunker)}
+              onAdd={key === 'bunkerOverRows' && !dis && i === m[key].length - 1 ? () => addRow(key, bunker) : null}
+            >
+              <Select value={r.bunkerId} options={gradeOptions} disabled={dis} label="Bunker grade" onChange={(v) => setRow(key, i, { bunkerId: v })} />
+              <Input value={r.qty} onChange={(v) => setRow(key, i, { qty: v })} disabled={dis} />
+              <Input value={r.price} onChange={(v) => setRow(key, i, { price: v })} disabled={dis} />
+              <Input value={fmt(readOnlyView ? r.amount : t[totalKey]?.[i]?.amount ?? r.amount)} readOnly />
+            </Row>
           ))}
-          {key === 'bunkerOverRows' && !dis ? <button type="button" className={styles.btn} onClick={() => addRow(key, bunker)}>Add</button> : null}
-        </>
+        </div>
       ) : null}
-    </div>
+    </>
   );
 
   const rateOptions = (ctx.offhireRateOptions || []).map((r) => ({ value: String(r), label: String(r) }));
+  const bankRows = (p, labels) => (
+    <div className={styles.hdGrid} style={{ marginTop: 10 }}>
+      {labels.map(([label, key]) => (
+        <div key={label} className={styles.hdRow}><span className={styles.hdLabel}>{label}</span><span className={styles.hdVal}>{p[key] || '-'}</span></div>
+      ))}
+    </div>
+  );
 
   return (
     <div className={`zafira-page ${styles.page}`}>
@@ -352,362 +434,386 @@ export default function OpsTcHireInvoicePage() {
         voyageNo={ctx.tcNo}
         vesselName={[ctx.vesselName, ctx.charterer?.name].filter(Boolean).join(' · ')}
         worksheetHref={worksheetHref}
-        breadcrumbs={[...BREADCRUMBS.slice(0, 2), { label: 'Contract Finance', href: backHref }]}
+        breadcrumbs={[SOC, TC_OPS, { label: 'Contract Finance', href: backHref }]}
         currentPage="Hire Invoice"
       />
       <OpsVcBackHeaderActions backHref={backHref} disabled={saving} />
       {(loading || saving) ? <LoadingOverlay show label={saving ? 'Saving…' : 'Loading hire invoice…'} /> : null}
-      {flash ? <div className={styles.banner}>{flash}</div> : null}
+      {flash ? <div className={styles.infoBox}>{flash}</div> : null}
       {readOnlyView ? (
-        <div className={styles.banner}>
+        <div className={styles.infoBox}>
           Viewing saved invoice {m.invoiceNo} (read only).{' '}
-          <Link to={appPath(`/internal-user/vc/ops-tc/hire-invoice?comid=${comId}&page=${page}&randomid=${ctx.randomId}`)} reloadDocument>Back to form</Link>
+          <Link className={styles.idLink} to={appPath(`/internal-user/vc/ops-tc/hire-invoice?comid=${comId}&page=${page}&randomid=${ctx.randomId}`)} reloadDocument>Back to form</Link>
         </div>
       ) : null}
-      {ctx.accrualLocked && !ctx.hasDraft ? <div className={styles.banner}>An approved Accrual invoice exists; the creation form is hidden.</div> : null}
+      {ctx.accrualLocked && !ctx.hasDraft ? <div className={styles.infoBox}>An approved Accrual invoice exists; the creation form is hidden.</div> : null}
       {ctx.hasDraft ? (
-        <div className={styles.label}>
-          (LAST UPDATED BY/TIME) {m.lastUpdatedBy}-{m.lastUpdatedAt}{' '}
-          <button type="button" className={styles.btn} onClick={() => downloadTcHireInvoicePdf(m.invoiceId).catch((e) => fail(e.message))}>Generate PDF</button>
+        <div className={styles.pageHead}>
+          <div className={styles.pageSub}>
+            <span>(LAST UPDATED BY/TIME) <b>{m.lastUpdatedBy}-{m.lastUpdatedAt}</b></span>
+          </div>
+          <div className={styles.histActions}>
+            <Button variant="outline" label="Generate PDF" onClick={() => downloadTcHireInvoicePdf(m.invoiceId).catch((e) => fail(e.message))} />
+          </div>
         </div>
       ) : null}
 
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}>TC HIRE INVOICE CREATION</h2>
-        <div className={styles.grid}>
-          <FieldBox label="Invoicing Company :">
-            <Sel value={m.shipOwner} onChange={(v) => set({ shipOwner: v })} disabled={dis} options={ctx.owners.map((o) => ({ value: o.id, label: o.name }))} />
-          </FieldBox>
-          <FieldBox label="To :"><div>{ctx.charterer?.address}</div></FieldBox>
-          <FieldBox label="Vendor (Manual):">
-            <textarea className={styles.textarea} rows={4} value={m.manualVendorName} disabled={dis} onChange={(e) => set({ manualVendorName: e.target.value })} />
-          </FieldBox>
-          <FieldBox label="Hire Details :">
-            <div>TC NO :- {ctx.tcNo}<br />Vessel :- {ctx.vesselName}<br />CP Date :- {ctx.cpDate}<br />DEL :- {ctx.delPort}<br />RE DEL :- {ctx.redelPort}</div>
-          </FieldBox>
-        </div>
-      </section>
-
-      <section className={styles.card}>
-        <div className={styles.grid}>
-          <FieldBox label="Invoice Type">
-            <Sel value={m.invoiceType} onChange={onType} disabled={dis} options={ctx.invoiceTypes.map((o) => ({ value: o.id, label: o.name }))} />
-          </FieldBox>
-          <FieldBox label="Attn"><Input value={m.attn} onChange={(v) => set({ attn: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Invoice Number"><Input value={m.invoiceNo} readOnly onChange={(v) => set({ invoiceNo: v.replace(/\s/g, '') })} /></FieldBox>
-          <FieldBox label="Invoice Date"><DmyDateInput value={m.invoiceDate} onChange={(v) => set({ invoiceDate: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Due Date"><DmyDateInput value={m.dueDate} onChange={(v) => set({ dueDate: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Exchange Rate"><Input value={m.exchangeRate} onChange={(v) => set({ exchangeRate: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Exchange Date"><DmyDateInput value={m.exchangeDate} onChange={(v) => set({ exchangeDate: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Exchange To Currency">
-            <Sel value={m.exchangeCurrency} onChange={(v) => set({ exchangeCurrency: v })} disabled={dis} options={ctx.currencies.map((o) => ({ value: o.id, label: o.name }))} />
-          </FieldBox>
-          <FieldBox label="Delivery Date"><Input value={ctx.deliveryDate} readOnly /></FieldBox>
-          <FieldBox label="Re Delivery Date"><Input value={ctx.redeliveryDate} readOnly /></FieldBox>
-          <FieldBox label="Payment Terms"><Input value={m.paymentTerms} onChange={(v) => set({ paymentTerms: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Description"><textarea className={styles.textarea} rows={2} value={m.description} disabled={dis} onChange={(e) => set({ description: e.target.value })} /></FieldBox>
-          {!negative ? (
-            <FieldBox label="Banking Details" wide>
-              <Sel value={m.bankingId} onChange={(v) => set({ bankingId: v })} disabled={dis} options={ctx.companyBanks.map((b) => ({ value: b.id, label: b.name }))} />
-              {bankPick ? (
-                <div className={styles.bank}>
-                  <span>Address: {bankPick.address}</span><span>Beneficiary A/C No.: {bankPick.accountNo}</span>
-                  <span>Beneficiary Bank: {bankPick.bank}</span><span>Bank Address: {bankPick.bankAddress}</span>
-                  <span>Swift: {bankPick.swiftCode}</span><span>IBAN No.: {bankPick.ibanNo}</span><span>FED ABA: {bankPick.fedAba}</span>
-                  <span>CORRESPONDENT Bank Name: {bankPick.correspondentBankName}</span><span>Address: {bankPick.correspondentAddress}</span>
-                  <span>Account Number: {bankPick.correspondentAccountNo}</span><span>Swift Code: {bankPick.correspondentSwiftCode}</span>
-                </div>
-              ) : null}
-            </FieldBox>
-          ) : (
-            <FieldBox label="Banking Details (Charterer)" wide>
-              <Sel value={m.vendorBank} onChange={(v) => set({ vendorBank: v })} disabled={dis} options={ctx.vendorBanks.map((b) => ({ value: b.id, label: b.name }))} />
-              {vendorPick ? (
-                <div className={styles.bank}>
-                  <span>Address: {vendorPick.address}</span><span>Account No.: {vendorPick.accountNo}</span>
-                  <span>Bank: {vendorPick.bank}</span><span>Bank Address: {vendorPick.bankAddress}</span>
-                  <span>Swift: {vendorPick.swiftCode}</span><span>IBAN No.: {vendorPick.ibanNo}</span>
-                </div>
-              ) : null}
-            </FieldBox>
-          )}
-          <FieldBox label="Documents" wide>
-            {!dis ? <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} /> : null}
-            <div className={styles.links}>
-              {uploads.map((f) => (
-                <span key={f.file}>
-                  <a href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a>
-                  {!dis ? <button type="button" className={styles.x} onClick={() => removeUpload(f.file)}>x</button> : null}
-                </span>
-              ))}
+      <Card num="1" title="TC HIRE INVOICE CREATION">
+        <div className={styles.sdGrid}>
+          <div className={styles.sdLeft}>
+            <div className={styles.stripCard}>
+              <div className={styles.stripLabel}>Invoicing Company :</div>
+              <div className={styles.stripControl}>
+                <Select value={m.shipOwner} onChange={(v) => set({ shipOwner: v })} disabled={dis} label="Invoicing Company" options={ctx.owners.map((o) => ({ value: o.id, label: o.name }))} />
+              </div>
             </div>
-          </FieldBox>
+            <div className={`${styles.stripCard} ${styles.bankStrip}`}>
+              <div className={styles.stripLabel}>Vendor (Manual):</div>
+              <textarea className={styles.textarea} rows={4} value={m.manualVendorName ?? ''} disabled={dis} onChange={(e) => set({ manualVendorName: e.target.value })} />
+            </div>
+          </div>
+          <div className={styles.sdRight}>
+            <div className={styles.infoBox}>
+              <div className={styles.ibTitle}>To :</div>
+              <div className={styles.ibSub}>{ctx.charterer?.address || '-'}</div>
+            </div>
+            <div className={styles.stripCard} style={{ alignItems: 'flex-start' }}>
+              <div style={{ width: '100%' }}>
+                <div className={styles.stripLabel}>Hire Details :</div>
+                <div className={styles.hdGrid}>
+                  {[['TC NO :-', ctx.tcNo], ['Vessel :-', ctx.vesselName], ['CP Date :-', ctx.cpDate], ['DEL :-', ctx.delPort], ['RE DEL :-', ctx.redelPort]].map(([label, value]) => (
+                    <div key={label} className={styles.hdRow}><span className={styles.hdLabel}>{label}</span><span className={styles.hdVal}>{value || '-'}</span></div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
+      </Card>
 
-      <section className={styles.card}>
-        <div className={styles.totals}>
-          <strong>Total TC Hire({ctx.currency}):</strong><Input value={fmt(ctx.totalTcHire)} readOnly className={styles.num} />
+      <Card num="2" title="Invoice & Hire Details">
+        <div className={`${styles.grid2} ${styles.compact}`}>
+          <Field id="invType" label="Invoice Type" className={styles.field}>
+            <Select value={m.invoiceType} onChange={onType} disabled={dis} label="Invoice Type" options={ctx.invoiceTypes.map((o) => ({ value: o.id, label: o.name }))} />
+          </Field>
+          <Field id="attn" label="Attn" className={styles.field}><Input value={m.attn} onChange={(v) => set({ attn: v })} disabled={dis} /></Field>
+          <Field id="invNo" label="Invoice Number" className={styles.field}><Input value={m.invoiceNo} readOnly /></Field>
+          <Field id="invDate" label="Invoice Date" className={styles.field}><DmyDateInput id="invDate" value={m.invoiceDate} onChange={(v) => set({ invoiceDate: v })} disabled={dis} /></Field>
+          <Field id="dueDate" label="Due Date" className={styles.field}><DmyDateInput id="dueDate" value={m.dueDate} onChange={(v) => set({ dueDate: v })} disabled={dis} /></Field>
+          <Field id="xr" label="Exchange Rate" className={styles.field}><Input value={m.exchangeRate} onChange={(v) => set({ exchangeRate: v })} disabled={dis} /></Field>
+          <Field id="xd" label="Exchange Date" className={styles.field}><DmyDateInput id="xd" value={m.exchangeDate} onChange={(v) => set({ exchangeDate: v })} disabled={dis} /></Field>
+          <Field id="xc" label="Exchange To Currency" className={styles.field}>
+            <Select value={m.exchangeCurrency} onChange={(v) => set({ exchangeCurrency: v })} disabled={dis} label="Exchange To Currency" options={ctx.currencies.map((o) => ({ value: o.id, label: o.name }))} />
+          </Field>
+          <Field id="del" label="Delivery Date" className={styles.field}><Input value={ctx.deliveryDate} readOnly /></Field>
+          <Field id="redel" label="Re Delivery Date" className={styles.field}><Input value={ctx.redeliveryDate} readOnly /></Field>
+          <Field id="pt" label="Payment Terms" className={styles.field}><Input value={m.paymentTerms} onChange={(v) => set({ paymentTerms: v })} disabled={dis} /></Field>
         </div>
-        <table className={styles.table}>
-          <thead><tr><th>HIRE DAYS</th><th>Hire(USD/Day)</th><th>Hire From</th><th>Hire To</th><th>Hire Day</th><th>Hire(USD)</th></tr></thead>
-          <tbody>
-            {m.hireRows.map((r, i) => (
-              <tr key={r.randomId}>
-                <td>{r.totalDays}</td>
-                <td>{fmt(r.rate)}</td>
-                <td>{r.from}</td>
-                <td>
-                  <Input value={r.to} onChange={(v) => setRow('hireRows', i, { to: v })} disabled={dis} placeholder="dd-mm-yyyy hh:mm" />
-                </td>
-                <td>{(readOnlyView ? r.invDays : tp?.[i]?.invDays ?? 0)}</td>
-                <td>{fmt(readOnlyView ? r.invHire : tp?.[i]?.invHire ?? 0)}</td>
-              </tr>
+        <div style={{ marginTop: 14 }}>
+          <Field id="desc" label="Description" className={styles.field}>
+            <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} value={m.description ?? ''} disabled={dis} onChange={(e) => set({ description: e.target.value })} />
+          </Field>
+        </div>
+        <div className={styles.subhead}>{!negative ? 'Banking Details' : 'Banking Details (Charterer)'}</div>
+        {!negative ? (
+          <>
+            <Select value={m.bankingId} onChange={(v) => set({ bankingId: v })} disabled={dis} label="Banking Details" options={ctx.companyBanks.map((b) => ({ value: b.id, label: b.name }))} />
+            {bankPick ? bankRows(bankPick, [
+              ['Address:', 'address'], ['Beneficiary A/C No.:', 'accountNo'], ['Beneficiary Bank:', 'bank'], ['Bank Address:', 'bankAddress'],
+              ['Swift:', 'swiftCode'], ['IBAN No.:', 'ibanNo'], ['FED ABA:', 'fedAba'],
+              ['CORRESPONDENT Bank Name:', 'correspondentBankName'], ['Address:', 'correspondentAddress'],
+              ['Account Number:', 'correspondentAccountNo'], ['Swift Code:', 'correspondentSwiftCode'],
+            ]) : null}
+          </>
+        ) : (
+          <>
+            <Select value={m.vendorBank} onChange={(v) => set({ vendorBank: v })} disabled={dis} label="Banking Details (Charterer)" options={ctx.vendorBanks.map((b) => ({ value: b.id, label: b.name }))} />
+            {vendorPick ? bankRows(vendorPick, [
+              ['Address:', 'address'], ['Account No.:', 'accountNo'], ['Bank:', 'bank'], ['Bank Address:', 'bankAddress'],
+              ['Swift:', 'swiftCode'], ['IBAN No.:', 'ibanNo'],
+            ]) : null}
+          </>
+        )}
+        <div className={styles.docLabel} style={{ marginTop: 22 }}>Documents</div>
+        {!dis ? <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} /> : null}
+        {uploads.length ? (
+          <div className={styles.docLinks}>
+            {uploads.map((f) => (
+              <div key={f.file} className={styles.docChip}>
+                <span className={styles.docChipName}><a href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a></span>
+                {!dis ? <span className={styles.docChipActs}><button type="button" onClick={() => removeUpload(f.file)}>Remove</button></span> : null}
+              </div>
             ))}
-          </tbody>
-        </table>
-        <div className={styles.totals}>
-          <strong>Total Hire for this Invoice :</strong><Input value={fmt(t.totalHire)} readOnly className={styles.num} />
-        </div>
+          </div>
+        ) : null}
+      </Card>
 
+      <Card num="3" title="Hire Calculations">
+        <Field id="tth" label={`Total TC Hire(${ctx.currency}):`} className={styles.field}><Input readOnly value={fmt(ctx.totalTcHire)} /></Field>
+        <div className={styles.tableWrap} style={{ marginTop: 16 }}>
+          <table className={styles.hireDaysTable}>
+            <thead><tr><th>HIRE DAYS</th><th>Hire(USD/Day)</th><th>Hire From</th><th>Hire To</th><th>Hire Day</th><th>Hire(USD)</th></tr></thead>
+            <tbody>
+              {m.hireRows.map((r, i) => (
+                <tr key={r.randomId}>
+                  <td><Input readOnly value={r.totalDays} /></td>
+                  <td><Input readOnly value={fmt(r.rate)} /></td>
+                  <td className={styles.dateCell}><DmyDateInput id={`hf${i}`} enableTime className={styles.input} value={r.from} disabled /></td>
+                  <td className={styles.dateCell}>
+                    <DmyDateInput id={`ht${i}`} enableTime className={styles.input} value={r.to} disabled={dis} onChange={(v) => setRow('hireRows', i, { to: v })} />
+                  </td>
+                  <td><Input readOnly value={Number(readOnlyView ? r.invDays : tp?.[i]?.invDays ?? 0).toFixed(5)} /></td>
+                  <td><Input readOnly value={fmt(readOnlyView ? r.invHire : tp?.[i]?.invHire ?? 0)} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <TotalLine label="Total Hire for this Invoice :" value={fmt(t.totalHire)} />
+      </Card>
+
+      <Card num="4" title="Adjustments">
         {adjRows('adjAddRows', 'Add Adjustment')}
 
-        <div className={styles.sectionTitle}>Other Add:</div>
-        <div className={styles.grid}>
-          <label className={styles.chk}>
-            <input type="checkbox" checked={Boolean(m.chkBallastBonus)} disabled={dis} onChange={(e) => set({ chkBallastBonus: e.target.checked })} />
-            Ballast Bonus {m.chkBallastBonus ? <Input value={fmt(ctx.ballastBonus)} readOnly /> : null}
-          </label>
-          <FieldBox label={`CVE(${ctx.currency})`}>
-            <Input value={m.cveMonth} onChange={(v) => set({ cveMonth: v })} disabled={dis} />
-          </FieldBox>
-          <FieldBox label="CVE Amount"><Input value={fmt(t.cveAmount)} readOnly className={styles.num} /></FieldBox>
+        <div className={styles.subhead}>Other Add:</div>
+        {check(<>Ballast Bonus</>, Boolean(m.chkBallastBonus), (v) => set({ chkBallastBonus: v }))}
+        {m.chkBallastBonus ? <Input value={fmt(ctx.ballastBonus)} readOnly /> : null}
+        <div className={styles.grid2} style={{ marginTop: 14 }}>
+          <Field id="cve" label={`CVE(${ctx.currency})`} className={styles.field}><Input value={m.cveMonth} onChange={(v) => set({ cveMonth: v })} disabled={dis} /></Field>
+          <Field id="cveAmt" label="CVE Amount" className={styles.field}><Input value={fmt(t.cveAmount)} readOnly /></Field>
         </div>
         {otherRows('addRows', 'Others (Add)')}
 
         {adjRows('adjSubRows', 'Less Adjustment')}
 
-        <div className={styles.sectionTitle}>Other Less:</div>
-        <div className={styles.grid}>
-          <FieldBox label="Address Commission(%)"><Input value={m.addrCommPer} onChange={(v) => set({ addrCommPer: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Address Commission Amount"><Input value={fmt(t.addrCommAmount)} readOnly className={styles.num} /></FieldBox>
-          <FieldBox label="Broker Commission(%)"><Input value={m.broCommPer} onChange={(v) => set({ broCommPer: v })} disabled={dis} /></FieldBox>
-          <FieldBox label="Broker Commission Amount"><Input value={fmt(t.broCommAmount)} readOnly className={styles.num} /></FieldBox>
+        <div className={styles.subhead}>Other Less:</div>
+        <div className={styles.grid2}>
+          <Field id="ac" label="Address Commission(%)" className={styles.field}><Input value={m.addrCommPer} onChange={(v) => set({ addrCommPer: v })} disabled={dis} /></Field>
+          <Field id="acAmt" label="Address Commission Amount" className={styles.field}><Input value={fmt(t.addrCommAmount)} readOnly /></Field>
+          <Field id="bc" label="Broker Commission(%)" className={styles.field}><Input value={m.broCommPer} onChange={(v) => set({ broCommPer: v })} disabled={dis} /></Field>
+          <Field id="bcAmt" label="Broker Commission Amount" className={styles.field}><Input value={fmt(t.broCommAmount)} readOnly /></Field>
         </div>
         {otherRows('subRows', 'Others (Less)')}
+      </Card>
 
-        <div className={styles.section}>
-          <label className={styles.chk}>
-            <input type="checkbox" checked={Boolean(m.chkOffhire)} disabled={dis} onChange={(e) => set({ chkOffhire: e.target.checked })} />
-            Off-hire({ctx.currency})
-          </label>
-          {m.chkOffhire ? (
-            <>
-              {m.offhireRows.map((r, i) => {
-                const calc = t.offhireRows?.[i];
-                return (
-                  // eslint-disable-next-line react/no-array-index-key
-                  <div key={i} className={styles.card}>
-                    <div className={styles.grid}>
-                      <FieldBox label="Off Hire Reason"><Input value={r.reason} onChange={(v) => setRow('offhireRows', i, { reason: v })} disabled={dis} /></FieldBox>
-                      <FieldBox label="From"><Input value={r.offFrom} onChange={(v) => setRow('offhireRows', i, { offFrom: v })} disabled={dis} placeholder="dd-mm-yyyy HH:MM" /></FieldBox>
-                      <FieldBox label="To"><Input value={r.offTo} onChange={(v) => setRow('offhireRows', i, { offTo: v })} disabled={dis} placeholder="dd-mm-yyyy HH:MM" /></FieldBox>
-                      <FieldBox label="%"><Input value={r.percent} onChange={(v) => setRow('offhireRows', i, { percent: v })} disabled={dis} /></FieldBox>
-                      <FieldBox label="Off Hire Days"><Input value={r.offFrom && r.offTo ? (calc?.days ?? r.days) : r.days} onChange={(v) => setRow('offhireRows', i, { days: v })} disabled={dis || Boolean(r.offFrom && r.offTo)} /></FieldBox>
-                      <FieldBox label="Per Day"><Sel value={String(r.rate)} onChange={(v) => setRow('offhireRows', i, { rate: v })} options={rateOptions} disabled={dis} /></FieldBox>
-                      <FieldBox label="Amount"><Input value={fmt(readOnlyView ? r.amount : calc?.amount ?? 0)} readOnly className={styles.num} /></FieldBox>
+      <Card num="5" title="Off-Hire, Bunkers and Hold Cleaning">
+        {check(`Off-hire(${ctx.currency})`, Boolean(m.chkOffhire), (v) => set({ chkOffhire: v }))}
+        {m.chkOffhire ? (
+          <div className={styles.checkPanel}>
+            {m.offhireRows.map((r, i) => {
+              const calc = t.offhireRows?.[i];
+              const dated = Boolean(r.offFrom && r.offTo);
+              const last = i === m.offhireRows.length - 1;
+              const setBunkers = (bunkers) => setRow('offhireRows', i, { bunkers });
+              return (
+                <div key={i} style={{ borderBottom: '1px solid #e5eaee', paddingBottom: 8, marginBottom: 8 }}>
+                  <div className={styles.offhireHead}><span>Off Hire Reason</span><span>From</span><span>To</span><span>%</span><span>Off Hire Days</span><span>Per Day</span><span>Amount</span><span /></div>
+                  <div className={styles.offhireRow}>
+                    <Input value={r.reason} onChange={(v) => setRow('offhireRows', i, { reason: v })} disabled={dis} />
+                    <div className={styles.dateCell}><DmyDateInput id={`of${i}`} enableTime className={styles.input} value={r.offFrom} disabled={dis} onChange={(v) => setRow('offhireRows', i, { offFrom: v })} /></div>
+                    <div className={styles.dateCell}><DmyDateInput id={`ot${i}`} enableTime className={styles.input} value={r.offTo} disabled={dis} onChange={(v) => setRow('offhireRows', i, { offTo: v })} /></div>
+                    <Input value={r.percent} onChange={(v) => setRow('offhireRows', i, { percent: v })} disabled={dis} placeholder="%" />
+                    <Input value={dated ? (calc?.days ?? r.days) : r.days} onChange={(v) => setRow('offhireRows', i, { days: v })} disabled={dis || dated} />
+                    <Select value={String(r.rate)} onChange={(v) => setRow('offhireRows', i, { rate: v })} options={rateOptions} disabled={dis} label="Per Day" />
+                    <Input value={fmt(readOnlyView ? r.amount : calc?.amount ?? 0)} readOnly />
+                    <div className={styles.rowActions}>
+                      {dis ? null : <RowDelButton title="Remove off-hire" onClick={() => set({ offhireRows: m.offhireRows.filter((_, n) => n !== i) })} />}
+                      {!dis && last ? <RowAddButton title="Add Off-Hire" onClick={() => set({ offhireRows: [...m.offhireRows, offRow(ctx.estDailyHire)] })} /> : null}
                     </div>
-                    <div className={`${styles.row} ${styles.rowBunker} ${styles.label}`}><span /><span>Bunker Grade</span><span>Qty(MT)</span><span>Price(USD)</span><span>Amount(USD)</span></div>
-                    {r.bunkers.map((b, j) => (
-                      // eslint-disable-next-line react/no-array-index-key
-                      <div key={j} className={`${styles.row} ${styles.rowBunker}`}>
-                        {dis ? <span /> : <button type="button" className={styles.x} onClick={() => setRow('offhireRows', i, { bunkers: r.bunkers.filter((_, n) => n !== j) })}>x</button>}
-                        <Sel value={b.bunkerId} onChange={(v) => setRow('offhireRows', i, { bunkers: r.bunkers.map((x, n) => (n === j ? { ...x, bunkerId: v } : x)) })} options={gradeOptions} disabled={dis} />
-                        <Input value={b.qty} onChange={(v) => setRow('offhireRows', i, { bunkers: r.bunkers.map((x, n) => (n === j ? { ...x, qty: v } : x)) })} disabled={dis} className={styles.num} />
-                        <Input value={b.price} onChange={(v) => setRow('offhireRows', i, { bunkers: r.bunkers.map((x, n) => (n === j ? { ...x, price: v } : x)) })} disabled={dis} className={styles.num} />
-                        <Input value={fmt(readOnlyView ? b.amount : calc?.bunkers?.[j]?.amount ?? 0)} readOnly className={styles.num} />
-                      </div>
-                    ))}
-                    {!dis ? (
-                      <div className={styles.actions}>
-                        <button type="button" className={styles.btn} onClick={() => setRow('offhireRows', i, { bunkers: [...r.bunkers, bunker()] })}>Add Bunkers</button>
-                        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => set({ offhireRows: m.offhireRows.filter((_, n) => n !== i) })}>Remove</button>
-                      </div>
-                    ) : null}
                   </div>
-                );
-              })}
-              {!dis ? <button type="button" className={styles.btn} onClick={() => set({ offhireRows: [...m.offhireRows, offRow(ctx.estDailyHire)] })}>Add Off-Hire</button> : null}
-            </>
-          ) : null}
-        </div>
+                  {bunkerHead}
+                  {r.bunkers.map((b, j) => (
+                    <Row
+                      key={j}
+                      cols={styles.colsBunker}
+                      onDel={dis ? null : () => setBunkers(r.bunkers.filter((_, n) => n !== j))}
+                      onAdd={dis || j !== r.bunkers.length - 1 ? null : () => setBunkers([...r.bunkers, bunker()])}
+                    >
+                      <Select value={b.bunkerId} options={gradeOptions} disabled={dis} label="Bunker grade" onChange={(v) => setBunkers(r.bunkers.map((x, n) => (n === j ? { ...x, bunkerId: v } : x)))} />
+                      <Input value={b.qty} onChange={(v) => setBunkers(r.bunkers.map((x, n) => (n === j ? { ...x, qty: v } : x)))} disabled={dis} />
+                      <Input value={b.price} onChange={(v) => setBunkers(r.bunkers.map((x, n) => (n === j ? { ...x, price: v } : x)))} disabled={dis} />
+                      <Input value={fmt(readOnlyView ? b.amount : calc?.bunkers?.[j]?.amount ?? 0)} readOnly />
+                    </Row>
+                  ))}
+                  {!dis && r.bunkers.length === 0 ? (
+                    <div className={styles.rowActions}><RowAddButton title="Add Bunkers" onClick={() => setBunkers([bunker()])} /></div>
+                  ) : null}
+                </div>
+              );
+            })}
+            {!dis && m.offhireRows.length === 0 ? (
+              <div className={styles.rowActions}><RowAddButton title="Add Off-Hire" onClick={() => set({ offhireRows: [offRow(ctx.estDailyHire)] })} /></div>
+            ) : null}
+          </div>
+        ) : null}
 
         {bunkerBlock('bunkerDelRows', 'chkDelivery', 'Delivery Bunkers', 'bunkerDelRows')}
         {bunkerBlock('bunkerRedelRows', 'chkRedelivery', 'Re-Delivery Bunkers', 'bunkerRedelRows')}
         {bunkerBlock('bunkerOverRows', 'chkOverconsp', 'Bunker Over Consumption as per Weather Routing', 'bunkerOverRows')}
 
-        <div className={styles.section}>
-          <div className={styles.sectionTitle}>Hold Cleaning</div>
-          {m.holdRows.map((r, i) => (
-            // eslint-disable-next-line react/no-array-index-key
-            <div key={i} className={`${styles.row} ${styles.rowHold}`}>
-              {dis ? <span /> : <button type="button" className={styles.x} onClick={() => delRow('holdRows', i, () => ({ description: '', amount: '' }))}>x</button>}
-              <Input value={r.description} onChange={(v) => setRow('holdRows', i, { description: v })} disabled={dis} />
-              <Input value={r.amount} onChange={(v) => setRow('holdRows', i, { amount: v })} disabled={dis} className={styles.num} />
-            </div>
-          ))}
-          {!dis ? <button type="button" className={styles.btn} onClick={() => addRow('holdRows', () => ({ description: '', amount: '' }))}>Add New</button> : null}
-        </div>
+        <div className={styles.subhead}>Hold Cleaning</div>
+        {m.holdRows.map((r, i) => (
+          <Row
+            key={i}
+            style={{ gridTemplateColumns: '1.6fr 1fr 60px' }}
+            onDel={dis ? null : () => delRow('holdRows', i, hold)}
+            onAdd={dis || i !== m.holdRows.length - 1 ? null : () => addRow('holdRows', hold)}
+          >
+            <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={1} value={r.description ?? ''} disabled={dis} onChange={(e) => setRow('holdRows', i, { description: e.target.value })} />
+            <Input value={r.amount} onChange={(v) => setRow('holdRows', i, { amount: v })} disabled={dis} />
+          </Row>
+        ))}
 
-        <div className={styles.section}>
-          <div className={styles.sectionTitle}>On/Off hire survey</div>
-          {m.surveyRows.map((r, i) => (
-            // eslint-disable-next-line react/no-array-index-key
-            <div key={i} className={`${styles.row} ${styles.rowSurvey}`}>
-              {dis ? <span /> : <button type="button" className={styles.x} onClick={() => delRow('surveyRows', i, () => ({ description: '', amount: '', chkOwnerAcc: false }))}>x</button>}
-              <Input value={r.description} onChange={(v) => setRow('surveyRows', i, { description: v })} disabled={dis} />
-              <label className={styles.chk}>
-                <input type="checkbox" checked={Boolean(r.chkOwnerAcc)} disabled={dis} onChange={(e) => setRow('surveyRows', i, { chkOwnerAcc: e.target.checked })} />
-                On Owner&apos;s Account
-              </label>
-              <Input value={r.amount} onChange={(v) => setRow('surveyRows', i, { amount: v })} disabled={dis} className={styles.num} />
-            </div>
-          ))}
-          {!dis ? <button type="button" className={styles.btn} onClick={() => addRow('surveyRows', () => ({ description: '', amount: '', chkOwnerAcc: false }))}>Add</button> : null}
-        </div>
-
-        <div className={styles.totals}>
-          <strong>Final Amount ({ctx.currency}) to invoice</strong><Input value={fmt(t.finalAmount)} readOnly className={styles.num} />
-        </div>
-
-        <div className={styles.section}>
-          <div className={styles.sectionTitle}>GST/VAT Applicable</div>
-          <div className={styles.grid}>
-            <label className={styles.chk}>
-              <input type="radio" name="taxApp" checked={taxOn} disabled={dis} onChange={() => set({ tax: { ...m.tax, applicable: 1 } })} /> Yes
-              <input type="radio" name="taxApp" checked={!taxOn} disabled={dis} onChange={() => set({ tax: { ...m.tax, applicable: 2 } })} /> No
+        <div className={styles.subhead}>On/Off hire survey</div>
+        {m.surveyRows.map((r, i) => (
+          <Row
+            key={i}
+            style={{ gridTemplateColumns: '1.6fr auto 1fr 60px', alignItems: 'center' }}
+            onDel={dis ? null : () => delRow('surveyRows', i, survey)}
+            onAdd={dis || i !== m.surveyRows.length - 1 ? null : () => addRow('surveyRows', survey)}
+          >
+            <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={1} value={r.description ?? ''} disabled={dis} onChange={(e) => setRow('surveyRows', i, { description: e.target.value })} />
+            <label className={styles.ownerChk}>
+              <input type="checkbox" checked={Boolean(r.chkOwnerAcc)} disabled={dis} onChange={(e) => setRow('surveyRows', i, { chkOwnerAcc: e.target.checked })} />
+              On Owner&apos;s Account
             </label>
-            {taxOn ? (
-              <label className={styles.chk}>
-                <input type="radio" name="taxType" checked={gst} disabled={dis} onChange={() => set({ tax: { ...m.tax, type: 1 } })} /> GST
-                <input type="radio" name="taxType" checked={!gst} disabled={dis} onChange={() => set({ tax: { ...m.tax, type: 2 } })} /> VAT
-              </label>
-            ) : null}
+            <Input value={r.amount} onChange={(v) => setRow('surveyRows', i, { amount: v })} disabled={dis} />
+          </Row>
+        ))}
+      </Card>
+
+      <Card num="6" title="Totals & Tax">
+        <TotalLine plain label={`Final Amount (${ctx.currency}) to invoice`} value={fmt(t.finalAmount)} />
+
+        <div className={styles.subhead}>GST/VAT Applicable</div>
+        <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 18 }}>
+            <label className={styles.checkItem}><input type="radio" name="taxApp" checked={taxOn} disabled={dis} onChange={() => set({ tax: { ...m.tax, applicable: 1 } })} /><span>Yes</span></label>
+            <label className={styles.checkItem}><input type="radio" name="taxApp" checked={!taxOn} disabled={dis} onChange={() => set({ tax: { ...m.tax, applicable: 2 } })} /><span>No</span></label>
           </div>
-          {taxOn && gst ? (
-            <div className={styles.grid}>
-              {[['sgst', 'SGST %', 'sgstAmount'], ['cgst', 'CGST %', 'cgstAmount'], ['igst', 'IGST %', 'igstAmount']].map(([k, label, amt]) => (
-                <FieldBox key={k} label={label}>
-                  <Input
-                    value={m.tax[k]}
-                    disabled={dis || (k === 'igst' ? num(m.tax.sgst) > 0 || num(m.tax.cgst) > 0 : num(m.tax.igst) > 0)}
-                    onChange={(v) => set({ tax: { ...m.tax, [k]: v } })}
-                  />
-                  <Input value={fmt(t[amt])} readOnly className={styles.num} />
-                </FieldBox>
+          {taxOn ? (
+            <div style={{ display: 'flex', gap: 18 }}>
+              <label className={styles.checkItem}><input type="radio" name="taxType" checked={gst} disabled={dis} onChange={() => set({ tax: { ...m.tax, type: 1 } })} /><span>GST</span></label>
+              <label className={styles.checkItem}><input type="radio" name="taxType" checked={!gst} disabled={dis} onChange={() => set({ tax: { ...m.tax, type: 2 } })} /><span>VAT</span></label>
+            </div>
+          ) : null}
+        </div>
+        {taxOn && gst ? (
+          <div className={styles.grid3} style={{ marginTop: 14 }}>
+            {[['sgst', 'SGST %', 'sgstAmount'], ['cgst', 'CGST %', 'cgstAmount'], ['igst', 'IGST %', 'igstAmount']].map(([k, label, amt]) => (
+              <Field key={k} id={`tax${k}`} label={label} className={styles.field}>
+                <Input
+                  value={m.tax[k]}
+                  disabled={dis || (k === 'igst' ? num(m.tax.sgst) > 0 || num(m.tax.cgst) > 0 : num(m.tax.igst) > 0)}
+                  onChange={(v) => set({ tax: { ...m.tax, [k]: v } })}
+                />
+                <Input value={fmt(t[amt])} readOnly />
+              </Field>
+            ))}
+          </div>
+        ) : null}
+        {taxOn && !gst ? (
+          <div className={styles.grid3} style={{ marginTop: 14 }}>
+            <Field id="taxvat" label="VAT %" className={styles.field}>
+              <Input value={m.tax.vat} onChange={(v) => set({ tax: { ...m.tax, vat: v } })} disabled={dis} />
+              <Input value={fmt(t.vatAmount)} readOnly />
+            </Field>
+          </div>
+        ) : null}
+
+        <div style={{ marginTop: 18 }}>
+          {ctx.existingInvoices.map((inv) => (
+            <TotalLine key={inv.invoiceId} plain label={`(${inv.invoiceNo})(${inv.invoiceDate})`} value={fmt(inv.pAmt)} />
+          ))}
+          <TotalLine label="Amount Payable (After TAX)" value={fmt(t.netPayable)} />
+          {t.hasPreviousAdjustment ? (
+            <>
+              <TotalLine plain label="Previous Adjustment" value={fmt(t.previousAdjustment)} />
+              <TotalLine plain label="Amount Payable(After Previous Adjustment)" value={fmt(t.payableAfterPreviousAdjustment)} />
+            </>
+          ) : null}
+          <div className={styles.summaryTiles} style={{ marginTop: 14 }}>
+            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Balance to Shipowner({ctx.currency}) :</div><div className={styles.tlVal}>{fmt(t.balanceToOwner)}</div></div>
+          </div>
+        </div>
+      </Card>
+
+      <Card num="7" title="Approvals">
+        <div className={styles.docsApprovalRight}>
+          <div>
+            <div className={styles.frLabel}>Invoice</div>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+              <label className={styles.checkItem}><input type="radio" name="payStatus" checked={m.paymentStatus === 'payment_hold'} disabled={dis} onChange={() => set({ paymentStatus: 'payment_hold' })} /><span>Invoice Hold</span></label>
+              <label className={styles.checkItem}><input type="radio" name="payStatus" checked={m.paymentStatus === 'payment_payable'} disabled={dis} onChange={() => set({ paymentStatus: 'payment_payable' })} /><span>Invoice Payable</span></label>
+            </div>
+          </div>
+          {!readOnlyView ? (
+            <div className={`${styles.field} ${styles.approverField}`}>
+              <label className={styles.fieldLabel}>Level 1 Approver</label>
+              <CountryMultiSelect
+                options={ctx.approvers || []}
+                value={m.selApprovers || []}
+                disabled={dis}
+                onChange={(v) => set({ selApprovers: (v || []).map(String) })}
+                placeholder="Choose Approver..."
+                searchPlaceholder="Search approver..."
+              />
+            </div>
+          ) : null}
+          {buttons.length ? (
+            <div className={styles.footerActions}>
+              {buttons.map((b) => (
+                <Button key={b.label} variant={b.variant} label={b.label} disabled={saving} onClick={() => submit(b.status)} />
               ))}
             </div>
           ) : null}
-          {taxOn && !gst ? (
-            <div className={styles.grid}>
-              <FieldBox label="VAT %">
-                <Input value={m.tax.vat} onChange={(v) => set({ tax: { ...m.tax, vat: v } })} disabled={dis} />
-                <Input value={fmt(t.vatAmount)} readOnly className={styles.num} />
-              </FieldBox>
-            </div>
-          ) : null}
         </div>
+      </Card>
 
-        <div className={styles.totals}>
-          {ctx.existingInvoices.map((inv) => (
-            <React.Fragment key={inv.invoiceId}>
-              <span>{`(${inv.invoiceNo})(${inv.invoiceDate})`}</span><Input value={fmt(inv.pAmt)} readOnly className={styles.num} />
-            </React.Fragment>
-          ))}
-          <strong>Amount Payable (After TAX)</strong><Input value={fmt(t.netPayable)} readOnly className={styles.num} />
-          {t.hasPreviousAdjustment ? (
-            <>
-              <span>Previous Adjustment</span><Input value={fmt(t.previousAdjustment)} readOnly className={styles.num} />
-              <span>Amount Payable(After Previous Adjustment)</span><Input value={fmt(t.payableAfterPreviousAdjustment)} readOnly className={styles.num} />
-            </>
-          ) : null}
-          <strong>Balance to Shipowner({ctx.currency}) :</strong><Input value={fmt(t.balanceToOwner)} readOnly className={styles.num} />
-        </div>
-
-        <fieldset className={styles.section}>
-          <legend className={styles.label}>Invoice</legend>
-          <label className={styles.chk}>
-            <input type="radio" name="payStatus" checked={m.paymentStatus === 'payment_hold'} disabled={dis} onChange={() => set({ paymentStatus: 'payment_hold' })} /> Invoice Hold
-            <input type="radio" name="payStatus" checked={m.paymentStatus === 'payment_payable'} disabled={dis} onChange={() => set({ paymentStatus: 'payment_payable' })} /> Invoice Payable
-          </label>
-        </fieldset>
-
-        {!readOnlyView ? (
-          <FieldBox label="Level 1 Approver">
-            <select
-              multiple
-              className={styles.select}
-              value={m.selApprovers}
-              disabled={dis}
-              onChange={(e) => set({ selApprovers: [...e.target.selectedOptions].map((o) => o.value) })}
-            >
-              {ctx.approvers.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </FieldBox>
-        ) : null}
-
-        {buttons.length ? (
-          <div className={styles.actions}>
-            {buttons.map((b) => (
-              <Button key={b.label} variant={b.variant} label={b.label} disabled={saving} onClick={() => submit(b.status)} />
-            ))}
-          </div>
-        ) : null}
-      </section>
-
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Saved Hire Invoices</h2>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>#</th><th>TC No</th><th>Invoice Date</th><th>Invoice Type</th><th>Due Date</th><th>Invoice No.</th>
-              <th>Hire Days</th><th>Invoice Amount</th><th>Generate PDF</th><th>Payment</th><th>Attachment</th>
-              {ctx.auth.isMgmtUser ? <><th>Open</th><th>Delete</th></> : null}
-              <th>Cancel</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ctx.existingInvoices.length === 0 ? (
-              <tr><td colSpan={14} className={styles.cancelled}>Sorry , currently zero(0) records added.</td></tr>
-            ) : ctx.existingInvoices.map((inv) => (
-              <tr key={inv.invoiceId}>
-                <td>{inv.index}.</td>
-                <td>{inv.tcNo}</td>
-                <td>{inv.invoiceDate}</td>
-                <td>{inv.invoiceType}</td>
-                <td>{inv.dueDate}</td>
-                <td><Link to={appPath(`/internal-user/vc/ops-tc/hire-invoice?comid=${comId}&page=${page}&randomid=${ctx.randomId}&invoiceid=${inv.invoiceId}`)} reloadDocument>{inv.invoiceNo}</Link></td>
-                <td>{inv.hireDays.total}{inv.hireDays.ranges.map((r) => <div key={r}>{r}</div>)}</td>
-                <td>{fmt(inv.amount)}</td>
-                <td><button type="button" className={styles.btn} onClick={() => downloadTcHireInvoicePdf(inv.invoiceId).catch((e) => fail(e.message))}>Generate PDF</button></td>
-                <td>{inv.canReceivePayment ? <button type="button" className={styles.btn} onClick={() => setPayFor(inv)}>{inv.paymentLabel}</button> : null}</td>
-                <td className={styles.links}>{inv.upload.map((f) => <a key={f.file} href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a>)}</td>
-                {ctx.auth.isMgmtUser ? (
-                  <>
-                    <td>{inv.canOpen ? <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => act(() => reopenTcHireInvoice(inv.invoiceId), 'Hire Invoice reopened.')}>Open</button> : null}</td>
-                    <td>{inv.canDelete ? <button type="button" className={styles.x} title="Delete Entry" onClick={() => act(() => deleteTcHireInvoice(inv.invoiceId), 'Hire Invoice deleted successfully', 'Are you sure you want to delete this statement permanently?')}>x</button> : null}</td>
-                  </>
-                ) : null}
-                <td>
-                  {inv.canCancel
-                    ? <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => act(() => cancelTcHireInvoice(inv.invoiceId), 'Hire Invoice cancelled.', 'Are you sure you want to cancel this entry permanently?')}>Cancel</button>
-                    : <span className={styles.cancelled}>Cancelled</span>}
-                </td>
+      <Card num="8" title="Saved Hire Invoices" className={styles.historyBody}>
+        <div className={styles.tableWrap}>
+          <table className={styles.historyTable}>
+            <thead>
+              <tr>
+                <th>#</th><th>TC No</th><th>Invoice Date</th><th>Invoice Type</th><th>Due Date</th><th>Invoice No.</th>
+                <th>Hire Days</th><th>Invoice Amount</th><th>Generate PDF</th><th>Payment</th><th>Attachment</th>
+                {ctx.auth.isMgmtUser ? <><th>Open</th><th>Delete</th></> : null}
+                <th>Cancel</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+            </thead>
+            <tbody>
+              {ctx.existingInvoices.length === 0 ? (
+                <tr><td colSpan={14} className={styles.historyEmpty}>Sorry , currently zero(0) records added.</td></tr>
+              ) : ctx.existingInvoices.map((inv) => (
+                <tr key={inv.invoiceId}>
+                  <td>{inv.index}.</td>
+                  <td>{inv.tcNo}</td>
+                  <td>{inv.invoiceDate}</td>
+                  <td>{inv.invoiceType}</td>
+                  <td>{inv.dueDate}</td>
+                  <td><Link className={styles.idLink} to={appPath(`/internal-user/vc/ops-tc/hire-invoice?comid=${comId}&page=${page}&randomid=${ctx.randomId}&invoiceid=${inv.invoiceId}`)} reloadDocument>{inv.invoiceNo}</Link></td>
+                  <td>{inv.hireDays.total}{inv.hireDays.ranges.map((r) => <div key={r}>{r}</div>)}</td>
+                  <td>{fmt(inv.amount)}</td>
+                  <td><Button size="sm" variant="outline" label="Generate PDF" onClick={() => downloadTcHireInvoicePdf(inv.invoiceId).catch((e) => fail(e.message))} /></td>
+                  <td>{inv.canReceivePayment ? <Button size="sm" variant="primary" label={inv.paymentLabel} onClick={() => setPayFor(inv)} /> : null}</td>
+                  <td>{inv.upload.map((f) => <div key={f.file}><a className={styles.idLink} href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a></div>)}</td>
+                  {ctx.auth.isMgmtUser ? (
+                    <>
+                      <td>{inv.canOpen ? <Button size="sm" variant="outline" label="Open" onClick={() => act(() => reopenTcHireInvoice(inv.invoiceId), 'Hire Invoice reopened.')} /> : null}</td>
+                      <td>{inv.canDelete ? <RowDelButton title="Delete Entry" onClick={() => act(() => deleteTcHireInvoice(inv.invoiceId), 'Hire Invoice deleted successfully', 'Are you sure you want to delete this statement permanently?')} /> : null}</td>
+                    </>
+                  ) : null}
+                  <td>
+                    {inv.canCancel
+                      ? <Button size="sm" variant="outline" label="Cancel" onClick={() => act(() => cancelTcHireInvoice(inv.invoiceId), 'Hire Invoice cancelled.', 'Are you sure you want to cancel this entry permanently?')} />
+                      : <span style={{ color: '#d14343', fontWeight: 700 }}>Cancelled</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       {payFor ? (
         <PaymentModal

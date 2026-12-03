@@ -65,6 +65,21 @@ function num(value, digits = 2) {
   return n.toFixed(digits);
 }
 
+/** Weighted deduction hours that fell after laytime expired, from the recomputed rows. */
+export function pdfDeductionsOnDemurrage(port) {
+  const total = Number(port.deductionsOnDemurrageHours);
+  if (Number.isFinite(total) && total > 0) return total;
+  // A closed port prints stored rows, whose net is the applied hours: the rest fell on demurrage.
+  return (port.deductions || []).reduce((acc, row) => {
+    if (row.onDemurrageHours != null) return acc + (Number(row.onDemurrageHours) || 0);
+    const blank = (value) => value == null || String(value).trim() === '';
+    if (blank(row.duration) || blank(row.ltPartial) || blank(row.cumulative)) return acc;
+    const weighted = (Number(row.duration) * Number(row.ltPartial)) / 100;
+    const net = Number(row.cumulative);
+    return Number.isFinite(weighted) && Number.isFinite(net) && weighted - net > 0.00005 ? acc + (weighted - net) : acc;
+  }, 0);
+}
+
 function dash(value) {
   const s = String(value ?? '').trim();
   return s || '-';
@@ -283,14 +298,27 @@ function renderPort(doc, form, port) {
     doc.font('Helvetica-Bold').fontSize(9).fillColor(BLUE).text('Deductions');
     doc.moveDown(0.2);
     const deductionCols = [
-      { label: 'S.NO.', width: 28, align: 'center' }, { label: 'ACTIVITY', width: 150 },
+      { label: 'S.NO.', width: 28, align: 'center' }, { label: 'ACTIVITY', width: 115 },
       { label: 'DATE/TIME FROM', width: 95 }, { label: 'DATE/TIME TO', width: 95 },
-      { label: 'Duration', width: 65, align: 'center' }, { label: 'Remark', width: 145 },
+      { label: 'Duration', width: 60, align: 'center' }, { label: 'LT %', width: 35, align: 'center' },
+      { label: 'Net (hrs)', width: 50, align: 'center' }, { label: 'Remark', width: 100 },
     ];
     const deductionScale = tableHeader(doc, deductionCols);
+    const grossDetention = isDetention && (port.rateUnit || form.rateUnit) === 'days';
     deductions.forEach((row, idx) => tableRow(doc, deductionCols, [
-      String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration), dash(row.notes),
+      String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration),
+      dash(row.ltPartial), grossDetention ? '0.0000' : dash(row.cumulative), dash(row.notes),
     ], deductionScale));
+    const onDemurrageHours = grossDetention ? 0 : pdfDeductionsOnDemurrage(port);
+    if (grossDetention) {
+      doc.font('Helvetica').fontSize(8).fillColor(MUTED)
+        .text('Detention charges gross time, so deductions are not deducted.',
+          doc.page.margins.left, doc.y + 4, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
+    } else if (onDemurrageHours > 0) {
+      doc.font('Helvetica').fontSize(8).fillColor(MUTED)
+        .text(`${onDemurrageHours.toFixed(2)} h of deductions fall after laytime expired and are not deducted (once on demurrage, always on demurrage).`,
+          doc.page.margins.left, doc.y + 4, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
+    }
   }
 
   if (port.calculationNote) {
@@ -337,6 +365,15 @@ function renderPort(doc, form, port) {
       if (!editor || Number(demurrageAmount) > 0) {
         summary.push([editor ? `${charge} Amount` : `TTL ${charge}`, dash(demurrageAmount), amountCurrency]);
       }
+    }
+
+    const noSide = editor && !isDetention && !(Number(port.timeToDespatch) > 0) && !(Number(port.timeToDemurrage) > 0)
+      && !(Number(port.ttlDemurrage) > 0) && !(Number(port.ttlDespatch) > 0);
+    // Same fallback as the freight invoice: manual demurrage, else manual despatch.
+    if (noSide && Number(port.ttlDemurrageManual)) {
+      summary.push(['Demurrage Amount', dash(port.ttlDemurrageManual), amountCurrency]);
+    } else if (noSide && Number(port.ttlDespatchManual)) {
+      summary.push(['Despatch Amount', dash(port.ttlDespatchManual), amountCurrency]);
     }
 
     summary.forEach(([label, value, unit]) => {

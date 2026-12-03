@@ -499,3 +499,47 @@ it('Tanker once on demurrage: deductions after laytime expires, or after a rever
   assert.equal(detention.timeToDemurrage, '96.0000');
   assert.equal(detention.deductionsOnDemurrageHours, '0.0000');
 });
+
+it('clears the once-on-demurrage note when a later edit brings the deduction back inside laytime', () => {
+  const draft = baseDraft({
+    laytimeAllowed: '10', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Counting', start: '01-06-2026 00:00', end: '01-06-2026 12:00', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-06-2026 11:00', end: '01-06-2026 12:00', ltPartial: '100' }],
+  });
+  const clipped = recomputeTankerPortDraft(draft);
+  assert.equal(clipped.deductions[0].cumulative, '0.0000');
+  assert.equal(clipped.deductionsOnDemurrageHours, '1.0000');
+  // The editor feeds the previous result back in; raising the allowance to 20 h puts the rain inside laytime.
+  const raised = recomputeTankerPortDraft({ ...clipped, laytimeAllowed: '20' });
+  assert.equal(raised.deductions[0].cumulative, '1.0000');
+  assert.equal(raised.deductions[0].onDemurrageHours, undefined);
+  assert.equal(raised.deductionsOnDemurrageHours, '0.0000');
+  assert.equal(raised.timeToDespatch, '9.0000');
+  assert.equal(raised.ttlDespatch, '900.00');
+});
+
+it('says a stored manual amount on the other side of the settlement is not used', () => {
+  const despatchPort = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '200', ttlDemurrage: '0.00', ttlDespatch: '200.00' }));
+  assert.match(despatchPort.message, /manual demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  const demurragePort = manualOverrideSavePlan(baseDraft({ ttlDespatchManual: '45', ttlDemurrage: '300.00', ttlDespatch: '0.00' }));
+  assert.match(demurragePort.message, /manual despatch is USD 45\. This port now settles demurrage, so it is not used/);
+  assert.equal(demurragePort.clearsDespatch, false);
+});
+
+it('takes the settled side from time in the save notice when the rate is zero', () => {
+  const plan = manualOverrideSavePlan(baseDraft({
+    timeToDespatch: '12.0000', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '200', ttlDespatchManual: '75',
+  }));
+  assert.match(plan.message, /manual demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  assert.match(plan.message, /manual despatch is USD 75\. Saving keeps it/);
+});
+
+it('names the manual amount the invoice uses when the port has no settlement side', () => {
+  const plan = manualOverrideSavePlan(baseDraft({
+    timeToDespatch: '00.00', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '200', ttlDespatchManual: '75',
+  }));
+  assert.match(plan.message, /manual despatch is USD 75\. This port now settles demurrage, so it is not used/);
+  assert.match(plan.message, /manual demurrage is USD 200\. Saving keeps it/);
+});

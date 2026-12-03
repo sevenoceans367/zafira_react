@@ -1162,9 +1162,12 @@ export default function OpsVcFreightInvoicePage() {
   };
 
   const toggleDemProrate = (rowId) => {
-    setDemRows((rows) => rows.map((row) => (
-      String(row.id) === String(rowId) ? { ...row, prorate: !row.prorate } : row
-    )));
+    setDemRows((rows) => rows.map((row) => {
+      if (String(row.id) !== String(rowId)) return row;
+      const prorate = !row.prorate;
+      const amount = prorate ? row.prorateAmount : row.fullAmount;
+      return { ...row, prorate, amount: amount ?? row.amount };
+    }));
   };
 
   const filterLineRows = (rows) => rows
@@ -1270,6 +1273,7 @@ export default function OpsVcFreightInvoicePage() {
         randomId: row.randomId,
         vendorId: row.vendorId,
         amount: row.amount,
+        fullAmount: row.fullAmount,
         prorate: row.prorate ? 1 : 0,
       })),
     ));

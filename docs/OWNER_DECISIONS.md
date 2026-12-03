@@ -24,8 +24,9 @@ requires hours on non-first Tanker ports.
 Decided 3 Dec 2026. This replaces the Bainbridge rule, which only cut the demurrage excess.
 
 A deduction is time that does not count as laytime used. Its weighted time
-(duration × LT partial %) is subtracted once from Actual Laytime, at four decimals,
-before Actual is compared with the allowance. This follows Zafira Legacy Dry Out
+(duration × LT partial %) is subtracted once from Actual Laytime before Actual is
+compared with the allowance. The subtraction is done in hours and the result is
+rounded once to four decimals (Dry: 1 h less 0.5 h is 0.0208 day). This follows Zafira Legacy Dry Out
 getFinalCalculation. So a deduction:
 
 - reduces demurrage when the port finishes over laytime;
@@ -43,10 +44,23 @@ running at each moment, less the deductions running then, starting from any
 reversible carry. It expires when time used reaches the allowance. A deduction
 after that moment nets 0 h, and one that spans it counts only up to it. The
 Deductions table shows the hours actually deducted in Net Duration, with a note
-for the hours on demurrage. If any counting activity or deduction has no dates,
-the rows cannot be placed in time and all deductions count.
+for the hours on demurrage. If any counting activity or deduction that has time
+has no dates, the rows cannot be placed in time and all deductions count. A row
+with no dates and no time adds nothing and is ignored.
 
 Deductions larger than all counted time are a data error and block Save.
+
+**Stored manual amounts and the freight invoice.** A nonzero manual demurrage or
+despatch amount replaces the calculated amount only on the side the port settles.
+If deductions move a port from demurrage to despatch, a stored manual demurrage is
+no longer used, on the laytime statement or the freight invoice. With nothing
+calculated on either side, the manual amount stands as in Legacy. When a freight
+invoice is saved, every billed laytime row must still match its closed laytime;
+if the laytime was reopened or re-closed with a new amount, the save is refused
+and the invoice must be reloaded.
+
+The SOA keeps the Bainbridge layout: time on demurrage from Laytime, amounts from
+the cost sheet.
 Detention keeps its own rule (see above). The Activities cumulative column shows
 the remaining allowance from counted rows only, without deductions.
 

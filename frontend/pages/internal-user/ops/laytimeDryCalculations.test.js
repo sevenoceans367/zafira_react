@@ -303,3 +303,79 @@ test('Dry once on demurrage: deduction time after laytime expires is not deducte
   assert.equal(undated.deductions[0].cumulative, '12.0000');
   assert.equal(undated.actualLaytime, '3.5000');
 });
+
+test('Dry time fully removed by deductions shows the time saved next to the despatch amount', () => {
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '2', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '02-12-2026 00:00', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '02-12-2026 00:00', ltPartial: '100' }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '2.0000');
+  assert.equal(result.ttlDespatch, '4800.00');
+  assert.equal(result.timeToDemurrage, '00.00');
+});
+
+test('Dry nets deductions in hours before converting to days, so it rounds once', () => {
+  const dry = (counted, deducted) => recomputeTankerPortDraft({
+    laytimeAllowed: '2', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: counted, ltCounts: true, ltPartial: '100' }],
+    deductions: deducted ? [{ activity: 'Rain', start: '01-12-2026 00:00', end: deducted, ltPartial: '100' }] : [],
+  }, 'days', { dryLaytime: true });
+  // 1 h less 0.5 h = 0.5 h = 0.0208 day (rounding each side first gave 0.0417 - 0.0208 = 0.0209).
+  const half = dry('01-12-2026 01:00', '01-12-2026 00:30');
+  assert.equal(half.actualLaytime, '0.0208');
+  assert.equal(half.timeToDespatch, '1.9792');
+  assert.equal(half.calcError, '');
+  // Without deductions the Bainbridge rounding is unchanged: 1 h = 0.0417 day.
+  assert.equal(dry('01-12-2026 01:00', '').actualLaytime, '0.0417');
+});
+
+test('a deduction larger than counted time is blocked even when the day values round close to zero', () => {
+  // 59 min counted vs 1 h deducted: 0.9833 h - 1 h is below zero.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '2', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:59', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 01:00', ltPartial: '100' }],
+  }, 'days', { dryLaytime: true });
+  assert.match(result.calcError, /Deductions exceed/);
+});
+
+test('Dry accepts a deduction that exactly matches counted time at a small partial', () => {
+  // 3 min at 4.3% on both sides: 0.00215 h each, which is 0.0022 h at four decimals.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '1', demurrageRate: '2400', despatchRate: '1200',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:03', ltCounts: true, ltPartial: '4.3' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 00:03', ltPartial: '4.3' }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.calcError, '');
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '1.0000');
+  assert.equal(result.ttlDespatch, '1200.00');
+});
+
+test('Dry shows the despatch time when a tiny counted time is fully deducted', () => {
+  // 1 min at 3% fully deducted: deduction days round to 0, but time was still removed.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '1', demurrageRate: '2400', despatchRate: '1200',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:01', ltCounts: true, ltPartial: '3' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 00:01', ltPartial: '3' }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.timeToDespatch, '1.0000');
+  assert.equal(result.ttlDespatch, '1200.00');
+});
+
+test('Dry accepts one counted interval deducted as two consecutive rows', () => {
+  // 2 min counted = 0.0333 h; deducted as 1 min + 1 min = 0.0167 + 0.0167 = 0.0334 h after per-row rounding.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '1', demurrageRate: '2400', despatchRate: '1200',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:02', ltCounts: true, ltPartial: '100' }],
+    deductions: [
+      { activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 00:01', ltPartial: '100' },
+      { activity: 'Rain', start: '01-12-2026 00:01', end: '01-12-2026 00:02', ltPartial: '100' },
+    ],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.calcError, '');
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '1.0000');
+});

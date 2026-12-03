@@ -364,3 +364,18 @@ test('Dry shows the despatch time when a tiny counted time is fully deducted', (
   assert.equal(result.timeToDespatch, '1.0000');
   assert.equal(result.ttlDespatch, '1200.00');
 });
+
+test('Dry accepts one counted interval deducted as two consecutive rows', () => {
+  // 2 min counted = 0.0333 h; deducted as 1 min + 1 min = 0.0167 + 0.0167 = 0.0334 h after per-row rounding.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '1', demurrageRate: '2400', despatchRate: '1200',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:02', ltCounts: true, ltPartial: '100' }],
+    deductions: [
+      { activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 00:01', ltPartial: '100' },
+      { activity: 'Rain', start: '01-12-2026 00:01', end: '01-12-2026 00:02', ltPartial: '100' },
+    ],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.calcError, '');
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '1.0000');
+});

@@ -252,7 +252,10 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   // Deductions net against counted hours before the conversion to days, so the result is
   // rounded once (1 h less 0.5 h is 0.0208 day, not 0.0417 − 0.0208 = 0.0209).
   // Deduction rows are already at four decimals, so counted hours are too before netting.
-  const netUsedHours = round4(sum) + actualExtra * divider - (deducting ? deductionHours : 0);
+  // Each row can round up by 0.00005 h, so a shortfall within that is rounding, not excess.
+  const roundingSlack = 0.00005 * ((draft.deductions || []).length + 1);
+  const rawNetHours = round4(sum) + actualExtra * divider - (deducting ? deductionHours : 0);
+  const netUsedHours = rawNetHours < 0 && rawNetHours >= -roundingSlack ? 0 : rawNetHours;
   const actualLaytime = deducting ? round4(netUsedHours / divider) : round4(counted + actualExtra);
 
   let timeToDemurrage = '00.00';
@@ -316,7 +319,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     }
   } else if (editor && !dryLaytime && financialUnknown) {
     calcError = TANKER_ALLOWANCE_REQUIRED;
-  } else if (editor && netUsedHours < -0.00005) {
+  } else if (editor && netUsedHours < 0) {
     calcError = DEDUCTIONS_EXCEED_COUNTED_MESSAGE;
   }
   return {

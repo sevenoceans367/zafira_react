@@ -314,51 +314,6 @@ export function bunkerRowHasValues(row = {}) {
   );
 }
 
-/** Same as TC Out: copy delivery bunker lines onto redelivery (dates use redelivery). */
-export function copyDeliveryBunkersToRedelivery(deliveryRows = [], reDelDate = '') {
-  return syncRedeliveryFromDelivery(deliveryRows, [], reDelDate);
-}
-
-function sameBunkerLine(prev, row) {
-  if (!prev) return false;
-  const prevId = String(prev.bunkerId || '').trim();
-  const nextId = String(row.bunkerId || '').trim();
-  if (prevId || nextId) return prevId === nextId;
-  return String(prev.gradeName || '') === String(row.gradeName || '');
-}
-
-/**
- * Mirror delivery grade and quantity onto redelivery.
- * Keep an existing redelivery price (including 0) and date for the same grade.
- * PHP stores the two prices independently; a delivery qty edit must not reset price.
- */
-export function syncRedeliveryFromDelivery(deliveryRows = [], existingRows = [], reDelDate = '') {
-  const source = deliveryRows?.length ? deliveryRows : [{ ...EMPTY_TC_IN_BUNKER }];
-  const existing = Array.isArray(existingRows) ? existingRows : [];
-  const used = new Set();
-  return source.map((row) => {
-    const prevIndex = existing.findIndex((prev, index) => !used.has(index) && sameBunkerLine(prev, row));
-    const prev = prevIndex >= 0 ? existing[prevIndex] : null;
-    if (prevIndex >= 0) used.add(prevIndex);
-    const prevPrice = prev ? prev.price : undefined;
-    const keepPrice = prev && prevPrice != null && String(prevPrice).trim() !== '';
-    const price = keepPrice ? prevPrice : (row.price || '');
-    const bunkerDate = prev && String(prev.bunkerDate || '').trim() !== ''
-      ? prev.bunkerDate
-      : (reDelDate || '');
-    const next = {
-      ...EMPTY_TC_IN_BUNKER,
-      bunkerId: row.bunkerId != null && String(row.bunkerId).trim() !== '' ? String(row.bunkerId) : '',
-      gradeName: row.gradeName || '',
-      qty: row.qty || '',
-      price,
-      bunkerDate,
-    };
-    next.amount = bunkerAmount(next);
-    return next;
-  });
-}
-
 /**
  * TC In Less Off Hire (updatetcestimatecal.php:1852-1906), shared by Final TC In Hireage
  * and the popup so both use one rule. Hire-currency parts scale by X-RATE (PR #32).
@@ -890,19 +845,16 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     ...r,
     amount: bunkerAmount(r),
   }));
+  // Redelivery comes from the parent's redelivery only; it is never derived from delivery
+  // (Legacy keeps the two bunker tables independent).
   const parentRedelivery = detail.redeliveryBunkers || [];
-  const redeliveryHasValues = parentRedelivery.some(bunkerRowHasValues);
-  const lastHire = (detail.hirePeriods || []).length
-    ? detail.hirePeriods[detail.hirePeriods.length - 1]
-    : null;
-  const reDelDate = lastHire?.reDelDate || detail.reDelDate || '';
-  const redeliveryBunkers = redeliveryHasValues
-    ? parentRedelivery.map((r) => ({
-      ...EMPTY_TC_IN_BUNKER,
-      ...r,
-      amount: bunkerAmount(r),
-    }))
-    : copyDeliveryBunkersToRedelivery(deliveryBunkers, reDelDate);
+  const redeliveryBunkers = (parentRedelivery.some(bunkerRowHasValues)
+    ? parentRedelivery
+    : [{ ...EMPTY_TC_IN_BUNKER }]).map((r) => ({
+    ...EMPTY_TC_IN_BUNKER,
+    ...r,
+    amount: bunkerAmount(r),
+  }));
 
   const draft = {
     recapVersion: 1,

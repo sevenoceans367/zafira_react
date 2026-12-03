@@ -50,8 +50,6 @@ import {
   resolveNetHireInExpenseForContract,
   shouldIncludeTcInInPayload,
   TC_IN_RECAP_SOURCE,
-  copyDeliveryBunkersToRedelivery,
-  syncRedeliveryFromDelivery,
 } from './tcInRecapCalcs.js';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import styles from './TcPages.module.css';
@@ -1126,21 +1124,6 @@ function sumBunkerAmounts(rows = []) {
   return rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0).toFixed(2);
 }
 
-function redeliveryBunkerDateFromForm(form = {}) {
-  const periods = form.hirePeriods || [];
-  const last = periods[periods.length - 1];
-  return last?.reDelDate || form.reDelDate || '';
-}
-
-function bunkerRowHasValues(row = {}) {
-  return Boolean(
-    String(row.bunkerId || '').trim()
-    || String(row.qty || '').trim()
-    || String(row.price || '').trim()
-    || String(row.amount || '').trim(),
-  );
-}
-
 function formatResult(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0.00';
@@ -1754,16 +1737,9 @@ export default function TcFixtureFormPage({
     if (!lookups?.bunkers?.length || readOnly) return;
     setForm((prev) => {
       const nextDelivery = seedEmptyBunkerRows(prev.deliveryBunkers, lookups.bunkers);
-      let nextRedelivery = seedEmptyBunkerRows(prev.redeliveryBunkers, lookups.bunkers);
-      // If redelivery is still blank but delivery has lines, seed redelivery as a copy.
-      const deliveryHasValues = (nextDelivery || []).some(bunkerRowHasValues);
-      const redeliveryBlank = !(nextRedelivery || []).some(bunkerRowHasValues);
-      if (deliveryHasValues && redeliveryBlank) {
-        nextRedelivery = copyDeliveryBunkersToRedelivery(
-          nextDelivery,
-          redeliveryBunkerDateFromForm(prev),
-        );
-      }
+      // Redelivery is entered on its own, never copied from delivery (updatetcestimatecal.php
+      // getDelBunkerCalculation / getReDelBunkerCalculation keep the two tables independent).
+      const nextRedelivery = seedEmptyBunkerRows(prev.redeliveryBunkers, lookups.bunkers);
       const deliveryChanged = JSON.stringify(nextDelivery) !== JSON.stringify(prev.deliveryBunkers || []);
       const redeliveryChanged = JSON.stringify(nextRedelivery) !== JSON.stringify(prev.redeliveryBunkers || []);
       if (!deliveryChanged && !redeliveryChanged) return prev;
@@ -1780,16 +1756,6 @@ export default function TcFixtureFormPage({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const withRedeliveryCopiedFromDelivery = (prev, deliveryRows) => ({
-    ...prev,
-    deliveryBunkers: deliveryRows,
-    redeliveryBunkers: syncRedeliveryFromDelivery(
-      deliveryRows,
-      prev.redeliveryBunkers,
-      redeliveryBunkerDateFromForm(prev),
-    ),
-  });
-
   const updateBunker = (kind, index, key, value) => {
     if (readOnly) return;
     setForm((prev) => {
@@ -1803,9 +1769,6 @@ export default function TcFixtureFormPage({
         next.gradeName = match?.name || '';
       }
       rows[index] = next;
-      if (kind === 'deliveryBunkers') {
-        return withRedeliveryCopiedFromDelivery(prev, rows);
-      }
       return { ...prev, [kind]: rows };
     });
   };
@@ -1819,9 +1782,6 @@ export default function TcFixtureFormPage({
     }
     setForm((prev) => {
       const rows = [...(prev[kind] || []), defaultBunkerRow(lookups?.bunkers)];
-      if (kind === 'deliveryBunkers') {
-        return withRedeliveryCopiedFromDelivery(prev, rows);
-      }
       return { ...prev, [kind]: rows };
     });
   };
@@ -1832,9 +1792,6 @@ export default function TcFixtureFormPage({
       const rows = [...(prev[kind] || [])];
       rows.splice(index, 1);
       const nextRows = rows.length ? rows : [defaultBunkerRow(lookups?.bunkers)];
-      if (kind === 'deliveryBunkers') {
-        return withRedeliveryCopiedFromDelivery(prev, nextRows);
-      }
       return { ...prev, [kind]: nextRows };
     });
   };

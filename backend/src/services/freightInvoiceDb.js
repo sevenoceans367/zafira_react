@@ -655,21 +655,69 @@ async function getLaytimeDemDesAmount(db, comId, portId, portType, randomId, { l
 }
 
 /**
- * The invoice screen can be stale: a laytime may have been reopened or re-closed with a new
- * amount after the screen loaded. Every checked laytime row, including $0 rows, must still match
- * its closed laytime. The screen sends the full laytime amount it loaded; a prorated COA row bills
- * a share of that amount, so the full amount is what is compared.
+ * COA share of a laytime amount for this vendor: (vendor quantity + its dead freight) / all cargo
+ * quantity. Returns null when the voyage is not a COA or has no cargo quantity, so the full
+ * amount is billed. The invoice screen and the save check both use this.
  */
-export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows) {
+async function coaProrateShare(db, { fcaId, vendorId, isCoa, quantity }) {
+  if (!isCoa) return null;
+  const [[tot]] = await db.query(
+    `SELECT (SUM(QUANTITY) + SUM(DF_QUANTITY)) AS TOTAL_QTY
+     FROM freight_cost_estimete_slave7
+     WHERE FCAID = ? AND IFNULL(CARGO, '') != ''`,
+    [fcaId],
+  ).catch(() => [[{ TOTAL_QTY: 0 }]]);
+  const totalQty = parseAmount(tot?.TOTAL_QTY);
+  if (!(totalQty > 0)) return null;
+  const [[df]] = await db.query(
+    `SELECT DF_QUANTITY AS TOTAL_QTY
+     FROM freight_cost_estimete_slave7
+     WHERE FCAID = ? AND QTY_VENDORID = ? AND IFNULL(CARGO, '') != ''
+     LIMIT 1`,
+    [fcaId, vendorId],
+  ).catch(() => [[{ TOTAL_QTY: 0 }]]);
+  const vendorQty = quantity + parseAmount(df?.TOTAL_QTY);
+  return (amount) => money2((amount * vendorQty) / totalQty);
+}
+
+/** COA flag and quantity exactly as the invoice screen derives them (dbGetFreightInvoiceForm). */
+async function invoiceCoaContext(db, { comId, fcaId, quantityFromId }) {
+  const [[master]] = await db.query(
+    `SELECT * FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1`,
+    [fcaId],
+  ).catch(() => [[null]]);
+  const [[compare]] = await db.query(
+    `SELECT * FROM freight_cost_estimate_compare WHERE COMID = ? AND MODULEID = ? LIMIT 1`,
+    [comId, MODULE_ID],
+  ).catch(() => [[null]]);
+  // The screen joins the master over the compare row, so the master's COA columns win there.
+  const isCoa = Boolean(master?.COAID || compare?.COAAID || Number(master?.QTY_TYPE_RADIO) === 2);
+  const quantity = quantityFromId
+    || Number(master?.BL_QTY_FREIGHT)
+    || Number(master?.QUANTITY)
+    || Number(master?.TANK_QUANTITY)
+    || 0;
+  return { isCoa, quantity };
+}
+
+/**
+ * The invoice screen can be stale: a laytime may have been reopened or re-closed with a new
+ * amount, or COA quantities changed, after the screen loaded. Every checked laytime row,
+ * including $0 rows, must still bill what the screen would show now: the closed laytime amount,
+ * or its COA share when Prorate is ticked.
+ */
+export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows, { fcaId, vendorId, quantityFromId = 0 } = {}) {
+  if (!demRows.length) return;
+  const share = demRows.some((row) => row.prorate)
+    ? await coaProrateShare(conn, { fcaId, vendorId, ...await invoiceCoaContext(conn, { comId, fcaId, quantityFromId }) })
+    : null;
   for (const row of demRows) {
     const current = await getLaytimeDemDesAmount(conn, comId, row.portId, row.port, row.randomId, { lock: true });
-    const loadedFull = row.fullAmount ?? (row.prorate ? null : row.amount);
-    const matches = loadedFull != null && Math.abs(current - loadedFull) < 0.005
-      && (row.prorate || Math.abs(current - row.amount) < 0.005);
-    if (!matches) {
+    const expected = row.prorate && share ? share(current) : current;
+    if (Math.abs(expected - row.amount) >= 0.005) {
       throw Object.assign(new Error(
         `The ${row.port === 'DP' ? 'discharge' : 'load'} port laytime changed after this invoice was opened `
-        + `(invoice USD ${money2(loadedFull ?? row.amount).toFixed(2)}, closed laytime USD ${current.toFixed(2)}). Reload the invoice before saving.`,
+        + `(invoice USD ${money2(row.amount).toFixed(2)}, now USD ${expected.toFixed(2)}). Reload the invoice before saving.`,
       ), { status: 409 });
     }
   }
@@ -924,25 +972,7 @@ async function loadDemurrageRows(pool, {
     [fcaId],
   ).catch(() => [[]]);
 
-  let totalQty = 0;
-  let dfQty = 0;
-  if (isCoa) {
-    const [[tot]] = await pool.query(
-      `SELECT (SUM(QUANTITY) + SUM(DF_QUANTITY)) AS TOTAL_QTY
-       FROM freight_cost_estimete_slave7
-       WHERE FCAID = ? AND IFNULL(CARGO, '') != ''`,
-      [fcaId],
-    ).catch(() => [[{ TOTAL_QTY: 0 }]]);
-    totalQty = parseAmount(tot?.TOTAL_QTY);
-    const [[df]] = await pool.query(
-      `SELECT DF_QUANTITY AS TOTAL_QTY
-       FROM freight_cost_estimete_slave7
-       WHERE FCAID = ? AND QTY_VENDORID = ? AND IFNULL(CARGO, '') != ''
-       LIMIT 1`,
-      [fcaId, vendorId],
-    ).catch(() => [[{ TOTAL_QTY: 0 }]]);
-    dfQty = parseAmount(df?.TOTAL_QTY);
-  }
+  const share = await coaProrateShare(pool, { fcaId, vendorId, isCoa, quantity });
 
   const checkedMap = new Map();
   if (draftInvoiceId) {
@@ -986,7 +1016,7 @@ async function loadDemurrageRows(pool, {
       const key = `${port}|${str(portId)}|${randomId}`;
       const prorateChecked = checkedMap.has(key) ? checkedMap.get(key) : false;
       // The screen switches between the two when Prorate is ticked.
-      const prorateAmount = isCoa && totalQty > 0 ? money2((fullAmount * (quantity + dfQty)) / totalQty) : fullAmount;
+      const prorateAmount = share ? share(fullAmount) : fullAmount;
       const amount = prorateChecked ? prorateAmount : fullAmount;
 
       idx += 1;
@@ -2233,7 +2263,7 @@ export async function dbSaveFreightInvoice(payload = {}, { userId = appContext.u
   try {
     await connection.beginTransaction();
     // VC In does not store the rows, but they still count in its total.
-    await assertDemRowsMatchClosedLaytime(connection, comId, demRows);
+    await assertDemRowsMatchClosedLaytime(connection, comId, demRows, { fcaId, vendorId, quantityFromId: parsed.quantity });
 
     let invoiceId;
     let creatorLoginId = userId;

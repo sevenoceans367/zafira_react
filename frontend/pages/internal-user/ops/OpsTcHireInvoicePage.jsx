@@ -124,11 +124,14 @@ function PaymentModal({ invoice, onClose, onSaved }) {
   const [existing, setExisting] = useState(invoice.attachments || []);
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
-  const total = rows.reduce((s, r) => s + num(r.amount), 0);
+  // Each receipt is stored to the cent, so the total is the sum of the rounded rows.
+  const total = rows.reduce((s, r) => s + Math.round(num(r.amount) * 100) / 100, 0);
   const set = (i, patch) => setRows((prev) => prev.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   const submit = async (e) => {
     e.preventDefault();
     if (!rows.some((r) => r.date && r.amount !== '')) { fail('Enter at least one payment date and amount.'); return; }
+    const partial = rows.findIndex((r) => (r.date || String(r.amount ?? '').trim() !== '') && !(r.date && num(r.amount)));
+    if (partial >= 0) { fail(`Enter both a payment date and an amount on row ${partial + 1}, or remove it.`); return; }
     setSaving(true);
     try {
       await receiveTcHireInvoicePayment(invoice.invoiceId, { remarks, rows, existing, files });

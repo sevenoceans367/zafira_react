@@ -95,6 +95,7 @@ export const OTHER_INVOICE_PROFILES = {
       invtype: ctx.invType,
     }),
     pageTitle: (form, ctx) => (form?.pType || ctx.invType || 'Other Invoice').toUpperCase(),
+    roundSubtotals: true,
     backHref: (form, ctx) => `/internal-user/vc/ops-tc/payment-grid?comid=${encodeURIComponent(ctx.comId)}&page=${encodeURIComponent(ctx.page)}`,
     sections: {
       freightDetails: false,

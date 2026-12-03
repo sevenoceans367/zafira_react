@@ -1651,6 +1651,13 @@ export async function reopenTcHireStatement(invoiceId, { mgmtUser, userId = appC
     [row.COMID, MODULE_ID, COMPANY_ID],
   );
   if (String(last?.INVOICEID) !== id) throw httpError('Only the last approved hire statement can be opened.', 409);
+  // A second draft would hide this one: the form edits the latest draft (as Hire Invoice open refuses).
+  const [[draft]] = await pool.query(
+    `SELECT INVOICEID FROM invoice_hiretc_master
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND STATUS < 5 AND INVOICEID <> ? LIMIT 1`,
+    [row.COMID, MODULE_ID, COMPANY_ID, id],
+  );
+  if (draft) throw httpError('A draft hire statement already exists for this contract.', 409);
 
   const conn = await pool.getConnection();
   try {

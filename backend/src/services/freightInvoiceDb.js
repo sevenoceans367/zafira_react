@@ -732,8 +732,9 @@ async function invoiceVoyageIsCoaForSave(db, comId, fcaId) {
     [comId, MODULE_ID],
   );
   const [[master]] = await db.query(
-    `SELECT * FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1`,
-    [fcaId],
+    // Only a cost sheet of this voyage counts; any other sheet cannot make the voyage a COA.
+    `SELECT * FROM freight_cost_estimete_master WHERE FCAID = ? AND COMID = ? LIMIT 1`,
+    [fcaId, comId],
   );
   return invoiceVoyageIsCoa(master, compare);
 }

@@ -331,8 +331,8 @@ export async function dbGetTcCostSheet(comId, costSheetId) {
       ? trips
       : [{ ...emptyTrip(header), tcInExpenses: await dbLoadTcInExpenses(pool, master, null) }],
     lookups: { periodContracts, bunkers, expenseTypes },
-    // Legacy locks pickers on updatecost_sheet_tc.php only; a new sheet (cost_sheet_tc.php) has no lock.
-    vendorLocks: mode === 'create' ? null : await loadVendorLocks(pool, comId),
+    // Both Legacy pages lock: cost_sheet_tc.php:826-842/:1512-1532 and updatecost_sheet_tc.php:836/:1636.
+    vendorLocks: await loadVendorLocks(pool, comId),
   };
 }
 
@@ -577,8 +577,8 @@ async function upsertTrip(connection, tcOutId, trip, header, extraFields = {}) {
 
 /**
  * updatecost_sheet_tc.php:836-842 and :1636-1653: the hire income vendor locks once the latest TC hire invoice
- * has approvers, and the final hire-age vendor once the latest hire statement has. PHP `!= NULL` is loose, so
- * an empty APPROVERS does not lock.
+ * has approvers, and the final hire-age vendor once the latest hire statement has (cost_sheet_tc.php locks the same
+ * way on a new sheet). PHP `!= NULL` is loose, so only NULL or an empty APPROVERS leaves the picker open.
  */
 async function loadVendorLocks(conn, comId) {
   const latestHasApprovers = async (table) => {
@@ -587,7 +587,8 @@ async function loadVendorLocks(conn, comId) {
         `SELECT APPROVERS FROM ${table} WHERE COMID = ? ORDER BY INVOICEID DESC LIMIT 1`,
         [comId],
       );
-      return row?.APPROVERS != null && String(row.APPROVERS).trim() !== '';
+      // PHP `$row['APPROVERS'] != NULL`: only NULL or '' leaves the picker open.
+      return row?.APPROVERS != null && String(row.APPROVERS) !== '';
     } catch {
       // Unknown approval state: keep the stored vendor rather than let it change.
       return true;
@@ -715,7 +716,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
       error.status = 404;
       throw error;
     }
-    const locks = existing ? await loadVendorLocks(connection, comId) : { hireIncome: false, finalHireage: false };
+    const locks = await loadVendorLocks(connection, comId);
     const trips = [];
     for (const [index, trip] of (Array.isArray(body.trips) ? body.trips : []).entries()) {
       trips.push(await keepLockedVendors(connection, trip, locks, source.TCOUTID, index === 0));

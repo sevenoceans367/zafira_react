@@ -3,7 +3,7 @@
     "title": "Zafira v5 parity tracker",
     "modern": "zafira_react origin/main 2dd6cbe",
     "legacy": "Bainbridge Legacy PHP d4dd2d5 (canonical)",
-    "updated": "2026-12-02",
+    "updated": "2026-12-03",
     "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated.",
     "prs": [
       {
@@ -37,6 +37,18 @@
       {
         "n": 46,
         "label": "TC-06"
+      },
+      {
+        "n": 71,
+        "label": "TC letters"
+      },
+      {
+        "n": 72,
+        "label": "TC Contract Finance forms"
+      },
+      {
+        "n": 73,
+        "label": "TC worksheet save"
       }
     ]
   },
@@ -1035,6 +1047,18 @@
       "refs": "fix-wave note (#58), not Fable-verified"
     },
     {
+      "id": "HS-08",
+      "page": "soc-hire",
+      "kind": "calc",
+      "sev": "med",
+      "status": "open",
+      "title": "Spot Hire Statement balance equals the final amount; invoice_hire_slave5/7/61 are never written",
+      "legacy": "balance after previous statements; slave5/7/61 written",
+      "modern": "balance = final; not written",
+      "where": "hireStatementDb.js; invoice_hire.php",
+      "refs": "F3 in #72 QA (why TC got its own module) · check against #58, which touches slave61"
+    },
+    {
       "id": "OI-01",
       "page": "soc-other",
       "kind": "bug",
@@ -1268,19 +1292,21 @@
       "modern": "first open shows/stores 590,000; cost-sheet edits to TC In not saved",
       "where": "OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884",
       "refs": "F-8, A2-9",
-      "pr": "#57"
+      "pr": "#57, #73",
+      "partial": "#57 covers the TC In section only; #73 also writes the vendors and Net Hire to invoice"
     },
     {
       "id": "TCO-02",
       "page": "tc-ops",
       "kind": "route",
       "sev": "high",
-      "status": "open",
+      "status": "pr",
       "title": "TC Hire Invoice, Hire Statement, Other Invoice and Payment Advice are not ported",
       "legacy": "hireinvoicetc.php, invoice_hiretc.php, otherinvoicetc.php, payment_otherstc.php",
       "modern": "buttons disabled 'not migrated yet'",
       "where": "paymentGridTcDb.js migrated:false",
-      "refs": "A8-01 · large: four page ports"
+      "refs": "A8-01 · large: four page ports",
+      "pr": "#72"
     },
     {
       "id": "TCO-03",
@@ -1341,12 +1367,13 @@
       "page": "tc-ops",
       "kind": "route",
       "sev": "med",
-      "status": "open",
+      "status": "pr",
       "title": "TC Agency Letter 'PDA Request Letter' returns 501",
       "legacy": "allPdf.php?id=66",
       "modern": "live link → JSON 501",
       "where": "routes/vc.js 1206",
-      "refs": "A8-07, A11-02 · PDF port"
+      "refs": "A8-07, A11-02 · PDF port · TC letters rebuilt on the Spot workflow",
+      "pr": "#71"
     },
     {
       "id": "TCO-09",
@@ -1460,6 +1487,90 @@
       "modern": "last − first",
       "where": "compareSheetsTcDb.js",
       "refs": "fix-wave note (#59), not Fable-verified"
+    },
+    {
+      "id": "TCO-18",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Agency letter username takes '20' as the year (2020 for any 20xx date), Spot and TC",
+      "legacy": "year of the letter date",
+      "modern": "2020",
+      "where": "agencyLetterDb.js:29, OpsVcAgencyLetterPage.jsx:99 regex (\\d{2}|\\d{4})",
+      "refs": "found in #71 QA · owner 3 Dec: leave as is"
+    },
+    {
+      "id": "TCO-19",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Bunkers Stemmed (master) letter text is prefilled with the agent wording, Spot and TC",
+      "legacy": "master wording",
+      "modern": "agent wording",
+      "where": "agency letter page, master letter body",
+      "refs": "found in #71 QA · owner 3 Dec: leave as is for now"
+    },
+    {
+      "id": "TCO-20",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "TC PDA Request letter keeps the voyage wording 'possible loading… for cargo'",
+      "legacy": "TC wording",
+      "modern": "voyage wording",
+      "where": "TC PDA Request letter text",
+      "refs": "found in #71 QA · owner 3 Dec: leave, letter works"
+    },
+    {
+      "id": "TCO-21",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "owner",
+      "title": "Contract Finance 'Date paid' shows an arbitrary payment's date",
+      "legacy": "same: SUM(P_AMT), P_DATE without GROUP BY",
+      "modern": "same (08-03-2026 after a 03-12-2026 payment)",
+      "where": "paymentGridTcDb.js paid summaries; payment_grid_tc.php",
+      "refs": "F2 in #72 QA · fix (latest date) or keep Legacy"
+    },
+    {
+      "id": "TCO-22",
+      "page": "tc-ops",
+      "kind": "calc",
+      "sev": "med",
+      "status": "owner",
+      "title": "A cancelled invoice and its Credit copy both count in Voyage Cashflow and previous-payment sums",
+      "legacy": "same (no STATUS filter)",
+      "modern": "same",
+      "where": "tcSoaReportDb.js, hire statement/invoice previous-payment readers",
+      "refs": "F4 in #72 QA · keep Legacy or filter STATUS 8"
+    },
+    {
+      "id": "TCO-23",
+      "page": "tc-ops",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "TC Hire Invoice Attn, Exchange Rate and Payment Terms inputs have no label association",
+      "legacy": "n/a",
+      "modern": "unlabelled inputs (accessibility)",
+      "where": "OpsTcHireInvoicePage.jsx",
+      "refs": "F5 in #72 QA"
+    },
+    {
+      "id": "TCO-24",
+      "page": "tc-ops",
+      "kind": "route",
+      "sev": "low",
+      "status": "owner",
+      "title": "Charterers side broker vendor is read-only, so that commission row never gets an Invoice button",
+      "legacy": "readonly picker (updatecost_sheet_tc.php:775)",
+      "modern": "same in #73",
+      "where": "TcCalculatePage.jsx worksheet pickers",
+      "refs": "found building #73 · make it editable?"
     },
     {
       "id": "CR-01",
@@ -1982,6 +2093,10 @@
     {
       "ref": "A11-23",
       "why": "Unused backend route."
+    },
+    {
+      "ref": "TC Contract Finance owner-name lookup (checked 3 Dec)",
+      "why": "Not a bug. TC matches TAX_CODE or LASER_CODE (Legacy getNameOfOwnerRelated, payment_grid_tc.php 367) because the TC worksheet stores the owner-related ledger code in DESCRIPTION; Spot matches OWNER_RCOSTID (getOwnerRelatedCostNameBasedOnID, payment_grid.php 1359) because the Spot worksheet stores the id. Each matches its own Legacy page. Only edge: a blank DESCRIPTION shows 'Type ()' in React, where Legacy shows the first master row with a blank code."
     }
   ]
 }

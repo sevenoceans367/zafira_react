@@ -561,7 +561,7 @@ export default function TcPeriodBlock({
         </div>
         {isTcIn && offHireCve ? (
           // updatetcestimatecal.php:1178-1181: CVE Off Hire (Per Month) × 12 / 365 × off-hire days.
-          <div className={styles.tcDetailsGrid}>
+          <div className={styles.tcDetailsGrid} style={{ marginTop: '0.75rem' }}>
             <TextInput
               label="CVE Off Hire ($/Month)"
               value={offHireCve.value}

@@ -1,0 +1,132 @@
+{
+  "capturedAt": "2026-12-03T16:17:14.429Z",
+  "ui": "http://127.0.0.1:5301",
+  "results": [
+    {
+      "id": "live-map-voyager",
+      "status": "OK",
+      "url": "/internal-user/live-vessels",
+      "errors": []
+    },
+    {
+      "id": "live-map-dark",
+      "status": "OK",
+      "url": "/internal-user/live-vessels",
+      "errors": []
+    },
+    {
+      "id": "live-map-selected",
+      "status": "OK",
+      "url": "/internal-user/live-vessels",
+      "errors": []
+    },
+    {
+      "id": "live-map-details",
+      "status": "OK",
+      "url": "/internal-user/live-vessels",
+      "errors": []
+    },
+    {
+      "id": "live-map-daily-positions",
+      "status": "OK",
+      "url": "/internal-user/live-vessels",
+      "errors": []
+    },
+    {
+      "id": "vessel-position",
+      "status": "OK",
+      "url": "/internal-user/sopf/vessel_position",
+      "errors": []
+    },
+    {
+      "id": "distance-modal",
+      "status": "OK",
+      "url": "/internal-user/sopf/updateestimate?id=39&estimatetype=2&selBType=3",
+      "errors": []
+    },
+    {
+      "id": "dashboard-vc",
+      "status": "OK",
+      "url": "/internal-user/vc?tab=vc",
+      "errors": []
+    },
+    {
+      "id": "dashboard-tc",
+      "status": "OK",
+      "url": "/internal-user/vc?tab=tc",
+      "errors": []
+    },
+    {
+      "id": "dashboard-coas",
+      "status": "OK",
+      "url": "/internal-user/vc?tab=coas",
+      "errors": []
+    },
+    {
+      "id": "dashboard-periods",
+      "status": "OK",
+      "url": "/internal-user/vc?tab=periods",
+      "errors": []
+    },
+    {
+      "id": "dashboard-all",
+      "status": "OK",
+      "url": "/internal-user/vc?tab=all",
+      "errors": []
+    },
+    {
+      "id": "sensitivity-modal",
+      "status": "OK",
+      "url": "/internal-user/sopf/estimate_list?selBType=2&estimatetype=2",
+      "errors": []
+    },
+    {
+      "id": "sensitivity-chart",
+      "status": "OK",
+      "url": "/internal-user/sopf/estimate_list?selBType=2&estimatetype=2",
+      "errors": []
+    },
+    {
+      "id": "report-pl-at-a-glance",
+      "status": "OK",
+      "url": "/internal-user/vc/reports/management/pl-at-a-glance",
+      "errors": []
+    },
+    {
+      "id": "report-daily-positions",
+      "status": "OK",
+      "url": "/internal-user/vc/reports/operations/daily-position-report",
+      "errors": []
+    },
+    {
+      "id": "report-vessel-yearly",
+      "status": "OK",
+      "url": "/internal-user/vc/reports/graphical/vessel-yearly-performance",
+      "errors": []
+    },
+    {
+      "id": "report-cargo-tonnage",
+      "status": "OK",
+      "url": "/internal-user/vc/reports/management/cargo-tonnage-report",
+      "errors": []
+    },
+    {
+      "id": "voyage-status-modal",
+      "status": "OK",
+      "url": "/internal-user/vc/ops/in-ops-glance",
+      "errors": []
+    },
+    {
+      "id": "master-bdi",
+      "status": "OK",
+      "url": "/internal-user/vc/masters/baltic-dry-index",
+      "errors": []
+    },
+    {
+      "id": "master-coa-route",
+      "status": "OK",
+      "url": "/internal-user/vc/masters/coa-route",
+      "errors": []
+    }
+  ]
+}

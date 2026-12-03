@@ -107,3 +107,11 @@ it('gives the PDF the deducted hours and the hours that fell after laytime expir
   assert.equal((Number(draft.deductions[0].cumulative) + Number(draft.deductions[0].onDemurrageHours)).toFixed(4), '1.0000');
   assert.ok(Number(draft.deductionsOnDemurrageHours) > 0);
 });
+
+it('does not read a blank stored net as a deduction on demurrage', async () => {
+  const { pdfDeductionsOnDemurrage } = await import('./laytimePdfService.js');
+  const stored = { deductions: [{ duration: '4.0000', ltPartial: '25', cumulative: '' }] };
+  assert.equal(pdfDeductionsOnDemurrage(stored), 0);
+  const clipped = { deductions: [{ duration: '4.0000', ltPartial: '25', cumulative: '0.6667' }] };
+  assert.equal(pdfDeductionsOnDemurrage(clipped).toFixed(4), '0.3333');
+});

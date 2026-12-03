@@ -318,8 +318,13 @@ export function manualOverrideSavePlan(draft) {
   // A manual amount applies only on the side the port settles (statement and freight invoice).
   const demTime = Number(draft.timeToDemurrage) > 0;
   const desTime = Number(draft.timeToDespatch) > 0;
-  const settlesDemurrage = detention || demTime || (!desTime && Number(draft.ttlDemurrage) > 0);
-  const settlesDespatch = !settlesDemurrage && (desTime || Number(draft.ttlDespatch) > 0);
+  let settlesDemurrage = detention || demTime || (!desTime && Number(draft.ttlDemurrage) > 0);
+  let settlesDespatch = !settlesDemurrage && (desTime || Number(draft.ttlDespatch) > 0);
+  // No side at all: the freight invoice uses the manual demurrage, else the manual despatch (Legacy).
+  if (!settlesDemurrage && !settlesDespatch) {
+    settlesDemurrage = Boolean(demurrage);
+    settlesDespatch = !demurrage;
+  }
   if (clearsDespatch) {
     parts.push(`Stored manual despatch is USD ${despatch}. Confirming clears it so Detention can be saved. The calculated Detention amount is unchanged.`);
   } else if (despatch && settlesDemurrage) {

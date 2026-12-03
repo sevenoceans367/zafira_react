@@ -66,12 +66,14 @@ function num(value, digits = 2) {
 }
 
 /** Weighted deduction hours that fell after laytime expired, from the recomputed rows. */
-function deductionsOnDemurrage(port) {
+export function pdfDeductionsOnDemurrage(port) {
   const total = Number(port.deductionsOnDemurrageHours);
   if (Number.isFinite(total) && total > 0) return total;
   // A closed port prints stored rows, whose net is the applied hours: the rest fell on demurrage.
   return (port.deductions || []).reduce((acc, row) => {
     if (row.onDemurrageHours != null) return acc + (Number(row.onDemurrageHours) || 0);
+    const blank = (value) => value == null || String(value).trim() === '';
+    if (blank(row.duration) || blank(row.ltPartial) || blank(row.cumulative)) return acc;
     const weighted = (Number(row.duration) * Number(row.ltPartial)) / 100;
     const net = Number(row.cumulative);
     return Number.isFinite(weighted) && Number.isFinite(net) && weighted - net > 0.00005 ? acc + (weighted - net) : acc;
@@ -307,7 +309,7 @@ function renderPort(doc, form, port) {
       String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration),
       dash(row.ltPartial), grossDetention ? '0.0000' : dash(row.cumulative), dash(row.notes),
     ], deductionScale));
-    const onDemurrageHours = grossDetention ? 0 : deductionsOnDemurrage(port);
+    const onDemurrageHours = grossDetention ? 0 : pdfDeductionsOnDemurrage(port);
     if (grossDetention) {
       doc.font('Helvetica').fontSize(8).fillColor(MUTED)
         .text('Detention charges gross time, so deductions are not deducted.',
@@ -363,6 +365,15 @@ function renderPort(doc, form, port) {
       if (!editor || Number(demurrageAmount) > 0) {
         summary.push([editor ? `${charge} Amount` : `TTL ${charge}`, dash(demurrageAmount), amountCurrency]);
       }
+    }
+
+    const noSide = editor && !isDetention && !(Number(port.timeToDespatch) > 0) && !(Number(port.timeToDemurrage) > 0)
+      && !(Number(port.ttlDemurrage) > 0) && !(Number(port.ttlDespatch) > 0);
+    // Same fallback as the freight invoice: manual demurrage, else manual despatch.
+    if (noSide && Number(port.ttlDemurrageManual)) {
+      summary.push(['Demurrage Amount', dash(port.ttlDemurrageManual), amountCurrency]);
+    } else if (noSide && Number(port.ttlDespatchManual)) {
+      summary.push(['Despatch Amount', dash(port.ttlDespatchManual), amountCurrency]);
     }
 
     summary.forEach(([label, value, unit]) => {

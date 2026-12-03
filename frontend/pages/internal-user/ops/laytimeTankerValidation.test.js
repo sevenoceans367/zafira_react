@@ -517,3 +517,11 @@ it('clears the once-on-demurrage note when a later edit brings the deduction bac
   assert.equal(raised.timeToDespatch, '9.0000');
   assert.equal(raised.ttlDespatch, '900.00');
 });
+
+it('says a stored manual amount on the other side of the settlement is not used', () => {
+  const despatchPort = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '200', ttlDemurrage: '0.00', ttlDespatch: '200.00' }));
+  assert.match(despatchPort.message, /manual demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  const demurragePort = manualOverrideSavePlan(baseDraft({ ttlDespatchManual: '45', ttlDemurrage: '300.00', ttlDespatch: '0.00' }));
+  assert.match(demurragePort.message, /manual despatch is USD 45\. This port now settles demurrage, so it is not used/);
+  assert.equal(demurragePort.clearsDespatch, false);
+});

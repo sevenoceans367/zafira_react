@@ -609,32 +609,60 @@ async function fireFreightAlerts(pool, {
   }
 }
 
-async function getLaytimeDemDesAmount(pool, comId, portId, portType, randomId) {
-  const [[row]] = await pool.query(
-    `SELECT
-       SUM(TTL_DEMURRAGE) AS dem,
-       SUM(TTL_DEMURRAGE_MANUAL) AS demManual,
-       SUM(TTL_DESPATCH) AS des,
-       SUM(TTL_DESPATCH_MANUAL) AS desManual
+/**
+ * Signed settlement of one closed laytime: demurrage (or Detention) positive, despatch negative.
+ * A nonzero manual amount replaces the calculated amount on the side the port settles. A manual
+ * amount on the other side is stale (deductions can move a port from demurrage to despatch),
+ * so it is ignored. With nothing calculated on either side, the manual amount stands (Legacy).
+ */
+export function laytimeSettlementAmount(row) {
+  const dem = parseAmount(row.TTL_DEMURRAGE);
+  const des = parseAmount(row.TTL_DESPATCH);
+  const demManual = parseAmount(row.TTL_DEMURRAGE_MANUAL);
+  const desManual = parseAmount(row.TTL_DESPATCH_MANUAL);
+  if (dem !== 0) return demManual !== 0 ? demManual : dem;
+  if (des !== 0) return -Math.abs(desManual !== 0 ? desManual : des);
+  if (demManual !== 0) return demManual;
+  return desManual !== 0 ? -Math.abs(desManual) : 0;
+}
+
+async function getLaytimeDemDesAmount(db, comId, portId, portType, randomId, { lock = false } = {}) {
+  const [rows] = await db.query(
+    `SELECT TTL_DEMURRAGE, TTL_DEMURRAGE_MANUAL, TTL_DESPATCH, TTL_DESPATCH_MANUAL
      FROM laytime_master
      WHERE COMID = ?
        AND PORT = ?
        AND PORTID = ?
        AND RANDOMID = ?
        AND SUBMITID = 5
-       AND IFNULL(REVERSIBLE, 0) != 1`,
+       AND IFNULL(REVERSIBLE, 0) != 1${lock ? ' LOCK IN SHARE MODE' : ''}`,
     [comId, portType, portId, randomId || 0],
-  ).catch(() => [[null]]);
+  ).catch((error) => {
+    if (lock) throw error;
+    return [[]];
+  });
+  return money2((rows || []).reduce((acc, row) => acc + laytimeSettlementAmount(row), 0));
+}
 
-  if (!row) return 0;
-  const demManual = parseAmount(row.demManual);
-  const dem = parseAmount(row.dem);
-  const desManual = parseAmount(row.desManual);
-  const des = parseAmount(row.des);
-  const demValue = demManual !== 0 ? demManual : dem;
-  if (demValue !== 0) return money2(demValue);
-  const desValue = desManual !== 0 ? desManual : des;
-  return money2(-Math.abs(desValue));
+/**
+ * The invoice screen can be stale: a laytime may have been reopened or re-closed with a new
+ * amount after the screen loaded. Each billed laytime row must still match its closed laytime.
+ * Prorated COA rows are a share of the closed amount, so only their sign is checked.
+ */
+export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows) {
+  for (const row of demRows) {
+    if (!row.amount) continue;
+    const current = await getLaytimeDemDesAmount(conn, comId, row.portId, row.port, row.randomId, { lock: true });
+    const matches = row.prorate
+      ? current !== 0 && Math.sign(current) === Math.sign(row.amount)
+      : Math.abs(current - row.amount) < 0.005;
+    if (!matches) {
+      throw Object.assign(new Error(
+        `The ${row.port === 'DP' ? 'discharge' : 'load'} port laytime changed after this invoice was opened `
+        + `(invoice USD ${money2(row.amount).toFixed(2)}, closed laytime USD ${current.toFixed(2)}). Reload the invoice before saving.`,
+      ), { status: 409 });
+    }
+  }
 }
 
 async function hasOtherDemInvoice(pool, comId, portLabel, portKind) {
@@ -2191,6 +2219,7 @@ export async function dbSaveFreightInvoice(payload = {}, { userId = appContext.u
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    if (!vcIn) await assertDemRowsMatchClosedLaytime(connection, comId, demRows);
 
     let invoiceId;
     let creatorLoginId = userId;

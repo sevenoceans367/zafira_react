@@ -315,12 +315,19 @@ export function manualOverrideSavePlan(draft) {
   const detention = draft.detention === true || String(draft.detention ?? '') === '1';
   const clearsDespatch = Boolean(detention && despatch);
   const parts = [];
+  // A manual amount applies only on the side the port settles (statement and freight invoice).
+  const settlesDemurrage = detention || Number(draft.ttlDemurrage) > 0;
+  const settlesDespatch = !settlesDemurrage && Number(draft.ttlDespatch) > 0;
   if (clearsDespatch) {
     parts.push(`Stored manual despatch is USD ${despatch}. Confirming clears it so Detention can be saved. The calculated Detention amount is unchanged.`);
+  } else if (despatch && settlesDemurrage) {
+    parts.push(`Stored manual despatch is USD ${despatch}. This port now settles demurrage, so it is not used.`);
   } else if (despatch) {
     parts.push(`Stored manual despatch is USD ${despatch}. Saving keeps it, and the laytime statement uses it instead of the calculated despatch.`);
   }
-  if (demurrage) {
+  if (demurrage && settlesDespatch) {
+    parts.push(`Stored manual demurrage is USD ${demurrage}. This port now settles despatch, so it is not used.`);
+  } else if (demurrage) {
     parts.push(`Stored manual demurrage is USD ${demurrage}. Saving keeps it, and the laytime statement uses it instead of the calculated ${detention ? 'detention' : 'demurrage'}.`);
   }
   return {

@@ -14,8 +14,13 @@ import {
   shouldIncludeTcInInPayload,
   resolveNetHireInExpenseForContract,
   TC_IN_RECAP_SOURCE,
+  resolveHireRow,
   resolveXRate,
+  syncRedeliveryFromDelivery,
+  applyTcInCveMonthToHires,
+  applyTcInTermsToHires,
 } from './tcInRecapCalcs.js';
+import { calcTcTotals, mergeTcCalcForSave, withMidnightTime } from '../../../services/tcEstimates.js';
 
 /** Mimic patchTerms: prior normalized terms + explicit primary clear. */
 function clearPrimary(priorTerms, key, empty = '') {
@@ -182,8 +187,8 @@ describe('legacy snapshot hydration and partial periods', () => {
     assert.equal(draft.terms.reDelRange, 'Mundra');
     assert.equal(draft.terms.broCommPayable, 'Owner');
     assert.equal(draft.ilohc, '5000');
-    assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '225000.00');
-    assert.equal(calcTcInFinalHireage(draft).finalHireage, '225000.00');
+    assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '216750.00');
+    assert.equal(calcTcInFinalHireage(draft).finalHireage, '216750.00');
   });
 
   it('preserves alias-only flat saved terms when periods are absent', () => {
@@ -198,8 +203,8 @@ describe('legacy snapshot hydration and partial periods', () => {
     assert.equal(draft.terms.addComm, '2.5');
     assert.equal(draft.deliveryPort, 'Singapore');
     assert.equal(draft.redeliveryPort, 'Mundra');
-    assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '225000.00');
-    assert.equal(calcTcInFinalHireage(draft).finalHireage, '225000.00');
+    assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '216750.00');
+    assert.equal(calcTcInFinalHireage(draft).finalHireage, '216750.00');
   });
 
   it('falls back to draft-level values when period omits ILOHC/ports/ballast', () => {
@@ -219,7 +224,7 @@ describe('legacy snapshot hydration and partial periods', () => {
     assert.equal(synced.ballastBonus, '1000');
     assert.equal(synced.deliveryPort, 'Singapore');
     assert.equal(synced.redeliveryPort, 'Mundra');
-    assert.equal(calcTcInGrossHireExpense(synced).totalHirePayable, '226000.00');
+    assert.equal(calcTcInGrossHireExpense(synced).totalHirePayable, '225000.00');
   });
 
   it('buildTcInRecapDraft preserves draft-level values for partial period terms {}', () => {
@@ -241,7 +246,7 @@ describe('legacy snapshot hydration and partial periods', () => {
     assert.equal(draft.redeliveryPort, 'Mundra');
     assert.equal(draft.terms.ilohcUsd, '5000');
     assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '226000.00');
-    assert.equal(calcTcInFinalHireage(draft).finalHireage, '225000.00');
+    assert.equal(calcTcInFinalHireage(draft).finalHireage, '226000.00');
   });
 
   it('buildTcInRecapDraft preserves draft-level values for flat empty terms {}', () => {
@@ -260,7 +265,7 @@ describe('legacy snapshot hydration and partial periods', () => {
     assert.equal(draft.deliveryPort, 'Singapore');
     assert.equal(draft.redeliveryPort, 'Mundra');
     assert.equal(calcTcInGrossHireExpense(draft).totalHirePayable, '226000.00');
-    assert.equal(calcTcInFinalHireage(draft).finalHireage, '225000.00');
+    assert.equal(calcTcInFinalHireage(draft).finalHireage, '226000.00');
   });
 
   it('keeps explicit clears empty without resurrecting draft leftovers', () => {
@@ -617,8 +622,14 @@ describe('TC In X-RATE hire-currency multiplier', () => {
         cveMonth: '500',
         ilohcUsd: '250',
       }),
-      hires: [{ voyageDays: '10', dailyHire: '10000' }],
-      offHires: [{ days: '2', hireRate: '10000', bunkers: [{ qty: '1', price: '100' }] }],
+      // Legs carry the terms, as patchTerms / buildTcInRecapDraft leave them.
+      hires: applyTcInTermsToHires(
+        [{ voyageDays: '10', dailyHire: '10000' }],
+        { ballastBonus: '1000', cveMonth: '500' },
+        { onlyPresent: true },
+      ),
+      // Owner's-account bunker (ChkOFFHireCal ticked) reduces hire; unticked rows do not.
+      offHires: [{ days: '2', hireRate: '10000', bunkers: [{ qty: '1', price: '100', onOwner: true }] }],
     }],
     preTc: { expenses: [{ amount: '50' }] },
     expenses: [{ amount: '75', addToTotal: true }],
@@ -626,13 +637,28 @@ describe('TC In X-RATE hire-currency multiplier', () => {
 
   it('defaults (rate 1) leave hire payable unchanged', () => {
     const gross = calcTcInGrossHireExpense(baseDraft);
-    // trip 100000 + ballast 1000 + cve 500 + ilohc 250
-    assert.equal(gross.totalHirePayable, '101750.00');
+    // PHP updatetcestimatecal.php: CVE = (month * 12 / 365) * voyage days, not the raw month.
+    const cve = ((500 * 12) / 365) * 10;
+    assert.equal(gross.totalHirePayable, (100000 + 1000 + cve + 250).toFixed(2));
     assert.equal(gross.tripHireAmt, '100000.00');
-    // off-hire hire 20000 + bunker 100
+    // off-hire hire 20000 + owner's-account bunker 100
     assert.equal(gross.lessOffHire, '20100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
+  });
+
+  it('prorates CVE/Month across voyage days instead of charging the flat month', () => {
+    const gross = calcTcInGrossHireExpense({
+      periods: [{
+        ...EMPTY_TC_IN_PERIOD,
+        terms: normalizeTcInTerms({ cveMonth: '3000', exchangeRate: '1' }),
+        hires: [{ voyageDays: '22', dailyHire: '10000', cveMonth: '3000' }],
+        offHires: [],
+      }],
+    });
+    const cve = ((3000 * 12) / 365) * 22;
+    assert.equal(gross.totalHirePayable, (220000 + cve).toFixed(2));
+    assert.notEqual(gross.totalHirePayable, '223000.00');
   });
 
   it('multiplies hire-currency USD fields by 1.5 and leaves bunkers/pre-tc/expenses', () => {
@@ -647,13 +673,16 @@ describe('TC In X-RATE hire-currency multiplier', () => {
       }],
     };
     const gross = calcTcInGrossHireExpense(draft);
-    assert.equal(gross.totalHirePayable, '152625.00'); // 101750 * 1.5
+    // The leg CVE amount is rounded to cents (txtTCHireargeCVEAMT) before X-RATE applies.
+    const cve = Number((((500 * 12) / 365) * 10).toFixed(2)) * 1.5;
+    const payable = 150000 + 1500 + cve + 375;
+    assert.equal(gross.totalHirePayable, payable.toFixed(2));
     assert.equal(gross.tripHireAmt, '150000.00');
     // off-hire hire 20000*1.5 + bunker 100
     assert.equal(gross.lessOffHire, '30100.00');
     assert.equal(gross.preTcTotal, '50.00');
     assert.equal(gross.tcExpensesTotal, '75.00');
-    assert.equal(gross.netHireExpense, '122525.00'); // 152625 - 30100
+    assert.equal(gross.netHireExpense, (payable - 30100).toFixed(2));
   });
 
   it('zeros hire-currency USD fields when exchange rate is 0', () => {
@@ -732,5 +761,327 @@ describe('resolveNetHireInExpenseForContract (outer Expenses surface)', () => {
       resolveNetHireInExpenseForContract('tcinout', { recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC }),
       '0.00',
     );
+  });
+});
+
+describe('syncRedeliveryFromDelivery', () => {
+  it('keeps the redelivery price and date when delivery quantity changes', () => {
+    const next = syncRedeliveryFromDelivery(
+      [{ bunkerId: '1', qty: '12', price: '500', gradeName: 'VLSFO' }],
+      [{ bunkerId: '1', qty: '10', price: '400', bunkerDate: '30-11-2026', gradeName: 'VLSFO' }],
+      '01-12-2026',
+    );
+    assert.equal(next[0].price, '400');
+    assert.equal(next[0].qty, '12');
+    assert.equal(next[0].amount, '4800.00');
+    assert.equal(next[0].bunkerDate, '30-11-2026');
+  });
+
+  it('keeps an explicit zero price and does not reuse a price after the grade changes', () => {
+    const next = syncRedeliveryFromDelivery(
+      [
+        { bunkerId: '2', qty: '5', price: '300', gradeName: 'LSMGO' },
+        { bunkerId: '1', qty: '4', price: '500', gradeName: 'VLSFO' },
+      ],
+      [{ bunkerId: '1', qty: '1', price: '0', gradeName: 'VLSFO' }],
+      '',
+    );
+    assert.equal(next[0].price, '300');
+    assert.equal(next[0].amount, '1500.00');
+    assert.equal(next[1].price, '0');
+    assert.equal(next[1].qty, '4');
+    assert.equal(next[1].amount, '0.00');
+  });
+
+  it('seeds a blank redelivery from the delivery price', () => {
+    const next = syncRedeliveryFromDelivery(
+      [{ bunkerId: '1', qty: '10', price: '500' }],
+      [],
+      '30-11-2026',
+    );
+    assert.equal(next[0].price, '500');
+    assert.equal(next[0].amount, '5000.00');
+    assert.equal(next[0].bunkerDate, '30-11-2026');
+  });
+});
+
+describe('dated trip days', () => {
+  it('uses the date span for hire and the sidebar when a different day count is stored', () => {
+    const row = resolveHireRow({
+      deliveryDate: '01-11-2026 00:00',
+      redeliveryDate: '23-11-2026 00:00',
+      voyageDays: '25',
+      dailyHire: '10000',
+    }, { keepDays: true });
+    assert.equal(row.voyageDays, '22');
+    assert.equal(row.hireage, '220000.00');
+
+    const gross = calcTcInGrossHireExpense({
+      periods: [{
+        ...EMPTY_TC_IN_PERIOD,
+        hires: [{
+          deliveryDate: '01-11-2026 00:00',
+          redeliveryDate: '23-11-2026 00:00',
+          voyageDays: '25',
+          dailyHire: '10000',
+        }],
+        offHires: [],
+      }],
+    });
+    assert.equal(gross.tripDays, '22');
+    assert.equal(gross.tripHireAmt, '220000.00');
+  });
+
+  it('keeps a manual day count when the trip has no date pair', () => {
+    const row = resolveHireRow({ voyageDays: '25', dailyHire: '10000' }, { keepDays: true });
+    assert.equal(row.voyageDays, '25');
+    assert.equal(row.hireage, '250000.00');
+  });
+});
+
+// Legacy getFinalCalculation TC In block (updatetcestimatecal.php:1852-1910).
+describe('TC In Less Off Hire (Legacy getFinalCalculation)', () => {
+  it('F-11: off-hire CVE uses typed days of every row, dated or not', () => {
+    // OffhireDays = Σ txtTCOffHireDays_ = 3 → 1500 × 12 / 365 × 3 = 147.95
+    const typedOnly = calcTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '3', hireRate: '' }],
+      offHireCveMonth: '1500',
+    });
+    assert.equal(typedOnly.offHireCveAmt, '147.95');
+    assert.equal(typedOnly.lessOffHire, '147.95');
+
+    // Dated row (2 days) + typed row (1 day) → 3 days; hire 2×100 + 1×100.
+    const mixed = calcTcInFinalHireage({
+      hires: [],
+      offHires: [
+        { from: '01-11-2026 00:00', to: '03-11-2026 00:00', hireRate: '100' },
+        { days: '1', hireRate: '100' },
+      ],
+      offHireCveMonth: '1500',
+    });
+    assert.equal(mixed.offHireCveAmt, '147.95');
+    assert.equal(mixed.lessOffHire, '447.95');
+  });
+
+  it('A2-6: only owner-flagged bunkers count, and rows beat a stored total', () => {
+    const tcIn = {
+      hires: [],
+      offHires: [{
+        days: '1',
+        hireRate: '0',
+        bunkers: [{ qty: '10', price: '500' }, { qty: '2', price: '100', onOwner: true }],
+      }],
+      bunkerOnOwner: '9999',
+    };
+    const final = calcTcInFinalHireage(tcIn);
+    assert.equal(final.bunkerOnOwner, '200.00');
+    assert.equal(final.lessOffHire, '200.00');
+    // A2-1 popup uses the same rule.
+    assert.equal(calcTcInGrossHireExpense(tcIn).lessOffHire, '200.00');
+
+    const unflagged = calcTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '1', hireRate: '0', bunkers: [{ qty: '10', price: '500' }] }],
+    });
+    assert.equal(unflagged.bunkerOnOwner, '');
+    assert.equal(unflagged.lessOffHire, '0.00');
+  });
+
+  it('A2-6: stored Bunker on Owner is used only when no bunker rows are loaded', () => {
+    const final = calcTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '1', hireRate: '0' }],
+      bunkerOnOwner: '750',
+    });
+    assert.equal(final.bunkerOnOwner, '750');
+    assert.equal(final.lessOffHire, '750.00');
+  });
+
+  it('A2-1: popup Less Off-Hire includes the off-hire CVE like Final TC In Hireage', () => {
+    const tcIn = { hires: [], offHires: [{ days: '3', hireRate: '100' }], offHireCveMonth: '1500' };
+    assert.equal(calcTcInGrossHireExpense(tcIn).lessOffHire, calcTcInFinalHireage(tcIn).lessOffHire);
+    assert.equal(calcTcInGrossHireExpense(tcIn).lessOffHire, '447.95');
+  });
+});
+
+describe('TC-03 TC In bunker differential', () => {
+  const tcIn = {
+    recapVersion: 1,
+    hires: [{ deliveryDate: '08-11-2026 00:00', redeliveryDate: '30-11-2026 00:00', dailyHire: '10000' }],
+    deliveryBunkers: [{ bunkerId: '1', qty: '12', price: '500' }],
+    redeliveryBunkers: [{ bunkerId: '1', qty: '12', price: '400' }],
+  };
+
+  it('reaches dialog Net Hire Expense, the parent reference row and Final TC In Hireage', () => {
+    // txtFinalHireargeAmt: 220,000 + ΣDel 6,000 − ΣReDel 4,800 = 221,200
+    const gross = calcTcInGrossHireExpense(tcIn);
+    assert.equal(gross.bunkerDifferential, '1200.00');
+    assert.equal(gross.netHireExpense, '221200.00');
+    assert.equal(resolveNetHireInExpenseForContract('tcinout', tcIn), '221200.00');
+    assert.equal(calcTcInFinalHireage(tcIn).finalHireage, '221200.00');
+  });
+});
+
+describe('TC-05 dialog CVE/Month feeds per-leg CVE', () => {
+  const leg = { deliveryDate: '08-11-2026 00:00', redeliveryDate: '30-11-2026 00:00', dailyHire: '10000' };
+
+  it('recomputes each leg CVE amount (3000 × 12 / 365 × 22 = 2169.86)', () => {
+    const [row] = applyTcInCveMonthToHires([{ ...leg, voyageDays: '22', cveMonth: '0' }], '3000');
+    assert.equal(row.cveMonth, '3000');
+    assert.equal(row.cveAmt, '2169.86');
+    assert.equal(row.voyageDays, '22');
+  });
+
+  it('a terms edit reaches Final TC In Hireage (patchTerms path)', () => {
+    const prev = syncPeriodOneToLegacy({
+      recapVersion: 1,
+      periods: [{ terms: { cveMonth: '0' }, hires: [{ ...leg, cveMonth: '0' }] }],
+    });
+    const p0 = {
+      ...prev.periods[0],
+      terms: normalizeTcInTerms({ ...prev.periods[0].terms, cveMonth: '3000' }),
+    };
+    p0.hires = applyTcInCveMonthToHires(p0.hires, '3000');
+    const next = syncPeriodOneToLegacy({ ...prev, terms: p0.terms, periods: [p0] });
+    assert.equal(calcTcInFinalHireage(next).finalHireage, '222169.86');
+  });
+});
+
+describe('TC-01 Trip Schedule keeps d-m-Y H:i', () => {
+  it('adds 00:00 to a bare date and keeps explicit times and empty sentinels', () => {
+    assert.equal(withMidnightTime('08-11-2026'), '08-11-2026 00:00');
+    assert.equal(withMidnightTime('08-11-2026 09:05'), '08-11-2026 09:05');
+    assert.equal(withMidnightTime(''), '');
+    assert.equal(withMidnightTime('01-01-1970'), '');
+    assert.equal(withMidnightTime('01-01-1970 08:00'), '');
+  });
+
+  it('copies master-only dates into the TC In recap with 00:00, keeping a master time', () => {
+    const fresh = buildTcInRecapDraft({ delDate: '08-11-2026', reDelDate: '30-11-2026' }, null);
+    assert.equal(fresh.hires[0].deliveryDate, '08-11-2026 00:00');
+    assert.equal(fresh.hires[0].redeliveryDate, '30-11-2026 00:00');
+    assert.equal(fresh.hires[0].voyageDays, '22');
+
+    const timed = buildTcInRecapDraft({
+      delDate: '08-11-2026', delDateTime: '08-11-2026 09:05', reDelDate: '30-11-2026',
+    }, null);
+    assert.equal(timed.hires[0].deliveryDate, '08-11-2026 09:05');
+  });
+
+  it('shows 00:00 on a retained date-only draft when reopened', () => {
+    const reopened = buildTcInRecapDraft({}, {
+      recapVersion: 1,
+      periods: [{
+        terms: {},
+        hires: [{ deliveryDate: '08-11-2026', redeliveryDate: '30-11-2026 09:05', dailyHire: '10000' }],
+      }],
+    });
+    assert.equal(reopened.periods[0].hires[0].deliveryDate, '08-11-2026 00:00');
+    assert.equal(reopened.periods[0].hires[0].redeliveryDate, '30-11-2026 09:05');
+  });
+});
+
+describe('F-3 TC calc save payload keeps hire-currency inputs', () => {
+  it('does not replace ballast bonus / ILOHC inputs with X-RATE-converted totals', () => {
+    const inputs = { exchangeRate: '1.1', ballastBonus: '1000', ilohcAmt: '250', cveMonth: '0' };
+    const totals = calcTcTotals(inputs);
+    assert.equal(totals.ballastBonus, '1100.00');
+    assert.equal(totals.ilohcAmt, '275.00');
+    const calc = mergeTcCalcForSave(inputs, totals);
+    assert.equal(calc.ballastBonus, '1000');
+    assert.equal(calc.ilohcAmt, '250');
+    assert.equal(calc.nettHireInvoice, totals.nettHireInvoice);
+  });
+});
+
+// Legacy hand-entry case run on Bainbridge Ops worksheet (updatecost_sheet_tc.php, FUGA):
+// Final Hire-age 573,936.88. TC Terms reach every leg; popup and parent show one figure.
+describe('TC In TC Terms reach the legs and one Final Hire-age (Legacy parity)', () => {
+  const detail = {
+    hirePeriods: [{ delDate: '01-11-2026 12:00', reDelDate: '01-12-2026 12:00', days: '30' }],
+    addComm: '3.75',
+    brokerComm: '1.25',
+    cveMonth: '1200',
+    ballastBonus: '5000',
+    ilohcUsd: '4000',
+  };
+
+  function legacyCase() {
+    const draft = buildTcInRecapDraft(detail, null);
+    const p0 = draft.periods[0];
+    const hires = p0.hires.map((row) => resolveHireRow({ ...row, dailyHire: '20000' }));
+    const offHires = [{
+      from: '10-11-2026 00:00',
+      to: '11-11-2026 12:00',
+      hireRate: '20000',
+      bunkers: [{ qty: '10', price: '600', onOwner: true }],
+    }];
+    return syncPeriodOneToLegacy({
+      ...draft,
+      periods: [{ ...p0, hires, offHires }],
+      deliveryBunkers: [{ qty: '500', price: '600' }],
+      redeliveryBunkers: [{ qty: '450', price: '600' }],
+      offHireCveMonth: '1200',
+    });
+  }
+
+  it('seeds AD Comm, Brokerage, CVE and Ballast from TC Terms onto the leg', () => {
+    const [leg] = legacyCase().hires;
+    assert.equal(leg.addCommPct, '3.75');
+    assert.equal(leg.brokerCommPct, '1.25');
+    assert.equal(leg.cveMonth, '1200');
+    assert.equal(leg.ballastBonus, '5000');
+    assert.equal(leg.grossHireage, '605000.00');
+    assert.equal(leg.addCommAmt, '22687.50'); // on gross
+    assert.equal(leg.brokerCommAmt, '7500.00'); // on hireage
+    assert.equal(leg.nettHireage, '574812.50');
+    assert.equal(leg.cveAmt, '1183.56');
+  });
+
+  it('matches Legacy Final Hire-age, and the popup Net Hire Expense equals it', () => {
+    const tcIn = legacyCase();
+    const final = calcTcInFinalHireage(tcIn);
+    assert.equal(final.offHireCveAmt, '59.18');
+    assert.equal(final.lessOffHire, '36059.18');
+    assert.equal(final.finalHireage, '573936.88');
+    const gross = calcTcInGrossHireExpense(tcIn);
+    assert.equal(gross.netHireExpense, '573936.88');
+    assert.equal(gross.totalHirePayable, '579996.06');
+    assert.equal(gross.bunkerDifferential, '30000.00');
+    assert.equal(gross.lessOffHire, '36059.18');
+    assert.equal(resolveNetHireInExpenseForContract('tcinout', { ...tcIn, recapSource: TC_IN_RECAP_SOURCE.SNAPSHOT }), '573936.88');
+  });
+
+  it('a single term edit moves every leg and Final Hire-age by the Legacy amount', () => {
+    const tcIn = legacyCase();
+    const base = Number(calcTcInFinalHireage(tcIn).finalHireage);
+    const edit = (key, value) => {
+      const p0 = tcIn.periods[0];
+      const terms = normalizeTcInTerms({ ...p0.terms, [key]: value });
+      const hires = applyTcInTermsToHires(p0.hires, { [key]: value }, { onlyPresent: true });
+      const next = syncPeriodOneToLegacy({ ...tcIn, periods: [{ ...p0, terms, hires }] });
+      return Number(calcTcInFinalHireage(next).finalHireage) - base;
+    };
+    // Ballast 5000 → 0: loses 5000 less AD Comm 3.75% = 4812.50.
+    assert.equal(edit('ballastBonus', '').toFixed(2), '-4812.50');
+    // AD Comm 3.75 → 5: 1.25% more of gross 605000.
+    assert.equal(edit('addComm', '5').toFixed(2), '-7562.50');
+    // Brokerage 1.25 → 0: brokerage was 1.25% of hireage 600000.
+    assert.equal(edit('brokerComm', '').toFixed(2), '7500.00');
+    // CVE 1200 → 0: 1200 × 12 / 365 × 30.
+    assert.equal(edit('cveMonth', '').toFixed(2), '-1183.56');
+  });
+
+  it('a second leg inherits the rates but not the ballast lump sum', () => {
+    const hires = applyTcInTermsToHires(
+      [{ voyageDays: '10', dailyHire: '1000' }, { voyageDays: '10', dailyHire: '1000' }],
+      { ballastBonus: '5000', addComm: '2', brokerComm: '1', cveMonth: '300' },
+    );
+    assert.equal(hires[0].ballastBonus, '5000');
+    assert.equal(hires[1].ballastBonus, '');
+    assert.equal(hires[1].addCommPct, '2');
+    assert.equal(hires[1].brokerCommPct, '1');
+    assert.equal(hires[1].cveMonth, '300');
   });
 });

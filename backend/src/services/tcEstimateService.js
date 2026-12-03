@@ -673,7 +673,13 @@ export async function saveTcCalculation(tcOutId, body = {}) {
     }
   }
   const totals = calcTcTotals(calcInput);
-  item.calc = { ...calcInput, ...totals };
+  // Keep hire-currency inputs; X-RATE-converted totals must not be re-read as inputs on reload.
+  item.calc = {
+    ...calcInput,
+    ...totals,
+    ballastBonus: calcInput.ballastBonus ?? calcInput.ballastBonusAmt,
+    ilohcAmt: calcInput.ilohcAmt ?? calcInput.ilohcUsd,
+  };
   item.otherIncome = body.otherIncome || [];
   item.otherExpenses = body.otherExpenses || [];
   item.offHires = body.offHires || [];

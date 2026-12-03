@@ -302,12 +302,17 @@ function renderPort(doc, form, port) {
       { label: 'Net (hrs)', width: 50, align: 'center' }, { label: 'Remark', width: 100 },
     ];
     const deductionScale = tableHeader(doc, deductionCols);
+    const grossDetention = isDetention && (port.rateUnit || form.rateUnit) === 'days';
     deductions.forEach((row, idx) => tableRow(doc, deductionCols, [
       String(idx + 1), dash(row.activity), dash(row.start), dash(row.end), dash(row.duration),
-      dash(row.ltPartial), dash(row.cumulative), dash(row.notes),
+      dash(row.ltPartial), grossDetention ? '0.0000' : dash(row.cumulative), dash(row.notes),
     ], deductionScale));
-    const onDemurrageHours = deductionsOnDemurrage(port);
-    if (onDemurrageHours > 0) {
+    const onDemurrageHours = grossDetention ? 0 : deductionsOnDemurrage(port);
+    if (grossDetention) {
+      doc.font('Helvetica').fontSize(8).fillColor(MUTED)
+        .text('Detention charges gross time, so deductions are not deducted.',
+          doc.page.margins.left, doc.y + 4, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
+    } else if (onDemurrageHours > 0) {
       doc.font('Helvetica').fontSize(8).fillColor(MUTED)
         .text(`${onDemurrageHours.toFixed(2)} h of deductions fall after laytime expired and are not deducted (once on demurrage, always on demurrage).`,
           doc.page.margins.left, doc.y + 4, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });

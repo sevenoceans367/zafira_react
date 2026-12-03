@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Zafira v5 parity tracker",
-    "modern": "zafira_react origin/main da84aef",
+    "modern": "zafira_react origin/main 470ce3c",
     "legacy": "Bainbridge Legacy PHP d4dd2d5 (canonical)",
     "updated": "2026-12-03",
     "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated.",
@@ -660,7 +660,7 @@
       "where": "backend tcEstimateMappers.js calcTcTotals / computeTcInFinalHireage; TcCalculatePage.jsx 434; tcCostSheetDb.js 165",
       "refs": "F-3, A1-01, A1-02, A2-3 · fix keeps PR #32 semantics in both calculators",
       "pr": "#57",
-      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
+      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked on the clone DB in PR #79: X-rate 1.1 saves 940,500 revenue / 627,000 expenses / 313,500 earnings, matching the screen."
     },
     {
       "id": "TC-08",
@@ -2088,13 +2088,14 @@
       "id": "TC-23",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "pr": "#79",
       "title": "TC In popup overwrites the typed off-hire Rate/Day",
       "legacy": "txtTCOffHireRate_ is typed only; a new row starts blank (AddNewTCOffHire): 1.5 d × 15,000 = 22,500 stays after a hire change",
       "modern": "trip hire / dates / off-hire From-To rewrite the rate to the leg hire: 15,000 → 22,000, amount 22,500 → 33,000",
       "where": "TcInHireRecapModal.jsx patchHire / patchOff / addOffHireRow; updatetcestimatecal.php 1120, 2339",
-      "refs": "TC recap audit F8 · browser-checked against Legacy in PR #79"
+      "refs": "TC recap audit F8 · browser-checked against Legacy in PR #79",
+      "fixedIn": "PR #79, main 470ce3c, deployed 3 Dec 2026. Browser-checked on the clone DB (save → reload) and live on production without saving (4 of 4 steps, PVT DAWN PVT260021)."
     },
     {
       "page": "sopf-tc",

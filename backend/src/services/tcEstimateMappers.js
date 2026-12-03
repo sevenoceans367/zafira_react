@@ -423,7 +423,8 @@ export function computeTcInFinalHireage(tcIn = {}) {
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from);
+      // Same 5-decimal days as the page (tcInRecapCalcs resolveTcInOffHire, Legacy getTimeDiff).
+      days = Number(daysBetween(row.to, row.from).toFixed(5));
     }
     const amount = days * num(row.hireRate) * xrate;
     // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
@@ -928,9 +929,10 @@ export function calcTcTotals(input = {}) {
       let days = num(row.days);
       const hasFrom = hasDateValue(row.from);
       const hasTo = hasDateValue(row.to);
-      // PHP getTimeDiff requires both dates; amount can still use manual days×rate.
+      // PHP getTimeDiff requires both dates and rounds to 5 decimals (updatecost_sheet_tc.php:2135);
+      // amount can still use manual days×rate.
       if (hasFrom && hasTo) {
-        days = daysBetween(row.to, row.from);
+        days = Number(daysBetween(row.to, row.from).toFixed(5));
       }
       // Utilisation off-hire days only when From is filled and timediff is computed (both dates).
       if (hasFrom && hasTo) {
@@ -939,7 +941,8 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      lessOffHire += (days * num(row.hireRate) * xrate) + bunkerAmt;
+      // Each txtOffHireAmt is rounded to cents before Less Off Hire sums them (updatecost_sheet_tc.php:2145, :2201).
+      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }

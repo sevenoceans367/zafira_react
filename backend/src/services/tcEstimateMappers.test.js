@@ -654,6 +654,29 @@ describe('tcEstimateMappers', () => {
     assert.equal(totals.nettHireInvoice, '3050806.43');
   });
 
+  it('rounds a dated off-hire to 5-decimal days and cents before Less Off Hire, as Legacy does', () => {
+    // One minute at 14,000/day: getTimeDiff 0.00069 days → 9.66 (unrounded days give 9.72).
+    const input = {
+      hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000' }],
+      offHires: [{ from: '01-01-2026 10:00', to: '01-01-2026 10:01', hireRate: '14000' }],
+    };
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.lessOffHire, '9.66');
+      assert.equal(totals.nettHireInvoice, '990.34');
+    }
+  });
+
+  it('computes TC In off-hire days the same way on the server as on the page', () => {
+    const tcIn = {
+      hires: [{ nettHireage: '1000', cveAmt: '0' }],
+      offHires: [{ from: '01-01-2026 10:00', to: '01-01-2026 10:01', hireRate: '14000' }],
+    };
+    assert.equal(computeTcInFinalHireage(tcIn).finalHireage, feCalcTcInFinalHireage({
+      ...tcIn,
+      hires: [{ deliveryDate: '', redeliveryDate: '', voyageDays: '1', dailyHire: '1000' }],
+    }).finalHireage);
+  });
+
   it('maps the worksheet vendor columns, treating Legacy 0 as no vendor', () => {
     assert.equal(mapOtherIncomeRow({ DESCRIPTION: 'Fee', OTHER_AMT: '10', OTHER_EXP_VENDOR: 'CH1058' }).vendor, 'CH1058');
     assert.equal(vendorCode('0'), '');

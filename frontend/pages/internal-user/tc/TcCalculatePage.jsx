@@ -75,9 +75,17 @@ function VendorSelect({ value, onChange, options, disabled = false, label }) {
  */
 function TcInVendorFields({ tcIn, options, finalLocked, onChange }) {
   const hires = tcIn?.hires || [];
-  const patchHire = (index, patch) => onChange({
-    hires: hires.map((row, i) => (i === index ? { ...row, ...patch } : row)),
-  });
+  const patchHire = (index, patch) => {
+    const patchRows = (rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
+    const periods = tcIn?.periods;
+    onChange({
+      hires: patchRows(hires),
+      // The Hire Recap popup opens from periods[0].hires and copies them back on Apply, so keep both in step.
+      ...(periods?.[0]?.hires
+        ? { periods: [{ ...periods[0], hires: patchRows(periods[0].hires) }, ...periods.slice(1)] }
+        : {}),
+    });
+  };
   return (
     <div style={{ marginTop: 12 }}>
       <div className={styles.formGrid}>
@@ -597,8 +605,13 @@ export default function TcCalculatePage({
       detail,
     };
     if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
+      // Send the hire and off-hire rows as the page computed them for Final Hire-age, so the server's
+      // recomputation from these rows saves the figure the user saw (not older stored components).
+      const computed = calcTcInFinalHireage(form.tcInExpenses);
       payload.tcInExpenses = {
         ...form.tcInExpenses,
+        hires: computed.hires,
+        offHires: computed.offHires,
         recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
           || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
           ? 'edited'

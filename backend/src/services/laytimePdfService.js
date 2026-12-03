@@ -30,7 +30,7 @@ export function draftLaytimePdfPort(port, estimateType) {
   try {
     const calculated = calculateLaytimeForSave(draft, port.activities, port.deductions, dryLaytime ? 'days' : 'hours', {
       dryLaytime, actualLaytimeExtra: port.actualLaytimeExtra, laytimeAllowedExtra: port.laytimeAllowedExtra,
-      deductionHoursExtra: port.deductionHoursExtra, carryError: port.carryError,
+      carryError: port.carryError,
     });
     return {
       ...draft,

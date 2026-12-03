@@ -52,6 +52,7 @@ import {
   VoyDocsCell,
   formatLastUpdated,
   mapTcOpsExportRows,
+  stickyColClasses,
 } from './OpsVcGlanceUi.jsx';
 import pageStyles from './OpsPages.module.css';
 import styles from './OpsVcInOpsGlancePage.module.css';
@@ -482,6 +483,7 @@ export default function OpsTcInOpsGlancePage() {
           <OpsVcGlanceTable
             accent="tc"
             flushTop
+            stickyStart
             page={page}
             pageSize={pageSize}
             total={total}
@@ -495,10 +497,12 @@ export default function OpsTcInOpsGlancePage() {
           >
           <thead>
             <tr>
-              <th style={{ width: 36 }}>#</th>
-              <th>TC Number</th>
-              <th>Vessel</th>
+              <th className={stickyColClasses.index}>#</th>
+              <th className={stickyColClasses.voyage}>TC Number</th>
+              <th className={stickyColClasses.vessel}>Vessel</th>
               <th>CP Date</th>
+              <th style={{ textAlign: 'center' }}>TC Recap</th>
+              <th>Status</th>
               <th>Operator</th>
               <th>Charterer</th>
               <th>Worksheet</th>
@@ -507,8 +511,6 @@ export default function OpsTcInOpsGlancePage() {
               <th>CHRT DESK</th>
               <th>Voyage Letters</th>
               <th>Contract Finance</th>
-              <th style={{ textAlign: 'center' }}>TC Recap</th>
-              <th>Status</th>
               <th>{lastColumnLabel}</th>
             </tr>
           </thead>
@@ -526,8 +528,8 @@ export default function OpsTcInOpsGlancePage() {
               const routeLines = delReDelLines(row);
               return (
                 <tr key={row.comId}>
-                  <td className={styles.itemCell}>{(page - 1) * pageSize + index + 1}.</td>
-                  <td>
+                  <td className={`${styles.itemCell} ${stickyColClasses.index}`}>{(page - 1) * pageSize + index + 1}.</td>
+                  <td className={stickyColClasses.voyage}>
                     <div className={styles.opsCell}>
                       <span className={styles.primary}>
                         <Link
@@ -546,7 +548,7 @@ export default function OpsTcInOpsGlancePage() {
                       </span>
                     </div>
                   </td>
-                  <td className={row.isPeriod ? styles.periodVessel : undefined}>
+                  <td className={`${stickyColClasses.vessel}${row.isPeriod ? ` ${styles.periodVessel}` : ''}`}>
                     <div className={styles.opsCell}>
                       <span className={styles.primary}>{row.vesselName || '—'}</span>
                       <span className={styles.sub}>{row.vesselType || '—'}</span>
@@ -575,6 +577,27 @@ export default function OpsTcInOpsGlancePage() {
                       <span className={styles.sub}>
                         TC Days: {row.hireDays || '—'}
                       </span>
+                    </div>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <EditIconButton
+                      as={Link}
+                      to={appPath(`/internal-user/vc/tc/${encodeURIComponent(row.tcOutId)}/${isHistory ? 'view' : 'edit'}?returnTo=${encodeURIComponent(opsTcGlanceHref(statusTab))}`)}
+                      title={isHistory ? 'View TC Recap' : 'Edit TC Recap'}
+                    >
+                      {isHistory ? (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      ) : (
+                        <EditRecapIcon size={13} />
+                      )}
+                    </EditIconButton>
+                  </td>
+                  <td>
+                    <div className={styles.alertStack}>
+                      <span className={styles.muted}>—</span>
                     </div>
                   </td>
                   <td>
@@ -672,27 +695,6 @@ export default function OpsTcInOpsGlancePage() {
                         <CashflowChipIcon />
                         Voyage Cashflow
                       </ChipLink>
-                    </div>
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <EditIconButton
-                      as={Link}
-                      to={appPath(`/internal-user/vc/tc/${encodeURIComponent(row.tcOutId)}/${isHistory ? 'view' : 'edit'}?returnTo=${encodeURIComponent(opsTcGlanceHref(statusTab))}`)}
-                      title={isHistory ? 'View TC Recap' : 'Edit TC Recap'}
-                    >
-                      {isHistory ? (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      ) : (
-                        <EditRecapIcon size={13} />
-                      )}
-                    </EditIconButton>
-                  </td>
-                  <td>
-                    <div className={styles.alertStack}>
-                      <span className={styles.muted}>—</span>
                     </div>
                   </td>
                   <td>

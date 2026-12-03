@@ -525,3 +525,12 @@ it('says a stored manual amount on the other side of the settlement is not used'
   assert.match(demurragePort.message, /manual despatch is USD 45\. This port now settles demurrage, so it is not used/);
   assert.equal(demurragePort.clearsDespatch, false);
 });
+
+it('takes the settled side from time in the save notice when the rate is zero', () => {
+  const plan = manualOverrideSavePlan(baseDraft({
+    timeToDespatch: '12.0000', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '200', ttlDespatchManual: '75',
+  }));
+  assert.match(plan.message, /manual demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  assert.match(plan.message, /manual despatch is USD 75\. Saving keeps it/);
+});

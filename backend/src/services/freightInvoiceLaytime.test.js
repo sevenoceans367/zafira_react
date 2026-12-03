@@ -2,22 +2,43 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertDemRowsMatchClosedLaytime, laytimeSettlementAmount } from './freightInvoiceDb.js';
 
+const closed = (fields) => ({
+  TTL_DEMURRAGE: '0.00', TTL_DESPATCH: '0.00', TTL_DEMURRAGE_MANUAL: null, TTL_DESPATCH_MANUAL: null,
+  TIME_TO_DEMURRAGE: '00.00', TIME_TO_DESPATCH: '00.00', DETENTION: '0', ...fields,
+});
+
 describe('freight invoice laytime settlement', () => {
   it('applies a manual amount only on the side the port settles', () => {
-    // Review case: 11 h allowed, 12 h counted, 3 h deducted -> 2 h despatch = $200, stale manual demurrage $200.
-    assert.equal(laytimeSettlementAmount({ TTL_DEMURRAGE: '0.00', TTL_DESPATCH: '200.00', TTL_DEMURRAGE_MANUAL: '200.00', TTL_DESPATCH_MANUAL: '0.00' }), -200);
-    assert.equal(laytimeSettlementAmount({ TTL_DEMURRAGE: '500.00', TTL_DESPATCH: '0.00', TTL_DEMURRAGE_MANUAL: '450.00', TTL_DESPATCH_MANUAL: '90.00' }), 450);
-    assert.equal(laytimeSettlementAmount({ TTL_DEMURRAGE: '0.00', TTL_DESPATCH: '300.00', TTL_DEMURRAGE_MANUAL: '0.00', TTL_DESPATCH_MANUAL: '250.00' }), -250);
-    assert.equal(laytimeSettlementAmount({ TTL_DEMURRAGE: '500.00', TTL_DESPATCH: '0.00', TTL_DEMURRAGE_MANUAL: null, TTL_DESPATCH_MANUAL: null }), 500);
-    // Nothing calculated on either side: the manual amount stands, as in Legacy.
-    assert.equal(laytimeSettlementAmount({ TTL_DEMURRAGE: '0.00', TTL_DESPATCH: '0.00', TTL_DEMURRAGE_MANUAL: '120.00', TTL_DESPATCH_MANUAL: '0' }), 120);
-    assert.equal(laytimeSettlementAmount({ TTL_DEMURRAGE: '0.00', TTL_DESPATCH: '0.00', TTL_DEMURRAGE_MANUAL: '', TTL_DESPATCH_MANUAL: '' }), 0);
+    // 11 h allowed, 12 h counted, 3 h deducted -> 2 h despatch = $200, stale manual demurrage $200.
+    assert.equal(laytimeSettlementAmount(closed({ TIME_TO_DESPATCH: '2.0000', TTL_DESPATCH: '200.00', TTL_DEMURRAGE_MANUAL: '200.00' })), -200);
+    assert.equal(laytimeSettlementAmount(closed({ TIME_TO_DEMURRAGE: '5.0000', TTL_DEMURRAGE: '500.00', TTL_DEMURRAGE_MANUAL: '450.00', TTL_DESPATCH_MANUAL: '90.00' })), 450);
+    assert.equal(laytimeSettlementAmount(closed({ TIME_TO_DESPATCH: '3.0000', TTL_DESPATCH: '300.00', TTL_DESPATCH_MANUAL: '250.00' })), -250);
+    assert.equal(laytimeSettlementAmount(closed({ TIME_TO_DEMURRAGE: '5.0000', TTL_DEMURRAGE: '500.00' })), 500);
   });
 
-  const conn = (rows) => ({ calls: [], async query(sql, params) { this.calls.push({ sql, params }); return [rows]; } });
-  const row = { port: 'DP', portId: '9', randomId: '0', amount: 200, prorate: 0 };
+  it('takes the side from time when the rate is zero, as the laytime statement does', () => {
+    // 0.5 day despatch at $0/day, stored manual demurrage $200 and manual despatch $75.
+    assert.equal(laytimeSettlementAmount(closed({ TIME_TO_DESPATCH: '0.5000', TTL_DEMURRAGE_MANUAL: '200.00', TTL_DESPATCH_MANUAL: '75.00' })), -75);
+    assert.equal(laytimeSettlementAmount(closed({ TIME_TO_DEMURRAGE: '0.5000', TTL_DEMURRAGE_MANUAL: '200.00', TTL_DESPATCH_MANUAL: '75.00' })), 200);
+  });
 
-  it('refuses to save an amount from a laytime that was reopened after the invoice loaded', async () => {
+  it('bills Detention even when the Dry worksheet also shows despatch time', () => {
+    assert.equal(laytimeSettlementAmount(closed({ DETENTION: '1', TIME_TO_DESPATCH: '1.0000', TTL_DEMURRAGE: '2400.00', TTL_DESPATCH: '500.00' })), 2400);
+  });
+
+  it('keeps the Legacy manual amount when the port has no side', () => {
+    assert.equal(laytimeSettlementAmount(closed({ TTL_DEMURRAGE_MANUAL: '120.00', TTL_DESPATCH_MANUAL: '0' })), 120);
+    assert.equal(laytimeSettlementAmount(closed({ TTL_DESPATCH_MANUAL: '60.00' })), -60);
+    assert.equal(laytimeSettlementAmount(closed({})), 0);
+  });
+});
+
+describe('freight invoice save checks billed laytime rows', () => {
+  const conn = (rows) => ({ calls: [], async query(sql, params) { this.calls.push({ sql, params }); return [rows]; } });
+  const row = { port: 'DP', portId: '9', randomId: '0', amount: 200, fullAmount: 200, prorate: 0 };
+  const dem = (amount) => closed({ TIME_TO_DEMURRAGE: '1.0000', TTL_DEMURRAGE: String(amount) });
+
+  it('refuses an amount from a laytime that was reopened after the invoice loaded', async () => {
     const reopened = conn([]);
     await assert.rejects(assertDemRowsMatchClosedLaytime(reopened, '33', [row]), (error) => {
       assert.equal(error.status, 409);
@@ -29,15 +50,27 @@ describe('freight invoice laytime settlement', () => {
   });
 
   it('refuses a closed laytime whose amount changed, and accepts a matching one', async () => {
-    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([{ TTL_DEMURRAGE: '0', TTL_DESPATCH: '200.00' }]), '33', [row]), /closed laytime USD -200\.00/);
-    await assertDemRowsMatchClosedLaytime(conn([{ TTL_DEMURRAGE: '200.00', TTL_DESPATCH: '0' }]), '33', [row]);
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([closed({ TIME_TO_DESPATCH: '1', TTL_DESPATCH: '200.00' })]), '33', [row]), /closed laytime USD -200\.00/);
+    await assertDemRowsMatchClosedLaytime(conn([dem(200)]), '33', [row]);
+    // A screen from before this change sends no full amount; an unprorated row still checks its amount.
+    await assertDemRowsMatchClosedLaytime(conn([dem(200)]), '33', [{ ...row, fullAmount: null }]);
   });
 
-  it('checks only the sign of a prorated COA share and skips zero rows', async () => {
-    await assertDemRowsMatchClosedLaytime(conn([{ TTL_DEMURRAGE: '800.00', TTL_DESPATCH: '0' }]), '33', [{ ...row, prorate: 1 }]);
-    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([]), '33', [{ ...row, prorate: 1 }]), /changed/);
-    const untouched = conn([]);
-    await assertDemRowsMatchClosedLaytime(untouched, '33', [{ ...row, amount: 0 }]);
-    assert.equal(untouched.calls.length, 0);
+  it('checks a prorated COA share against the full laytime amount it was taken from', async () => {
+    // 25% of $1,000 = $250 loaded; laytime re-closed at $2,000 -> refuse (the share would be $500).
+    const share = { ...row, amount: 250, fullAmount: 1000, prorate: 1 };
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(2000)]), '33', [share]), /invoice USD 1000\.00, closed laytime USD 2000\.00/);
+    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [share]);
+    // Unticking Prorate on screen switches the row back to the full $1,000, which matches.
+    await assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, amount: 1000, prorate: 0 }]);
+    // A prorated row without the full amount cannot be checked, so the screen must reload.
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(1000)]), '33', [{ ...share, fullAmount: null }]), /Reload the invoice/);
+  });
+
+  it('checks $0 rows too, so a laytime closed after loading is not billed as $0', async () => {
+    const zero = { ...row, amount: 0, fullAmount: 0 };
+    await assert.rejects(assertDemRowsMatchClosedLaytime(conn([dem(100)]), '33', [zero]), /closed laytime USD 100\.00/);
+    // Reversible or still-open ports stay at $0 and pass.
+    await assertDemRowsMatchClosedLaytime(conn([]), '33', [zero]);
   });
 });

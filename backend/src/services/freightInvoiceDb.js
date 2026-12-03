@@ -611,24 +611,34 @@ async function fireFreightAlerts(pool, {
 
 /**
  * Signed settlement of one closed laytime: demurrage (or Detention) positive, despatch negative.
- * A nonzero manual amount replaces the calculated amount on the side the port settles. A manual
- * amount on the other side is stale (deductions can move a port from demurrage to despatch),
- * so it is ignored. With nothing calculated on either side, the manual amount stands (Legacy).
+ * The side comes from Detention, then from the time on demurrage or despatch, then from the
+ * calculated money, the same order as the laytime statement. A nonzero manual amount replaces
+ * the calculated amount on that side. A manual amount on the other side is stale (deductions can
+ * move a port from demurrage to despatch), so it is ignored. With no side, the manual amount
+ * stands, as in Legacy.
  */
 export function laytimeSettlementAmount(row) {
   const dem = parseAmount(row.TTL_DEMURRAGE);
   const des = parseAmount(row.TTL_DESPATCH);
   const demManual = parseAmount(row.TTL_DEMURRAGE_MANUAL);
   const desManual = parseAmount(row.TTL_DESPATCH_MANUAL);
-  if (dem !== 0) return demManual !== 0 ? demManual : dem;
-  if (des !== 0) return -Math.abs(desManual !== 0 ? desManual : des);
+  const demTime = parseAmount(row.TIME_TO_DEMURRAGE);
+  const desTime = parseAmount(row.TIME_TO_DESPATCH);
+  let side = '';
+  if (String(row.DETENTION ?? '').trim() === '1' || demTime > 0) side = 'dem';
+  else if (desTime > 0) side = 'des';
+  else if (dem !== 0) side = 'dem';
+  else if (des !== 0) side = 'des';
+  if (side === 'dem') return demManual !== 0 ? demManual : dem;
+  if (side === 'des') return -Math.abs(desManual !== 0 ? desManual : des);
   if (demManual !== 0) return demManual;
   return desManual !== 0 ? -Math.abs(desManual) : 0;
 }
 
 async function getLaytimeDemDesAmount(db, comId, portId, portType, randomId, { lock = false } = {}) {
   const [rows] = await db.query(
-    `SELECT TTL_DEMURRAGE, TTL_DEMURRAGE_MANUAL, TTL_DESPATCH, TTL_DESPATCH_MANUAL
+    `SELECT TTL_DEMURRAGE, TTL_DEMURRAGE_MANUAL, TTL_DESPATCH, TTL_DESPATCH_MANUAL,
+       TIME_TO_DEMURRAGE, TIME_TO_DESPATCH, DETENTION
      FROM laytime_master
      WHERE COMID = ?
        AND PORT = ?
@@ -646,20 +656,20 @@ async function getLaytimeDemDesAmount(db, comId, portId, portType, randomId, { l
 
 /**
  * The invoice screen can be stale: a laytime may have been reopened or re-closed with a new
- * amount after the screen loaded. Each billed laytime row must still match its closed laytime.
- * Prorated COA rows are a share of the closed amount, so only their sign is checked.
+ * amount after the screen loaded. Every checked laytime row, including $0 rows, must still match
+ * its closed laytime. The screen sends the full laytime amount it loaded; a prorated COA row bills
+ * a share of that amount, so the full amount is what is compared.
  */
 export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows) {
   for (const row of demRows) {
-    if (!row.amount) continue;
     const current = await getLaytimeDemDesAmount(conn, comId, row.portId, row.port, row.randomId, { lock: true });
-    const matches = row.prorate
-      ? current !== 0 && Math.sign(current) === Math.sign(row.amount)
-      : Math.abs(current - row.amount) < 0.005;
+    const loadedFull = row.fullAmount ?? (row.prorate ? null : row.amount);
+    const matches = loadedFull != null && Math.abs(current - loadedFull) < 0.005
+      && (row.prorate || Math.abs(current - row.amount) < 0.005);
     if (!matches) {
       throw Object.assign(new Error(
         `The ${row.port === 'DP' ? 'discharge' : 'load'} port laytime changed after this invoice was opened `
-        + `(invoice USD ${money2(row.amount).toFixed(2)}, closed laytime USD ${current.toFixed(2)}). Reload the invoice before saving.`,
+        + `(invoice USD ${money2(loadedFull ?? row.amount).toFixed(2)}, closed laytime USD ${current.toFixed(2)}). Reload the invoice before saving.`,
       ), { status: 409 });
     }
   }
@@ -972,12 +982,12 @@ async function loadDemurrageRows(pool, {
       const portLabel = await getPortName(pool, portId);
       if (await hasOtherDemInvoice(pool, comId, portLabel, kind)) return;
 
-      let amount = await getLaytimeDemDesAmount(pool, comId, portId, port, randomId);
+      const fullAmount = await getLaytimeDemDesAmount(pool, comId, portId, port, randomId);
       const key = `${port}|${str(portId)}|${randomId}`;
       const prorateChecked = checkedMap.has(key) ? checkedMap.get(key) : false;
-      if (isCoa && prorateChecked && totalQty > 0) {
-        amount = money2((amount * (quantity + dfQty)) / totalQty);
-      }
+      // The screen switches between the two when Prorate is ticked.
+      const prorateAmount = isCoa && totalQty > 0 ? money2((fullAmount * (quantity + dfQty)) / totalQty) : fullAmount;
+      const amount = prorateChecked ? prorateAmount : fullAmount;
 
       idx += 1;
       out.push({
@@ -988,6 +998,8 @@ async function loadDemurrageRows(pool, {
         randomId: randomId === '0' ? '' : randomId,
         vendorId: str(leg[vendorCol] || ''),
         amount,
+        fullAmount,
+        prorateAmount,
         prorate: prorateChecked,
         checked: checkedMap.has(key),
         showProrate: Boolean(isCoa),
@@ -1905,6 +1917,7 @@ function parseDemRows(rows) {
       randomId: str(row.randomId || row.RANDOMID || '0') || '0',
       vendorId: str(row.vendorId || row.VENDORID || ''),
       amount: parseAmount(row.amount || row.DEM_AMT),
+      fullAmount: row.fullAmount == null || row.fullAmount === '' ? null : parseAmount(row.fullAmount),
       prorate: row.prorate === true || row.prorate === 1 || row.prorate === '1' ? 1 : 0,
       checked: truthyChecked(row) || true,
     }))
@@ -2219,7 +2232,8 @@ export async function dbSaveFreightInvoice(payload = {}, { userId = appContext.u
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    if (!vcIn) await assertDemRowsMatchClosedLaytime(connection, comId, demRows);
+    // VC In does not store the rows, but they still count in its total.
+    await assertDemRowsMatchClosedLaytime(connection, comId, demRows);
 
     let invoiceId;
     let creatorLoginId = userId;

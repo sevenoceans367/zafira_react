@@ -107,6 +107,8 @@ export default function TcPeriodBlock({
   onPatchOffBunker,
   onAddOffBunkers,
   onRemoveOffBunker,
+  /** TC In only: { value, amount, onChange } for Legacy txtTCOffHireCVE (per month). */
+  offHireCve = null,
   resolveHirePeriod,
   resolveOffHire,
   emptyHire,
@@ -557,6 +559,20 @@ export default function TcPeriodBlock({
             );
           })}
         </div>
+        {isTcIn && offHireCve ? (
+          // updatetcestimatecal.php:1178-1181: CVE Off Hire (Per Month) × 12 / 365 × off-hire days.
+          <div className={styles.tcDetailsGrid}>
+            <TextInput
+              label="CVE Off Hire ($/Month)"
+              value={offHireCve.value}
+              onChange={offHireCve.onChange}
+              readOnly={readOnly}
+            />
+            <Field label="CVE Off Hire Amt ($)">
+              <input value={offHireCve.amount || '0.00'} readOnly className={styles.inputReadonly} />
+            </Field>
+          </div>
+        ) : null}
         <div className={styles.tsecTotalRow}>
           <span className={styles.tsecTotalLabel}>Total</span>
           {isTcIn ? (

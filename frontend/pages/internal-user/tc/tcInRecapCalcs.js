@@ -267,10 +267,36 @@ export function resolveHireRow(row = {}, _opts = {}) {
   };
 }
 
+// TC Terms key (and its alias) → the per-leg input Legacy reads in getFinalCalculation.
+const TERM_TO_LEG = [
+  { keys: ['addComm', 'adComm'], leg: 'addCommPct' }, // txtHireargePercent_
+  { keys: ['brokerComm', 'brokerage'], leg: 'brokerCommPct' }, // txtHireargeBroPercent_
+  { keys: ['cveMonth'], leg: 'cveMonth' }, // txtTCHireargeCVE_
+  { keys: ['ballastBonus'], leg: 'ballastBonus', firstLegOnly: true }, // txtBallastBonus_
+];
+
 /**
- * Dialog CVE/Month feeds each leg's txtTCHireargeCVE, so the per-leg CVE amount used by
- * Final TC In Hireage follows the edit (updatetcestimatecal.php:1845-1849). Days are kept.
+ * The popup shows AD Comm, Brokerage, CVE/Month and Ballast Bonus once, in TC Terms, but
+ * Legacy computes them per Trip Schedule leg (updatetcestimatecal.php:1813-1849). Copy the
+ * terms onto every leg so Final TC In Hireage and the saved slave2 rows use them.
+ * Ballast is a lump sum, so only the first leg carries it.
+ * With `onlyPresent`, a term absent from `terms` leaves the leg value alone.
  */
+export function applyTcInTermsToHires(hires = [], terms = {}, { onlyPresent = false } = {}) {
+  const rawTerms = terms || {};
+  const normalized = normalizeTcInTerms(rawTerms);
+  return (hires || []).map((row, index) => {
+    const next = { ...row };
+    for (const { keys, leg, firstLegOnly } of TERM_TO_LEG) {
+      if (onlyPresent && !hasOwnKeys(rawTerms, keys)) continue;
+      const value = normalized[keys[0]] ?? '';
+      next[leg] = firstLegOnly && index > 0 ? '' : value;
+    }
+    return resolveHireRow(next);
+  });
+}
+
+/** CVE/Month edit only (kept for callers that patch one term). */
 export function applyTcInCveMonthToHires(hires = [], cveMonth = '') {
   return (hires || []).map((row) => resolveHireRow({ ...row, cveMonth }, { keepDays: true }));
 }
@@ -391,13 +417,11 @@ export function calcTcInFinalHireage(tcIn = {}) {
   const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
   const off = resolveTcInOffHire(tcIn, tcIn.offHires || [], xrate);
   const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
-  const finalHireage = nettPlusCve
-    + num(tcIn.awrpCost)
-    + delTotal
-    - reDelTotal
-    - off.lessOffHire
-    + (num(tcIn.ilohc) * xrate);
+  const hirePayable = nettPlusCve + num(tcIn.awrpCost) + (num(tcIn.ilohc) * xrate);
+  const finalHireage = hirePayable + delTotal - reDelTotal - off.lessOffHire;
   return {
+    hirePayable: hirePayable.toFixed(2),
+    bunkerDifferential: (delTotal - reDelTotal).toFixed(2),
     hires,
     deliveryBunkers: (tcIn.deliveryBunkers || []).map((r) => ({ ...r, amount: bunkerAmount(r) })),
     redeliveryBunkers: (tcIn.redeliveryBunkers || []).map((r) => ({ ...r, amount: bunkerAmount(r) })),
@@ -409,36 +433,32 @@ export function calcTcInFinalHireage(tcIn = {}) {
   };
 }
 
-/** Popup RHS only — does not replace parent Final TC In Hireage. */
+/**
+ * Popup Expenses panel. Legacy has one TC In figure, txtFinalHireargeAmt
+ * (updatetcestimatecal.php:1907-1910), so Net Hire Expense is calcTcInFinalHireage on the
+ * same rows; the panel only splits it into Hire Payable, Bunker Differential and Off-Hire.
+ */
 export function calcTcInGrossHireExpense(tcIn = {}) {
   const period = (tcIn.periods && tcIn.periods[0]) || null;
   const terms = period?.terms || tcIn.terms || {};
-  const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? 1);
-  const hires = (period?.hires || tcIn.hires || []).map(resolveHireRow);
-  // Same Less Off Hire as Final TC In Hireage: hire + off-hire CVE + owner's-account bunkers.
-  const off = resolveTcInOffHire(tcIn, period?.offHires || tcIn.offHires || [], xrate);
-  const { offHires } = off;
-  // ΣDel − ΣReDel bunkers, as in txtFinalHireargeAmt (updatetcestimatecal.php:1910).
-  const bunkerDifferential = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0)
-    - (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
+  const final = calcTcInFinalHireage({
+    ...tcIn,
+    terms,
+    hires: period?.hires || tcIn.hires || [],
+    offHires: period?.offHires || tcIn.offHires || [],
+    ilohc: terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc,
+  });
+  const { hires, offHires } = final;
+  const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
 
   const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0) * xrate;
   const tripDays = hires.reduce((s, r) => s + num(r.voyageDays), 0);
-  // PHP updatetcestimatecal.php: txtHireargeCVEAMT = (CVE/month * 12 / 365) * voyage days.
-  // The period CVE field the operator edits wins; per-leg cveAmt is only the legacy fallback.
-  const termsCveMonth = terms.cveMonth ?? tcIn.cveMonth;
-  const hasTermsCve = termsCveMonth != null && String(termsCveMonth).trim() !== '';
-  const cveUsd = (hasTermsCve
-    ? ((num(termsCveMonth) * 12) / 365) * tripDays
-    : hires.reduce((s, r) => s + num(r.cveAmt), 0)) * xrate;
-  const totalHirePayable = tripHire
-    + (num(terms.ballastBonus ?? tcIn.ballastBonus) * xrate)
-    + cveUsd
-    + (num(terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc) * xrate);
-
-  const { lessOffHire } = off;
+  const bunkerDifferential = num(final.bunkerDifferential);
+  const lessOffHire = num(final.lessOffHire);
+  // Σ(Nett Hire-age + CVE) + AWRP + ILOHC: hire payable to owners after AD Comm and brokerage.
+  const totalHirePayable = num(final.hirePayable);
   const offHireDays = offHires.reduce((s, r) => s + num(r.days), 0);
-  const netHireExpense = totalHirePayable - lessOffHire + bunkerDifferential;
+  const netHireExpense = num(final.finalHireage);
   const netTcDays = tripDays - offHireDays;
   const netHirePerDay = netTcDays > 0 ? netHireExpense / netTcDays : 0;
 
@@ -451,6 +471,7 @@ export function calcTcInGrossHireExpense(tcIn = {}) {
   return {
     totalHirePayable: totalHirePayable.toFixed(2),
     lessOffHire: lessOffHire.toFixed(2),
+    offHireCveAmt: final.offHireCveAmt,
     bunkerDifferential: bunkerDifferential.toFixed(2),
     netTcDays: netTcDays ? String(Number(netTcDays.toFixed(4))) : '0',
     netHirePerDay: netHirePerDay.toFixed(2),
@@ -730,15 +751,19 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
     // Primary period keeps raw terms so syncPeriodOneToLegacy can tell absent vs explicit clear.
     // Extension periods normalize immediately (sync only reads period 0).
     const periods = existing.periods?.length
-      ? existing.periods.map((p, index) => ({
-        ...EMPTY_TC_IN_PERIOD,
-        ...p,
-        terms: index === 0
+      ? existing.periods.map((p, index) => {
+        const terms = index === 0
           ? (p.terms || existing.terms || {})
-          : normalizeTcInTerms(p.terms || existing.terms || {}),
-        hires: (p.hires?.length ? p.hires : [{ ...EMPTY_TC_IN_HIRE }]).map(withHireTripTimes),
-        offHires: (p.offHires?.length ? p.offHires : [{ ...EMPTY_TC_IN_OFF }]).map((r) => ({ ...EMPTY_TC_IN_OFF, ...r })),
-      }))
+          : normalizeTcInTerms(p.terms || existing.terms || {});
+        const hires = (p.hires?.length ? p.hires : [{ ...EMPTY_TC_IN_HIRE }]).map(withHireTripTimes);
+        return {
+          ...EMPTY_TC_IN_PERIOD,
+          ...p,
+          terms,
+          hires,
+          offHires: (p.offHires?.length ? p.offHires : [{ ...EMPTY_TC_IN_OFF }]).map((r) => ({ ...EMPTY_TC_IN_OFF, ...r })),
+        };
+      })
       : [{
         ...EMPTY_TC_IN_PERIOD,
         terms: existing.terms || {},
@@ -760,10 +785,22 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
         : [{ ...EMPTY_TC_IN_BUNKER }],
       vesselParticulars: mergeVesselParticulars(existing.vesselParticulars, detail),
     });
+    // TC Terms are the popup's only AD Comm / Brokerage / CVE / Ballast inputs. Snapshots saved
+    // before the legs followed them carry stale leg values, so realign the primary legs on reopen.
+    // Only terms the snapshot holds are copied; ballast may come from the draft-level fallback.
+    const rawTerms = periods[0].terms || {};
+    const legTerms = hasOwnKeys(rawTerms, ['ballastBonus'])
+      ? rawTerms
+      : { ...rawTerms, ...(existing.ballastBonus != null ? { ballastBonus: synced.ballastBonus } : {}) };
+    const alignedHires = applyTcInTermsToHires(synced.periods[0].hires, legTerms, { onlyPresent: true });
+    const realigned = syncPeriodOneToLegacy({
+      ...synced,
+      periods: [{ ...synced.periods[0], hires: alignedHires }, ...synced.periods.slice(1)],
+    });
     return {
       recapVersion: 1,
       recapSource: existing.recapSource || TC_IN_RECAP_SOURCE.SNAPSHOT,
-      ...synced,
+      ...realigned,
     };
   }
 
@@ -776,20 +813,33 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
       hireRate: detail.hireFixPer || '',
     }];
 
+  // Prefill TC Terms from parent TC Out; Laycan repeats TC Out; Brokerage Paid By stays blank.
+  const terms = normalizeTcInTerms({
+    laycanFrom: detail.laycanFrom || '',
+    laycanTo: detail.laycanTo || '',
+    exchangeCurrency: detail.exchangeCurrency || detail.hireCurrency || 'USD',
+    exchangeRate: detail.exchangeRate || detail.xrate || '1',
+    delRangePort: detail.delRangePort || '',
+    reDelRange: detail.reDelRange || '',
+    cveMonth: detail.cveMonth || '',
+    ilohcUsd: detail.ilohcUsd || detail.ilohc || '',
+    ballastBonus: detail.ballastBonus || '',
+    addComm: detail.addComm || '',
+    brokerComm: detail.brokerComm || '',
+    broCommPayable: '',
+  });
+
   // Copy trip schedule from parent TC Out; leave Hire ($/day) blank for manual entry.
   // Trip dates are d-m-Y H:i; a date-only parent value shows 00:00 (updatetcestimatecal.php:240).
-  const hires = hirePeriods.map((row) => resolveHireRow({
+  // Legs take AD Comm, Brokerage, CVE and Ballast from the TC Terms shown above them.
+  const hires = applyTcInTermsToHires(hirePeriods.map((row) => ({
     ...EMPTY_TC_IN_HIRE,
     deliveryDate: withMidnightTime(row.delDate || row.deliveryDate),
     redeliveryDate: withMidnightTime(row.reDelDate || row.redeliveryDate),
     voyageDays: row.days || row.voyageDays || '',
     dailyHire: '',
     hireRate: '',
-    addCommPct: detail.addComm || '',
-    ballastBonus: '',
-    brokerCommPct: '',
-    cveMonth: detail.cveMonth || '',
-  }));
+  })), terms);
 
   // Copy Off Hire (+ nested bunkers) from parent TC Out; Rate/Day follows trip schedule when dates coincide.
   const tripPeriodsForMatch = hires.map((h) => ({
@@ -853,22 +903,6 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
       amount: bunkerAmount(r),
     }))
     : copyDeliveryBunkersToRedelivery(deliveryBunkers, reDelDate);
-
-  // Prefill TC Terms from parent TC Out; Laycan repeats TC Out; Brokerage Paid By stays blank.
-  const terms = normalizeTcInTerms({
-    laycanFrom: detail.laycanFrom || '',
-    laycanTo: detail.laycanTo || '',
-    exchangeCurrency: detail.exchangeCurrency || detail.hireCurrency || 'USD',
-    exchangeRate: detail.exchangeRate || detail.xrate || '1',
-    delRangePort: detail.delRangePort || '',
-    reDelRange: detail.reDelRange || '',
-    cveMonth: detail.cveMonth || '',
-    ilohcUsd: detail.ilohcUsd || detail.ilohc || '',
-    ballastBonus: detail.ballastBonus || '',
-    addComm: detail.addComm || '',
-    brokerComm: detail.brokerComm || '',
-    broCommPayable: '',
-  });
 
   const draft = {
     recapVersion: 1,

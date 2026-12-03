@@ -14,7 +14,7 @@ import {
   EMPTY_TC_IN_PERIOD,
   EMPTY_TC_IN_PRE_EXP,
   applyMatchedTripRatesToOffHires,
-  applyTcInCveMonthToHires,
+  applyTcInTermsToHires,
   bunkerAmount,
   buildTcInRecapDraft,
   calcTcInFinalHireage,
@@ -555,8 +555,9 @@ export default function TcInHireRecapModal({
     const periods = [...(prev.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
     const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
     p0.terms = normalizeTcInTerms({ ...(p0.terms || {}), [key]: value });
-    // The visible CVE term drives each leg's CVE amount in Final TC In Hireage.
-    if (key === 'cveMonth') p0.hires = applyTcInCveMonthToHires(p0.hires || [], value);
+    // AD Comm, Brokerage, CVE/Month and Ballast feed every leg, as Legacy's per-leg inputs do.
+    // Only the edited term is copied, so other leg values loaded from Legacy stay as saved.
+    p0.hires = applyTcInTermsToHires(p0.hires || [], { [key]: value }, { onlyPresent: true });
     periods[0] = p0;
     return syncPeriodOneToLegacy({ ...prev, terms: p0.terms, periods });
   });
@@ -780,13 +781,9 @@ export default function TcInHireRecapModal({
     setDraft((prev) => {
       const periods = [...(prev.periods || [])];
       const p = { ...(periods[periodIndex] || emptyTcInPeriodExtension()) };
-      // A new primary-period leg inherits the visible CVE/Month term.
-      p.hires = [
-        ...(p.hires || []),
-        periodIndex === 0
-          ? { ...EMPTY_TC_IN_HIRE, cveMonth: p.terms?.cveMonth ?? '' }
-          : { ...EMPTY_TC_IN_HIRE },
-      ];
+      // A new primary-period leg inherits the TC Terms (ballast stays on the first leg).
+      const hires = [...(p.hires || []), { ...EMPTY_TC_IN_HIRE }];
+      p.hires = periodIndex === 0 ? applyTcInTermsToHires(hires, p.terms) : hires;
       periods[periodIndex] = p;
       if (periodIndex === 0) {
         return syncPeriodOneToLegacy({ ...prev, periods, hires: p.hires });
@@ -1042,6 +1039,11 @@ export default function TcInHireRecapModal({
                     return defaultOffHireBunkers(lookups?.bunkers);
                   }, { open: true })}
                   onRemoveOffBunker={removeOffBunker}
+                  offHireCve={{
+                    value: draft.offHireCveMonth || '',
+                    amount: grossCalc.offHireCveAmt,
+                    onChange: (v) => patch({ offHireCveMonth: v }),
+                  }}
                   resolveHirePeriod={(row) => resolveHirePeriod(
                     row,
                     period.terms?.exchangeRate ?? period.terms?.xrate ?? 1,

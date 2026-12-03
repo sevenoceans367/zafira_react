@@ -1412,14 +1412,15 @@ export default function TcFixtureFormPage({
     return (hire * exchange).toFixed(2);
   }, [form.durFixPer, form.exchangeRate, form.hireFixPer, hirePeriodTotals.rows]);
 
-  const tcInFinalHireage = useMemo(() => {
+  const tcInFinalCalc = useMemo(() => {
     // PHP Final TC In Hireage only applies when TC In section is in play.
-    if (!showSubCharter) return 0;
+    if (!showSubCharter) return null;
     // Synthetic / phantom shells must not invent expense (even with date/rate rows).
-    if (!shouldIncludeTcInInPayload(form.tcInExpenses)) return 0;
+    if (!shouldIncludeTcInInPayload(form.tcInExpenses)) return null;
     // Always trust the live TC In calc — including 0 (do not fall back to stale slave1).
-    return Number(calcTcInFinalHireage(form.tcInExpenses).finalHireage) || 0;
+    return calcTcInFinalHireage(form.tcInExpenses);
   }, [form.tcInExpenses, showSubCharter]);
+  const tcInFinalHireage = Number(tcInFinalCalc?.finalHireage) || 0;
 
   // Same Net Hire Expense as the TC In hire-recap popup RHS — surfaced only for TC in/TC out.
   const tcInNetHireExpense = useMemo(
@@ -1988,9 +1989,11 @@ export default function TcFixtureFormPage({
           tcOffHireCveMonth: shouldIncludeTcInInPayload(form.tcInExpenses)
             ? (form.tcInExpenses?.offHireCveMonth || '')
             : '',
-          tcBunkerOnOwner: shouldIncludeTcInInPayload(form.tcInExpenses)
-            ? (form.tcInExpenses?.bunkerOnOwner || '')
-            : '',
+          // TC_CVE_AMOUNT_OFFHIRE / TC_OFF_HIRE / TC_BUNKERS_ON_OWNER from the same calc as
+          // TC_FINAL_HIERAGE, so the loaded '0.00' in calc cannot overwrite them on save.
+          tcOffHireCveAmt: tcInFinalCalc ? tcInFinalCalc.offHireCveAmt : '',
+          tcLessOffHire: tcInFinalCalc ? tcInFinalCalc.lessOffHire : '',
+          tcBunkerOnOwner: tcInFinalCalc ? (tcInFinalCalc.bunkerOnOwner || '') : '',
           tcIlohc: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.ilohc || '') : '',
           awrpCost: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.awrpCost || '') : '',
         },

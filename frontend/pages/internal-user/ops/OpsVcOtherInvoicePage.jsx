@@ -513,8 +513,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
       .filter((row) => row.checked)
       .reduce((sum, row) => sum + parseAmount(row.amount), 0);
     const sum = (rows) => rows.reduce((total, row) => total + parseAmount(row.amount), 0);
-    const addTotal = money2(sum(addRows)) + money2(sum(addAdjRows));
-    const subTotal = money2(sum(subRows)) + money2(sum(lessAdjRows));
+    // TC (otherinvoicetc.php getFullClaculation) rounds each subtotal; Spot rounds once, at the net.
+    const subtotal = cfg.roundSubtotals ? money2 : (value) => value;
+    const addTotal = subtotal(sum(addRows)) + subtotal(sum(addAdjRows));
+    const subTotal = subtotal(sum(subRows)) + subtotal(sum(lessAdjRows));
     const netPayable = money2(gross + clubTotal + addTotal - subTotal);
 
     const sgstAmount = money2((netPayable * parseAmount(form.sgstPercent)) / 100);
@@ -545,6 +547,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
       exchanged,
     };
   }, [
+    cfg.roundSubtotals,
     form.grossAmt,
     form.taxApplicable,
     form.gstVat,

@@ -67,7 +67,9 @@ function costSheetToDetail(data) {
  */
 export function worksheetVendorErrors(payload) {
   const errors = [];
-  if (payload.contractType === 'tcinout' && payload.tcInExpenses && !payload.tcInExpenses.finalVendor) {
+  // Legacy stores '0' for "no vendor", so it does not count as a selection.
+  const finalVendor = String(payload.tcInExpenses?.finalVendor ?? '').trim();
+  if (payload.contractType === 'tcinout' && payload.tcInExpenses && (!finalVendor || finalVendor === '0')) {
     errors.push('Select the Final Hire-age Vendor.');
   }
   (payload.otherExpenses || []).forEach((row, index) => {

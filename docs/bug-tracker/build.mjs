@@ -21,7 +21,7 @@ const KINDS = [
   ['route', 'Routes & actions'],
   ['bug', 'Bugs'],
 ];
-const STATUS = { open: 'Open', pr: 'Fix in PR', owner: 'Owner decision', fixed: 'Fixed', kept: 'Kept (owner)' };
+const STATUS = { open: 'Open', pr: 'Fix in PR', owner: 'Owner decision', fixed: 'Fixed', kept: 'Kept (owner)', parked: 'Parked (owner)' };
 const SEV = { high: 'High', med: 'Medium', low: 'Low' };
 const SEV_RANK = { high: 0, med: 1, low: 2 };
 
@@ -37,6 +37,7 @@ const stats = {
   owner: count((i) => i.status === 'owner'),
   fixed: count((i) => i.status === 'fixed'),
   kept: count((i) => i.status === 'kept'),
+  parked: count((i) => i.status === 'parked'),
   highOpen: count((i) => i.sev === 'high' && i.status === 'open'),
 };
 
@@ -47,7 +48,7 @@ function renderIssue(i) {
   // Fixed issues keep their PR list; `pr` alone means the fix is still in an open PR.
   const status = i.status === 'fixed'
     ? `<span class="status st-fixed">${STATUS.fixed}${i.pr ? ` ${prLinks(i.pr)}` : ''}</span>`
-    : i.status !== 'kept' && i.pr
+    : !['kept', 'parked'].includes(i.status) && i.pr
     ? `<span class="status st-pr">${STATUS.pr} ${prLinks(i.pr)}</span>`
     : `<span class="status st-${i.status}">${STATUS[i.status]}</span>`;
   const partial = i.partial ? '<span class="partial">Partial</span>' : '';
@@ -162,7 +163,7 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .id { font: 600 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); text-decoration: none; min-width: 64px; }
 .sev, .status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; text-decoration: none; }
 .sev-high { color: var(--high); background: var(--high-bg); } .sev-med { color: var(--med); background: var(--med-bg); } .sev-low { color: var(--low); background: var(--low-bg); }
-.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept { color: var(--kept); background: var(--kept-bg); }
+.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept, .st-parked { color: var(--kept); background: var(--kept-bg); }
 .st-pr a, .st-fixed a { color: inherit; }
 .partial { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 7px; color: var(--med); border: 1px solid currentColor; white-space: nowrap; }
 .prs { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -206,7 +207,7 @@ ${data.meta.prs ? `<p class="prs">Open fix PRs: ${data.meta.prs.map((p) => `<a h
 <nav class="toc" aria-label="Pages">${toc}</nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
-  ${seg('status', [['all', 'All'], ['open', 'Open'], ['pr', 'Fix in PR'], ['owner', 'Owner'], ['fixed', 'Fixed'], ['kept', 'Kept']])}
+  ${seg('status', [['all', 'All'], ['open', 'Open'], ['pr', 'Fix in PR'], ['owner', 'Owner'], ['fixed', 'Fixed'], ['kept', 'Kept'], ['parked', 'Parked']])}
   ${seg('kind', [['all', 'All kinds'], ...KINDS.map(([k, l]) => [k, l.split(' ')[0]])])}
   ${seg('sev', [['all', 'Any severity'], ['high', 'High'], ['med', 'Med'], ['low', 'Low']])}
   <span class="shown" id="shown"></span>
@@ -276,4 +277,4 @@ const fragIdx = process.argv.indexOf('--fragment');
 if (fragIdx !== -1 && process.argv[fragIdx + 1]) {
   writeFileSync(process.argv[fragIdx + 1], `${title}\n${style}\n${body}\n${script}\n`);
 }
-console.log(`tracker: ${stats.total} issues (${stats.open} open, ${stats.pr} in PR, ${stats.owner} owner, ${stats.fixed} fixed, ${stats.kept} kept), ${data.rejected.length} rejected`);
+console.log(`tracker: ${stats.total} issues (${stats.open} open, ${stats.pr} in PR, ${stats.owner} owner, ${stats.fixed} fixed, ${stats.kept} kept, ${stats.parked} parked), ${data.rejected.length} rejected`);

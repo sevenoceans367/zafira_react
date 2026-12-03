@@ -583,14 +583,14 @@
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "med",
-      "status": "fixed",
+      "status": "parked",
       "pr": "#45",
-      "title": "Editing delivery overwrites the redelivery price",
+      "title": "Editing delivery overwrites the redelivery row",
       "legacy": "independent prices → differential $1,200",
-      "modern": "copies $500 → $0",
+      "modern": "price kept since PR #45 (shipped), but the delivery quantity is still copied into redelivery: 450 @ 620 becomes 600 @ 620, differential +81,000 → −12,000",
       "where": "TcInHireRecapModal.jsx 667",
-      "refs": "filed 2 Dec · fix proposed in open PR #45",
-      "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
+      "refs": "filed 2 Dec · fix proposed in open PR #45 · full fix parked in PR #80 (closed, reopen later)",
+      "decision": "owner, 3 Dec 2026: do not ship yet; keep PR #80 closed and come back to it"
     },
     {
       "id": "TC-03",
@@ -2082,6 +2082,31 @@
       "where": "TcFixtureFormPage.jsx tcResults; services/tcEstimates.js calcTcTotals",
       "refs": "original report that started the TC recap flow audit",
       "decision": "owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days"
+    },
+    {
+      "page": "sopf-tc",
+      "id": "TC-23",
+      "kind": "calc",
+      "sev": "med",
+      "status": "pr",
+      "pr": "#79",
+      "title": "TC In popup overwrites the typed off-hire Rate/Day",
+      "legacy": "txtTCOffHireRate_ is typed only; a new row starts blank (AddNewTCOffHire): 1.5 d × 15,000 = 22,500 stays after a hire change",
+      "modern": "trip hire / dates / off-hire From-To rewrite the rate to the leg hire: 15,000 → 22,000, amount 22,500 → 33,000",
+      "where": "TcInHireRecapModal.jsx patchHire / patchOff / addOffHireRow; updatetcestimatecal.php 1120, 2339",
+      "refs": "TC recap audit F8 · browser-checked against Legacy in PR #79"
+    },
+    {
+      "page": "sopf-tc",
+      "id": "TC-24",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "Add Period (Extension) rows are not counted or saved",
+      "legacy": "one sheet, every trip and off-hire row summed (txtTCHOSTID loop); no per-period terms",
+      "modern": "extension periods are UI-only: their trips and off-hires do not reach any total, and the save payload drops them",
+      "where": "TcFixtureFormPage.jsx tcPeriodExtensions (deleted from payload); TcInHireRecapModal.jsx periods[1..]",
+      "refs": "TC recap audit F6 · owner, 3 Dec 2026: leave unresolved for now; per-period terms need a schema change"
     }
   ],
   "rejected": [

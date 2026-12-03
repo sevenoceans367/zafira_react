@@ -72,6 +72,7 @@ export function calcLaytimeAllowed(loadedQty, loadedRate, turnTimeToAdd, rateUni
  * once, whichever side of the allowance the port finishes on (Zafira Legacy rule, chosen
  * 2026-12-03). Bainbridge only cut the demurrage excess, which dropped deductions on
  * despatch ports and billed negative demurrage when they exceeded the excess.
+ * In the editors, deduction time after laytime expires does not count (once on demurrage).
  *
  * Returns a new draft object (immutable).
  */
@@ -116,6 +117,55 @@ function sumWeightedDeductions(rows) {
   return rows.reduce((acc, row) => acc + num(row.cumulative), 0);
 }
 
+const HOUR_MS = 3600000;
+
+/**
+ * Once on demurrage, always on demurrage: deduction time after laytime expires does not count.
+ * Laytime is used at the weighted rate of the counting activities running at each moment,
+ * less the weighted rate of the deductions running then, starting from the carried time.
+ * It expires when the time used reaches the allowance. Returns the weighted deduction
+ * hours that fall before expiry, one per deduction row. Returns null when any counting
+ * activity or deduction has no complete dates, because the rows cannot be placed in time.
+ */
+function deductionHoursBeforeExpiry(activities, deductions, { allowedHours, startUsedHours }) {
+  const interval = (row) => {
+    const start = parseDmyDateTimeMs(row.start);
+    const end = parseDmyDateTimeMs(row.end);
+    return start == null || end == null || end < start ? null : { start, end };
+  };
+  const counted = [];
+  for (const row of activities) {
+    const weight = num(countingActivityPartial(row)) / 100;
+    if (!row.ltCounts || row.ltNoCounts || weight === 0 || !num(row.duration)) continue;
+    const span = interval(row);
+    if (!span) return null;
+    counted.push({ ...span, weight });
+  }
+  const timed = [];
+  for (const row of deductions) {
+    const weight = (row.ltPartial === '' || row.ltPartial == null ? 0 : num(row.ltPartial)) / 100;
+    if (!num(row.cumulative)) { timed.push(null); continue; }
+    const span = interval(row);
+    if (!span) return null;
+    timed.push({ ...span, weight });
+  }
+  const spans = [...counted, ...timed.filter(Boolean)];
+  const points = [...new Set(spans.flatMap(({ start, end }) => [start, end]))].sort((a, b) => a - b);
+  let used = startUsedHours;
+  let expiry = used >= allowedHours ? -Infinity : Infinity;
+  for (let i = 0; i < points.length - 1 && expiry === Infinity; i += 1) {
+    const [from, to] = [points[i], points[i + 1]];
+    const active = (list) => list.reduce((acc, s) => acc + (s && s.start <= from && s.end >= to ? s.weight : 0), 0);
+    const rate = active(counted) - active(timed);
+    const next = used + rate * ((to - from) / HOUR_MS);
+    if (rate > 0 && next >= allowedHours) expiry = from + ((allowedHours - used) / rate) * HOUR_MS;
+    used = next;
+  }
+  return timed.map((span) => (span
+    ? round4(span.weight * (Math.max(0, Math.min(span.end, expiry) - span.start) / HOUR_MS))
+    : 0));
+}
+
 /** Bainbridge Dry Total Days at Port: Vessel Sailed − Vessel Arrived in days, else 0.00. */
 export function dryDaysAtPort(vesselArrived, vesselSailed) {
   const arrived = parseDmyDateTimeMs(vesselArrived);
@@ -145,10 +195,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const legacyWorksheet = legacyTanker || legacyDry;
   const detentionMode = editor && truthyLaytimeFlag(draft.detention);
   const reversible = editor && truthyLaytimeFlag(draft.reversible);
-  const deductions = calculatedDeductions(draft.deductions, editor);
-  // A saved reversible predecessor's actual is already net of its deductions, so only
-  // this port's rows are deducted here.
-  const deductionTime = round4(round4(sumWeightedDeductions(deductions)) / divider);
+  const weightedDeductions = calculatedDeductions(draft.deductions, editor);
 
   // Distinguish unknown (blank/null) from an explicit numeric zero allowance.
   const allowanceRaw = draft.laytimeAllowed;
@@ -184,6 +231,19 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   });
 
   const actualExtra = num(draft.actualLaytimeExtra);
+  // Net duration shows the weighted hours actually deducted: none after laytime expires.
+  const applied = editor && !detentionMode && allowanceKnown
+    ? deductionHoursBeforeExpiry(activities, weightedDeductions, { allowedHours: laytimeAllowed * divider, startUsedHours: actualExtra * divider })
+    : null;
+  const deductions = applied
+    ? weightedDeductions.map((row, i) => (num(row.cumulative) - applied[i] > 0.00005
+      ? { ...row, cumulative: applied[i].toFixed(4), onDemurrageHours: round4(num(row.cumulative) - applied[i]).toFixed(4) }
+      : row))
+    : weightedDeductions;
+  const deductionsOnDemurrageHours = round4(deductions.reduce((acc, row) => acc + num(row.onDemurrageHours), 0));
+  // A saved reversible predecessor's actual is already net of its deductions, so only
+  // this port's rows are deducted here.
+  const deductionTime = round4(round4(sumWeightedDeductions(deductions)) / divider);
   const counted = dryLaytime || legacyTanker ? round4(sum / divider) : sum / divider;
   // Detention keeps actual gross: Dry charges gross time, Tanker deducts in detentionTime below.
   const actualLaytime = round4(counted + actualExtra - (detentionMode ? 0 : deductionTime));
@@ -259,6 +319,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
     actualLaytime: actualLaytime.toFixed(4),
     // Bainbridge Dry Detention charges gross actual time, so no deduction applies to it.
     ...(editor && { detentionDeductionTime: detentionMode ? (legacyDry ? 0 : deductionTime).toFixed(4) : undefined }),
+    ...(editor && { deductionsOnDemurrageHours: deductionsOnDemurrageHours.toFixed(4) }),
     ...(legacyDry && { totalDaysAtPort: dryDaysAtPort(draft.vesselArrived, draft.vesselSailed) }),
     ...((editor || dryLaytime) && { calcError, financialUnknown }),
     timeToDemurrage: financialUnknown ? null : timeToDemurrage,

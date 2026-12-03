@@ -373,3 +373,17 @@ describe('ordinary nomination letter pick', () => {
     ], { hasLpDp: false }), null);
   });
 });
+
+it('saves only the deduction hours before laytime expires (once on demurrage)', () => {
+  const activities = [{ activity: 'Loading', start: '01-06-2026 00:00', end: '05-06-2026 04:00', duration: '100.0000', ltCounts: true, ltPartial: '100' }];
+  const deductions = [
+    { activity: 'Rain early', start: '02-06-2026 00:00', end: '02-06-2026 04:00', duration: '4.0000', ltPartial: '100' },
+    { activity: 'Rain late', start: '04-06-2026 06:00', end: '04-06-2026 10:00', duration: '4.0000', ltPartial: '100' },
+  ];
+  const result = calculateLaytimeForSave({ laytimeAllowed: '72', demurrageRate: '24000' }, activities, deductions, 'hours');
+  // Early rain delays expiry to 04-06 04:00; late rain starts after it and is on demurrage.
+  assert.deepEqual(result.deductions.map((row) => row.cumulative), ['4.0000', '0.0000']);
+  assert.equal(result.actualLaytime, '96.0000');
+  assert.equal(result.timeToDemurrage, '24.0000');
+  assert.equal(result.ttlDemurrage, '24000.00');
+});

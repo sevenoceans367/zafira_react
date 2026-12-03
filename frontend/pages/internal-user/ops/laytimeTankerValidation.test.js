@@ -472,3 +472,30 @@ it('requires allowance hours on non-first Tanker ports before Save/Close', () =>
   const detentionBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowed: '', detention: true }));
   assert.equal(detentionBlank.ok, true);
 });
+
+it('Tanker once on demurrage: deductions after laytime expires, or after a reversible carry used it up, do not count', () => {
+  const activity = { activity: 'Counting', start: '01-06-2026 00:00', end: '05-06-2026 04:00', ltCounts: true, ltPartial: '100' };
+  const rain = (start, end) => [{ activity: 'Rain', start, end, ltPartial: '100' }];
+  // 72 h allowed expires 04-06 00:00; 4 h of rain on 04-06 06:00 is on demurrage.
+  const after = recomputeTankerPortDraft(baseDraft({ demurrageRate: '24000', activities: [activity], deductions: rain('04-06-2026 06:00', '04-06-2026 10:00') }));
+  assert.equal(after.deductions[0].cumulative, '0.0000');
+  assert.equal(after.deductionsOnDemurrageHours, '4.0000');
+  assert.equal(after.actualLaytime, '100.0000');
+  assert.equal(after.timeToDemurrage, '28.0000');
+  assert.equal(after.ttlDemurrage, '28000.00');
+  // A receiving port that arrives with 80 h already used of a 72 h pool is on demurrage throughout.
+  const carried = recomputeTankerPortDraft(baseDraft({
+    firstCargoCall: false, laytimeAllowed: '72', laytimeAllowedExtra: '72', actualLaytimeExtra: '80', demurrageRate: '24000',
+    activities: [{ ...activity, end: '01-06-2026 10:00' }], deductions: rain('01-06-2026 02:00', '01-06-2026 04:00'),
+  }));
+  assert.equal(carried.deductions[0].cumulative, '0.0000');
+  assert.equal(carried.actualLaytime, '90.0000');
+  assert.equal(carried.timeToDemurrage, '18.0000');
+  // Detention charges counted time less every deduction; there is no laytime to expire.
+  const detention = recomputeTankerPortDraft(baseDraft({
+    detention: true, laytimeAllowed: '', demurrageRate: '1200', activities: [activity],
+    deductions: rain('04-06-2026 06:00', '04-06-2026 10:00'),
+  }));
+  assert.equal(detention.timeToDemurrage, '96.0000');
+  assert.equal(detention.deductionsOnDemurrageHours, '0.0000');
+});

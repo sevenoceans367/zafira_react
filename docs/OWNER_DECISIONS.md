@@ -37,6 +37,15 @@ With 72 hours allowed, 100 hours counted, a 4-hour weighted deduction, and a
 $20,000/day rate, actual is 96 hours and demurrage is 24 hours, or $20,000. With
 60 hours counted instead, actual is 56 hours and despatch is 16 hours.
 
+**Once on demurrage, always on demurrage.** Deduction time after laytime expires
+does not count. Laytime is used at the weighted rate of the counting activities
+running at each moment, less the deductions running then, starting from any
+reversible carry. It expires when time used reaches the allowance. A deduction
+after that moment nets 0 h, and one that spans it counts only up to it. The
+Deductions table shows the hours actually deducted in Net Duration, with a note
+for the hours on demurrage. If any counting activity or deduction has no dates,
+the rows cannot be placed in time and all deductions count.
+
 Deductions larger than all counted time are a data error and block Save.
 Detention keeps its own rule (see above). The Activities cumulative column shows
 the remaining allowance from counted rows only, without deductions.

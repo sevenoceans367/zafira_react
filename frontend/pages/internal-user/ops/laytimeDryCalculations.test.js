@@ -268,3 +268,38 @@ test('both Detention and Reversible keep stored totals and block recalculation',
   assert.match(result.calcError, /both Detention and Reversible/i);
   assert.equal(result.ttlDemurrage, '999.00');
 });
+
+test('Dry once on demurrage: deduction time after laytime expires is not deducted', () => {
+  const run = (deductions) => recomputeTankerPortDraft({
+    laytimeAllowed: '2.0000',
+    demurrageRate: '1000',
+    despatchRate: '500',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '05-12-2026 00:00', ltCounts: true, ltPartial: '100' }],
+    deductions,
+  }, 'days', { dryLaytime: true });
+  // Laytime expires 03-12 00:00. A 12 h deduction on 04-12 is on demurrage and does not count.
+  const after = run([{ activity: 'Rain', start: '04-12-2026 00:00', end: '04-12-2026 12:00', ltPartial: '100' }]);
+  assert.equal(after.deductions[0].cumulative, '0.0000');
+  assert.equal(after.deductions[0].onDemurrageHours, '12.0000');
+  assert.equal(after.deductionsOnDemurrageHours, '12.0000');
+  assert.equal(after.actualLaytime, '4.0000');
+  assert.equal(after.timeToDemurrage, '2.0000');
+  assert.equal(after.ttlDemurrage, '2000.00');
+  // The same rain on 01-12 is inside laytime and counts in full.
+  const before = run([{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 12:00', ltPartial: '100' }]);
+  assert.equal(before.deductions[0].cumulative, '12.0000');
+  assert.equal(before.deductionsOnDemurrageHours, '0.0000');
+  assert.equal(before.actualLaytime, '3.5000');
+  assert.equal(before.ttlDemurrage, '1500.00');
+  // 48 h at 50% from 02-12 12:00: 1.5 days used by then, laytime runs at half rate and
+  // expires 03-12 12:00, so 12 of the 24 weighted hours count.
+  const straddle = run([{ activity: 'Rain', start: '02-12-2026 12:00', end: '04-12-2026 12:00', ltPartial: '50' }]);
+  assert.equal(straddle.deductions[0].cumulative, '12.0000');
+  assert.equal(straddle.deductions[0].onDemurrageHours, '12.0000');
+  assert.equal(straddle.actualLaytime, '3.5000');
+  assert.equal(straddle.timeToDemurrage, '1.5000');
+  // Undated deductions cannot be placed in time, so they count in full.
+  const undated = run([{ activity: 'Rain', duration: '12', ltPartial: '100' }]);
+  assert.equal(undated.deductions[0].cumulative, '12.0000');
+  assert.equal(undated.actualLaytime, '3.5000');
+});

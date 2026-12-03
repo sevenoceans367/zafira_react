@@ -351,6 +351,13 @@ export default function LaytimeEditorTables({
               <td><span>{dedTotals.net}</span></td>
               <td />
             </tr>
+            {!calcUnavailable && Number(draft?.deductionsOnDemurrageHours) > 0 && (
+              <tr>
+                <td colSpan={9} style={{ textAlign: 'right', paddingRight: 16 }}>
+                  {`${Number(draft.deductionsOnDemurrageHours).toFixed(isDry ? 4 : 2)} h of deductions fall after laytime expired and are not deducted (once on demurrage, always on demurrage).`}
+                </td>
+              </tr>
+            )}
           </tfoot>
         </table>
       </div>

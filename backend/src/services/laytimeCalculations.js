@@ -251,7 +251,8 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const deducting = !detentionMode && deductionHours !== 0;
   // Deductions net against counted hours before the conversion to days, so the result is
   // rounded once (1 h less 0.5 h is 0.0208 day, not 0.0417 − 0.0208 = 0.0209).
-  const netUsedHours = sum + actualExtra * divider - (deducting ? deductionHours : 0);
+  // Deduction rows are already at four decimals, so counted hours are too before netting.
+  const netUsedHours = round4(sum) + actualExtra * divider - (deducting ? deductionHours : 0);
   const actualLaytime = deducting ? round4(netUsedHours / divider) : round4(counted + actualExtra);
 
   let timeToDemurrage = '00.00';
@@ -262,7 +263,7 @@ export function recomputePortDraft(draft, rateUnit = 'days', { dryLaytime = fals
   const hasActivity = legacyDry || (editor ? (draft.activities || []).some((row) => !rowIsEmpty(row)
     && (String(row.start || '').trim() === '') === (String(row.end || '').trim() === '')) : activities.length > 0);
   // Time fully removed by deductions is ordinary despatch, so it shows the time saved.
-  const dryZeroBoundary = legacyDry && (laytimeAllowed === 0 || (actualLaytime === 0 && deductionTime === 0));
+  const dryZeroBoundary = legacyDry && (laytimeAllowed === 0 || (actualLaytime === 0 && deductionHours === 0));
   if (!hasActivity && (!editor || actualExtra === 0)) {
     if (allowanceKnown && laytimeAllowed > 0) {
       timeToDemurrage = '00.00';

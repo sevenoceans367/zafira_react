@@ -340,3 +340,27 @@ test('a deduction larger than counted time is blocked even when the day values r
   }, 'days', { dryLaytime: true });
   assert.match(result.calcError, /Deductions exceed/);
 });
+
+test('Dry accepts a deduction that exactly matches counted time at a small partial', () => {
+  // 3 min at 4.3% on both sides: 0.00215 h each, which is 0.0022 h at four decimals.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '1', demurrageRate: '2400', despatchRate: '1200',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:03', ltCounts: true, ltPartial: '4.3' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 00:03', ltPartial: '4.3' }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.calcError, '');
+  assert.equal(result.actualLaytime, '0.0000');
+  assert.equal(result.timeToDespatch, '1.0000');
+  assert.equal(result.ttlDespatch, '1200.00');
+});
+
+test('Dry shows the despatch time when a tiny counted time is fully deducted', () => {
+  // 1 min at 3% fully deducted: deduction days round to 0, but time was still removed.
+  const result = recomputeTankerPortDraft({
+    laytimeAllowed: '1', demurrageRate: '2400', despatchRate: '1200',
+    activities: [{ activity: 'Cargo', start: '01-12-2026 00:00', end: '01-12-2026 00:01', ltCounts: true, ltPartial: '3' }],
+    deductions: [{ activity: 'Rain', start: '01-12-2026 00:00', end: '01-12-2026 00:01', ltPartial: '3' }],
+  }, 'days', { dryLaytime: true });
+  assert.equal(result.timeToDespatch, '1.0000');
+  assert.equal(result.ttlDespatch, '1200.00');
+});

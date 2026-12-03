@@ -284,10 +284,6 @@ async function firePaymentAdviceAlerts(db, {
     recipients = await getUsersWithAuthority(db, APPROVAL.app2);
     comments = `${userName} sent ${label} for Level 2 Approval`;
   } else if (status === 5) {
-    await db.query(
-      `UPDATE ${STORE.master} SET SYNC_STATUS = 1 WHERE ${STORE.id} = ?`,
-      [paymentId],
-    ).catch(() => undefined);
     recipients = await getUsersWithAuthority(db, APPROVAL.acc);
     comments = `${userName} Approved ${label}`;
   }
@@ -810,7 +806,8 @@ export async function saveTcPaymentAdviceOn(db, payload = {}, { userId = appCont
     paymentType: str(payload.paymentType),
     poNo: str(payload.poNo),
     poDate: parseDmyToSqlDate(payload.poDate),
-    exchangeRate: str(payload.exchangeRate),
+    // Validated without grouping commas, so store that number (EXCHANGE_RATE is DECIMAL; '1,000' fails strict mode).
+    exchangeRate: String(parseAmount(payload.exchangeRate)),
     exchangeCurrency: str(payload.exchangeCurrency),
     paymentTerms: str(payload.paymentTerms),
     description: str(payload.description),
@@ -875,6 +872,8 @@ export async function saveTcPaymentAdviceOn(db, payload = {}, { userId = appCont
     }
 
     await insertChildRows(db, paymentId, { addRows, subRows, adjAddRows, adjSubRows });
+    // Approval and its accounting sync flag commit together (as Hire Statement does).
+    if (status === 5) await db.query(`UPDATE ${STORE.master} SET SYNC_STATUS = 1 WHERE ${STORE.id} = ?`, [paymentId]);
     await db.commit();
   } catch (error) {
     await db.rollback();

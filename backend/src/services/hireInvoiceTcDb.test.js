@@ -291,6 +291,21 @@ describe('receipts, delete and cancel', () => {
       < pool.log.findIndex((e) => /^INSERT INTO invoice_tchire_slave8/.test(e.sql)));
   });
 
+  it('refuses a half-filled receipt instead of dropping it, and stores each receipt to the cent', async () => {
+    await assert.rejects(
+      dbReceiveTcHireInvoicePayment(1500, {
+        rows: [{ date: '04-12-2026', amount: '100' }, { date: '', amount: '50' }],
+      }, { userId: '9', pool: fakePool(rules) }),
+      (e) => e.status === 400 && /row 2/.test(e.message),
+    );
+    const pool = fakePool(rules);
+    const result = await dbReceiveTcHireInvoicePayment(1500, {
+      rows: [{ date: '04-12-2026', amount: '10.005' }, { date: '05-12-2026', amount: '10.005' }],
+    }, { userId: '9', pool });
+    const rows = pool.log.filter((e) => /^INSERT INTO invoice_tchire_slave8/.test(e.sql));
+    assert.equal(rows.reduce((s, r) => s + r.params[3], 0), result.pAmt);
+  });
+
   it('delete removes every child table, the receipts and the alert rows', async () => {
     const pool = fakePool(rules);
     await dbDeleteTcHireInvoice(1500, { userId: '9', pool });

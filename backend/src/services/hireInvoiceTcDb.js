@@ -1322,7 +1322,6 @@ async function fireAlerts(db, {
     recipients = await getUsersWithAuthority(db, APPROVAL_COLS.app2);
     comments = `${user} sent ${label} for Level 2 Approval`;
   } else if (Number(status) === 5) {
-    await db.query('UPDATE invoice_tchire_master SET SYNC_STATUS = 1 WHERE INVOICEID = ?', [invoiceId]).catch(() => undefined);
     recipients = await getUsersWithAuthority(db, APPROVAL_COLS.acc);
     comments = `${user} Approved ${label}`;
   }
@@ -1578,6 +1577,8 @@ export async function dbSaveTcHireInvoice(payload = {}, { userId = appContext.us
       await deleteChildren(conn, invoiceId);
     }
     await insertChildren(conn, invoiceId, ctx, model, totals);
+    // Approval and its accounting sync flag commit together (as Hire Statement does).
+    if (status === 5) await conn.query('UPDATE invoice_tchire_master SET SYNC_STATUS = 1 WHERE INVOICEID = ?', [invoiceId]);
     await conn.commit();
 
     const redirectTo = `./hireinvoicetc.php?comid=${encodeURIComponent(comId)}&page=${encodeURIComponent(str(payload.page) || '1')}&randomid=${encodeURIComponent(ctx.randomId)}`;
@@ -1643,13 +1644,15 @@ export async function dbReceiveTcHireInvoicePayment(
   if (Number(row.STATUS) !== 5 || ['Accrual', 'PFHS'].includes(str(row.INVOICE_TYPE))) {
     throw fail('Payment can be recorded only on an approved invoice (not Accrual/PFHS).', 409);
   }
-  const lines = parseJsonArray(rows)
-    .map((r) => ({
-      date: toSqlDate(r.date ?? r.RECVD_DATE),
-      remarks: str(r.remarks ?? r.RECVD_REMARKS),
-      amount: parseAmount(r.amount ?? r.RECVD_AMOUNT),
-    }))
-    .filter((r) => r.date && r.amount !== 0);
+  const posted = parseJsonArray(rows).map((r) => ({
+    date: toSqlDate(r.date ?? r.RECVD_DATE),
+    remarks: str(r.remarks ?? r.RECVD_REMARKS),
+    amount: fx2(parseAmount(r.amount ?? r.RECVD_AMOUNT)),
+  }));
+  // A half-filled receipt is refused rather than dropped, so the saved total is the one the user saw.
+  const partial = posted.findIndex((r) => (r.date || r.amount !== 0) && !(r.date && r.amount !== 0));
+  if (partial >= 0) throw fail(`Enter both a payment date and an amount on row ${partial + 1}, or remove it.`);
+  const lines = posted.filter((r) => r.date && r.amount !== 0);
   if (!lines.length) throw fail('Enter at least one payment date and amount.');
   const total = fx2(lines.reduce((s, r) => s + r.amount, 0));
 

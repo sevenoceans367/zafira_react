@@ -1,0 +1,121 @@
+{
+  "capturedAt": "2026-12-03T23:24:51.799Z",
+  "bundles": {
+    "charts-echarts": {
+      "jsGzKb": 243.4,
+      "reactGzKb": 59.3,
+      "jsWithoutReactGzKb": 184.1,
+      "cssGzKb": 1
+    },
+    "charts-recharts": {
+      "jsGzKb": 194.1,
+      "reactGzKb": 59.3,
+      "jsWithoutReactGzKb": 134.8,
+      "cssGzKb": 1
+    },
+    "charts-svgkit": {
+      "jsGzKb": 64.2,
+      "reactGzKb": 59.3,
+      "jsWithoutReactGzKb": 4.9,
+      "cssGzKb": 1
+    },
+    "map-carto-raster": {
+      "jsGzKb": 105.7,
+      "reactGzKb": 59.3,
+      "jsWithoutReactGzKb": 46.4,
+      "cssGzKb": 7.3
+    },
+    "map-maplibre": {
+      "jsGzKb": 298.1,
+      "reactGzKb": 0,
+      "jsWithoutReactGzKb": 298.1,
+      "cssGzKb": 10.9,
+      "workerGzKb": 157.6
+    },
+    "map-ocean": {
+      "jsGzKb": 105.7,
+      "reactGzKb": 59.3,
+      "jsWithoutReactGzKb": 46.3,
+      "cssGzKb": 7.3
+    }
+  },
+  "charts": {
+    "charts-recharts": {
+      "errors": [],
+      "tooltipShownOnHover": true,
+      "keyboardReachesChart": true,
+      "keyboardShowsTooltip": true,
+      "ariaLabel": null
+    },
+    "charts-echarts": {
+      "errors": [],
+      "tooltipShownOnHover": true,
+      "keyboardReachesChart": false,
+      "keyboardShowsTooltip": false,
+      "ariaLabel": "This is a chart with type Line chart.The first 10 items are: 525, 115303, 530, 116546, 535, 117788, 540, 119031, 545, 120274, 550, 121516, 555, 122759, 560, 124"
+    },
+    "charts-svgkit": {
+      "errors": [],
+      "tooltipShownOnHover": true,
+      "keyboardReachesChart": true,
+      "keyboardShowsTooltip": true,
+      "ariaLabel": "TCE Sensitivity to World Scale. TCE rises from $115,303 at WS 525 to $127,729 at WS 575; base $121,516 at WS 550."
+    }
+  },
+  "maps": {
+    "map-carto-raster": {
+      "light-world": {
+        "readyMs": 608,
+        "requests": 24,
+        "kb": 121,
+        "errors": []
+      },
+      "dark-world": {
+        "readyMs": 802,
+        "requests": 24,
+        "kb": 96,
+        "errors": []
+      },
+      "light-redsea": {
+        "readyMs": 505,
+        "requests": 35,
+        "kb": 100,
+        "errors": []
+      }
+    },
+    "map-maplibre": {
+      "light-world": {
+        "readyMs": 2028,
+        "requests": 13,
+        "kb": 682,
+        "errors": []
+      },
+      "dark-world": {
+        "readyMs": 1975,
+        "requests": 13,
+        "kb": 682,
+        "errors": []
+      },
+      "light-redsea": {
+        "readyMs": 1864,
+        "requests": 18,
+        "kb": 390,
+        "errors": []
+      }
+    },
+    "map-ocean": {
+      "light-world": {
+        "readyMs": 830,
+        "requests": 48,
+        "kb": 600,
+        "errors": []
+      },
+      "light-redsea": {
+        "readyMs": 1010,
+        "requests": 70,
+        "kb": 514,
+        "errors": []
+      }
+    }
+  }
+}

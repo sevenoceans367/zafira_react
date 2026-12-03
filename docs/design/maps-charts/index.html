@@ -142,6 +142,8 @@ td .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px;
 
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .shots.one { grid-template-columns: minmax(0, 1fr); }
+.shots.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .shots.three { grid-template-columns: minmax(0, 1fr); } }
 .shot { margin: 0; display: grid; gap: 8px; min-width: 0; }
 .shot-open { all: unset; cursor: zoom-in; display: block; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface-2); }
 .shot-open:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
@@ -162,6 +164,23 @@ td .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px;
 
 .endpoint td:first-child { white-space: nowrap; }
 
+.rail .dot.exploring { background: var(--info); border-color: var(--info); }
+.designs.filled { border: 1px solid var(--line); padding: 18px; gap: 14px; }
+.designs h4 { margin: 4px 0 0; font: 700 12px/1.3 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.designs .note { margin: 0; }
+.research { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.research a, .src { font-size: 12px; }
+.opt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; }
+.opt-head b { font-family: var(--font-head); font-weight: 600; font-size: 16px; }
+.opt-head span { color: var(--muted); font-size: 13px; }
+.pf { display: inline-block; font: 600 11px/1.5 var(--font-mono); padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.pf.pass { background: var(--ok-soft); color: var(--ok); }
+.pf.fail { background: var(--orange-soft); color: var(--orange); }
+.rec { background: var(--navy-soft); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; }
+.rec p { margin: 0; max-width: 78ch; }
+.rec b { color: var(--ink); }
+.cmd { font: 500 12px/1.5 var(--font-mono); background: var(--code-bg); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+
 .appendix .shots { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 
 /* Lightbox */
@@ -181,7 +200,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
       <div><dt>Branch</dt><dd><code>t3/distance-maps-dashboard-design</code></dd></div>
       <div><dt>Worktree</dt><dd><code>D:\Codeit\Worktrees\zafira_react\t3-94531426-e25beed58816625a</code></dd></div>
       <div><dt>Doc</dt><dd><code>docs/design/maps-charts/index.html</code></dd></div>
-      <div><dt>Stage</dt><dd>Baseline captured. Designs start next.</dd></div>
+      <div><dt>Stage</dt><dd>Round 1: M1 and C1 have three options each, waiting for a decision.</dd></div>
     </dl>
     <div class="legend">
       <span>Section status:</span>
@@ -203,7 +222,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
     <div>
       <h2>Maps &amp; routes</h2>
       <ol>
-        <li><a href="#m1"><span class="code">M1</span>Basemap &amp; style<span class="dot" title="Open"></span></a></li>
+        <li><a href="#m1"><span class="code">M1</span>Basemap &amp; style<span class="dot exploring" title="Exploring"></span></a></li>
         <li><a href="#m2"><span class="code">M2</span>Vessel markers<span class="dot" title="Open"></span></a></li>
         <li><a href="#m3"><span class="code">M3</span>Route display<span class="dot" title="Open"></span></a></li>
         <li><a href="#m4"><span class="code">M4</span>Distance tool<span class="dot" title="Open"></span></a></li>
@@ -213,7 +232,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
     <div>
       <h2>Charts &amp; dashboards</h2>
       <ol>
-        <li><a href="#c1"><span class="code">C1</span>Chart foundation<span class="dot" title="Open"></span></a></li>
+        <li><a href="#c1"><span class="code">C1</span>Chart foundation<span class="dot exploring" title="Exploring"></span></a></li>
         <li><a href="#c2"><span class="code">C2</span>Colour &amp; numbers<span class="dot" title="Open"></span></a></li>
         <li><a href="#c3"><span class="code">C3</span>Commercial dashboard<span class="dot" title="Open"></span></a></li>
         <li><a href="#c4"><span class="code">C4</span>Report charts<span class="dot" title="Open"></span></a></li>
@@ -310,6 +329,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
         <div><dt>Database</dt><dd>Clone <code>127.0.0.1:13337</code>, schema <code>zafira</code> (copy of local 3306). Read-only use.</dd></div>
         <div><dt>Browser</dt><dd>Chromium, Playwright 1.64, 1440 × 900 at 1×. Tall pages are captured to full height.</dd></div>
         <div><dt>Re-run</dt><dd><code>node docs/design/maps-charts/capture-baselines.mjs --ui &lt;url&gt; --login &lt;file&gt;</code></dd></div>
+        <div><dt>Round 1 prototypes</dt><dd><code>prototypes/</code>: <code>npm run build</code>, then <code>node scripts/capture.mjs</code>. The map data comes from <code>scripts/snapshot-data.mjs</code> (13337 copy + SeaMetrix, 4 Dec).</dd></div>
       </dl>
       <p class="note">Two things to keep in mind when reading the shots. No AIS token is set on this stack, so vessel pins sit at fallback coordinates, not real positions. SeaMetrix route calls are real.</p>
     </section>
@@ -317,7 +337,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
     <div class="group-title" id="maps"><h2>Maps &amp; routes</h2><span>M1–M5</span></div>
 
     <section class="decision" id="m1">
-      <header class="d-head"><span class="d-code">M1</span><h2>Basemap &amp; map style</h2><span class="status">Open</span></header>
+      <header class="d-head"><span class="d-code">M1</span><h2>Basemap &amp; map style</h2><span class="status exploring">Exploring</span></header>
       <p class="d-choice">Which tiles every map uses, which styles we offer, and how labels, attribution and dark mode work.</p>
       <dl class="d-meta">
         <dt>Applies to</dt><dd>Vessels on Water, Open Vessels, Route modal</dd>
@@ -352,7 +372,69 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
           </ul>
         </div>
       </div>
-      <div class="designs"><h3>Designs</h3><p>No options yet. Explorations for M1 go here, beside the baseline.</p></div>
+      <div class="designs filled">
+        <h3>Designs · round 1 (4 Dec 2026)</h3>
+        <p class="note">Three basemaps draw the same scene: the three in-ops vessels on their Voyage Worksheet legs, and the Mumbai → Aqaba route from the estimate route modal (2,925 NM from SeaMetrix). Every option shows the same area at the same zoom. Markers and line styles are identical placeholders on purpose; they belong to M2 and M3. The test stack has no AIS token, so each vessel is placed part-way along its leg.</p>
+
+        <h4>What production tools do</h4>
+        <ul class="research">
+          <li>MarineTraffic offers light, dark, satellite and nautical-chart basemaps. It says past tracks read better on the nautical chart than on a road-style map. <a href="https://www.kpler.com/zh/blog/4-ways-maritime-pros-use-charts-routes-and-etas-on-the-same-map" target="_blank" rel="noopener">Kpler blog</a></li>
+          <li>MarineTraffic colours each vessel by ship type (green cargo, red tankers, blue passenger) and shows single icons only when zoomed in. <a href="https://support.marinetraffic.com/en/articles/9552654-live-map" target="_blank" rel="noopener">MarineTraffic Live Map help</a></li>
+          <li>Vesseltracker draws a moving vessel as a triangle pointing along its course and a stationary one as a diamond. At low zoom it shows at most 6,000 ships, larger ones first. This feeds M2. <a href="https://cockpit.vesseltracker.com/help/live-mode.html" target="_blank" rel="noopener">Vesseltracker Live Mode help</a></li>
+          <li>CARTO basemaps are free for commercial use up to 1 million tile requests a month, with the credit “© OpenStreetMap contributors © CARTO”. Paid plans start at $500 a month for 10 million. <a href="https://docs.carto.com/faqs/carto-basemaps" target="_blank" rel="noopener">CARTO basemaps FAQ</a></li>
+          <li>Esri basemaps, including World Ocean, are free up to 2 million tiles a month on ArcGIS Location Platform, then $0.15 per 1,000, and need an access token. The GEBCO depth data must not be used for navigation. <a href="https://location.arcgis.com/pricing/" target="_blank" rel="noopener">ArcGIS Location Platform pricing</a></li>
+        </ul>
+        <p class="note src">The CARTO and Esri figures come from web search summaries of those pages on 4 Dec. Read the pages themselves before committing to a plan.</p>
+
+        <div class="opt-head"><b>A · CARTO raster tiles</b><span>Leaflet 1.9, as today. Voyager for light; CARTO’s own Dark Matter for dark, with place names.</span></div>
+        <div class="shots three">
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-a-light-world.png" aria-label="Open full size: option A light"><img src="designs/m1-a-light-world.png" alt="Option A, CARTO Voyager raster map with the fleet and the Mumbai to Aqaba route" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-a-dark-world.png" aria-label="Open full size: option A dark"><img src="designs/m1-a-dark-world.png" alt="Option A, CARTO Dark Matter raster map with black land and grey sea" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b> · black land, grey sea</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-a-light-redsea.png" aria-label="Open full size: option A Red Sea"><img src="designs/m1-a-light-redsea.png" alt="Option A zoomed to the Red Sea; the sea name is in Arabic" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea zoom</b> · sea names in local language</figcaption></figure>
+        </div>
+
+        <div class="opt-head"><b>B · CARTO vector tiles</b><span>MapLibre GL 6.19. Same provider; water, land and sea-name language set from code.</span></div>
+        <div class="shots three">
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-light-world.png" aria-label="Open full size: option B light"><img src="designs/m1-b-light-world.png" alt="Option B, CARTO Voyager vector map recoloured to Zafira blues" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-dark-world.png" aria-label="Open full size: option B dark"><img src="designs/m1-b-dark-world.png" alt="Option B, dark vector map with navy sea and slate land" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b> · navy sea, slate land</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-light-redsea.png" aria-label="Open full size: option B Red Sea"><img src="designs/m1-b-light-redsea.png" alt="Option B zoomed to the Red Sea with English sea names" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea zoom</b> · “Red Sea”, “Gulf of Aden” in English</figcaption></figure>
+        </div>
+
+        <div class="opt-head"><b>C · Esri World Ocean</b><span>Leaflet 1.9. Sea-floor depth shading with sea and feature names; land muted. No dark style exists.</span></div>
+        <div class="shots">
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-c-light-world.png" aria-label="Open full size: option C"><img src="designs/m1-c-light-world.png" alt="Option C, Esri ocean basemap with depth shading in blue" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b> · no dark style</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-c-light-redsea.png" aria-label="Open full size: option C Red Sea"><img src="designs/m1-c-light-redsea.png" alt="Option C zoomed to the Red Sea with depths and ridge names" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea zoom</b> · depths, ridges, English names</figcaption></figure>
+        </div>
+
+        <h4>Measured</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th>A · CARTO raster</th><th>B · CARTO vector</th><th>C · Esri ocean</th></tr></thead>
+            <tbody>
+              <tr><td>Map library JS, gzip</td><td>Leaflet 46 KB, already in the app</td><td>MapLibre 298 KB + 158 KB worker; Leaflet (46 KB) could go</td><td>Leaflet 46 KB, already in the app</td></tr>
+              <tr><td>First load, wide view</td><td>24 requests · 121 KB</td><td>13 requests · 682 KB (style, fonts, tiles; cached after)</td><td>48 requests · 600 KB</td></tr>
+              <tr><td>First load, Red Sea zoom</td><td>35 requests · 100 KB</td><td>18 requests · 390 KB</td><td>70 requests · 514 KB</td></tr>
+              <tr><td>Time until tiles drawn, wide view</td><td>0.6 s</td><td>2.0 s</td><td>0.8 s</td></tr>
+              <tr><td>Dark style</td><td>Yes, fixed colours</td><td>Yes, our colours</td><td>None</td></tr>
+              <tr><td>Change colours and labels</td><td>No, tiles are images</td><td>Yes, in code</td><td>No, tiles are images</td></tr>
+              <tr><td>Sea names</td><td>Local language (Red Sea in Arabic)</td><td>English</td><td>English, plus depths and ridges</td></tr>
+              <tr><td>Key and cost</td><td>Key required; without it every tile reads “API KEY REQUIRED”. Free to 1M requests a month.</td><td>Same CARTO terms. Loaded without a key on 4 Dec; expect that to change.</td><td>ArcGIS token in production. Free to 2M tiles a month.</td></tr>
+              <tr><td>Integration</td><td>As today</td><td>MapLibre 6 must be told where its worker file is; without that the map stays blank</td><td>Swap the tile URLs</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note src">Timings and request counts are from one headless Chromium run on this laptop with an empty cache, 1440 × 900. Read them as relative, not absolute. Our monthly tile request count is not known yet.</p>
+
+        <div class="rec">
+          <h4>Recommendation</h4>
+          <p><b>B, CARTO vector tiles with MapLibre, replacing Leaflet on all three maps.</b> It keeps today’s provider and licence. It also makes the map ours: English sea names, a dark style in Zafira colours, and labels and colours we can tune for routes. Two conditions apply. First, the map screens must load MapLibre only when opened, because the app ships as one file today (see C1). Second, we pass the CARTO key and check our monthly tile requests against the 1M free limit.</p>
+          <p>If a new dependency is not wanted now, take A as a quick fix: restore the credit, use the labelled Dark Matter style, and move the key into configuration. C reads best as a sea chart, but it has no dark style, its blue competes with route colours, and it needs an Esri account.</p>
+        </div>
+        <p class="note">Run the map prototypes locally; their tiles cannot load inside the artifact:</p>
+        <div class="cmd">cd docs/design/maps-charts/prototypes
+npm install
+npm run dev    # then open /map-carto-raster.html, /map-maplibre.html, /map-ocean.html (add ?style=dark)</div>
+      </div>
     </section>
 
     <section class="decision" id="m2">
@@ -508,7 +590,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
     <div class="group-title" id="charts"><h2>Charts &amp; dashboards</h2><span>C1–C5</span></div>
 
     <section class="decision" id="c1">
-      <header class="d-head"><span class="d-code">C1</span><h2>Chart foundation</h2><span class="status">Open</span></header>
+      <header class="d-head"><span class="d-code">C1</span><h2>Chart foundation</h2><span class="status exploring">Exploring</span></header>
       <p class="d-choice">What draws our charts: hand-written SVG and CSS, or a library. And where the shared chart pieces live.</p>
       <dl class="d-meta">
         <dt>Applies to</dt><dd>Commercial Performance, Sensitivity Analysis, P&amp;L – Spot &amp; TC</dd>
@@ -538,7 +620,52 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
           </ul>
         </div>
       </div>
-      <div class="designs"><h3>Designs</h3><p>No options yet. Explorations for C1 go here, beside the baseline.</p></div>
+      <div class="designs filled">
+        <h3>Designs · round 1 (4 Dec 2026)</h3>
+        <p class="note">Three ways to draw the same four charts, with the same colour tokens, fonts and numbers. Charts 1–3 reuse today’s dashboard sample values so they compare directly with the baseline; the test database copy holds only 8 fixed trades, too few for a dashboard. Chart 4 is the real Sensitivity output for KALYMNOS DAWN. The help pages in M1 cover maps only, so this choice rests on measurement.</p>
+        <p class="note"><b>One finding affects both choices.</b> The app builds every page into one JavaScript file: 728 KB gzip on 4 Dec (<code>vite build</code> of <code>frontend</code>). A library added today loads on every screen, including login, unless the routes that use it are loaded on demand.</p>
+
+        <div class="opt-head"><b>A · Recharts 3.11</b><span>React components drawing SVG.</span><a href="prototypes/dist/charts-recharts.html" target="_blank" rel="noopener">Open live</a></div>
+        <div class="opt-head"><b>B · Apache ECharts 6.1</b><span>Full engine, tree-shaken to bar and line, SVG renderer.</span><a href="prototypes/dist/charts-echarts.html" target="_blank" rel="noopener">Open live</a></div>
+        <div class="opt-head"><b>C · In-house SVG kit</b><span>About 250 lines of our own React and SVG.</span><a href="prototypes/dist/charts-svgkit.html" target="_blank" rel="noopener">Open live</a></div>
+        <div class="shots three">
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-a-light.png" aria-label="Open full size: Recharts light"><img src="designs/c1-a-light.png" alt="Option A, four charts drawn with Recharts" width="1280" height="900" loading="lazy"></button><figcaption><b>A · Recharts</b> · light</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-b-light.png" aria-label="Open full size: ECharts light"><img src="designs/c1-b-light.png" alt="Option B, the same four charts drawn with ECharts" width="1280" height="900" loading="lazy"></button><figcaption><b>B · ECharts</b> · light</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-c-light.png" aria-label="Open full size: SVG kit light"><img src="designs/c1-c-light.png" alt="Option C, the same four charts drawn with the in-house kit" width="1280" height="900" loading="lazy"></button><figcaption><b>C · SVG kit</b> · light</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-a-dark.png" aria-label="Open full size: Recharts dark"><img src="designs/c1-a-dark.png" alt="Option A in the dark theme" width="1280" height="900" loading="lazy"></button><figcaption><b>A</b> · dark</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-b-dark.png" aria-label="Open full size: ECharts dark"><img src="designs/c1-b-dark.png" alt="Option B in the dark theme" width="1280" height="900" loading="lazy"></button><figcaption><b>B</b> · dark</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-c-dark.png" aria-label="Open full size: SVG kit dark"><img src="designs/c1-c-dark.png" alt="Option C in the dark theme" width="1280" height="900" loading="lazy"></button><figcaption><b>C</b> · dark</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-a-tooltip.png" aria-label="Open full size: Recharts tooltip"><img src="designs/c1-a-tooltip.png" alt="Recharts tooltip at WS 560 showing TCE $124,001 per day" width="574" height="354" loading="lazy"></button><figcaption><b>A</b> · tooltip at WS 560</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-b-tooltip.png" aria-label="Open full size: ECharts tooltip"><img src="designs/c1-b-tooltip.png" alt="ECharts tooltip at WS 560" width="574" height="354" loading="lazy"></button><figcaption><b>B</b> · tooltip at WS 560</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/c1-c-tooltip.png" aria-label="Open full size: SVG kit tooltip"><img src="designs/c1-c-tooltip.png" alt="SVG kit tooltip at WS 560" width="574" height="354" loading="lazy"></button><figcaption><b>C</b> · tooltip at WS 560</figcaption></figure>
+        </div>
+        <p class="note">All three can draw the same design to the pixel. The choice comes down to weight, accessibility, theming effort and range.</p>
+
+        <h4>Measured</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th>A · Recharts</th><th>B · ECharts</th><th>C · SVG kit</th></tr></thead>
+            <tbody>
+              <tr><td>JS added, gzip (React excluded)</td><td>135 KB</td><td>184 KB</td><td>5 KB</td></tr>
+              <tr><td>Against today’s 728 KB app file</td><td>+19%</td><td>+25%</td><td>+0.7%</td></tr>
+              <tr><td>Follows the CSS colour tokens</td><td>Yes, directly</td><td>No. Colours are passed in JS and each chart is rebuilt on a theme change. Our first wrapper showed stale light colours in dark mode until fixed.</td><td>Yes, directly</td></tr>
+              <tr><td>Mouse tooltip</td><td><span class="pf pass">PASS</span></td><td><span class="pf pass">PASS</span></td><td><span class="pf pass">PASS</span></td></tr>
+              <tr><td>Keyboard: Tab reaches the chart, arrow key shows a value</td><td><span class="pf pass">PASS</span></td><td><span class="pf fail">FAIL</span> not reachable by Tab</td><td><span class="pf pass">PASS</span></td></tr>
+              <tr><td>Text for screen readers</td><td>None by default; can be added</td><td>Generated: “This is a chart with type Line chart. The first 10 items are: 525, 115303…”</td><td>Written per chart: “TCE rises from $115,303 at WS 525 to $127,729 at WS 575; base $121,516 at WS 550.”</td></tr>
+              <tr><td>Chart types ready to use</td><td>Many: pie, scatter, radar, treemap, sankey, funnel</td><td>Most: adds heatmap, candlestick, gauge, geo maps, zoom slider</td><td>Only what we write; bar, line and area so far</td></tr>
+              <tr><td>Very large data (10,000+ points)</td><td>Slow (SVG)</td><td>Good (canvas renderer, sampling)</td><td>Slow (SVG)</td></tr>
+              <tr><td>Code we maintain</td><td>Page code only</td><td>A small React wrapper plus option objects</td><td>The kit, which grows with each chart type</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note src">Sizes from <code>vite build</code> of the prototypes and <code>gzip</code> of each page’s files. PASS/FAIL from one scripted Playwright run per option (<code>prototypes/scripts/capture.mjs</code>). Raw numbers: <code>designs/metrics.json</code>.</p>
+
+        <div class="rec">
+          <h4>Recommendation</h4>
+          <p><b>C, the in-house SVG kit, moved into <code>@bainbridge/shared-ui</code> so Bainbridge can use it too.</b> Our charts are small and simple: a few bars, lines and progress tracks, rarely more than 50 points. C is the only option that is both light and usable by keyboard. It also follows the app’s colour tokens with no extra code, and it formalises what the dashboard already hand-draws.</p>
+          <p>Switch to A, Recharts loaded only on the dashboard route, if C3 ends up needing many complex chart types such as stacked mixes, sankeys or heatmaps. B only pays off for very large datasets, which we do not have.</p>
+        </div>
+      </div>
     </section>
 
     <section class="decision" id="c2">

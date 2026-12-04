@@ -377,12 +377,13 @@ export function resolveTcInOffHire(tcIn = {}, offHireRows = tcIn.offHires || [],
   let hasBunkerRows = false;
   const offHires = (offHireRows || []).map((row) => {
     let days = num(row.days);
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    if (dated) {
       days = legacyDays(row.to, row.from);
     }
     const amount = days * num(row.hireRate) * xrate;
-    // OffhireDays = txtTCOffHireDays_*.sum(): typed days count without dates too.
-    offHireDays += days;
+    // OffhireDays = txtTCOffHireDays_*.sum(): the Days boxes (4 decimals when dated); typed days count too.
+    offHireDays += dated ? Number(days.toFixed(4)) : days;
     // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
     offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {

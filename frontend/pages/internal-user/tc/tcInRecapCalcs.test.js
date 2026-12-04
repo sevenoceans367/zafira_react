@@ -1120,3 +1120,18 @@ describe('TC In TC Terms reach the legs and one Final Hire-age (Legacy parity)',
     assert.equal(hires[1].cveMonth, '300');
   });
 });
+
+describe('TC In Off-Hire CVE days', () => {
+  it('sums the 4-decimal Days boxes before rounding to 2 decimals, as Legacy does', () => {
+    // 3 and 33 minutes: boxes 0.0021 + 0.0229 = 0.03 → 3,650 × 12 / 365 × 0.03 = 3.60 (5-decimal days give 0.02 → 2.40).
+    const tcIn = {
+      hires: [],
+      offHireCveMonth: '3650',
+      offHires: [
+        { reason: 'a', from: '01-01-2026 10:00', to: '01-01-2026 10:03', hireRate: '0' },
+        { reason: 'b', from: '02-01-2026 10:00', to: '02-01-2026 10:33', hireRate: '0' },
+      ],
+    };
+    assert.equal(calcTcInFinalHireage(tcIn).offHireCveAmt, '3.60');
+  });
+});

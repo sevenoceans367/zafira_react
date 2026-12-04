@@ -493,13 +493,15 @@ export function computeTcInFinalHireage(tcIn = {}) {
   let hasBunkerRows = false;
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    if (dated) {
       // Same 5-decimal days as the page (tcInRecapCalcs resolveTcInOffHire, Legacy getTimeDiff).
       days = Number(daysBetween(row.to, row.from).toFixed(5));
     }
     const amount = days * num(row.hireRate) * xrate;
-    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
-    offHireDays += days;
+    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): the Days boxes, 4 decimals when
+    // dated; typed days count too.
+    offHireDays += dated ? Number(days.toFixed(4)) : days;
     // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
     offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {

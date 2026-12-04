@@ -1,0 +1,138 @@
+{
+  "capturedAt": "2026-12-04T00:45:35.234Z",
+  "base": "http://127.0.0.1:5411",
+  "results": [
+    {
+      "shot": "m1r2-ocean-world.png",
+      "readyMs": 6237,
+      "tileRequests": 13,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 46
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-ocean-redsea.png",
+      "readyMs": 4322,
+      "tileRequests": 16,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 36
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-grey-world.png",
+      "readyMs": 7032,
+      "tileRequests": 13,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 27
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-grey-redsea.png",
+      "readyMs": 4171,
+      "tileRequests": 16,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 24
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-grey-dark-world.png",
+      "readyMs": 4013,
+      "tileRequests": 13,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 28
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-night-world.png",
+      "readyMs": 3887,
+      "tileRequests": 13,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 47
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-night-redsea.png",
+      "readyMs": 3944,
+      "tileRequests": 16,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 46
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-chart-world.png",
+      "readyMs": 4509,
+      "tileRequests": 13,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 81
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-chart-redsea.png",
+      "readyMs": 4297,
+      "tileRequests": 16,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 60
+      },
+      "attribution": "© OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-satellite-world.png",
+      "readyMs": 4685,
+      "tileRequests": 37,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 178
+      },
+      "attribution": "Powered by Esri. Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community | © OpenStreetMap contributors © CARTO",
+      "pass": true
+    },
+    {
+      "shot": "m1r2-satellite-redsea.png",
+      "readyMs": 5012,
+      "tileRequests": 51,
+      "failedTiles": [],
+      "errors": [],
+      "canvas": {
+        "distinctColours": 154
+      },
+      "attribution": "Powered by Esri. Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community | © OpenStreetMap contributors © CARTO",
+      "pass": true
+    }
+  ]
+}

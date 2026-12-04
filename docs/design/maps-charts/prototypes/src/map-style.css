@@ -1,0 +1,64 @@
+/* M1 round 2 page chrome. Marker and port styles come from shared/map.css (round 1, unchanged). */
+:root {
+  --ms-surface: rgba(255, 255, 255, .96);
+  --ms-line: #dde3ea;
+  --ms-ink: #1b2430;
+  --ms-muted: #5d6878;
+  --ms-current: #274670;
+  --ms-current-ink: #ffffff;
+  --ms-route: #f4652c;
+  --ms-leg: #274670;
+  --ms-frame: #3d3527;
+  --ms-frame-ink: #3d3527;
+  --ms-frame-paper: rgba(239, 220, 174, .92);
+}
+[data-map-style='dark'] {
+  --ms-surface: rgba(16, 24, 36, .94);
+  --ms-line: #2a3849;
+  --ms-ink: #e6ebf2;
+  --ms-muted: #9aa8ba;
+  --ms-current: #e6ebf2;
+  --ms-current-ink: #0e141c;
+  --ms-route: #ff7d4b;
+  --ms-leg: #9bb8e2;
+}
+
+body { background: #e9edf2; }
+[data-map-style='dark'] body { background: #0c1420; }
+
+.ms-panel, .ms-legend {
+  position: absolute; z-index: 1000; background: var(--ms-surface); color: var(--ms-ink);
+  border: 1px solid var(--ms-line); border-radius: 10px; box-shadow: 0 4px 16px rgba(16, 24, 40, .14);
+}
+.ms-panel { top: 16px; left: 16px; padding: 12px 14px; display: grid; gap: 4px; width: 300px; box-sizing: border-box; }
+.ms-kicker { font-size: 11px; font-weight: 600; color: var(--ms-muted); }
+.ms-title { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.ms-desc { font-size: 12px; color: var(--ms-muted); }
+.ms-styles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.ms-styles a, .ms-seg a {
+  font-size: 11.5px; font-weight: 600; color: var(--ms-ink); text-decoration: none; white-space: nowrap;
+  padding: 4px 8px; border: 1px solid var(--ms-line); border-radius: 6px;
+}
+.ms-styles a:hover, .ms-seg a:hover { border-color: var(--ms-muted); }
+.ms-styles a[aria-current='true'], .ms-seg a[aria-current='true'] { background: var(--ms-current); color: var(--ms-current-ink); border-color: var(--ms-current); }
+.ms-styles a:focus-visible, .ms-seg a:focus-visible { outline: 2px solid var(--ms-route); outline-offset: 1px; }
+.ms-seg { display: flex; gap: 4px; margin-top: 4px; }
+
+.ms-legend { left: 16px; bottom: 16px; padding: 10px 12px; display: grid; gap: 5px; font-size: 12px; }
+.ms-legend div { display: flex; align-items: center; gap: 8px; }
+.ms-ln { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--ms-route); }
+.ms-ln-leg { border-top: 2px solid var(--ms-leg); opacity: .7; }
+.ms-tri { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 13px solid var(--ms-leg); margin: 0 5px; }
+[data-map-style='dark'] .ms-tri { border-bottom-color: var(--ms-ink); }
+
+/* Paper chart: a thin neatline with degree marks on the top and right edges. */
+.ms-frame { position: absolute; inset: 6px; z-index: 900; pointer-events: none; border: 1px solid var(--ms-frame); }
+.ms-tick {
+  position: absolute; font: 600 10px/1 'Inter', sans-serif; color: var(--ms-frame-ink); background: var(--ms-frame-paper);
+  padding: 2px 3px; border-radius: 2px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ms-tick::before { content: ''; position: absolute; background: var(--ms-frame); }
+.ms-tick-top { top: 9px; transform: translate(-50%, 0); }
+.ms-tick-top::before { left: 50%; top: -9px; width: 1px; height: 8px; }
+.ms-tick-right { right: 9px; transform: translate(0, -50%); }
+.ms-tick-right::before { top: 50%; right: -9px; width: 8px; height: 1px; }

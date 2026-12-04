@@ -28,6 +28,8 @@ import {
   vendorCode,
   withCanonicalTcInFinalHireage,
   daysBetween,
+  splitTcPeriodExtensions,
+  tcExtensionCalcInputs,
 } from './tcEstimateMappers.js';
 import {
   calcTcTotals as feCalcTcTotals,
@@ -883,6 +885,82 @@ describe('TC-01 Trip Schedule datetimes', () => {
   });
 });
 
+// Add Period (Extension). Period 1 is the 3-trip / 2-off-hire case; Period 2 has its own terms. Legacy has no
+// periods, so the reference is the Legacy Ops TC worksheet (sopf/updatecost_sheet_tc.php, FUGA COMID 318) run
+// twice: Period 1 alone (Nett Rev 314059.05, Nett Hire to invoice 462332.64) and Period 2 entered as its own TC
+// (Nett Rev 315037.86, Less Off Hire 23735.92, CVE 658.01, Nett Hire to invoice 293959.95, Utilisation 19.7403).
+describe('TC Recap Add Period (Extension)', () => {
+  const period1 = {
+    exchangeRate: '1',
+    hirePeriods: [
+      { delDate: '03-12-2026 05:13', reDelDate: '10-12-2026 17:47', hireRate: '12345.67' },
+      { delDate: '10-12-2026 17:47', reDelDate: '19-12-2026 08:09', hireRate: '13579.24' },
+      { delDate: '19-12-2026 08:09', reDelDate: '29-12-2026 23:59', hireRate: '11111.11' },
+    ],
+    offHires: [
+      { reason: 'one minute', from: '10-12-2026 10:00', to: '10-12-2026 10:01', hireRate: '14000' },
+      { reason: 'typed days', days: '1.3333', hireRate: '12345.67' },
+    ],
+    deliveryBunkers: [{ qty: '415.176', price: '975.005' }],
+    redeliveryBunkers: [{ qty: '389.413', price: '632.123' }],
+    ballastBonus: '2500.55',
+    addCommPct: '3.75',
+    brokerCommPct: '1.25',
+    cveMonth: '1234.56',
+    ilohcAmt: '5000',
+    otherIncome: '1234.56',
+    totalExp: '645392.76',
+  };
+  const extension = {
+    terms: { exchangeRate: '1', ballastBonus: '1500', cveMonth: '1000', ilohcUsd: '2000', addComm: '2.5', brokerComm: '1' },
+    hirePeriods: [
+      { delDate: '29-12-2026 23:59', reDelDate: '08-01-2027 12:00', hireRate: '15000' },
+      { delDate: '08-01-2027 12:00', reDelDate: '20-01-2027 06:30', hireRate: '15500.5' },
+    ],
+    offHires: [{ reason: 'ext off', from: '10-01-2027 06:00', to: '11-01-2027 18:45', hireRate: '15500.5' }],
+  };
+
+  it('adds each period priced with its own terms, matching the Legacy worksheet per period', () => {
+    const input = { ...period1, extensionPeriods: tcExtensionCalcInputs([extension]) };
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.nettRev, '629096.91');
+      assert.equal(totals.lessOffHire, '40206.20');
+      assert.equal(totals.cve, '1760.11');
+      assert.equal(totals.ilohcAmt, '7000.00');
+      assert.equal(totals.nettHireInvoice, '756292.59');
+      assert.equal(totals.totalRev, '757527.15');
+      assert.equal(totals.utilisationDays, '46.5216');
+      assert.equal(totals.voyageEarn, '112134.39');
+      assert.equal(totals.profitPerDay, '2410.37');
+    }
+  });
+
+  it('leaves Period 1 totals unchanged when there are no extensions', () => {
+    const totals = calcTcTotals({ ...period1, extensionPeriods: [] });
+    assert.equal(totals.nettHireInvoice, '462332.64');
+    assert.equal(totals.utilisationDays, '26.7813');
+  });
+
+  it('splits saved rows back into Period 1 and the extension, and drops it when Legacy changed the rows', () => {
+    const saved = JSON.stringify({ version: 1, periods: [extension] });
+    const rows = {
+      hirePeriods: [...period1.hirePeriods, ...extension.hirePeriods.map((r) => ({ ...r, hireRate: Number(r.hireRate).toFixed(2) }))],
+      offHires: [...period1.offHires, ...extension.offHires],
+    };
+    const split = splitTcPeriodExtensions(rows, saved);
+    assert.equal(split.hirePeriods.length, 3);
+    assert.equal(split.offHires.length, 2);
+    assert.equal(split.tcPeriodExtensions.length, 1);
+    assert.equal(split.tcPeriodExtensions[0].hirePeriods.length, 2);
+    assert.equal(split.tcPeriodExtensions[0].terms.addComm, '2.5');
+
+    const edited = splitTcPeriodExtensions({ ...rows, hirePeriods: rows.hirePeriods.slice(0, 4) }, saved);
+    assert.equal(edited.hirePeriods.length, 4);
+    assert.equal(edited.tcPeriodExtensions.length, 0);
+    assert.equal(splitTcPeriodExtensions(rows, null).hirePeriods.length, 5);
+  });
+});
+
 describe('empty off-hire rows (TC-25) and off-hire bunker numbering (TCO-36)', () => {
   it('treats the row the TC In Hire Recap popup hands back for an empty off-hire as blank', () => {
     // Apply spreads calcTcInFinalHireage output, so an empty row comes back with amount '0.00'.
@@ -930,5 +1008,30 @@ describe('empty off-hire rows (TC-25) and off-hire bunker numbering (TCO-36)', (
     ]);
     assert.deepEqual([...byIndex.keys()], [0, 1]);
     assert.deepEqual(byIndex.get(0), [{ bunkerId: '29', qty: '10.000', price: '1000.00', amount: '10000.00' }]);
+  });
+});
+
+describe('Add Period (Extension) reload split precision', () => {
+  const saved = JSON.stringify({ version: 1, periods: [{
+    terms: { exchangeRate: '2' },
+    hirePeriods: [{ delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000.125' }],
+    offHires: [{ reason: 'ext', from: '02-01-2026 06:00', to: '02-01-2026 18:00', days: '0.5', hireRate: '1000' }],
+  }] });
+  const p1 = { delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000.00' };
+  it('matches rows stored at DECIMAL(12,2) / 4-decimal days', () => {
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [p1, { delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000.13' }],
+      offHires: [{ reason: 'ext', from: '02-01-2026 06:00', to: '02-01-2026 18:00', days: '0.5000', hireRate: '1000.00' }],
+    }, saved);
+    assert.equal(split.tcPeriodExtensions.length, 1);
+    assert.equal(split.hirePeriods.length, 1);
+  });
+  it('drops the split when Legacy moved the off-hire to another day', () => {
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [p1, { delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000.13' }],
+      offHires: [{ reason: 'ext', from: '05-01-2026 06:00', to: '05-01-2026 18:00', days: '0.5000', hireRate: '1000.00' }],
+    }, saved);
+    assert.equal(split.tcPeriodExtensions.length, 0);
+    assert.equal(split.hirePeriods.length, 2);
   });
 });

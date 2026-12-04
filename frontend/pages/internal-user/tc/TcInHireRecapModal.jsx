@@ -13,7 +13,6 @@ import {
   EMPTY_TC_IN_OFF,
   EMPTY_TC_IN_PERIOD,
   EMPTY_TC_IN_PRE_EXP,
-  applyMatchedTripRatesToOffHires,
   applyTcInTermsToHires,
   bunkerAmount,
   buildTcInRecapDraft,
@@ -22,11 +21,10 @@ import {
   syncRedeliveryFromDelivery,
   emptyTcInPeriodExtension,
   hasSavedTcInRecap,
-  matchedTripHireRateForOffHire,
   normalizeTcInTerms,
   resolveHireRow,
   syncPeriodOneToLegacy,
-  tcInHiresAsTripPeriods,
+  withResolvedTcInExtensions,
 } from './tcInRecapCalcs.js';
 import { formatDaysRateAmount } from './tcPeriodAmounts.js';
 import { getTcAddRowBlockMessage } from './tcRecapValidation.js';
@@ -791,13 +789,9 @@ export default function TcInHireRecapModal({
       const periods = [...(prev.periods || [])];
       const p = { ...(periods[periodIndex] || emptyTcInPeriodExtension()) };
       // Legacy adds a TC In off-hire row with a blank Rate/Day (updatetcestimatecal.php addTCOffHire).
-      // Extension periods keep their earlier prefill until Add Period is reworked (F6).
-      const lastRate = periodIndex === 0
-        ? ''
-        : (p.offHires?.[p.offHires.length - 1]?.hireRate || p.hires?.[0]?.dailyHire || p.hires?.[0]?.hireRate || '');
       p.offHires = [...(p.offHires || []), {
         ...EMPTY_TC_IN_OFF,
-        hireRate: lastRate,
+        hireRate: '',
         bunkers: [],
         bunkersOpen: false,
       }];
@@ -810,8 +804,8 @@ export default function TcInHireRecapModal({
   };
 
   const handleApply = () => {
-    const synced = syncPeriodOneToLegacy(draft);
-    const final = calcTcInFinalHireage(synced);
+    const synced = withResolvedTcInExtensions(syncPeriodOneToLegacy(draft));
+    const { extensionPeriods: _extensions, periodOneBunkerOnOwner, ...final } = calcTcInFinalHireage(synced);
     const gross = calcTcInGrossHireExpense(synced);
     // Persist new dropzone files as metadata in the TC In JSON snapshot (same UI as TC Out).
     const pendingDocs = (synced.attachmentFiles || []).map((f) => ({
@@ -825,6 +819,8 @@ export default function TcInHireRecapModal({
       ...final,
       documents,
       attachmentFiles: [],
+      // Period 1's owner bunkers only, or the next calculation would add the extensions' rows twice.
+      bunkerOnOwner: periodOneBunkerOnOwner,
       finalHireage: final.finalHireage,
       offHireCveAmt: final.offHireCveAmt,
       lessOffHire: final.lessOffHire,
@@ -1078,16 +1074,12 @@ export default function TcInHireRecapModal({
                         || Object.prototype.hasOwnProperty.call(fields, 'reDelDate')
                         || Object.prototype.hasOwnProperty.call(fields, 'deliveryDate')
                         || Object.prototype.hasOwnProperty.call(fields, 'redeliveryDate');
-                      const rateChanging = Object.prototype.hasOwnProperty.call(fields, 'hireRate')
-                        || Object.prototype.hasOwnProperty.call(fields, 'dailyHire');
                       hires[hireIndex] = resolveHireRow(
                         { ...hires[hireIndex], ...mapHirePatchToTcIn(fields) },
                         { keepDays: !datesChanging },
                       );
+                      // Off-hire Rate/Day is typed (txtTCOffHireRate_); trip edits never rewrite it.
                       p.hires = hires;
-                      if (datesChanging || rateChanging) {
-                        p.offHires = applyMatchedTripRatesToOffHires(p.offHires || [], hires);
-                      }
                       periods[extIndex + 1] = p;
                       return { ...prev, periods };
                     })}
@@ -1118,14 +1110,7 @@ export default function TcInHireRecapModal({
                         days = daysBetween(next.to, next.from) || days;
                       }
                       next.days = days ? String(Number(days.toFixed(4))) : (Object.prototype.hasOwnProperty.call(fields, 'days') ? String(next.days ?? '') : '');
-                      if (datesChanging && !Object.prototype.hasOwnProperty.call(fields, 'hireRate')) {
-                        const matched = matchedTripHireRateForOffHire({
-                          from: next.from,
-                          to: next.to,
-                          hirePeriods: tcInHiresAsTripPeriods(p.hires || []),
-                        });
-                        if (matched != null) next.hireRate = matched;
-                      }
+                      // From/To only set the days; the Rate/Day the user typed stays (Legacy txtTCOffHireRate_).
                       next.amount = formatDaysRateAmount(days, next.hireRate, {
                         priorAmount: next.amount,
                         daysRaw: next.days,

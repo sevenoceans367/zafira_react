@@ -302,7 +302,7 @@ export function mergeTcCalcForSave(calcInputs = {}, totals = {}) {
   };
 }
 
-export function calcTcTotals(input = {}) {
+function calcTcPeriodTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
@@ -441,4 +441,63 @@ export function calcTcTotals(input = {}) {
     voyageEarn: voyageEarn.toFixed(2),
     profitPerDay: profitPerDay.toFixed(2),
   };
+}
+
+// Add Period (Extension): each extension prices its own rows with its own terms (X-rate, ballast, CVE/month,
+// ILOHC, AD Comm, brokerage); TC-level bunkers, other income and expenses stay on period 1. Totals add the periods.
+const EXTENSION_SUM_KEYS = ['hireIncome', 'tcDays', 'offHireDays', 'utilisationDays', 'ballastBonus', 'addCommAmt',
+  'brokerCommAmt', 'nettHire', 'nettRev', 'lessOffHire', 'cve', 'ilohcAmt', 'nettHireInvoice'];
+
+export function calcTcTotals(input = {}) {
+  const base = calcTcPeriodTotals(input);
+  const extensions = Array.isArray(input.extensionPeriods) ? input.extensionPeriods : [];
+  if (!extensions.length) return base;
+  const parts = extensions.map((period) => calcTcPeriodTotals({
+    ...period,
+    hirePeriods: Array.isArray(period.hirePeriods) ? period.hirePeriods : [],
+    offHires: Array.isArray(period.offHires) ? period.offHires : [],
+    deliveryBunkers: [],
+    redeliveryBunkers: [],
+    otherIncome: 0,
+    totalExp: 0,
+  }));
+  const sum = (key) => [base, ...parts].reduce((s, part) => s + (Number(part[key]) || 0), 0);
+  const round2 = (v) => Number(v.toFixed(2));
+  const days4 = (v) => String(Number(v.toFixed(4)));
+  const utilisationDays = sum('utilisationDays');
+  const nettRev = sum('nettRev');
+  const nettHireInvoice = sum('nettHireInvoice');
+  const totalRev = nettHireInvoice + (Number(input.otherIncome) || 0);
+  const voyageEarn = round2(totalRev) - round2(Number(input.totalExp) || 0);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const combined = {};
+  for (const key of EXTENSION_SUM_KEYS) combined[key] = sum(key).toFixed(2);
+  return {
+    ...base,
+    ...combined,
+    tcDays: days4(sum('tcDays')),
+    offHireDays: days4(sum('offHireDays')),
+    utilisationDays: days4(utilisationDays),
+    netTcDays: days4(utilisationDays),
+    netHirePerDay: (utilisationDays > 0 ? nettRev / utilisationDays : 0).toFixed(2),
+    nettHireInvoice: nettHireInvoice.toFixed(2),
+    totalRev: totalRev.toFixed(2),
+    voyageEarn: voyageEarn.toFixed(2),
+    profitPerDay: (utilisationBox ? round2(voyageEarn) / utilisationBox : 0).toFixed(2),
+    extensionPeriods: parts,
+  };
+}
+
+/** calcTcTotals input for each Add Period (Extension): its own X-RATE, ballast, CVE/month, ILOHC, AD Comm and brokerage. */
+export function tcExtensionCalcInputs(extensions = []) {
+  return (extensions || []).map(({ terms = {}, hirePeriods = [], offHires = [] } = {}) => ({
+    exchangeRate: terms.exchangeRate ?? 1,
+    ballastBonus: terms.ballastBonus ?? '',
+    cveMonth: terms.cveMonth ?? '',
+    ilohcAmt: terms.ilohcUsd ?? '',
+    addCommPct: terms.addComm ?? '',
+    brokerCommPct: terms.brokerComm ?? '',
+    hirePeriods,
+    offHires,
+  }));
 }

@@ -5,6 +5,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import {
   calcTcTotals,
+  tcExtensionCalcInputs,
   daysBetween,
   fetchPeriodTcInDetails,
   fetchTcEstimate,
@@ -495,10 +496,11 @@ export default function TcCalculatePage({
       deliveryBunkers: form.deliveryBunkers,
       redeliveryBunkers: form.redeliveryBunkers,
       offHires: form.offHires,
+      extensionPeriods: tcExtensionCalcInputs(detail?.tcPeriodExtensions),
       otherIncome: incomeTotal,
       totalExp: totalExpenses,
     });
-  }, [form, incomeTotal, totalExpenses]);
+  }, [form, detail, incomeTotal, totalExpenses]);
 
   const setCalcField = (key, value) => {
     setForm((prev) => ({ ...prev, calc: { ...prev.calc, [key]: value } }));

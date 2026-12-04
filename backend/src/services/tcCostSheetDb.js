@@ -1,6 +1,7 @@
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
 import { requireTcContractTypeSchema } from '../migrations/tcContractTypeMigration.js';
+import { TC_PERIOD_EXT_COLUMN } from '../migrations/tcPeriodExtensionsMigration.js';
 import {
   formatDateDMY,
   formatDateTimeDMY,
@@ -10,6 +11,8 @@ import {
   normalizeContractType,
   nullIfEmpty,
   offHireBunkerInserts,
+  parseTcPeriodExtensions,
+  splitTcPeriodExtensions,
   toDbDate,
   vendorCode,
 } from './tcEstimateMappers.js';
@@ -112,7 +115,7 @@ async function loadTripExtras(pool, slave1Id) {
   try {
     const [periodRows] = await pool.query(
       `SELECT DEL_DATE, RE_DEL_DATE, HIRE_DAYS, HIRE_RATE, HIRE_AMT, RANDOMID
-       FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?`,
+       FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE8ID`,
       [slave1Id],
     );
     hirePeriods = periodRows.map((r) => ({
@@ -183,10 +186,17 @@ async function loadTrips(pool, master) {
         randomId: row.RANDOMID != null ? String(row.RANDOMID) : randomId(),
       }];
     }
+    // Add Period (Extension) rows ride on the first trip after its own rows, as the TC Recap saves them.
+    const split = index === 0
+      ? splitTcPeriodExtensions(extras, master[TC_PERIOD_EXT_COLUMN])
+      : { hirePeriods: extras.hirePeriods, offHires: extras.offHires, tcPeriodExtensions: [] };
     trips.push({
       ...calc,
       randomId: row.RANDOMID != null ? String(row.RANDOMID) : '',
       ...extras,
+      hirePeriods: split.hirePeriods,
+      offHires: split.offHires,
+      tcPeriodExtensions: split.tcPeriodExtensions,
       // TC-In section rides on the first trip (cost_sheet_tc.php TC In block, :947-1013).
       ...(index === 0 ? { tcInExpenses: await dbLoadTcInExpenses(pool, master, row) } : {}),
     });
@@ -413,7 +423,10 @@ export async function replaceTripChildren(connection, slave1Id, trip = {}) {
       ],
     );
   }
-  const savedOffHires = (trip.offHires || []).filter((row) => !isBlankOffHireRow(row));
+  // Extension rows (first trip only) are written after the trip's own rows; the master JSON records them.
+  const extensions = trip.tcPeriodExtensions || [];
+  const savedOffHires = [...(trip.offHires || []), ...extensions.flatMap((p) => p.offHires || [])]
+    .filter((row) => !isBlankOffHireRow(row));
   for (const row of savedOffHires) {
     await connection.query(
       `INSERT INTO chartering_estimate_tc_slave3
@@ -457,7 +470,7 @@ export async function replaceTripChildren(connection, slave1Id, trip = {}) {
     );
   }
 
-  for (const row of trip.hirePeriods || []) {
+  for (const row of [...(trip.hirePeriods || []), ...extensions.flatMap((p) => p.hirePeriods || [])]) {
     if (!row.delDate && !row.reDelDate && !row.hireRate && !row.days) continue;
     try {
       await connection.query(
@@ -730,6 +743,9 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
     for (const [index, trip] of (Array.isArray(body.trips) ? body.trips : []).entries()) {
       trips.push(await keepLockedVendors(connection, trip, locks, source.TCOUTID, index === 0));
     }
+    // The worksheet does not edit Add Period (Extension) blocks: keep the sheet's (or, on a new sheet, the
+    // estimate's) extensions, whose JSON the master row carries, and write their rows back on the first trip.
+    if (trips[0]) trips[0] = { ...trips[0], tcPeriodExtensions: parseTcPeriodExtensions(source[TC_PERIOD_EXT_COLUMN]) };
     // Master column Legacy writes on both paths besides the sheet totals (F:24795, F:25164); CONTRACT_TYPE is
     // written by resolveCostSheetTcIn.
     const masterExtras = header.ilohcUsd !== undefined ? { ILOHC_USD: nullIfEmpty(header.ilohcUsd) } : {};

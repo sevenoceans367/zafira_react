@@ -72,4 +72,21 @@ describe('worksheet trip children (TC-25, TCO-36)', () => {
     assert.ok(connection.calls.some((c) => c.sql === 'DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?'));
     assert.equal(inserts(connection.calls, 'chartering_estimate_tc_slave5').length, 0);
   });
+
+  it('writes the stored Add Period (Extension) rows after the trip rows, with one OFF<n> numbering', async () => {
+    const connection = fakeConnection();
+    await replaceTripChildren(connection, 7, {
+      hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000', amount: '1000.00' }],
+      offHires: [{ reason: '', from: '', to: '', days: '', hireRate: '1000', amount: '0.00', bunkers: [] }],
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '2' },
+        hirePeriods: [{ delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000', amount: '2000.00' }],
+        offHires: [{ reason: 'ext', from: '02-01-2026 06:00', to: '02-01-2026 18:00', days: '0.5000', hireRate: '1000', amount: '1000.00',
+          bunkers: [{ bunkerId: '29', qty: '10', price: '10', amount: '100.00' }] }],
+      }],
+    });
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave8').map((c) => c.params[5]), ['1000.00', '2000.00']);
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave3').map((c) => c.params[1]), ['ext']);
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave5').map((c) => c.params[6]), ['OFF0']);
+  });
 });

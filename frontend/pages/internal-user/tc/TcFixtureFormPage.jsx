@@ -8,6 +8,7 @@ import { useTcModule } from '../../../hooks/useTcModule.js';
 import { periodContractAppPath } from '../../../constants/periodContractModule.js';
 import {
   calcTcTotals,
+  tcExtensionCalcInputs,
   createTcEstimate,
   daysBetween,
   downloadTcEstimatePdf,
@@ -88,7 +89,7 @@ const EMPTY_ITINERARY = {
   to: { place: '', date: '', notes: '' },
 };
 
-/** UI-only extension periods (Add Period); period 1 stays on top-level form fields. */
+/** Add Period (Extension) terms; period 1 stays on top-level form fields. Saved in TC_PERIOD_EXT_JSON. */
 function emptyTcPeriodTerms() {
   return {
     laycanFrom: '',
@@ -756,8 +757,20 @@ function collectOffHireBunkers(offHires = []) {
   return nested;
 }
 
+/** Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE. */
+function extensionPeriodsForSave(extensions = []) {
+  return (extensions || []).map((period) => {
+    const xrate = period.terms?.exchangeRate ?? 1;
+    return {
+      terms: period.terms || {},
+      hirePeriods: (period.hirePeriods || []).map((row) => resolveHirePeriod(row, xrate)),
+      offHires: mergeOffHiresForCalc(period.offHires, [], xrate),
+    };
+  });
+}
+
 /** Prefer nested bunkers on each off-hire; fall back to legacy flat grid on first row. */
-function mergeOffHiresForCalc(offHires, offHireBunkers) {
+function mergeOffHiresForCalc(offHires, offHireBunkers, xrate = 1) {
   const legacyBunkers = (offHireBunkers || [])
     .filter((row) => row.qty || row.price || row.bunkerId)
     .map((row) => ({
@@ -767,7 +780,7 @@ function mergeOffHiresForCalc(offHires, offHireBunkers) {
       price: row.price || '',
       amount: row.amount || '',
     }));
-  const rows = (offHires?.length ? offHires : [{ ...EMPTY_OFF }]).map(resolveOffHire);
+  const rows = (offHires?.length ? offHires : [{ ...EMPTY_OFF }]).map((row) => resolveOffHire(row, xrate));
   return rows.map((row, index) => {
     const nested = (row.bunkers || []).filter((b) => b.qty || b.price || b.bunkerId);
     if (nested.length) return { ...row, bunkers: nested };
@@ -826,7 +839,7 @@ function applyPeriodTcIn(baseTcIn, periodData) {
 function normalizeCapexFields(detail = {}) {
   const calc = detail.calc || {};
   const hirePeriods = detail.hirePeriods?.length
-    ? detail.hirePeriods.map((row) => resolveHirePeriod({ ...EMPTY_HIRE, ...row }))
+    ? detail.hirePeriods.map((row) => resolveHirePeriod({ ...EMPTY_HIRE, ...row }, detail.exchangeRate ?? 1))
     : [{
       ...EMPTY_HIRE,
       // Master fallback keeps d-m-Y H:i, 00:00 when only a date exists (updatetcestimatecal.php:240-241).
@@ -834,7 +847,7 @@ function normalizeCapexFields(detail = {}) {
       reDelDate: withMidnightTime(detail.reDelDateTime || detail.reDelDate || calc.reDelDate),
       days: detail.durFixPer || '',
       hireRate: detail.hireFixPer || '',
-    }].map(resolveHirePeriod);
+    }].map((row) => resolveHirePeriod(row, detail.exchangeRate ?? 1));
   const offHires = detail.offHires?.length
     ? detail.offHires.map((row) => resolveOffHire({
       ...EMPTY_OFF,
@@ -890,6 +903,23 @@ function normalizeCapexFields(detail = {}) {
         })
     )),
     offHireBunkers: [],
+    tcPeriodExtensions: (detail.tcPeriodExtensions || []).map((period) => {
+      const terms = { ...emptyTcPeriodTerms(), ...(period.terms || {}) };
+      return {
+        terms,
+        hirePeriods: period.hirePeriods?.length
+          ? period.hirePeriods.map((row) => resolveHirePeriod({ ...EMPTY_HIRE, ...row }, terms.exchangeRate))
+          : [{ ...EMPTY_HIRE }],
+        offHires: period.offHires?.length
+          ? period.offHires.map((row) => resolveOffHire({
+            ...EMPTY_OFF,
+            ...row,
+            bunkers: (row.bunkers || []).map((b) => ({ ...EMPTY_OFF_BUNKER, ...b })),
+            bunkersOpen: Boolean((row.bunkers || []).some((b) => b.qty || b.price || b.bunkerId)),
+          }, terms.exchangeRate))
+          : [{ ...EMPTY_OFF }],
+      };
+    }),
     tcInExpenses: (() => {
       const seeded = emptyTcIn(detail, calc);
       if (!detail.tcInExpenses) return seeded;
@@ -1485,7 +1515,8 @@ export default function TcFixtureFormPage({
       hirePeriods: hirePeriods.map(({ amount: _amount, ...rest }) => rest),
       deliveryBunkers: form.deliveryBunkers,
       redeliveryBunkers: form.redeliveryBunkers,
-      offHires: mergeOffHiresForCalc(form.offHires, form.offHireBunkers),
+      offHires: mergeOffHiresForCalc(form.offHires, form.offHireBunkers, form.exchangeRate),
+      extensionPeriods: tcExtensionCalcInputs(extensionPeriodsForSave(form.tcPeriodExtensions)),
       otherIncome: otherIncomeChartererTotal,
       totalExp: voyageExp,
     });
@@ -1548,6 +1579,7 @@ export default function TcFixtureFormPage({
     form.redeliveryBunkers,
     form.offHires,
     form.offHireBunkers,
+    form.tcPeriodExtensions,
     otherIncomeChartererTotal,
     expensePartyTotals,
     itineraryExpenseTotal,
@@ -1904,9 +1936,9 @@ export default function TcFixtureFormPage({
     setSaving(true);
     try {
       const hirePeriods = (form.hirePeriods?.length ? form.hirePeriods : [{ ...EMPTY_HIRE }])
-        .map(resolveHirePeriod);
+        .map((row) => resolveHirePeriod(row, form.exchangeRate));
       const firstHire = hirePeriods[0] || {};
-      const offHires = mergeOffHiresForSave(form.offHires, form.offHireBunkers);
+      const offHires = mergeOffHiresForSave(form.offHires, form.offHireBunkers, form.exchangeRate);
       const attachments = form.attachments || [];
       const attachmentFiles = form.attachmentFiles || [];
       const payload = {
@@ -2005,6 +2037,7 @@ export default function TcFixtureFormPage({
         otherIncome: form.otherIncome?.length ? form.otherIncome : (existing?.otherIncome || []),
         otherExpenses: form.otherExpenses?.length ? form.otherExpenses : (existing?.otherExpenses || []),
         offHires,
+        tcPeriodExtensions: extensionPeriodsForSave(form.tcPeriodExtensions),
         itinerary: form.itinerary,
         itineraryExpenses: form.itineraryExpenses,
       };
@@ -2117,7 +2150,8 @@ export default function TcFixtureFormPage({
   const patchHirePeriod = (index, patch) => {
     if (readOnly) return;
     setForm((prev) => {
-      const next = updateRow(prev.hirePeriods || [{ ...EMPTY_HIRE }], index, patch).map(resolveHirePeriod);
+      const next = updateRow(prev.hirePeriods || [{ ...EMPTY_HIRE }], index, patch)
+        .map((row) => resolveHirePeriod(row, prev.exchangeRate));
       return {
         ...prev,
         hirePeriods: next,
@@ -2143,7 +2177,8 @@ export default function TcFixtureFormPage({
       }
       return {
         ...prev,
-        offHires: updateRow(prev.offHires || [{ ...EMPTY_OFF }], index, nextPatch).map(resolveOffHire),
+        offHires: updateRow(prev.offHires || [{ ...EMPTY_OFF }], index, nextPatch)
+          .map((row) => resolveOffHire(row, prev.exchangeRate)),
       };
     });
   };
@@ -2230,7 +2265,8 @@ export default function TcFixtureFormPage({
 
   const patchExtensionHire = (extIndex, hireIndex, patch) => {
     patchExtension(extIndex, (period) => {
-      const next = updateRow(period.hirePeriods || [{ ...EMPTY_HIRE }], hireIndex, patch).map(resolveHirePeriod);
+      const next = updateRow(period.hirePeriods || [{ ...EMPTY_HIRE }], hireIndex, patch)
+        .map((row) => resolveHirePeriod(row, period.terms?.exchangeRate ?? 1));
       return { ...period, hirePeriods: next };
     });
   };
@@ -2265,7 +2301,8 @@ export default function TcFixtureFormPage({
       }
       return {
         ...period,
-        offHires: updateRow(period.offHires || [{ ...EMPTY_OFF }], offIndex, nextPatch).map(resolveOffHire),
+        offHires: updateRow(period.offHires || [{ ...EMPTY_OFF }], offIndex, nextPatch)
+          .map((row) => resolveOffHire(row, period.terms?.exchangeRate ?? 1)),
       };
     });
   };
@@ -2358,7 +2395,7 @@ export default function TcFixtureFormPage({
     }));
   };
 
-  const mergeOffHiresForSave = (offHires, offHireBunkers) => mergeOffHiresForCalc(offHires, offHireBunkers);
+  const mergeOffHiresForSave = (offHires, offHireBunkers, xrate) => mergeOffHiresForCalc(offHires, offHireBunkers, xrate);
 
   const addOtherExpense = async () => {
     if (readOnly) return;

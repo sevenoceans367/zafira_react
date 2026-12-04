@@ -88,7 +88,7 @@ export function resolveInternalUserHeader(pathname, search = '') {
   const todoListHeader = resolveTodoListHeader(pathname);
   if (todoListHeader) return todoListHeader;
 
-  const combinedSoaPayableHeader = resolveCombinedSoaPayableHeader(pathname);
+  const combinedSoaPayableHeader = resolveCombinedSoaPayableHeader(pathname, search);
   if (combinedSoaPayableHeader) return combinedSoaPayableHeader;
 
   const genericFinancesHeader = resolveGenericFinancesHeader(pathname);

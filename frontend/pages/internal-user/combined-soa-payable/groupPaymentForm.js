@@ -56,6 +56,12 @@ export function appendPaymentLines(body, lines, isCreate) {
   body.set('lines', JSON.stringify(payload));
 }
 
+/** One key per Add form: a repeated submit of the same form returns the first SOA, not a second one. */
+export function newRequestKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+
 export function formDate(value) {
   const text = String(value ?? '');
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);

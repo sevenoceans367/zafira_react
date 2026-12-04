@@ -9,7 +9,7 @@ import {
 } from '../../../services/combinedSoaPayable.js';
 import GroupPaymentHeading from './GroupPaymentHeading.jsx';
 import { PaymentAttachments, PaymentDetails, PaymentLines, PaymentSelect } from './GroupPaymentFields.jsx';
-import { appendPaymentLines, paymentFormData, yearOptions } from './groupPaymentForm.js';
+import { appendPaymentLines, newRequestKey, paymentFormData, yearOptions } from './groupPaymentForm.js';
 import styles from './AddGroupPaymentPage.module.css';
 
 const CONTRACT_OPTIONS = [{ id: 'spot', name: 'Spot' }, { id: 'tc', name: 'TC' }];
@@ -44,6 +44,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const [loadingLines, setLoadingLines] = useState(false);
   const [saving, setSaving] = useState(false);
   const busyRef = useRef(false);
+  const requestKey = useRef(newRequestKey());
   const [error, setError] = useState('');
   const [linesError, setLinesError] = useState('');
   const [lines, setLines] = useState([]);
@@ -168,6 +169,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
       body.set('selVendor', vendor);
       if (isTc) body.set('businessType', businessType);
       else body.set('selYear', year);
+      body.set('requestKey', requestKey.current);
       appendPaymentLines(body, selected, true);
       await createGroupPayment(variant, body);
 

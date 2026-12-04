@@ -37,6 +37,7 @@ function PaymentDetail({ variant, soaId }) {
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
+  const [stale, setStale] = useState(false);
   const [flash, setNotice] = useFlashState();
   const busyRef = useRef(false);
 
@@ -143,7 +144,25 @@ function PaymentDetail({ variant, soaId }) {
     try {
       loadRecord(Array.isArray(updated?.lines) && updated.soaNo ? updated : await fetchGroupPayment(variant, soaId));
     } catch (err) {
-      setError('Saved, but the payment could not be reloaded: ' + err.message + ' Refresh the page to see the latest values.');
+      // The page still shows the values from before the save: lock it until a fresh read succeeds,
+      // so the old buttons and already-sent files cannot be submitted again.
+      setFiles([]);
+      setRecord((current) => ({ ...current, actions: [] }));
+      setStale(true);
+      setError('Saved, but the payment could not be reloaded: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reload = async () => {
+    setSaving(true);
+    try {
+      loadRecord(await fetchGroupPayment(variant, soaId));
+      setStale(false);
+      setError('');
+    } catch (err) {
+      setError('The payment could not be reloaded: ' + err.message);
     } finally {
       setSaving(false);
     }
@@ -177,6 +196,11 @@ function PaymentDetail({ variant, soaId }) {
         <LoadingOverlay active={loading || saving} label={saving ? 'Updating payment…' : 'Loading payment details…'} />
         {flash ? <div className={styles.success} role="status">{flash.text}</div> : null}
         {error ? <div className={styles.error} role="alert">{error}</div> : null}
+        {stale ? (
+          <div className={styles.actionRow}>
+            <Button label="Reload payment" variant="outline" onClick={reload} disabled={saving} />
+          </div>
+        ) : null}
         {record && form ? (
           <>
             <PaymentDetails

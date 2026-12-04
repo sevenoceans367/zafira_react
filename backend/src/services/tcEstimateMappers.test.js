@@ -712,15 +712,16 @@ describe('tcEstimateMappers', () => {
     assert.equal(totals.nettHireInvoice, '3050806.43');
   });
 
-  it('rounds a dated off-hire to 5-decimal days and cents before Less Off Hire, as Legacy does', () => {
-    // One minute at 14,000/day: getTimeDiff 0.00069 days → 9.66 (unrounded days give 9.72).
+  it('prices a dated off-hire from the 4-decimal Days box, as Legacy does', () => {
+    // One minute at 14,000/day: Legacy shows Days 0.0007 and Amount 9.80, because its second
+    // loop reprices the row from the Days box (updatecost_sheet_tc.php:2164-2172).
     const input = {
       hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000' }],
       offHires: [{ from: '01-01-2026 10:00', to: '01-01-2026 10:01', hireRate: '14000' }],
     };
     for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
-      assert.equal(totals.lessOffHire, '9.66');
-      assert.equal(totals.nettHireInvoice, '990.34');
+      assert.equal(totals.lessOffHire, '9.80');
+      assert.equal(totals.nettHireInvoice, '990.20');
     }
   });
 

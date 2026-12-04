@@ -17,6 +17,8 @@ import {
   resolveWorkflowActions,
   validateCreatePayload,
   validateUpdatePayload,
+  parseJsonArray,
+  safeUploadName,
 } from './combinedSoaPayableDb.js';
 
 const statuses = (actions) => actions.map((a) => a.status);
@@ -30,12 +32,12 @@ test('SOA number: 4-digit padding, longer serials kept, TC prefix', () => {
   assert.equal(nextSoaSerial(5), 6);
 });
 
-test('creator at 0 or 2: Submit to edit (0) and Send for Approval (1 / 4 / 5 by matrix)', () => {
+test('creator at 0 or 2: Submit to edit (0) and Send for Approval (1 / 3 / 5 by matrix)', () => {
   const auth = { creator: true };
   for (const status of [0, 2]) {
     assert.deepEqual(statuses(resolveWorkflowActions({ status, auth })), [0, 1]);
   }
-  assert.deepEqual(statuses(resolveWorkflowActions({ status: 0, auth, hasApp1: false, hasApp2: true })), [0, 4]);
+  assert.deepEqual(statuses(resolveWorkflowActions({ status: 0, auth, hasApp1: false, hasApp2: true })), [0, 3]);
   assert.deepEqual(statuses(resolveWorkflowActions({ status: 0, auth, hasApp1: false, hasApp2: false })), [0, 5]);
   for (const status of [1, 3, 4, 5, 6]) {
     assert.deepEqual(resolveWorkflowActions({ status, auth }), [], `creator at ${status}`);
@@ -226,6 +228,7 @@ test('create validation: vendor, date, banking, >=1 line, payment no + actual + 
     selVendor: 'V1',
     txtPaymentDate: '04-12-2026',
     selBankingDetails: '990005',
+    selExchangeCurrency: 'USD',
     lines: [{ comId: '2', paymentNo: 'P1', actual: '10', remarks: 'P1' }],
   }), []);
   const errors = validateCreatePayload({ lines: [] });
@@ -237,6 +240,7 @@ test('create validation: vendor, date, banking, >=1 line, payment no + actual + 
     selVendor: 'V1',
     txtPaymentDate: '04-12-2026',
     selBankingDetails: '1',
+    selExchangeCurrency: 'USD',
     lines: [{ comId: '2', actual: 'abc', invoiceDate: '99-99-2026' }],
   });
   assert.deepEqual(lineErrors, [
@@ -248,7 +252,7 @@ test('create validation: vendor, date, banking, >=1 line, payment no + actual + 
 });
 
 test('update validation: approvers needed for Level 1, payment status required', () => {
-  const base = { txtPaymentDate: '04-12-2026', selBankingDetails: '1', approvers: [], lines: [] };
+  const base = { txtPaymentDate: '04-12-2026', selBankingDetails: '1', selExchangeCurrency: 'USD', approvers: [], lines: [] };
   assert.deepEqual(
     validateUpdatePayload(base, { targetStatus: 1, paymentStatus: 'payment_hold' }),
     ['Please select Level 1 Approvers first.'],
@@ -320,4 +324,34 @@ test('service answers 503 when no database is configured (no mock data)', async 
   ]) {
     await assert.rejects(call, (error) => error.status === 503);
   }
+});
+
+test('header checks: currency from the Legacy list, rate not negative, malformed lines are 400s', () => {
+  const ok = { selVendor: 'V1', txtPaymentDate: '04-12-2026', selBankingDetails: '1', selExchangeCurrency: 'USD',
+    lines: [{ comId: '2', paymentNo: 'P1', actual: '10', remarks: 'P1' }] };
+  assert.ok(validateCreatePayload({ ...ok, selExchangeCurrency: '' }).includes('Exchange Currency is required.'));
+  assert.ok(validateCreatePayload({ ...ok, selExchangeCurrency: 'XXX' }).includes('Exchange Currency is not in the list.'));
+  assert.ok(validateCreatePayload({ ...ok, txtExchangeRate: '-1' }).includes('Exchange Rate cannot be negative.'));
+  assert.deepEqual(validateCreatePayload({ ...ok, txtExchangeRate: '' }), []);
+  assert.ok(validateCreatePayload({ ...ok, lines: [null] }).includes('Line 1 is malformed.'));
+  assert.ok(validateCreatePayload({ ...ok, lines: 'x' }).includes('Cost lines are malformed.'));
+  assert.ok(validateCreatePayload({ ...ok, lines: [{ ...ok.lines[0], actual: '1e20' }] })
+    .includes('Line 1: Actual Amount is too large.'));
+  assert.ok(validateUpdatePayload({ ...ok, lines: [null] }, { targetStatus: 0, paymentStatus: 'payment_hold' })
+    .includes('Line 1 is malformed.'));
+});
+
+test('JSON array input: arrays pass, objects and bad JSON are rejected, blank is empty', () => {
+  assert.deepEqual(parseJsonArray('["a"]'), ['a']);
+  assert.deepEqual(parseJsonArray(''), []);
+  assert.deepEqual(parseJsonArray(undefined), []);
+  assert.equal(parseJsonArray('{"a":1}'), null);
+  assert.equal(parseJsonArray({ a: 1 }), null);
+  assert.equal(parseJsonArray('not json'), null);
+});
+
+test('upload names: commas cannot shift the stored name list', () => {
+  assert.equal(safeUploadName('Invoice, Oct.pdf'), 'Invoice  Oct.pdf');
+  const merged = mergeAttachments({ uploaded: [{ filename: 'x.pdf', originalname: 'a,b.pdf' }, { filename: 'y.pdf', originalname: 'c.pdf' }] });
+  assert.deepEqual(merged, { files: 'x.pdf,y.pdf', names: 'a b.pdf,c.pdf' });
 });

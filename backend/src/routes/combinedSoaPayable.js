@@ -2,7 +2,7 @@ import path from 'path';
 import { Router } from 'express';
 import multer from 'multer';
 import { getRequestUser, resolveRequestIsMgmtUser } from '../services/authService.js';
-import { normalizeVariant } from '../services/combinedSoaPayableDb.js';
+import { normalizeVariant, removeUploadedFiles } from '../services/combinedSoaPayableDb.js';
 import {
   createGroupPayment,
   getGroupPaymentDetail,
@@ -36,6 +36,7 @@ function withUpload(req, res, next) {
   }
   upload(req, res, (err) => {
     if (err) {
+      removeUploadedFiles(req.files);
       res.status(400).json({ message: err.message || 'Upload failed.' });
       return;
     }
@@ -47,9 +48,16 @@ function handle(fn, fallbackMessage) {
   return async (req, res) => {
     try {
       await fn(req, res);
+      if (res.statusCode >= 400) removeUploadedFiles(req.files);
     } catch (error) {
+      removeUploadedFiles(req.files);
       const status = error.status || 500;
-      if (status >= 500) console.error(error);
+      if (status >= 500 && !error.status) {
+        // Unexpected failure: log the detail, don't send database text to the client.
+        console.error(error);
+        res.status(500).json({ message: fallbackMessage });
+        return;
+      }
       res.status(status).json({ message: error.message || fallbackMessage });
     }
   };
@@ -128,6 +136,12 @@ router.post('/', withUpload, createHandler('spot'));
 router.post('/tc', withUpload, createHandler('tc'));
 
 router.get('/:variant/:soaId/pdf', handle(async (req, res) => {
+  // The shared /api guard lets GET .../pdf links through without a session; this PDF carries
+  // payment and bank details, and the page downloads it with the Bearer token, so require one.
+  if (!getRequestUser(req)?.id) {
+    res.status(401).json({ message: 'Please log in again.' });
+    return;
+  }
   const variant = variantParam(req, res);
   if (!variant) return;
   const soaId = soaIdParam(req, res);
@@ -144,7 +158,7 @@ router.get('/:variant/:soaId/pdf', handle(async (req, res) => {
   }
   const { buffer, filename } = await generate({ variant, soaId });
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${String(filename || `group-payment-${soaId}.pdf`).replace(/"/g, '')}"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${String(filename || `group-payment-${soaId}.pdf`).replace(/[^\w.-]/g, '_')}"`);
   res.send(buffer);
 }, 'Failed to generate the PDF.'));
 

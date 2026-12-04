@@ -9,9 +9,12 @@
  *   updateCombinedSOAPayable(), updateCombinedSOAPayableTC()
  * - Detail: updatecombinedpayablesoa.php / updatecombinedpayablesoa_tc.php
  */
+import fs from 'fs';
+import path from 'path';
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
 import { attachmentPublicUrl } from '../utils/attachmentUrl.js';
+import { attachmentDir } from '../utils/ticketAttachments.js';
 
 const MODULE_ID = process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -122,6 +125,42 @@ export function isNumeric(value) {
   return raw !== '' && Number.isFinite(Number(raw));
 }
 
+/** Largest absolute values the DECIMAL columns accept: amounts decimal(16,2), rates decimal(12,5). */
+const MAX_AMOUNT = 99999999999999.99;
+const MAX_RATE = 9999999.99999;
+/** request_master(tc).UPLOAD / PAYMENT_NO are varchar(500). */
+const MAX_UPLOAD_CHARS = 500;
+const MAX_PAYMENT_NO_CHARS = 500;
+const CURRENCY_IDS = new Set(CURRENCY_OPTIONS.map((c) => c.id));
+
+function checkAmount(errors, value, label, { allowBlank = true } = {}) {
+  if (!str(value)) {
+    if (!allowBlank) errors.push(`${label} is required.`);
+    return;
+  }
+  if (!isNumeric(value)) errors.push(`${label} must be a number.`);
+  else if (Math.abs(parseAmount(value)) > MAX_AMOUNT) errors.push(`${label} is too large.`);
+}
+
+/** Shared header checks: currency from the Legacy list, rate 0..MAX_RATE (blank is stored as 0, Legacy). */
+function checkExchange(errors, payload) {
+  if (!str(payload.selExchangeCurrency)) errors.push('Exchange Currency is required.');
+  else if (!CURRENCY_IDS.has(str(payload.selExchangeCurrency))) errors.push('Exchange Currency is not in the list.');
+  if (str(payload.txtExchangeDate) && !parseDmyToSql(payload.txtExchangeDate)) {
+    errors.push('Exchange Date must be dd-mm-yyyy.');
+  }
+  if (str(payload.txtExchangeRate)) {
+    if (!isNumeric(payload.txtExchangeRate)) errors.push('Exchange Rate must be a number.');
+    else if (parseAmount(payload.txtExchangeRate) < 0) errors.push('Exchange Rate cannot be negative.');
+    else if (parseAmount(payload.txtExchangeRate) > MAX_RATE) errors.push('Exchange Rate is too large.');
+  }
+}
+
+/** Display names are stored comma-separated (Legacy), so a comma inside a name would shift the list. */
+export function safeUploadName(name) {
+  return String(name ?? '').replace(/,/g, ' ').trim() || 'file';
+}
+
 /**
  * dd-mm-yyyy (the form format) or yyyy-mm-dd → yyyy-mm-dd; empty or invalid → null.
  * Legacy turns an empty date into 1970-01-01; v5 stores NULL (strict mode, decided).
@@ -206,13 +245,15 @@ export function nextSoaSerial(maxSerial) {
  * 5. otherwise read-only.
  * Note: Legacy tests empty(getUsersWithAuthority()), which is never empty (explode of NULL gives ['']),
  * so its "no approvers" branches never fire. The plan ports the intended rule (count of users).
+ * Deviation: with Level 2 users but no Level 1 users, Legacy's branch sends to 4 (Sent for Review To
+ * Approver 1), which no one can act on. v5 sends straight to Level 2 (3) instead.
  */
 export function resolveWorkflowActions({ status, auth = {}, hasApp1 = true, hasApp2 = true } = {}) {
   const stage = Number(status);
   if ((stage === 0 || stage === 2) && auth.creator) {
     let send = 1;
     if (!hasApp1 && !hasApp2) send = 5;
-    else if (!hasApp1 && hasApp2) send = 4;
+    else if (!hasApp1 && hasApp2) send = 3;
     return [
       { status: 0, label: 'Submit to edit', tone: 'primary' },
       { status: send, label: 'Send for Approval', tone: 'warning' },
@@ -242,10 +283,11 @@ export function splitCsv(value) {
 
 export function parseJsonArray(value) {
   if (Array.isArray(value)) return value;
+  if (value != null && typeof value === 'object') return null;
   if (typeof value === 'string' && value.trim()) {
     try {
       const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -273,7 +315,7 @@ export function mergeAttachments({ storedFiles = '', storedNames = '', keep = []
   const keepSet = new Set((keep || []).map((k) => str(typeof k === 'object' ? k?.file : k)).filter(Boolean));
   const kept = mapAttachments(storedFiles, storedNames).filter((a) => keepSet.has(a.file));
   const files = [...kept.map((a) => a.file), ...uploaded.map((f) => f.filename)];
-  const names = [...kept.map((a) => a.name), ...uploaded.map((f) => f.originalname)];
+  const names = [...kept.map((a) => a.name), ...uploaded.map((f) => safeUploadName(f.originalname))];
   return { files: files.join(','), names: names.join(',') };
 }
 
@@ -512,24 +554,25 @@ export function validateCreatePayload(payload = {}) {
   if (!str(payload.selVendor)) errors.push('Vendor is required.');
   if (!str(payload.txtPaymentDate)) errors.push('Payment/SOA Date is required.');
   else if (!parseDmyToSql(payload.txtPaymentDate)) errors.push('Payment/SOA Date must be dd-mm-yyyy.');
-  if (str(payload.txtExchangeDate) && !parseDmyToSql(payload.txtExchangeDate)) {
-    errors.push('Exchange Date must be dd-mm-yyyy.');
-  }
-  if (str(payload.txtExchangeRate) && !isNumeric(payload.txtExchangeRate)) {
-    errors.push('Exchange Rate must be a number.');
-  }
+  checkExchange(errors, payload);
   if (!str(payload.selBankingDetails)) errors.push('Banking Details are required.');
-  const lines = Array.isArray(payload.lines) ? payload.lines : [];
+  if (!Array.isArray(payload.lines)) {
+    errors.push('Cost lines are malformed.');
+    return errors;
+  }
+  const lines = payload.lines;
   if (!lines.length) errors.push('Please select at least one record.');
   lines.forEach((line, i) => {
     const n = i + 1;
+    if (!line || typeof line !== 'object' || Array.isArray(line)) {
+      errors.push(`Line ${n} is malformed.`);
+      return;
+    }
     if (!str(line.comId)) errors.push(`Line ${n}: voyage reference is missing.`);
     if (!str(line.paymentNo)) errors.push(`Line ${n}: Payment No is required.`);
-    if (!str(line.actual)) errors.push(`Line ${n}: Actual Amount is required.`);
-    else if (!isNumeric(line.actual)) errors.push(`Line ${n}: Actual Amount must be a number.`);
-    if (str(line.invoiceAmount) && !isNumeric(line.invoiceAmount)) {
-      errors.push(`Line ${n}: Vendor Invoice Amount must be a number.`);
-    }
+    else if (str(line.paymentNo).length > MAX_PAYMENT_NO_CHARS) errors.push(`Line ${n}: Payment No is too long.`);
+    checkAmount(errors, line.actual, `Line ${n}: Actual Amount`, { allowBlank: false });
+    checkAmount(errors, line.invoiceAmount, `Line ${n}: Vendor Invoice Amount`);
     if (str(line.invoiceDate) && !parseDmyToSql(line.invoiceDate)) {
       errors.push(`Line ${n}: Vendor Invoice Date must be dd-mm-yyyy.`);
     }
@@ -543,12 +586,7 @@ export function validateUpdatePayload(payload = {}, { targetStatus, paymentStatu
   const errors = [];
   if (!str(payload.txtPaymentDate)) errors.push('Payment/SOA Date is required.');
   else if (!parseDmyToSql(payload.txtPaymentDate)) errors.push('Payment/SOA Date must be dd-mm-yyyy.');
-  if (str(payload.txtExchangeDate) && !parseDmyToSql(payload.txtExchangeDate)) {
-    errors.push('Exchange Date must be dd-mm-yyyy.');
-  }
-  if (str(payload.txtExchangeRate) && !isNumeric(payload.txtExchangeRate)) {
-    errors.push('Exchange Rate must be a number.');
-  }
+  checkExchange(errors, payload);
   if (!str(payload.selBankingDetails)) errors.push('Banking Details are required.');
   if (!PAYMENT_STATUSES.has(str(paymentStatus))) {
     errors.push('Please choose Payment Hold or Payment Payable.');
@@ -556,12 +594,19 @@ export function validateUpdatePayload(payload = {}, { targetStatus, paymentStatu
   if (Number(targetStatus) === 1 && !(payload.approvers || []).length) {
     errors.push('Please select Level 1 Approvers first.');
   }
+  if (!Array.isArray(payload.lines ?? [])) {
+    errors.push('Cost lines are malformed.');
+    return errors;
+  }
   for (const [i, line] of (payload.lines || []).entries()) {
     const n = i + 1;
-    if (str(line.actual) && !isNumeric(line.actual)) errors.push(`Line ${n}: Actual Amount must be a number.`);
-    if (str(line.invoiceAmount) && !isNumeric(line.invoiceAmount)) {
-      errors.push(`Line ${n}: Vendor Invoice Amount must be a number.`);
+    if (!line || typeof line !== 'object' || Array.isArray(line)) {
+      errors.push(`Line ${n} is malformed.`);
+      continue;
     }
+    if (str(line.paymentNo).length > MAX_PAYMENT_NO_CHARS) errors.push(`Line ${n}: Payment No is too long.`);
+    checkAmount(errors, line.actual, `Line ${n}: Actual Amount`);
+    checkAmount(errors, line.invoiceAmount, `Line ${n}: Vendor Invoice Amount`);
     if (str(line.invoiceDate) && !parseDmyToSql(line.invoiceDate)) {
       errors.push(`Line ${n}: Vendor Invoice Date must be dd-mm-yyyy.`);
     }
@@ -1128,6 +1173,24 @@ export async function dbCreateCombinedSoaPayable({ variant = 'spot', body = {}, 
     throw httpError(400, 'Banking Details do not belong to this vendor.');
   }
 
+  // One create at a time: the availability check, the SOA number and the inserts run under a
+  // named lock, so two submits of the same line cannot both pass the check.
+  const conn = await pool.getConnection();
+  let locked = false;
+  try {
+    const [[lockRow]] = await conn.query('SELECT GET_LOCK(?, 15) AS got', [CREATE_LOCK]);
+    locked = Number(lockRow?.got) === 1;
+    if (!locked) throw httpError(503, 'Another group payment is being saved; please try again.');
+    return await createUnderLock({ conn, variant, body, files, userId, lines, vendor, vendorCode, bankingId });
+  } finally {
+    if (locked) await conn.query('SELECT RELEASE_LOCK(?)', [CREATE_LOCK]).catch(() => {});
+    conn.release();
+  }
+}
+
+const CREATE_LOCK = 'zafira_group_payment_create';
+
+async function createUnderLock({ conn, variant, body, files, userId, lines, vendor, vendorCode, bankingId }) {
   // Server-side copy of the add grid: a submitted line must still be offered (not already
   // requested elsewhere); its hidden fields (NAME, NAME_ID, GRADEID, PORT, ...) come from here.
   const available = (await dbListGroupPaymentCostLines({
@@ -1158,13 +1221,21 @@ export async function dbCreateCombinedSoaPayable({ variant = 'spot', body = {}, 
   const remarks = str(body.txtRemarks);
   const header = mergeAttachments({ uploaded: filesForField(files, 'attach_file') });
   const year = new Date().getFullYear();
+  for (const [i, { input }] of resolved.entries()) {
+    const lineFiles = mergeAttachments({ uploaded: filesForField(files, str(input.fileField)) });
+    if (lineFiles.files.length > MAX_UPLOAD_CHARS) {
+      throw httpError(400, `Line ${i + 1}: too many attachments; attach fewer files.`);
+    }
+  }
 
-  const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    // Legacy scans YEAR(SOA_DATE) but stamps the current year on the number, so a back-dated SOA
+    // drops out of the scan and its number can be issued again. v5 scans the numbers issued for
+    // the year instead (same prefix, padding and serial column).
     const [[serialRow]] = await conn.query(
-      `SELECT MAX(SOA_SERIAL_NO) AS maxSerial FROM ${cfg.masterTable} WHERE YEAR(SOA_DATE) = ? FOR UPDATE`,
-      [year],
+      `SELECT MAX(SOA_SERIAL_NO) AS maxSerial FROM ${cfg.masterTable} WHERE SOA_NO LIKE ? FOR UPDATE`,
+      [`${cfg.soaPrefix}-%-${year}`],
     );
     const serial = nextSoaSerial(serialRow?.maxSerial);
     const soaNo = formatSoaNumber(variant, serial, year);
@@ -1222,12 +1293,21 @@ export async function dbCreateCombinedSoaPayable({ variant = 'spot', body = {}, 
 
     await saveRecentWork(conn, userId, recentWorkText(variant, 'create', soaNo));
     await conn.commit();
+    const used = new Set(['attach_file', ...resolved.map(({ input }) => str(input.fileField)).filter(Boolean)]);
+    removeUploadedFiles((files || []).filter((f) => !used.has(f.fieldname.replace(/\[\]$/, ''))));
     return { soaId, soaNo, variant };
   } catch (error) {
     await conn.rollback().catch(() => undefined);
     throw error;
-  } finally {
-    conn.release();
+  }
+}
+
+/** Delete multer uploads that were not stored on any row (failed or unbound files). */
+export function removeUploadedFiles(files = []) {
+  for (const file of files || []) {
+    const target = file?.path || (file?.filename ? path.join(attachmentDir, file.filename) : '');
+    if (!target || path.dirname(path.resolve(target)) !== path.resolve(attachmentDir)) continue;
+    fs.unlink(target, () => {});
   }
 }
 
@@ -1323,19 +1403,21 @@ async function describeSpotLine(db, row) {
     costDesc = await portName(r?.FROM_PORT ?? null);
   } else if (nameId === 5 && name === 'OPA FEE') {
     // Legacy runs the LP lookup then the DP lookup and keeps the second, so a load-port OPA line
-    // showed " ()-OPA". v5 keeps whichever lookup finds the port (DP first, as Legacy's final value).
-    const dp = await one(
-      `SELECT TO_PORT FROM freight_cost_estimete_slave1
-       WHERE FCAID = ? AND DP_OPA_VENDOR = ? AND TO_PORT = ? LIMIT 1`,
-      [fcaid, vendor, grade],
-    );
-    const lp = dp ? null : await one(
-      `SELECT FROM_PORT FROM freight_cost_estimete_slave1
-       WHERE FCAID = ? AND LP_OPA_VENDOR = ? AND FROM_PORT = ? LIMIT 1`,
-      [fcaid, vendor, grade],
-    );
+    // showed " ()-OPA". v5 uses the row's stored PORT role (Load / Discharge) to pick the lookup.
+    const isLoad = str(row.PORT).toLowerCase() === 'load';
+    const r = isLoad
+      ? await one(
+        `SELECT FROM_PORT AS PORTID FROM freight_cost_estimete_slave1
+         WHERE FCAID = ? AND LP_OPA_VENDOR = ? AND FROM_PORT = ? LIMIT 1`,
+        [fcaid, vendor, grade],
+      )
+      : await one(
+        `SELECT TO_PORT AS PORTID FROM freight_cost_estimete_slave1
+         WHERE FCAID = ? AND DP_OPA_VENDOR = ? AND TO_PORT = ? LIMIT 1`,
+        [fcaid, vendor, grade],
+      );
     estimated = '0';
-    costDesc = `${await portName(dp?.TO_PORT ?? lp?.FROM_PORT ?? null)}-OPA`;
+    costDesc = `${await portName(r?.PORTID ?? null)}-OPA`;
   } else if (nameId === 13) {
     costDesc = 'Owners Side brokerage';
     const r = await one('SELECT HIERAGE_BROKER_AMT FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1', [fcaid]);
@@ -1387,6 +1469,12 @@ async function loadLines(db, variant, soaId) {
     out.push({ row, view });
   }
   return out;
+}
+
+/** REQ_ID → { costDesc, costType, estimated } for a TC SOA, as the open page shows them (PDF reuses it). */
+export async function dbDescribeTcLines(soaId) {
+  const lines = await loadLines(requirePool(), 'tc', soaId);
+  return new Map(lines.map(({ row, view }) => [String(row.REQ_ID), view]));
 }
 
 function exchangeRateFor(currency, rate) {
@@ -1499,8 +1587,11 @@ export async function dbUpdateCombinedSoaPayable({
   }
   const approvers = parseJsonArray(body.approvers);
   const lineInput = parseJsonArray(body.lines);
-  const keepHeader = parseJsonArray(body.keepAttachments);
-  if (approvers === null || lineInput === null || keepHeader === null) {
+  // keepAttachments omitted = keep every stored file; [] = remove all; anything else must be an array.
+  const keepHeader = body.keepAttachments === undefined ? undefined : parseJsonArray(body.keepAttachments);
+  const badLineKeep = (lineInput || []).some((l) => l && typeof l === 'object'
+    && Object.prototype.hasOwnProperty.call(l, 'keepAttachments') && parseJsonArray(l.keepAttachments) === null);
+  if (approvers === null || lineInput === null || keepHeader === null || badLineKeep) {
     throw httpError(400, 'approvers, lines and keepAttachments must be JSON arrays.');
   }
   const approverIds = [...new Set(approvers.map((a) => str(a)).filter(Boolean))];
@@ -1539,7 +1630,9 @@ export async function dbUpdateCombinedSoaPayable({
     const lineData = await loadLines(conn, variant, soaId);
     const byReq = new Map(lineData.map((l) => [String(l.row.REQ_ID), l]));
     for (const line of lineInput) {
-      if (!byReq.has(str(line.reqId))) errors.push(`Line ${str(line.reqId)} does not belong to this group payment.`);
+      if (line && typeof line === 'object' && !byReq.has(str(line.reqId))) {
+        errors.push(`Line ${str(line.reqId)} does not belong to this group payment.`);
+      }
     }
     if (errors.length) throw httpError(400, errors.join(' '));
 
@@ -1551,9 +1644,15 @@ export async function dbUpdateCombinedSoaPayable({
     const header = mergeAttachments({
       storedFiles: master.UPLOAD,
       storedNames: master.UPLOAD_NAME,
-      keep: keepHeader,
+      keep: keepHeader === undefined
+        ? mapAttachments(master.UPLOAD, master.UPLOAD_NAME).map((a) => a.file)
+        : keepHeader,
       uploaded: filesForField(files, 'attach_file'),
     });
+    // The header list is copied into request_master(tc).UPLOAD, a varchar(500).
+    if (header.files.length > MAX_UPLOAD_CHARS) {
+      throw httpError(400, 'Too many header attachments; remove some or attach fewer files.');
+    }
     const approversCsv = targetStatus === 0 || targetStatus === 1 ? approverIds.join(',') : master.APPROVERS;
     const accUser = targetStatus === 5 ? userId : master.ACC_USER;
 
@@ -1577,8 +1676,8 @@ export async function dbUpdateCombinedSoaPayable({
       const lineFiles = mergeAttachments({
         storedFiles: row.ATTACHMENTS,
         storedNames: row.ATTACHMENTS_NAME,
-        keep: input
-          ? (parseJsonArray(input.keepAttachments) || [])
+        keep: input && Object.prototype.hasOwnProperty.call(input, 'keepAttachments')
+          ? parseJsonArray(input.keepAttachments)
           : mapAttachments(row.ATTACHMENTS, row.ATTACHMENTS_NAME).map((a) => a.file),
         uploaded: input ? filesForField(files, str(input.fileField)) : [],
       });
@@ -1646,13 +1745,21 @@ export async function dbUpdateCombinedSoaPayable({
       }
     }
     await conn.commit();
+    const used = new Set(['attach_file', ...lineInput.map((l) => str(l?.fileField)).filter(Boolean)]);
+    removeUploadedFiles((files || []).filter((f) => !used.has(f.fieldname.replace(/\[\]$/, ''))));
   } catch (error) {
     await conn.rollback().catch(() => undefined);
     throw error;
   } finally {
     conn.release();
   }
-  return dbGetCombinedSoaPayableDetail({ variant, soaId, userId, mgmtUser });
+  // The save is committed at this point; a failed refresh must not read as a failed save.
+  try {
+    return await dbGetCombinedSoaPayableDetail({ variant, soaId, userId, mgmtUser });
+  } catch (error) {
+    console.error(error);
+    return { ok: true, committed: true, soaId, variant };
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -590,7 +590,7 @@
       "modern": "price kept since PR #45 (shipped), but the delivery quantity is still copied into redelivery: 450 @ 620 becomes 600 @ 620, differential +81,000 → −12,000",
       "where": "TcInHireRecapModal.jsx 667",
       "refs": "filed 2 Dec · fix proposed in open PR #45 · full fix parked in PR #80 (closed, reopen later)",
-      "decision": "owner, 3 Dec 2026: do not ship yet; keep PR #80 closed and come back to it"
+      "decision": "owner, 3 Dec 2026: do not ship yet; owner, 4 Dec 2026: out of scope for now, leave documented here"
     },
     {
       "id": "TC-03",
@@ -2456,12 +2456,13 @@
       "id": "TC-24",
       "kind": "wiring",
       "sev": "med",
-      "status": "open",
+      "status": "pr",
       "title": "Add Period (Extension) rows are not counted or saved",
       "legacy": "one sheet, every trip and off-hire row summed (txtTCHOSTID loop); no per-period terms",
-      "modern": "extension periods are UI-only: their trips and off-hires do not reach any total, and the save payload drops them",
+      "modern": "extension periods were UI-only: trips, off-hire and terms reached no total and the save dropped them. PR #88: each extension prices its rows with its own TC Terms, totals add the periods, rows save after Period 1 in slave8/slave3 (TC In legs in chartering_tc_estimate_slave2/4), terms in new TC_PERIOD_EXT_JSON; reload restores the periods",
       "where": "TcFixtureFormPage.jsx tcPeriodExtensions (deleted from payload); TcInHireRecapModal.jsx periods[1..]",
-      "refs": "TC recap audit F6 · owner, 3 Dec 2026: leave unresolved for now; per-period terms need a schema change"
+      "refs": "TC recap audit F6 · owner, 4 Dec 2026: keep the UI as it is and wire it; schema change (TC_PERIOD_EXT_JSON) approved · browser-checked on clone 13347 against Legacy per period (Nett Rev 629,096.91, TC In Final Hireage 642,059.43) and save → reload",
+      "pr": "#88"
     },
     {
       "id": "TC-25",
@@ -2476,6 +2477,69 @@
       "refs": "found 4 Dec while checking the TC Ops stack bugs · prod has 2 such rows (PVT260021 TCOUTID 14, GV260026 TCOUTID 16), amount 0, so no money impact · same mechanism as the 08c4119 worksheet regression, which was fixed before merge · a worksheet created from such an estimate copies the row · 4 Dec: prod also has 2 empty revenue off-hire rows (HA001 TCOUTID 15, GV260026 TCOUTID 16) from the same mechanism; the old loaders read them back as 01-01-1970 08:00, so a re-save wrote them again",
       "pr": "#86",
       "fixedIn": "PR #86 (839a729), main 8213ae7, deployed 4 Dec 2026. Backend tests 249/249; clone 13337 save test on the FUGA worksheet (empty rows dropped, OFF bunker kept); prod read-only load of TCOUTID 7/14/15/16 through the deployed code shows no 1970 rows and Sedna 009's bunkers on their rows. The 4 old empty prod rows (TC In slave4 15, 16; revenue slave3 24, 25) were deleted on naki's OK after a local backup. No browser pass."
+    },
+    {
+      "id": "TC-26",
+      "page": "sopf-tc",
+      "kind": "calc",
+      "sev": "med",
+      "status": "pr",
+      "pr": "#82",
+      "title": "TC Recap totals differ from Legacy by cents (rounding)",
+      "legacy": "getTimeDiff days.toFixed(5); every trip, off-hire and bunker row held at 2 decimals; Nett Hire to invoice and P&L read 2-decimal boxes. 6,500/day, 04-12-2026 07:07 → 31-12-2026 00:00: Total Rev 166,229.09",
+      "modern": "unrounded days and rows: 166,229.11; across uneven inputs 14 of 45 SOPF-sheet values and 22 of 32 Ops-worksheet values differed by 0.01–0.05",
+      "where": "tcEstimates.js / tcEstimateMappers.js calcTcTotals; tcInRecapCalcs.js resolveHireRow, resolveTcInOffHire; updatetcestimatecal.php 1622, 1737-1741, 1782-1789, 1921-1930",
+      "refs": "found by owner side-by-side 4 Dec · PR #82: 45/45 SOPF sheet and 32/32 Ops worksheet values equal Legacy to the cent (browser, clone)"
+    },
+    {
+      "id": "TC-27",
+      "page": "sopf-tc",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "pr",
+      "pr": "#88",
+      "title": "Saved trip and off-hire row amounts use the row index as the X-RATE",
+      "legacy": "txtHireAmt_1_n / txtOffHireAmt_1_n saved as shown (3 trips: 92,884.01 / 116,762.59 / 118,441.32)",
+      "modern": ".map(resolveHirePeriod) passes (row, index): saved HIRE_AMT 0.00 / 116,762.59 / 236,882.64 and the first OFF_HIRE 0.00; screen totals were right",
+      "where": "TcFixtureFormPage.jsx save, patchHirePeriod, patchOffHire, mergeOffHiresForCalc",
+      "refs": "found 4 Dec in clone save → reload (TCOUTID 2) · fixed in PR #88"
+    },
+    {
+      "id": "TC-28",
+      "page": "sopf-tc",
+      "kind": "calc",
+      "sev": "low",
+      "status": "owner",
+      "title": "TC Out off-hire Rate/Day is filled from the trip hire",
+      "legacy": "txtOffHireRate_ is a plain typed box: a new row starts blank, a saved row reloads its saved rate, nothing ever fills it (updatetcestimatecal.php 486/501/2096)",
+      "modern": "setting From/To, or adding a row, fills Rate/Day with the hire of the trip leg containing those dates (else the first trip rate); changing From/To later replaces a typed rate",
+      "where": "tcEstimates.js hireRateForOffHireEvent; TcFixtureFormPage.jsx patchOffHire, addOffHire, normalizeCapexFields",
+      "refs": "TC recap audit F8 (TC Out side; TC In side fixed as TC-23) · owner, 4 Dec 2026: do not change for now"
+    },
+    {
+      "id": "TC-29",
+      "page": "sopf-tc",
+      "kind": "wiring",
+      "sev": "low",
+      "status": "kept",
+      "title": "Bunker differential moves after reload when qty or price has 3 decimals",
+      "legacy": "chartering_estimate_tc_slave4 QTY and PRICE are decimal(12,2); the page recalculates from them on load, so 415.176 × 975.005 reloads as 415.18 × 975.01",
+      "modern": "same columns, same behaviour: 158,641.77 before save, 158,650.80 after reload",
+      "where": "tcEstimateDb.js replaceMasterBunkers / loadMasterBunkers",
+      "refs": "found 4 Dec in clone save → reload · schema shared with Legacy",
+      "decision": "matches Legacy; a fix needs a schema change in both apps"
+    },
+    {
+      "id": "TC-30",
+      "page": "soc-tc",
+      "kind": "calc",
+      "sev": "med",
+      "status": "open",
+      "title": "SOC TC In brokerage is charged on hire only; Bainbridge dryout charges hire + ballast",
+      "legacy": "dryout/updatetcestimatecal.php: TC In brokerage on gross hireage (hire + ballast); SOPF charges hire only",
+      "modern": "one shared calc (tcInRecapCalcs.js resolveHireRow) charges hire only for both SOPF and SOC",
+      "where": "tcInRecapCalcs.js resolveHireRow brokerCommAmt",
+      "refs": "TC recap audit F7 · owner, 4 Dec 2026: everything as per Legacy (SOPF already matches; SOC follow-up not started)"
     }
   ],
   "rejected": [
@@ -2554,6 +2618,10 @@
     {
       "ref": "TC Contract Finance owner-name lookup (checked 3 Dec)",
       "why": "Not a bug. TC matches TAX_CODE or LASER_CODE (Legacy getNameOfOwnerRelated, payment_grid_tc.php 367) because the TC worksheet stores the owner-related ledger code in DESCRIPTION; Spot matches OWNER_RCOSTID (getOwnerRelatedCostNameBasedOnID, payment_grid.php 1359) because the Spot worksheet stores the id. Each matches its own Legacy page. Only edge: a blank DESCRIPTION shows 'Type ()' in React, where Legacy shows the first master row with a blank code."
+    },
+    {
+      "ref": "SOPF estimate sheet off-hire / bunker difference",
+      "why": "Bainbridge (and Zafira Legacy) sopf/updatetcestimatecal.php reads #txtOFFID_1, #txtTCOFFID_1 and #txtBunkerDifference_1, which the page does not have, so that sheet never counts TC Out off-hire, TC In off-hire or the TC Out bunker difference. The Ops TC worksheet counts them and saved data agrees (8 of 9 recaps with off-hire rows have LESS_OFF_HIRE_EST; 129 of 166 bunker-difference recaps include it in NET_HIRE_AMT on 3306), so v5 counts them. Not ported (4 Dec 2026)."
     }
   ]
 }

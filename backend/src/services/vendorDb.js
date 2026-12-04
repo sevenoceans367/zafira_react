@@ -1,6 +1,11 @@
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
 
+/** Legacy clean(): drop spaces and anything but letters, digits and hyphens (account numbers keep their dashes). */
+function cleanBankNo(value) {
+  return String(value || '').replace(/[^A-Za-z0-9-]/g, '');
+}
+
 function parseSlaveRows(payload) {
   const rows = Array.isArray(payload.bankRows) ? payload.bankRows : [];
   return rows
@@ -8,8 +13,8 @@ function parseSlaveRows(payload) {
       randomId: String(row.randomId || '').trim(),
       name: String(row.name || '').trim(),
       address: String(row.address || '').trim(),
-      accountNo: String(row.accountNo || '').replace(/[^a-zA-Z0-9]/g, ''),
-      ibanNo: String(row.ibanNo || '').replace(/[^a-zA-Z0-9]/g, ''),
+      accountNo: cleanBankNo(row.accountNo),
+      ibanNo: cleanBankNo(row.ibanNo),
       ibanRemarks: String(row.ibanRemarks || '').trim(),
       bankName: String(row.bankName || '').trim(),
       bankAddress: String(row.bankAddress || '').trim(),

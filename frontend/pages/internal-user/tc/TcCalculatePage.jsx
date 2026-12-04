@@ -39,8 +39,118 @@ import styles from './TcPages.module.css';
 const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
 const EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '' };
 const EMPTY_OFF = { reason: '', from: '', to: '', days: '', hireRate: '', amount: '' };
-const EMPTY_INCOME = { description: '', amount: '' };
-const EMPTY_EXPENSE = { expenseTypeId: '', description: '', addToTotal: true, amount: '' };
+const EMPTY_INCOME = { description: '', amount: '', vendor: '' };
+const EMPTY_EXPENSE = { expenseTypeId: '', description: '', addToTotal: true, amount: '', vendor: '' };
+
+/**
+ * Legacy getTimeDiff (updatecost_sheet_tc.php:1983, updatetcestimatecal.php:1953) rounds days to 5 decimals,
+ * and hire and off-hire amounts are rate × those days.
+ */
+function legacyDays(end, start) {
+  const days = daysBetween(end, start);
+  return Number.isFinite(days) ? Number(days.toFixed(5)) : 0;
+}
+
+/**
+ * A Legacy vendor picker (#selVendor: active vendors, value CODE, label "NAME ( CODE )").
+ * A stored code that is no longer listed still shows, so a save never drops it silently.
+ */
+function VendorSelect({ value, onChange, options, disabled = false, label }) {
+  const current = value == null ? '' : String(value);
+  const listed = !current || options.some((opt) => String(opt.id) === current);
+  return (
+    <select aria-label={label} value={current} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+      <option value="">---Select from list---</option>
+      {listed ? null : <option value={current}>{current}</option>}
+      {options.map((opt, index) => (
+        <option key={`${index}-${opt.id}`} value={opt.id}>{opt.name}</option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * Legacy worksheet TC In vendors: the final hire-age vendor (selTCVendor, required on trip 1, U:1816) and each
+ * TC In hire's add comm / broker comm vendor (selTCAddCoVendor / selTCBroComVendor, U:1235-1338).
+ */
+function TcInVendorFields({ tcIn, options, finalLocked, onChange }) {
+  const hires = tcIn?.hires || [];
+  const patchHire = (index, patch) => {
+    const patchRows = (rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
+    const periods = tcIn?.periods;
+    onChange({
+      hires: patchRows(hires),
+      // The Hire Recap popup opens from periods[0].hires and copies them back on Apply, so keep both in step.
+      ...(periods?.[0]?.hires
+        ? { periods: [{ ...periods[0], hires: patchRows(periods[0].hires) }, ...periods.slice(1)] }
+        : {}),
+    });
+  };
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className={styles.formGrid}>
+        <div className={styles.field}>
+          <label>Final Hire-age Vendor *</label>
+          <VendorSelect
+            label="Final Hire-age Vendor"
+            value={tcIn?.finalVendor}
+            options={options}
+            disabled={finalLocked}
+            onChange={(v) => onChange({ finalVendor: v })}
+          />
+          {finalLocked ? (
+            <span className={styles.muted}>Locked: a hire statement has been sent for approval.</span>
+          ) : null}
+        </div>
+      </div>
+      {hires.length ? (
+        <table className={styles.rowTable}>
+          <thead>
+            <tr><th>TC In hire</th><th>Add Comm Vendor</th><th>Owner side Broker Vendor</th></tr>
+          </thead>
+          <tbody>
+            {hires.map((row, index) => (
+              <tr key={`tcin-vendor-${index}`}>
+                <td>{`${row.deliveryDate || '—'} to ${row.redeliveryDate || '—'}`}</td>
+                <td>
+                  <VendorSelect
+                    label={`TC In hire ${index + 1} add comm vendor`}
+                    value={row.addCommVendor}
+                    options={options}
+                    onChange={(v) => patchHire(index, { addCommVendor: v })}
+                  />
+                </td>
+                <td>
+                  <VendorSelect
+                    label={`TC In hire ${index + 1} owner side broker vendor`}
+                    value={row.brokerVendor}
+                    options={options}
+                    onChange={(v) => patchHire(index, { brokerVendor: v })}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </div>
+  );
+}
+
+/** Legacy #selOwRel (owner-related cost, value LASER_CODE); free text saved earlier stays selectable. */
+function OwnerRelatedSelect({ value, onChange, options, label }) {
+  const current = value == null ? '' : String(value);
+  const listed = !current || options.some((opt) => String(opt.id) === current);
+  return (
+    <select aria-label={label} value={current} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Select</option>
+      {listed ? null : <option value={current}>{current}</option>}
+      {options.map((opt, index) => (
+        <option key={`${index}-${opt.id}`} value={opt.id}>{opt.name}</option>
+      ))}
+    </select>
+  );
+}
 const EMPTY_ITIN_EXP = { expenseType: '', description: '', amount: '', notes: '' };
 
 function emptyTcIn(detail = {}, calc = {}) {
@@ -110,7 +220,7 @@ function initFromDetail(detail) {
     const delDate = withMidnightTime(base.delDate || detail?.delDateTime || detail?.delDate);
     const reDelDate = withMidnightTime(base.reDelDate || detail?.reDelDateTime || detail?.reDelDate);
     // Prefer date-derived days (PHP always recomputes from del/redel). Never treat fixture Period as TC days.
-    const daysFromDates = delDate && reDelDate ? daysBetween(reDelDate, delDate) : 0;
+    const daysFromDates = delDate && reDelDate ? legacyDays(reDelDate, delDate) : 0;
     hirePeriods = [{
       ...EMPTY_HIRE,
       delDate,
@@ -123,7 +233,7 @@ function initFromDetail(detail) {
   } else {
     hirePeriods = hirePeriods.map((row) => {
       if (row.delDate && row.reDelDate) {
-        const days = daysBetween(row.reDelDate, row.delDate);
+        const days = legacyDays(row.reDelDate, row.delDate);
         const amount = days * (Number(row.hireRate) || 0);
         return {
           ...row,
@@ -177,6 +287,11 @@ function initFromDetail(detail) {
       tcDeliveryPort: base.tcDeliveryPort || detail?.delRangePort || '',
       tcRedeliveryPort: base.tcRedeliveryPort || detail?.reDelRange || '',
       tcCpNumber: base.tcCpNumber || detail?.tcNo || '',
+      addCommVendor: base.addCommVendor || '',
+      brokerCommVendor: base.brokerCommVendor || '',
+      // setVendorForNetHire (updatecost_sheet_tc.php:3064): an empty hire income vendor defaults to the
+      // charterer's vendor CODE (master SEL_CHARTERER); slave1 CHARTERERS_EST holds a name, not a code.
+      ttlRevVendor: base.ttlRevVendor || detail?.charterer || '',
     },
     hirePeriods,
     deliveryBunkers,
@@ -244,6 +359,9 @@ export default function TcCalculatePage({
   hideEditFixture = false,
   stickyFooter = false,
   saveLabel = 'Save Calculation',
+  // Voyage Worksheet only: Legacy updatecost_sheet_tc.php vendor pickers and their approval locks.
+  worksheetVendors = false,
+  vendorLocks = null,
 } = {}) {
   const navigate = useNavigate();
   const { tcPath } = useTcModule();
@@ -329,6 +447,8 @@ export default function TcCalculatePage({
     [form?.otherExpenses],
   );
   const isTcInOut = form?.contractType === 'tcinout';
+  // getVendorListNewUpdate: every active vendor of the company (the lookups' `charterers` list).
+  const vendorOptions = lookups?.charterers || [];
   const tcInFinalHireage = useMemo(() => {
     if (!isTcInOut) return 0;
     // Synthetic / phantom shells must not invent Final Hireage expense.
@@ -369,7 +489,7 @@ export default function TcCalculatePage({
       const next = updateRow(prev.hirePeriods, index, patch);
       const row = next[index];
       if (row.delDate && row.reDelDate) {
-        const days = daysBetween(row.reDelDate, row.delDate);
+        const days = legacyDays(row.reDelDate, row.delDate);
         next[index] = {
           ...row,
           days: days ? days.toFixed(4) : '',
@@ -415,7 +535,7 @@ export default function TcCalculatePage({
       const hasFrom = row.from != null && String(row.from).trim() !== '';
       const dated = Boolean(hasFrom && row.to);
       if (dated) {
-        days = daysBetween(row.to, row.from);
+        days = legacyDays(row.to, row.from);
       }
       next[index] = {
         ...row,
@@ -487,8 +607,13 @@ export default function TcCalculatePage({
       detail,
     };
     if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
+      // Send the hire rows as the page computed them for Final Hire-age: the server sums their nett hire-age
+      // and CVE, so older stored components would save a figure the user did not see. Off-hire rows stay as
+      // entered (the server recomputes them, and a computed '0.00' would save an empty row).
+      const computed = calcTcInFinalHireage(form.tcInExpenses);
       payload.tcInExpenses = {
         ...form.tcInExpenses,
+        hires: computed.hires,
         recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
           || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
           ? 'edited'
@@ -792,6 +917,17 @@ export default function TcCalculatePage({
                   <input className={styles.inputReadonly} readOnly value={totals.addCommAmt || ''} />
                 </div>
               </div>
+              {worksheetVendors ? (
+                <div className={styles.field}>
+                  <label>Add Comm Vendor</label>
+                  <VendorSelect
+                    label="Add Comm Vendor"
+                    value={form.calc.addCommVendor}
+                    options={vendorOptions}
+                    onChange={(v) => setCalcField('addCommVendor', v)}
+                  />
+                </div>
+              ) : null}
               <div className={styles.field}>
                 <label>Charterers side Broker Comm. (%)</label>
                 <div className={styles.pairFields}>
@@ -799,6 +935,19 @@ export default function TcCalculatePage({
                   <input className={styles.inputReadonly} readOnly value={totals.brokerCommAmt || ''} />
                 </div>
               </div>
+              {worksheetVendors ? (
+                <div className={styles.field}>
+                  <label>Charterers side Broker Vendor</label>
+                  {/* Legacy renders this picker readonly (updatecost_sheet_tc.php:775): it keeps the stored vendor. */}
+                  <VendorSelect
+                    label="Charterers side Broker Vendor"
+                    value={form.calc.brokerCommVendor}
+                    options={vendorOptions}
+                    onChange={() => {}}
+                    disabled
+                  />
+                </div>
+              ) : null}
               <div className={styles.field}>
                 <label>Net Hire (USD)</label>
                 <input className={styles.inputReadonly} readOnly value={totals.nettHire || ''} />
@@ -838,11 +987,26 @@ export default function TcCalculatePage({
                 <label>Net Hire to invoice (USD)</label>
                 <input className={styles.inputReadonly} readOnly value={totals.nettHireInvoice || ''} />
               </div>
+              {worksheetVendors ? (
+                <div className={styles.field}>
+                  <label>Hire Income Vendor</label>
+                  <VendorSelect
+                    label="Hire Income Vendor"
+                    value={form.calc.ttlRevVendor}
+                    options={vendorOptions}
+                    onChange={(v) => setCalcField('ttlRevVendor', v)}
+                    disabled={Boolean(vendorLocks?.hireIncome)}
+                  />
+                  {vendorLocks?.hireIncome ? (
+                    <span className={styles.muted}>Locked: a hire invoice has been sent for approval.</span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <h4 className={styles.sectionTitle}>Other Income</h4>
             <table className={styles.rowTable}>
-              <thead><tr><th /><th>Description</th><th>Amount</th></tr></thead>
+              <thead><tr><th /><th>Description</th><th>Amount</th>{worksheetVendors ? <th>Vendor</th> : null}</tr></thead>
               <tbody>
                 {form.otherIncome.map((row, index) => (
                   <tr key={`inc-${index}`}>
@@ -875,6 +1039,19 @@ export default function TcCalculatePage({
                         }))}
                       />
                     </td>
+                    {worksheetVendors ? (
+                      <td>
+                        <VendorSelect
+                          label={`Other income ${index + 1} vendor`}
+                          value={row.vendor}
+                          options={vendorOptions}
+                          onChange={(v) => setForm((prev) => ({
+                            ...prev,
+                            otherIncome: updateRow(prev.otherIncome, index, { vendor: v }),
+                          }))}
+                        />
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -1037,7 +1214,10 @@ export default function TcCalculatePage({
             <h4 className={styles.sectionTitle}>TC Expense</h4>
             <table className={styles.rowTable}>
               <thead>
-                <tr><th /><th>Type</th><th>Description</th><th>Add to TTL</th><th>Amount</th></tr>
+                <tr>
+                  <th /><th>Type</th><th>Description</th><th>Add to TTL</th><th>Amount</th>
+                  {worksheetVendors ? <th>Vendor</th> : null}
+                </tr>
               </thead>
               <tbody>
                 {form.otherExpenses.map((row, index) => (
@@ -1068,11 +1248,13 @@ export default function TcCalculatePage({
                       </select>
                     </td>
                     <td>
-                      <input
-                        value={row.description || ''}
-                        onChange={(e) => setForm((prev) => ({
+                      <OwnerRelatedSelect
+                        label={`TC expense ${index + 1} description`}
+                        value={row.description}
+                        options={lookups?.ownerRelatedCosts || []}
+                        onChange={(v) => setForm((prev) => ({
                           ...prev,
-                          otherExpenses: updateRow(prev.otherExpenses, index, { description: e.target.value }),
+                          otherExpenses: updateRow(prev.otherExpenses, index, { description: v }),
                         }))}
                       />
                     </td>
@@ -1095,6 +1277,19 @@ export default function TcCalculatePage({
                         }))}
                       />
                     </td>
+                    {worksheetVendors ? (
+                      <td>
+                        <VendorSelect
+                          label={`TC expense ${index + 1} vendor`}
+                          value={row.vendor}
+                          options={vendorOptions}
+                          onChange={(v) => setForm((prev) => ({
+                            ...prev,
+                            otherExpenses: updateRow(prev.otherExpenses, index, { vendor: v }),
+                          }))}
+                        />
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -1122,6 +1317,18 @@ export default function TcCalculatePage({
                 <span className={styles.muted}>Inactive (Contract Type: TC Out) — Hire Recap retained dormant</span>
               </div>
             )}
+
+            {worksheetVendors && isTcInOut && shouldIncludeTcInInPayload(form.tcInExpenses) ? (
+              <TcInVendorFields
+                tcIn={form.tcInExpenses}
+                options={vendorOptions}
+                finalLocked={Boolean(vendorLocks?.finalHireage)}
+                onChange={(patch) => setForm((prev) => ({
+                  ...prev,
+                  tcInExpenses: { ...prev.tcInExpenses, ...patch },
+                }))}
+              />
+            ) : null}
 
             <div className={styles.formGrid} style={{ marginTop: 16 }}>
               <div className={styles.field}>

@@ -177,6 +177,16 @@
   line-height: 1;
   color: var(--pg-num-grey);
   margin: 0 0 6px;
+  white-space: nowrap;
+}
+
+/* Seven-figure amounts with cents (e.g. -$1,258,866.78) scale to the tile width instead of clipping. */
+.summaryTile {
+  container-type: inline-size;
+}
+
+.stValueLong {
+  font-size: clamp(18px, 10.5cqi, 24px);
 }
 
 .stSub {
@@ -778,4 +788,16 @@
   width: 14px;
   height: 14px;
   flex: none;
+}
+
+/* Phone: two narrow tiles cannot fit amounts like $242,000; give each tile the full width. */
+@media (max-width: 560px) {
+  .summaryTiles {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .summaryTile {
+    padding: 16px;
+  }
 }

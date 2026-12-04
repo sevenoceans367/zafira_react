@@ -8,6 +8,10 @@ import {
   parseStrictDecimal,
   parseStrictDisplayDateTime,
   manualOverrideSavePlan,
+  finalAmountError,
+  effectiveFinalAmount,
+  FINAL_AMOUNT_ZERO_MESSAGE,
+  FINAL_AMOUNT_DIFF_MESSAGE,
   recomputeTankerPortDraft,
   tankerCalcInputsValid,
   validateDateRangeOrder,
@@ -445,17 +449,28 @@ it('plans an explicit save confirmation for stored manual amounts', () => {
   const stored = baseDraft({ detention: true, ttlDespatchManual: '45', ttlDemurrageManual: '1150', ttlDemurrage: '2400' });
   const blocked = manualOverrideSavePlan(stored);
   assert.match(blocked.message, /USD 45/);
-  assert.match(blocked.message, /USD 1150/);
+  assert.doesNotMatch(blocked.message, /USD 1150/);
   assert.equal(blocked.clearsDespatch, true);
   assert.equal(blocked.draft.ttlDespatchManual, '');
   assert.equal(blocked.draft.ttlDemurrageManual, '1150');
   assert.equal(stored.ttlDespatchManual, '45');
   assert.equal(validateTankerLaytimeDraft(blocked.draft).ok, true);
 
-  const kept = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '1150', ttlDespatchManual: '0' }));
-  assert.equal(kept.clearsDespatch, false);
-  assert.equal(kept.draft.ttlDemurrageManual, '1150');
-  assert.match(kept.message, /USD 1150/);
+  // A Final Demurrage the port uses is visible in the summary, so saving asks nothing extra.
+  assert.equal(manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '1150', ttlDespatchManual: '0', ttlDemurrage: '1000.00' })), null);
+});
+
+it('checks Final Demurrage and Final Despatch the way Legacy MannualDemOrDes does', () => {
+  assert.equal(finalAmountError('', '0.00'), '');
+  assert.equal(finalAmountError('500', '0.00'), FINAL_AMOUNT_ZERO_MESSAGE);
+  assert.equal(finalAmountError('500', ''), FINAL_AMOUNT_ZERO_MESSAGE);
+  assert.equal(finalAmountError('7000', '7,500.00'), '');
+  assert.equal(finalAmountError('6500', '7500.00'), '');
+  assert.equal(finalAmountError('6499.99', '7500.00'), FINAL_AMOUNT_DIFF_MESSAGE);
+  assert.equal(finalAmountError('33812.51', '32812.50'), FINAL_AMOUNT_DIFF_MESSAGE);
+  assert.equal(effectiveFinalAmount('', '32812.50'), '32812.50');
+  assert.equal(effectiveFinalAmount('0.00', '32812.50'), '32812.50');
+  assert.equal(effectiveFinalAmount('32000', '32812.50'), '32000');
 });
 
 it('requires allowance hours on non-first Tanker ports before Save/Close', () => {
@@ -520,9 +535,9 @@ it('clears the once-on-demurrage note when a later edit brings the deduction bac
 
 it('says a stored manual amount on the other side of the settlement is not used', () => {
   const despatchPort = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '200', ttlDemurrage: '0.00', ttlDespatch: '200.00' }));
-  assert.match(despatchPort.message, /manual demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  assert.match(despatchPort.message, /Final Demurrage is USD 200\. This port now settles despatch, so it is not used/);
   const demurragePort = manualOverrideSavePlan(baseDraft({ ttlDespatchManual: '45', ttlDemurrage: '300.00', ttlDespatch: '0.00' }));
-  assert.match(demurragePort.message, /manual despatch is USD 45\. This port now settles demurrage, so it is not used/);
+  assert.match(demurragePort.message, /Final Despatch is USD 45\. This port now settles demurrage, so it is not used/);
   assert.equal(demurragePort.clearsDespatch, false);
 });
 
@@ -531,8 +546,8 @@ it('takes the settled side from time in the save notice when the rate is zero', 
     timeToDespatch: '12.0000', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
     ttlDemurrageManual: '200', ttlDespatchManual: '75',
   }));
-  assert.match(plan.message, /manual demurrage is USD 200\. This port now settles despatch, so it is not used/);
-  assert.match(plan.message, /manual despatch is USD 75\. Saving keeps it/);
+  assert.match(plan.message, /Final Demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  assert.doesNotMatch(plan.message, /Final Despatch/);
 });
 
 it('names the manual amount the invoice uses when the port has no settlement side', () => {
@@ -540,6 +555,6 @@ it('names the manual amount the invoice uses when the port has no settlement sid
     timeToDespatch: '00.00', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
     ttlDemurrageManual: '200', ttlDespatchManual: '75',
   }));
-  assert.match(plan.message, /manual despatch is USD 75\. This port now settles demurrage, so it is not used/);
-  assert.match(plan.message, /manual demurrage is USD 200\. Saving keeps it/);
+  assert.match(plan.message, /Final Despatch is USD 75\. This port now settles demurrage, so it is not used/);
+  assert.doesNotMatch(plan.message, /Final Demurrage/);
 });

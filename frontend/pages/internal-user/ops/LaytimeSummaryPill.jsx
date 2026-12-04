@@ -1,8 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Button, TextInput } from '@bainbridge/shared-ui';
+import { Button, TextInput, useAlert } from '@bainbridge/shared-ui';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
-import { formatNegotiationTotal } from './laytimeNegotiations.js';
-import { isBlankOrFiniteNumber } from './laytimeTankerValidation.js';
+import { effectiveFinalAmount, finalAmountError, isBlankOrFiniteNumber } from './laytimeTankerValidation.js';
 import styles from './OpsVcLaytimePage.module.css';
 
 const iconPaths = {
@@ -45,8 +44,16 @@ const summaryMetrics = [
   { key: 'ttlDespatch', label: 'Disp (USD)', icon: 'dollar', tone: 'Green' },
 ];
 
-function SummaryMetric({ metric, value, unit, disabled, onChange }) {
-  const { key, label, icon, tone, time, editable } = metric;
+// Final amounts are Legacy's Manual Demurrage/Despatch (TTL_*_MANUAL); blank means the calculated amount is used.
+const finalMetrics = [
+  { key: 'ttlDemurrageManual', calcKey: 'ttlDemurrage', label: 'Final Demm (USD)', icon: 'dollar', tone: 'Red' },
+  { key: 'ttlDespatchManual', calcKey: 'ttlDespatch', label: 'Final Disp (USD)', icon: 'dollar', tone: 'Green' },
+];
+
+const AMOUNT_TYPING = /^\d*\.?\d{0,2}$/;
+
+function SummaryMetric({ metric, value, unit, disabled, onChange, onBlur }) {
+  const { key, label, icon, tone, time, editable, placeholder } = metric;
   const invalid = editable && !isBlankOrFiniteNumber(value);
   const warning = tone === 'Red' && Number(String(value).replaceAll(',', '')) > 0;
   const field = editable ? (
@@ -56,8 +63,9 @@ function SummaryMetric({ metric, value, unit, disabled, onChange }) {
       inputMode="decimal"
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      onBlur={onBlur}
       disabled={disabled}
-      placeholder={time ? undefined : 'USD/day'}
+      placeholder={placeholder ?? (time ? undefined : 'USD/day')}
       aria-label={label}
       aria-invalid={invalid}
     />
@@ -108,16 +116,29 @@ export default function LaytimeSummaryPill({
   const computed = (key) => historical ? draft[key] || '—'
     : unavailable || (draft.financialUnknown && key !== 'actualLaytime')
     ? '—' : draft[key] || (key === 'actualLaytime' ? '—' : '0');
-  const finalDemurrage = draft.negotiations
-    ? formatNegotiationTotal(draft.negotiations.rows).replace(/\.00$/, '')
-    : '—';
-  const hasFinalDemurrage = finalDemurrage !== '—' && finalDemurrage !== '0';
+  const alert = useAlert();
+  const detention = draft.detention === true || String(draft.detention ?? '') === '1';
+  const calculatedAmount = (key) => {
+    const value = computed(key);
+    return value === '—' ? '' : value;
+  };
+  const finalDemurrage = effectiveFinalAmount(draft.ttlDemurrageManual, calculatedAmount('ttlDemurrage'));
+  const finalDemurrageNumber = Number(finalDemurrage.replaceAll(',', ''));
+  const finalDemurrageDisplay = finalDemurrage === '' || !Number.isFinite(finalDemurrageNumber)
+    ? '—'
+    : `$${finalDemurrageNumber.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const commitFinalAmount = async ({ key, calcKey }) => {
+    const message = finalAmountError(draft[key], calculatedAmount(calcKey));
+    if (!message) return;
+    onPatchDraft({ [key]: '' });
+    await alert({ title: 'Alert', message });
+  };
   const allowanceDisplay = draft.laytimeAllowed || '—';
   const summaryValues = historical ? [['Stored', 'Review']] : [
     ['Allowed', allowanceDisplay],
     ['Actual', computed('actualLaytime')],
     [isDry ? 'Demm Days' : 'Demm Hrs', computed('timeToDemurrage'), !unavailable && Number(draft.timeToDemurrage) > 0],
-    ['Final Demm', finalDemurrage === '—' ? finalDemurrage : `$${finalDemurrage}`, hasFinalDemurrage],
+    ['Final Demm', finalDemurrageDisplay, finalDemurrageNumber > 0],
   ];
 
   useEffect(() => {
@@ -208,14 +229,27 @@ export default function LaytimeSummaryPill({
             );
           })}
         </div>
-        {draft.negotiations && (
-          <div className={styles.ltSumFinalRow}>
-            <MetricLabel label="Final Demurrage (USD)" icon="dollar" />
-            <div className={`${styles.ltSumComputed} ${styles.ltSumFinalVal} ${hasFinalDemurrage ? styles.ltSumNegative : ''}`}>
-              {finalDemurrage}
-            </div>
-          </div>
-        )}
+        <div className={`${styles.ltSumGrid} ${styles.ltSumFinalGrid}`}>
+          {finalMetrics.map((metric) => {
+            const { key, calcKey } = metric;
+            const stored = draft[key] ?? '';
+            // Legacy stores a cleared override as 0.00; show it blank so the calculated amount reads through.
+            const value = stored === '0.00' ? '' : stored;
+            const despatchOff = key === 'ttlDespatchManual' && detention;
+            return (
+              <SummaryMetric
+                key={key}
+                metric={{ ...metric, editable: true, placeholder: calculatedAmount(calcKey) || '0.00' }}
+                value={value}
+                disabled={locked || despatchOff}
+                onChange={(next) => {
+                  if (AMOUNT_TYPING.test(next)) onPatchDraft({ [key]: next });
+                }}
+                onBlur={() => commitFinalAmount(metric)}
+              />
+            );
+          })}
+        </div>
         <hr className={styles.ltApprovalDivider} />
         <div className={styles.ltApprovalHead}>
           <div className={`${styles.sectionIco} ${styles.sectionIcoNavy}`}><Icon name="approver" /></div>

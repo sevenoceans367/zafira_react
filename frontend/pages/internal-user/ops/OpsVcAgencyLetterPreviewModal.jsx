@@ -606,7 +606,11 @@ function VoyagePreview({ ctx }) {
   );
 }
 
+/** What each port type does on the voyage; Load Cargo unless listed (TC has no cargo legs). */
+const PORT_EVENTS = { DP: 'Discharge', TC: 'Port call' };
+
 export default function OpsVcAgencyLetterPreviewModal({
+  pdfPath,
   open,
   letterId,
   onClose,
@@ -653,7 +657,7 @@ export default function OpsVcAgencyLetterPreviewModal({
       .join(' / ');
     const portRotation = (form.ports || []).map((port) => ({
       port: port.portName || port.tabLabel,
-      event: port.portType === 'DP' ? 'Discharge' : 'Load Cargo',
+      event: PORT_EVENTS[port.portType] || 'Load Cargo',
       eta: port.etaNoon || port.etaFixture || '',
       agent: port.agentName || '',
     }));
@@ -716,8 +720,8 @@ export default function OpsVcAgencyLetterPreviewModal({
       agentCode: pdfRecord.vendorId || activePort.agentCode || '',
       randomId: pdfRecord.randomId || activePort.randomId || '',
     });
-    return `/api/internal-user/vc/ops/agency-letter/${encodeURIComponent(pdfRecord.genAgencyId)}/pdf?${params}`;
-  }, [meta.pdfType, pdfRecord, comId, activePort]);
+    return `${pdfPath(pdfRecord.genAgencyId)}?${params}`;
+  }, [meta.pdfType, pdfRecord, comId, activePort, pdfPath]);
 
   const emailHref = useMemo(() => {
     if (!ctx) return '';

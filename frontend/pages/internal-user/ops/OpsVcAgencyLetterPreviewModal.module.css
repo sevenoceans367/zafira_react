@@ -87,7 +87,8 @@
   flex: none;
 }
 
-.chipPortLP {
+.chipPortLP,
+.chipPortTC {
   background: #e6eaf1;
   color: #274670;
 }

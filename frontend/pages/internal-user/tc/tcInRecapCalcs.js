@@ -9,6 +9,12 @@ import { formatDaysRateAmount, resolveBunkerProductAmount } from './tcPeriodAmou
 
 export { resolveXRate };
 
+/** Legacy getTimeDiff (updatecost_sheet_tc.php:1983): date-derived days are rounded to 5 decimals. */
+function legacyDays(end, start) {
+  const days = daysBetween(end, start);
+  return Number.isFinite(days) ? Number(days.toFixed(5)) : 0;
+}
+
 export const EMPTY_TC_IN_HIRE = {
   deliveryDate: '',
   redeliveryDate: '',
@@ -85,7 +91,7 @@ export function applyMatchedTripRatesToOffHires(offHires = [], hires = []) {
     if (matched == null) return row;
     let days = Number(row.days) || 0;
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from) || days;
+      days = legacyDays(row.to, row.from) || days;
     }
     return {
       ...row,
@@ -242,7 +248,7 @@ export function resolveHireRow(row = {}, _opts = {}) {
   // PHP getFinalCalculation overwrites txtTCdays from the date pair. A stored day
   // count cannot disagree with that span, including when a caller passes keepDays.
   if (hasDateValue(row.deliveryDate) && hasDateValue(row.redeliveryDate)) {
-    voyageDays = daysBetween(row.redeliveryDate, row.deliveryDate);
+    voyageDays = legacyDays(row.redeliveryDate, row.deliveryDate);
   }
   const dailyHire = num(row.dailyHire);
   // PHP hireage_amt = (daily hire × tcdays).toFixed(2); gross, AD Comm and brokerage use that rounded value.
@@ -372,7 +378,7 @@ export function resolveTcInOffHire(tcIn = {}, offHireRows = tcIn.offHires || [],
   const offHires = (offHireRows || []).map((row) => {
     let days = num(row.days);
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from);
+      days = legacyDays(row.to, row.from);
     }
     const amount = days * num(row.hireRate) * xrate;
     // OffhireDays = txtTCOffHireDays_*.sum(): typed days count without dates too.
@@ -868,7 +874,7 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
       : (row.hireRate || detail.hireFixPer || '');
     let days = Number(row.days) || 0;
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from) || days;
+      days = legacyDays(row.to, row.from) || days;
     }
     return {
       ...EMPTY_TC_IN_OFF,

@@ -320,7 +320,8 @@ export function calcTcTotals(input = {}) {
     const hasDel = hasDateValue(period.delDate);
     const hasReDel = hasDateValue(period.reDelDate);
     if (hasDel && hasReDel) {
-      days = daysBetween(period.reDelDate, period.delDate);
+      // Legacy getTimeDiff rounds days to 5 decimals (updatecost_sheet_tc.php:1993).
+      days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
     const amount = hireRate * days * xrate;
@@ -370,9 +371,10 @@ export function calcTcTotals(input = {}) {
       let days = num(row.days);
       const hasFrom = hasDateValue(row.from);
       const hasTo = hasDateValue(row.to);
-      // PHP getTimeDiff requires both dates; amount can still use manual days×rate.
+      // PHP getTimeDiff requires both dates and rounds to 5 decimals (updatecost_sheet_tc.php:2135);
+      // amount can still use manual days×rate.
       if (hasFrom && hasTo) {
-        days = daysBetween(row.to, row.from);
+        days = Number(daysBetween(row.to, row.from).toFixed(5));
       }
       // Utilisation off-hire days only when From is filled and timediff is computed (both dates).
       if (hasFrom && hasTo) {

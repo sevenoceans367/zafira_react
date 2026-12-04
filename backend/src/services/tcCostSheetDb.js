@@ -8,6 +8,7 @@ import {
   normalizeContractType,
   nullIfEmpty,
   toDbDate,
+  vendorCode,
 } from './tcEstimateMappers.js';
 import { dbLoadTcInExpenses, persistCostSheetTcIn, resolveCostSheetTcIn } from './tcEstimateDb.js';
 
@@ -84,12 +85,12 @@ async function loadTripExtras(pool, slave1Id) {
   if (!slave1Id) return empty;
 
   const [incomeRows] = await pool.query(
-    `SELECT DESCRIPTION, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT DESCRIPTION, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 1`,
     [slave1Id],
   ).catch(() => [[]]);
   const [expenseRows] = await pool.query(
-    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 2`,
     [slave1Id],
   ).catch(() => [[]]);
@@ -127,12 +128,14 @@ async function loadTripExtras(pool, slave1Id) {
     otherIncome: incomeRows.map((r) => ({
       description: r.DESCRIPTION ?? '',
       amount: r.OTHER_AMT != null ? String(r.OTHER_AMT) : '',
+      vendor: vendorCode(r.OTHER_EXP_VENDOR),
     })),
     otherExpenses: expenseRows.map((r) => ({
       expenseTypeId: r.EXPENSETYPEID != null ? String(r.EXPENSETYPEID) : '',
       description: r.DESCRIPTION ?? '',
       addToTotal: Number(r.CHK_ADDTTL || 0) === 1,
       amount: r.OTHER_AMT != null ? String(r.OTHER_AMT) : '',
+      vendor: vendorCode(r.OTHER_EXP_VENDOR),
     })),
     offHires: offHireRows.map((r) => ({
       reason: r.OFF_REASON ?? '',
@@ -328,6 +331,8 @@ export async function dbGetTcCostSheet(comId, costSheetId) {
       ? trips
       : [{ ...emptyTrip(header), tcInExpenses: await dbLoadTcInExpenses(pool, master, null) }],
     lookups: { periodContracts, bunkers, expenseTypes },
+    // Both Legacy pages lock: cost_sheet_tc.php:826-842/:1512-1532 and updatecost_sheet_tc.php:836/:1636.
+    vendorLocks: await loadVendorLocks(pool, comId),
   };
 }
 
@@ -371,28 +376,32 @@ async function replaceTripChildren(connection, slave1Id, trip = {}) {
   await connection.query('DELETE FROM chartering_estimate_tc_slave2 WHERE TC_SLAVE1ID = ?', [slave1Id]);
   await connection.query('DELETE FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?', [slave1Id]);
   await connection.query('DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?', [slave1Id]);
-  await connection.query('DELETE FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?', [slave1Id]).catch(() => {});
+  // The hire period table is optional on old schemas; any other failure must roll the save back.
+  await connection.query('DELETE FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?', [slave1Id])
+    .catch((error) => { if (!isMissingTable(error)) throw error; });
 
+  // Other income / expense rows carry their vendor (selOthIncVendor / selOthExpVendor, F:24936-24958).
   for (const row of trip.otherIncome || []) {
     if (!row.amount && !row.description) continue;
     await connection.query(
       `INSERT INTO chartering_estimate_tc_slave2
-       (TC_SLAVE1ID, DESCRIPTION, OTHER_AMT, STATUS) VALUES (?, ?, ?, 1)`,
-      [slave1Id, nullIfEmpty(row.description), nullIfEmpty(row.amount)],
+       (TC_SLAVE1ID, DESCRIPTION, OTHER_AMT, OTHER_EXP_VENDOR, STATUS) VALUES (?, ?, ?, ?, 1)`,
+      [slave1Id, nullIfEmpty(row.description), nullIfEmpty(row.amount), nullIfEmpty(row.vendor)],
     );
   }
   for (const row of trip.otherExpenses || []) {
     if (!row.amount && !row.description && !row.expenseTypeId) continue;
     await connection.query(
       `INSERT INTO chartering_estimate_tc_slave2
-       (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, STATUS)
-       VALUES (?, ?, ?, ?, ?, 2)`,
+       (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR, STATUS)
+       VALUES (?, ?, ?, ?, ?, ?, 2)`,
       [
         slave1Id,
         nullIfEmpty(row.expenseTypeId),
         nullIfEmpty(row.description),
         row.addToTotal ? 1 : 0,
         nullIfEmpty(row.amount),
+        nullIfEmpty(row.vendor),
       ],
     );
   }
@@ -456,15 +465,31 @@ async function replaceTripChildren(connection, slave1Id, trip = {}) {
           nullIfEmpty(row.randomId) || randomId(),
         ],
       );
-    } catch {
-      break;
+    } catch (error) {
+      // A rejected period (e.g. a non-numeric rate under strict mode) fails the save instead of committing
+      // the sheet with the remaining periods dropped.
+      if (isMissingTable(error)) break;
+      throw error;
     }
   }
 }
 
-function tripSlave1Fields(trip, header = {}) {
+function isMissingTable(error) {
+  return error?.code === 'ER_NO_SUCH_TABLE';
+}
+
+/**
+ * slave1 columns of one worksheet trip. Legacy insert/updateTCCostSheetDetails (F:24891, F:25263) write the
+ * charterer-side vendors and NET_HIRE_AMT with the estimate columns. Trip 1's TC In scalars come from
+ * resolveCostSheetTcIn.
+ */
+export function tripSlave1Fields(trip, header = {}) {
   const firstHire = (trip.hirePeriods || [])[0] || {};
   return {
+    NET_HIRE_AMT: nullIfEmpty(trip.nettHireInvoice),
+    ADD_COMM_VENDOR: nullIfEmpty(trip.addCommVendor),
+    BROKER_COMM_VENDOR: nullIfEmpty(trip.brokerCommVendor),
+    TTL_REV_VENDOR: nullIfEmpty(trip.ttlRevVendor),
     TRIP_TC_EST: nullIfEmpty(header.tripTc),
     PERIOD_TC_EST: nullIfEmpty(header.period),
     NO_OF_TRIP_EST: nullIfEmpty(header.noOfTrip),
@@ -551,6 +576,65 @@ async function upsertTrip(connection, tcOutId, trip, header, extraFields = {}) {
 }
 
 /**
+ * updatecost_sheet_tc.php:836-842 and :1636-1653: the hire income vendor locks once the latest TC hire invoice
+ * has approvers, and the final hire-age vendor once the latest hire statement has (cost_sheet_tc.php locks the same
+ * way on a new sheet). PHP `!= NULL` is loose, so only NULL or an empty APPROVERS leaves the picker open.
+ */
+async function loadVendorLocks(conn, comId) {
+  const latestHasApprovers = async (table) => {
+    try {
+      const [[row]] = await conn.query(
+        `SELECT APPROVERS FROM ${table} WHERE COMID = ? ORDER BY INVOICEID DESC LIMIT 1`,
+        [comId],
+      );
+      // PHP `$row['APPROVERS'] != NULL`: only NULL or '' leaves the picker open.
+      return row?.APPROVERS != null && String(row.APPROVERS) !== '';
+    } catch {
+      // Unknown approval state: keep the stored vendor rather than let it change.
+      return true;
+    }
+  };
+  return {
+    hireIncome: await latestHasApprovers('invoice_tchire_master'),
+    finalHireage: await latestHasApprovers('invoice_hiretc_master'),
+  };
+}
+
+/**
+ * A locked picker posts its stored value in Legacy; the server keeps the stored vendor whatever is posted.
+ * The stored row is the posted trip's, or for the page's trip (the first) the sheet's first trip when the
+ * posted id is missing or stale, so a bad id cannot slip past the lock.
+ */
+async function keepLockedVendors(connection, trip, locks, tcOutId, isFirstTrip) {
+  if (!trip || (!locks.hireIncome && !locks.finalHireage)) return trip;
+  const [[byId]] = trip.slave1Id
+    ? await connection.query(
+      `SELECT TTL_REV_VENDOR, TC_FINAL_HIERAGE_VENDOR FROM chartering_tc_estimate_slave1
+       WHERE TC_SLAVE1ID = ? AND TCOUTID = ? LIMIT 1`,
+      [trip.slave1Id, tcOutId],
+    )
+    : [[null]];
+  const [[first]] = !byId && isFirstTrip
+    ? await connection.query(
+      `SELECT TTL_REV_VENDOR, TC_FINAL_HIERAGE_VENDOR FROM chartering_tc_estimate_slave1
+       WHERE TCOUTID = ? ORDER BY TC_SLAVE1ID ASC LIMIT 1`,
+      [tcOutId],
+    )
+    : [[null]];
+  const prior = byId || first;
+  if (!prior) return trip;
+  const next = { ...trip };
+  if (locks.hireIncome) next.ttlRevVendor = vendorCode(prior.TTL_REV_VENDOR);
+  if (locks.finalHireage) {
+    next.tcFinalVendor = vendorCode(prior.TC_FINAL_HIERAGE_VENDOR);
+    // Applied after resolveCostSheetTcIn, whose recap fallback would otherwise fill a locked blank vendor.
+    next.lockedFinalVendor = next.tcFinalVendor;
+    if (next.tcInExpenses) next.tcInExpenses = { ...next.tcInExpenses, finalVendor: next.tcFinalVendor };
+  }
+  return next;
+}
+
+/**
  * Upsert sheet trips; the first carries the TC-In section, saved as dbSaveTcCalculation saves it
  * (contract type, slave1 TC_* columns, TC In child rows, Hire Recap JSON).
  */
@@ -569,6 +653,12 @@ async function saveTrips(connection, tcOutId, trips, header, contractType) {
       tcInExpenses: trip.tcInExpenses,
       calc: trip,
     });
+    if (trip.lockedFinalVendor !== undefined && tcIn.contractType === 'tcinout') {
+      tcIn.fields.TC_FINAL_HIERAGE_VENDOR = nullIfEmpty(trip.lockedFinalVendor);
+      if (tcIn.activeTcInExpenses) {
+        tcIn.activeTcInExpenses = { ...tcIn.activeTcInExpenses, finalVendor: trip.lockedFinalVendor };
+      }
+    }
     const slave1Id = await upsertTrip(connection, tcOutId, trip, header, tcIn.fields);
     await persistCostSheetTcIn(connection, tcOutId, slave1Id, tcIn);
     ids.push(slave1Id);
@@ -616,21 +706,28 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
     }
 
     const header = body.header || {};
-    const trips = Array.isArray(body.trips) ? body.trips : [];
     const finalStatus = body.finalStatus != null ? Number(body.finalStatus) : 0;
     const totalDays = nullIfEmpty(header.totalDays);
     const totalEarning = nullIfEmpty(header.totalEarning);
 
+    const source = existing || await findLatestMaster(connection, comId);
+    if (!source) {
+      const error = new Error('TC estimate not found for this nomination.');
+      error.status = 404;
+      throw error;
+    }
+    const locks = await loadVendorLocks(connection, comId);
+    const trips = [];
+    for (const [index, trip] of (Array.isArray(body.trips) ? body.trips : []).entries()) {
+      trips.push(await keepLockedVendors(connection, trip, locks, source.TCOUTID, index === 0));
+    }
+    // Master column Legacy writes on both paths besides the sheet totals (F:24795, F:25164); CONTRACT_TYPE is
+    // written by resolveCostSheetTcIn.
+    const masterExtras = header.ilohcUsd !== undefined ? { ILOHC_USD: nullIfEmpty(header.ilohcUsd) } : {};
+
     let tcOutId;
 
     if (!existing) {
-      const source = await findLatestMaster(connection, comId);
-      if (!source) {
-        const error = new Error('TC estimate not found for this nomination.');
-        error.status = 404;
-        throw error;
-      }
-
       tcOutId = await cloneMasterRow(connection, source, {
         SHEET_NO: costSheetId,
         FIXED: 1,
@@ -643,6 +740,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
         TOTAL_DAYS: totalDays,
         TOTAL_EARNING: totalEarning,
         UPDATE_ON_DATE: new Date(),
+        ...masterExtras,
       });
 
       const [bunkerRows] = await connection.query(
@@ -676,6 +774,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
       );
     } else {
       tcOutId = existing.TCOUTID;
+      const extraSets = Object.keys(masterExtras).map((col) => `${col} = ?,`).join(' ');
       await connection.query(
         `UPDATE chartering_estimate_tc_master
          SET FINAL_DATETIME = NOW(),
@@ -687,6 +786,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
              FIXED = 1,
              TOTAL_DAYS = ?,
              TOTAL_EARNING = ?,
+             ${extraSets}
              UPDATE_ON_DATE = NOW()
          WHERE TCOUTID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
         [
@@ -697,6 +797,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
           finalStatus,
           totalDays,
           totalEarning,
+          ...Object.values(masterExtras),
           tcOutId,
           comId,
           MODULE_ID,
@@ -715,6 +816,11 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
         );
         for (const row of oldRows) {
           await replaceTripChildren(connection, row.TC_SLAVE1ID, {});
+          // Clear the removed trip's TC In child rows too.
+          await persistCostSheetTcIn(connection, tcOutId, row.TC_SLAVE1ID, {
+            dormantTcInExpenses: null,
+            activeTcInExpenses: null,
+          });
           await connection.query(
             'DELETE FROM chartering_tc_estimate_slave1 WHERE TC_SLAVE1ID = ?',
             [row.TC_SLAVE1ID],

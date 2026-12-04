@@ -270,7 +270,7 @@ export function recomputeTankerPortDraft(draft, rateUnit = 'hours', { dryLaytime
   if (locked) return draft;
   const check = tankerCalcInputsValid(draft, { dryLaytime });
   const next = check.ok
-    ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime, deductFromActual: false })
+    ? recomputePortDraft(draft, rateUnit, { editor: true, dryLaytime })
     : { ...draft, ...(dryLaytime && { totalDaysAtPort: dryDaysAtPort(draft.vesselArrived, draft.vesselSailed) }) };
   const calcError = check.ok ? next.calcError : '';
   if (!check.ok || calcError) {
@@ -315,12 +315,26 @@ export function manualOverrideSavePlan(draft) {
   const detention = draft.detention === true || String(draft.detention ?? '') === '1';
   const clearsDespatch = Boolean(detention && despatch);
   const parts = [];
+  // A manual amount applies only on the side the port settles (statement and freight invoice).
+  const demTime = Number(draft.timeToDemurrage) > 0;
+  const desTime = Number(draft.timeToDespatch) > 0;
+  let settlesDemurrage = detention || demTime || (!desTime && Number(draft.ttlDemurrage) > 0);
+  let settlesDespatch = !settlesDemurrage && (desTime || Number(draft.ttlDespatch) > 0);
+  // No side at all: the freight invoice uses the manual demurrage, else the manual despatch (Legacy).
+  if (!settlesDemurrage && !settlesDespatch) {
+    settlesDemurrage = Boolean(demurrage);
+    settlesDespatch = !demurrage;
+  }
   if (clearsDespatch) {
     parts.push(`Stored manual despatch is USD ${despatch}. Confirming clears it so Detention can be saved. The calculated Detention amount is unchanged.`);
+  } else if (despatch && settlesDemurrage) {
+    parts.push(`Stored manual despatch is USD ${despatch}. This port now settles demurrage, so it is not used.`);
   } else if (despatch) {
     parts.push(`Stored manual despatch is USD ${despatch}. Saving keeps it, and the laytime statement uses it instead of the calculated despatch.`);
   }
-  if (demurrage) {
+  if (demurrage && settlesDespatch) {
+    parts.push(`Stored manual demurrage is USD ${demurrage}. This port now settles despatch, so it is not used.`);
+  } else if (demurrage) {
     parts.push(`Stored manual demurrage is USD ${demurrage}. Saving keeps it, and the laytime statement uses it instead of the calculated ${detention ? 'detention' : 'demurrage'}.`);
   }
   return {

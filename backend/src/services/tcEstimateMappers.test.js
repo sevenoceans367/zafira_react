@@ -11,6 +11,7 @@ import {
   normalizeContractType,
   isAuthoritativeTcInEdit,
   isNonRetainedTcInRecap,
+  mapCalcRow,
   mapOtherIncomeRow,
   resolveActiveTcInHireage,
   resolveContractTypeForWrite,
@@ -20,8 +21,15 @@ import {
   sumOwnerOtherIncome,
   tcContractTypeLabel,
   tcInRecapHasSignal,
+  toDbDate,
+  vendorCode,
   withCanonicalTcInFinalHireage,
 } from './tcEstimateMappers.js';
+import {
+  calcTcTotals as feCalcTcTotals,
+  mergeTcCalcForSave,
+} from '../../../frontend/services/tcEstimates.js';
+import { calcTcInFinalHireage as feCalcTcInFinalHireage } from '../../../frontend/pages/internal-user/tc/tcInRecapCalcs.js';
 
 describe('tcEstimateMappers', () => {
   it('converts daily gross hire with exchange rate defaulting to 1', () => {
@@ -609,11 +617,75 @@ describe('tcEstimateMappers', () => {
     assert.deepEqual(mapOtherIncomeRow({ ACCOUNT_TYPE: 'Owner', DESCRIPTION: 'Fee', OTHER_AMT: '10' }), {
       description: 'Fee',
       amount: '10',
+      vendor: '',
     });
     assert.deepEqual(mapOtherIncomeRow({ DESCRIPTION: 'Legacy', OTHER_AMT: '5' }), {
       description: 'Legacy',
       amount: '5',
+      vendor: '',
     });
+  });
+
+  it('rounds date-derived days to 5 decimals and each hire amount to cents, as Legacy getTimeDiff does', () => {
+    // FUGA sheet 319 (Legacy-saved): HIRE_AMT 3135046.81, NETT_HIRE_EST 3017482.55.
+    const totals = calcTcTotals({
+      hirePeriods: [{ delDate: '03-03-2026 18:36', reDelDate: '22-10-2026 00:01', hireRate: '13500' }],
+      addCommPct: '3.75',
+      brokerCommPct: '0',
+    });
+    assert.equal(totals.hirePeriods[0].amount, '3135046.81');
+    assert.equal(totals.addCommAmt, '117564.26');
+    assert.equal(totals.nettHire, '3017482.55');
+  });
+
+  it('builds Net Hire to invoice from the 2-decimal CVE and bunker difference, as Legacy does', () => {
+    // FUGA sheet 319: NET_HIRE_AMT 3050806.43 = 3017482.55 + CVE 11611.28 + bunkers 16712.60 + ILOHC 5000.
+    const totals = calcTcTotals({
+      hirePeriods: [{ delDate: '03-03-2026 18:36', reDelDate: '22-10-2026 00:01', hireRate: '13500' }],
+      addCommPct: '3.75',
+      brokerCommPct: '0',
+      cveMonth: '1500',
+      ilohcAmt: '5000',
+      deliveryBunkers: [{ qty: '676.19', price: '500' }, { qty: '55.32', price: '680' }],
+      redeliveryBunkers: [{ qty: '650', price: '500' }, { qty: '50', price: '680' }],
+    });
+    assert.equal(totals.cve, '11611.28');
+    assert.equal(totals.bunkerDiffAmt, '16712.60');
+    assert.equal(totals.nettHireInvoice, '3050806.43');
+  });
+
+  it('rounds a dated off-hire to 5-decimal days and cents before Less Off Hire, as Legacy does', () => {
+    // One minute at 14,000/day: getTimeDiff 0.00069 days → 9.66 (unrounded days give 9.72).
+    const input = {
+      hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000' }],
+      offHires: [{ from: '01-01-2026 10:00', to: '01-01-2026 10:01', hireRate: '14000' }],
+    };
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.lessOffHire, '9.66');
+      assert.equal(totals.nettHireInvoice, '990.34');
+    }
+  });
+
+  it('computes TC In off-hire days the same way on the server as on the page', () => {
+    const tcIn = {
+      hires: [{ nettHireage: '1000', cveAmt: '0' }],
+      offHires: [{ from: '01-01-2026 10:00', to: '01-01-2026 10:01', hireRate: '14000' }],
+    };
+    assert.equal(computeTcInFinalHireage(tcIn).finalHireage, feCalcTcInFinalHireage({
+      ...tcIn,
+      hires: [{ deliveryDate: '', redeliveryDate: '', voyageDays: '1', dailyHire: '1000' }],
+    }).finalHireage);
+  });
+
+  it('maps the worksheet vendor columns, treating Legacy 0 as no vendor', () => {
+    assert.equal(mapOtherIncomeRow({ DESCRIPTION: 'Fee', OTHER_AMT: '10', OTHER_EXP_VENDOR: 'CH1058' }).vendor, 'CH1058');
+    assert.equal(vendorCode('0'), '');
+    assert.equal(vendorCode(null), '');
+    assert.equal(vendorCode(' SO1272 '), 'SO1272');
+    const calc = mapCalcRow({ ADD_COMM_VENDOR: '0', BROKER_COMM_VENDOR: null, TTL_REV_VENDOR: 'CH1058' });
+    assert.equal(calc.addCommVendor, '');
+    assert.equal(calc.brokerCommVendor, '');
+    assert.equal(calc.ttlRevVendor, 'CH1058');
   });
 
   it('restoration prefers retained JSON hireage over stale calc zero', () => {
@@ -636,5 +708,115 @@ describe('tcEstimateMappers', () => {
       ilohc: '50',
     });
     assert.equal(result.finalHireage, '10650.00');
+  });
+});
+
+describe('F-3 TC X-RATE: backend totals equal frontend totals after save → reload', () => {
+  // TC Calculate form inputs in hire currency; X-RATE 1.1 (owner PR #32 multiplier).
+  const inputs = {
+    exchangeRate: '1.1',
+    hirePeriods: [{ delDate: '01-11-2026 00:00', reDelDate: '31-11-2026 00:00', days: '30', hireRate: '10000' }],
+    ballastBonus: '1000',
+    addCommPct: '2.5',
+    brokerCommPct: '1.25',
+    cveMonth: '3000',
+    ilohcAmt: '500',
+    offHires: [{ days: '2', hireRate: '10000', bunkers: [{ qty: '1', price: '100' }] }],
+    deliveryBunkers: [{ qty: '10', price: '500' }],
+    redeliveryBunkers: [{ qty: '10', price: '400' }],
+    otherIncome: '0',
+    totalExp: '1000',
+  };
+
+  it('posts inputs and recomputes the same totals server-side', () => {
+    const fe = feCalcTcTotals(inputs);
+    // 10000 × 30 × 1.1 = 330,000 hire; ballast 1000 × 1.1; ILOHC 500 × 1.1.
+    assert.equal(fe.hireIncome, '330000.00');
+    assert.equal(fe.ballastBonus, '1100.00');
+    assert.equal(fe.ilohcAmt, '550.00');
+    const payloadCalc = mergeTcCalcForSave(inputs, fe);
+    const be = calcTcTotals(payloadCalc);
+    for (const key of ['hireIncome', 'ballastBonus', 'nettRev', 'lessOffHire', 'cve', 'ilohcAmt',
+      'bunkerDiffAmt', 'nettHireInvoice', 'totalRev', 'voyageEarn', 'profitPerDay']) {
+      assert.equal(be[key], fe[key], key);
+    }
+    // Old payload ({...inputs, ...totals}) re-applied X-RATE to ballast/ILOHC: 1000 → 1210.
+    assert.equal(calcTcTotals({ ...inputs, ...fe }).ballastBonus, '1210.00');
+  });
+
+  it('stores ballast bonus as the input so reload does not compound X-RATE', () => {
+    const fe = feCalcTcTotals(inputs);
+    const payloadCalc = mergeTcCalcForSave(inputs, fe);
+    // dbSaveTcCalculation: BALLAST_BONUS_AMT = calc input; mapCalcRow reads it back.
+    const reloaded = mapCalcRow({ BALLAST_BONUS_AMT: payloadCalc.ballastBonus, EXCHANGE_RATE: '1.1' });
+    assert.equal(reloaded.ballastBonus, '1000');
+    const afterReload = feCalcTcTotals({ ...inputs, ballastBonus: reloaded.ballastBonus });
+    assert.equal(afterReload.totalRev, fe.totalRev);
+  });
+
+  it('matches frontend Final TC In Hireage at X-RATE 1.1', () => {
+    const tcIn = {
+      terms: { exchangeRate: '1.1' },
+      hires: [{ voyageDays: '10', dailyHire: '10000', nettHireage: '100000.00', cveAmt: '0.00' }],
+      offHires: [{ days: '1', hireRate: '10000' }],
+      deliveryBunkers: [{ qty: '2', price: '50' }],
+      redeliveryBunkers: [],
+      ilohc: '100',
+    };
+    // (100,000 − 10,000 + 100) × 1.1 + bunkers 100 = 99,210
+    assert.equal(computeTcInFinalHireage(tcIn).finalHireage, '99210.00');
+    assert.equal(computeTcInFinalHireage(tcIn).finalHireage, feCalcTcInFinalHireage(tcIn).finalHireage);
+  });
+});
+
+describe('TC In Less Off Hire (updatetcestimatecal.php:1852-1906)', () => {
+  it('F-11: off-hire CVE days include typed rows without dates', () => {
+    const result = computeTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '3', hireRate: '' }],
+      offHireCveMonth: '1500',
+    });
+    // 1500 × 12 / 365 × 3
+    assert.equal(result.offHireCveAmt, '147.95');
+    assert.equal(result.lessOffHire, '147.95');
+  });
+
+  it('A2-6: owner bunkers come from flagged rows; stored total only without rows', () => {
+    const flagged = computeTcInFinalHireage({
+      hires: [],
+      offHires: [{
+        days: '1',
+        hireRate: '0',
+        bunkers: [{ qty: '10', price: '500' }, { qty: '2', price: '100', onOwner: true }],
+      }],
+      bunkerOnOwner: '9999',
+    });
+    assert.equal(flagged.bunkerOnOwner, '200.00');
+    assert.equal(flagged.lessOffHire, '200.00');
+
+    const storedOnly = computeTcInFinalHireage({
+      hires: [],
+      offHires: [{ days: '1', hireRate: '0' }],
+      bunkerOnOwner: '750',
+    });
+    assert.equal(storedOnly.bunkerOnOwner, '750');
+    assert.equal(storedOnly.lessOffHire, '750.00');
+  });
+});
+
+describe('TC-01 Trip Schedule datetimes', () => {
+  it('writes a date-only value at midnight and keeps the empty-date sentinel', () => {
+    assert.equal(toDbDate('08-11-2026', true), '2026-11-08 00:00:00');
+    assert.equal(toDbDate('08-11-2026 09:05', true), '2026-11-08 09:05:00');
+    assert.equal(toDbDate('', true), '1970-01-01 08:00:00');
+  });
+
+  it('maps master datetimes for the Trip Schedule fallback (blank for the sentinel)', () => {
+    const detail = mapTcDetail({
+      TCOUTID: 14, DEL_DATE: '2026-11-08 00:00:00', RE_DEL_DATE: '1970-01-01 08:00:00',
+    });
+    assert.equal(detail.delDate, '08-11-2026');
+    assert.equal(detail.delDateTime, '08-11-2026 00:00');
+    assert.equal(detail.reDelDateTime, '');
   });
 });

@@ -2,8 +2,21 @@ import { isDbConfigured } from '../config.js';
 import {
   dbDeleteAgencyLetter,
   dbGetAgencyLetterForm,
+  dbGetAgencyLetterPort,
   dbSaveAgencyLetter,
 } from './agencyLetterDb.js';
+
+/** The in-memory demo data covers Spot only; other profiles need the database. */
+function requireMockProfile(profile) {
+  if (profile === 'spot') return;
+  throw mockUnavailable();
+}
+
+function mockUnavailable() {
+  const error = new Error('Letters for this voyage type need the database.');
+  error.status = 503;
+  return error;
+}
 
 const MOCK_FORM = {
   comId: '1001',
@@ -66,8 +79,9 @@ const MOCK_FORM = {
 let mockForm = structuredClone(MOCK_FORM);
 let mockNextId = 5001;
 
-export async function getAgencyLetterForm(comId) {
-  if (isDbConfigured()) return dbGetAgencyLetterForm(comId);
+export async function getAgencyLetterForm(comId, profile = 'spot') {
+  if (isDbConfigured()) return dbGetAgencyLetterForm(comId, profile);
+  requireMockProfile(profile);
   if (String(comId) !== String(mockForm.comId)) {
     const error = new Error('Ops voyage not found.');
     error.status = 404;
@@ -76,8 +90,9 @@ export async function getAgencyLetterForm(comId) {
   return structuredClone(mockForm);
 }
 
-export async function saveAgencyLetter(payload = {}) {
-  if (isDbConfigured()) return dbSaveAgencyLetter(payload);
+export async function saveAgencyLetter(payload = {}, profile = 'spot') {
+  if (isDbConfigured()) return dbSaveAgencyLetter(payload, profile);
+  requireMockProfile(profile);
   const port = mockForm.ports.find((item) => item.key === `${payload.portType}-${payload.portId}-${payload.randomId}`);
   if (!port) {
     const error = new Error('Port tab not found.');
@@ -156,8 +171,9 @@ export async function saveAgencyLetter(payload = {}) {
   return { msg: 0, genAgencyId, submitId: letter.status };
 }
 
-export async function deleteAgencyLetter(genAgencyId) {
-  if (isDbConfigured()) return dbDeleteAgencyLetter(genAgencyId);
+export async function deleteAgencyLetter(genAgencyId, profile = 'spot') {
+  if (isDbConfigured()) return dbDeleteAgencyLetter(genAgencyId, profile);
+  requireMockProfile(profile);
   for (const port of mockForm.ports) {
     const before = port.records.length;
     port.records = port.records.filter((row) => String(row.genAgencyId) !== String(genAgencyId));
@@ -172,6 +188,11 @@ export async function deleteAgencyLetter(genAgencyId) {
   const error = new Error('Agency letter not found.');
   error.status = 404;
   throw error;
+}
+
+export async function getAgencyLetterPort(profile, query = {}) {
+  if (isDbConfigured()) return dbGetAgencyLetterPort(profile, query);
+  throw mockUnavailable();
 }
 
 export function __resetAgencyLetterMockForTests() {

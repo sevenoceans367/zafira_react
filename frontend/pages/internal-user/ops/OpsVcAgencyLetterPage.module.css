@@ -54,6 +54,22 @@
   color: #fff;
 }
 
+.addPortRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  border-radius: 11px;
+}
+
+.addPortRow .fItem {
+  flex: 1 1 260px;
+}
+
 .gprlMain {
   flex: 1;
   min-width: 0;
@@ -565,7 +581,8 @@
   flex: none;
 }
 
-.chipPortLP {
+.chipPortLP,
+.chipPortTC {
   background: #e6eaf1;
   color: #274670;
 }
@@ -609,7 +626,8 @@
   text-decoration: underline;
 }
 
-.slPortPill.chipPortLP {
+.slPortPill.chipPortLP,
+.slPortPill.chipPortTC {
   background: #e6eaf1;
   color: #274670;
 }

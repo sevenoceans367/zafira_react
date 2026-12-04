@@ -1,5 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { dbGetOtherInvoiceForPdf } from './otherInvoiceDb.js';
+import { getOtherInvoiceStore } from './otherInvoiceStores.js';
+import { generateTcOtherInvoicePdf } from './otherInvoiceTcPdfService.js';
 
 const BLUE = '#3c8dbc';
 const TEXT = '#24313A';
@@ -47,7 +49,7 @@ function line(doc, label, value, opts = {}) {
   doc.moveDown(0.35);
 }
 
-export async function generateOtherInvoicePdf(invoiceId) {
+async function generateSpotOtherInvoicePdf(invoiceId) {
   const data = await dbGetOtherInvoiceForPdf(invoiceId);
   const heading = /other\s*income/i.test(data.pType || '')
     ? 'OTHER INCOME INVOICE'
@@ -117,4 +119,10 @@ export async function generateOtherInvoicePdf(invoiceId) {
   const buffer = await finish(doc, chunks);
   const filename = `${safeFilename(data.invoiceNo || `Other-Invoice-${data.invoiceId}`)}.pdf`;
   return { buffer, filename };
+}
+
+/** The family's PDF: Spot's generic layout, TC's PDF 68 layout. */
+export async function generateOtherInvoicePdf(invoiceId, profile = 'spot') {
+  const store = getOtherInvoiceStore(profile);
+  return store.pdf === 'tc' ? generateTcOtherInvoicePdf(invoiceId) : generateSpotOtherInvoicePdf(invoiceId);
 }

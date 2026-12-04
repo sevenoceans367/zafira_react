@@ -202,6 +202,13 @@ export function daysBetween(endValue, startValue) {
   return (end.getTime() - start.getTime()) / 86400000;
 }
 
+/** Trip Schedule dates are d-m-Y H:i (updatetcestimatecal.php:240); a bare date is midnight. */
+export function withMidnightTime(value) {
+  const str = String(value ?? '').trim();
+  if (!hasDateValue(str)) return '';
+  return /^\d{1,2}-\d{1,2}-\d{4}$/.test(str) ? `${str} 00:00` : str;
+}
+
 /**
  * Pick hire rate for an off-hire from the trip period whose date range covers
  * the off-hire (prefer From, else To). Falls back to first period rate / hireFixPer.
@@ -280,6 +287,19 @@ export function resolveXRate(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
+/**
+ * Save payload calc: totals plus hire-currency inputs. The X-RATE-converted ballast/ILOHC
+ * totals must not replace their inputs, or the backend re-applies X-RATE on every save.
+ */
+export function mergeTcCalcForSave(calcInputs = {}, totals = {}) {
+  return {
+    ...calcInputs,
+    ...totals,
+    ballastBonus: calcInputs.ballastBonus,
+    ilohcAmt: calcInputs.ilohcAmt,
+  };
+}
+
 export function calcTcTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
@@ -298,10 +318,12 @@ export function calcTcTotals(input = {}) {
     const hasDel = hasDateValue(period.delDate);
     const hasReDel = hasDateValue(period.reDelDate);
     if (hasDel && hasReDel) {
-      days = daysBetween(period.reDelDate, period.delDate);
+      // Legacy getTimeDiff rounds days to 5 decimals (updatecost_sheet_tc.php:1993).
+      days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
-    const amount = hireRate * days * xrate;
+    // Each txtHireAmt is rounded to cents, and gross hire is their sum (updatecost_sheet_tc.php:2044, :2097).
+    const amount = Number((hireRate * days * xrate).toFixed(2));
     hireIncome += amount;
     tcDays += days;
     return {
@@ -347,9 +369,10 @@ export function calcTcTotals(input = {}) {
       let days = num(row.days);
       const hasFrom = hasDateValue(row.from);
       const hasTo = hasDateValue(row.to);
-      // PHP getTimeDiff requires both dates; amount can still use manual days×rate.
+      // PHP getTimeDiff requires both dates and rounds to 5 decimals (updatecost_sheet_tc.php:2135);
+      // amount can still use manual days×rate.
       if (hasFrom && hasTo) {
-        days = daysBetween(row.to, row.from);
+        days = Number(daysBetween(row.to, row.from).toFixed(5));
       }
       // Utilisation off-hire days only when From is filled and timediff is computed (both dates).
       if (hasFrom && hasTo) {
@@ -358,7 +381,8 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      lessOffHire += (days * num(row.hireRate) * xrate) + bunkerAmt;
+      // Each txtOffHireAmt is rounded to cents before Less Off Hire sums them (updatecost_sheet_tc.php:2145, :2201).
+      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -376,7 +400,10 @@ export function calcTcTotals(input = {}) {
   const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
   const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
-  const nettHireInvoice = nettRev - lessOffHire + cve + bunkerDiffAmt + ilohcAmt;
+  // Legacy reads CVE, less off-hire and bunker difference back from their 2-decimal fields; Net Rev stays
+  // the unrounded JS value (updatecost_sheet_tc.php:2228-2253).
+  const cents = (value) => Number(Number(value).toFixed(2));
+  const nettHireInvoice = nettRev - cents(lessOffHire) + cents(cve) + cents(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
   const voyageEarn = totalRev - totalExp;

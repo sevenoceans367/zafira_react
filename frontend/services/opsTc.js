@@ -1,6 +1,6 @@
-const BASE = '/api/internal-user/vc';
+export const BASE = '/api/internal-user/vc';
 
-async function parseJson(response, fallbackMessage) {
+export async function parseJson(response, fallbackMessage) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.message || fallbackMessage);
@@ -8,7 +8,7 @@ async function parseJson(response, fallbackMessage) {
   return data;
 }
 
-function toQuery(params = {}) {
+export function toQuery(params = {}) {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value == null || value === '') return;
@@ -148,28 +148,6 @@ export async function saveTcChecklist(comId, payload) {
   return parseJson(response, 'Failed to save TC Checklist.');
 }
 
-export async function fetchAgencyLetterTcForm(comId) {
-  const response = await fetch(`${BASE}/ops-tc/agency-letter${toQuery({ comId })}`);
-  return parseJson(response, 'Failed to load TC Agency Letter.');
-}
-
-export async function saveAgencyLetterTc(payload) {
-  const response = await fetch(`${BASE}/ops-tc/agency-letter`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  return parseJson(response, 'Failed to save TC Agency Letter.');
-}
-
-export async function deleteAgencyLetterTc(genAgencyTcId) {
-  const response = await fetch(
-    `${BASE}/ops-tc/agency-letter/${encodeURIComponent(genAgencyTcId)}`,
-    { method: 'DELETE' },
-  );
-  return parseJson(response, 'Failed to delete TC Agency Letter.');
-}
-
 export async function fetchOpsTcDocuments(comId) {
   const response = await fetch(`${BASE}/ops-tc/documents${toQuery({ comId })}`);
   return parseJson(response, 'Failed to load documents.');
@@ -197,9 +175,9 @@ export async function deleteOpsTcDocument(comId, storedFiles) {
   return parseJson(response, 'Failed to delete document.');
 }
 
-export async function fetchPaymentGridTc(comId) {
-  const response = await fetch(`${BASE}/ops-tc/payment-grid${toQuery({ comId })}`);
-  return parseJson(response, 'Failed to load Payment / Invoice Grid.');
+export async function fetchPaymentGridTc(comId, { page = '1' } = {}) {
+  const response = await fetch(`${BASE}/ops-tc/payment-grid${toQuery({ comId, page })}`);
+  return parseJson(response, 'Failed to load Contract Finance.');
 }
 
 export async function fetchCompareSheetsTc(comId) {
@@ -207,15 +185,16 @@ export async function fetchCompareSheetsTc(comId) {
   return parseJson(response, 'Failed to load Compare Sheets.');
 }
 
-export async function downloadCompareSheetsTcPdf(comId) {
-  const response = await fetch(`${BASE}/ops-tc/compare-sheets/pdf${toQuery({ comId })}`);
+/** Fetch a backend PDF and save it under the server's Content-Disposition filename. */
+async function downloadPdf(path, failureMessage, fallbackFilename) {
+  const response = await fetch(`${BASE}${path}`);
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.message || 'Failed to generate Compare Sheet PDF.');
+    throw new Error(data.message || failureMessage);
   }
   const blob = await response.blob();
   const disposition = response.headers.get('Content-Disposition') || '';
-  const filename = disposition.match(/filename="?([^"]+)"?/i)?.[1] || 'Compare-Sheet-Tc.pdf';
+  const filename = disposition.match(/filename="?([^"]+)"?/i)?.[1] || fallbackFilename;
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -224,4 +203,25 @@ export async function downloadCompareSheetsTcPdf(comId) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function downloadCompareSheetsTcPdf(comId) {
+  await downloadPdf(
+    `/ops-tc/compare-sheets/pdf${toQuery({ comId })}`,
+    'Failed to generate Compare Sheet PDF.',
+    'Compare-Sheet-Tc.pdf',
+  );
+}
+
+export async function fetchSoaReportTc(comId) {
+  const response = await fetch(`${BASE}/ops-tc/soa-report${toQuery({ comId })}`);
+  return parseJson(response, 'Failed to load Voyage Cashflow report.');
+}
+
+export async function downloadSoaReportTcPdf(comId) {
+  await downloadPdf(
+    `/ops-tc/soa-report/pdf${toQuery({ comId })}`,
+    'Failed to generate Voyage Cashflow PDF.',
+    'Voyage-Cashflow-Tc.pdf',
+  );
 }

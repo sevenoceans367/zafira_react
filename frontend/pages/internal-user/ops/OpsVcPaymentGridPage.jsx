@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
-import { fetchPaymentGridVc } from '../../../services/opsVc.js';
-import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
+import { CONTRACT_FINANCE_PROFILES } from './contractFinanceProfiles.js';
 import OpsVcPaymentGridHeaderActions from './OpsVcPaymentGridHeaderActions.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import {
@@ -18,13 +17,6 @@ import {
   restyleActionLabel,
 } from './opsVcPaymentGridModel.js';
 import styles from './OpsVcPaymentGridPage.module.css';
-
-/** PHP payment_grid.php page=1|2|3 → In Ops / Post Ops / History */
-const BACK_PATHS = {
-  1: '/internal-user/vc/ops/in-ops-glance',
-  2: '/internal-user/vc/ops/in-ops-glance?tab=post-ops',
-  3: '/internal-user/vc/ops/in-ops-glance?tab=history',
-};
 
 function StatusChip({ tone, label }) {
   if (!label) return null;
@@ -54,12 +46,18 @@ function StatusChip({ tone, label }) {
   );
 }
 
+/** Summary tile figure; values past 11 characters shrink to the tile width. */
+function TileValue({ text }) {
+  const long = String(text).length > 11;
+  return <div className={long ? `${styles.stValue} ${styles.stValueLong}` : styles.stValue}>{text}</div>;
+}
+
 function dash(value) {
   const text = value == null ? '' : String(value).trim();
   return text || '—';
 }
 
-function ActionButtons({ actions, badges, kind, onAction }) {
+function ActionButtons({ actions, badges, kind, grouping, onAction }) {
   const list = actions || [];
   if (!list.length && !badges?.length) return null;
   return (
@@ -71,7 +69,7 @@ function ActionButtons({ actions, badges, kind, onAction }) {
       ))}
       {list.map((action) => {
         const canOpen = Boolean(action.enabled && action.migrated && action.href);
-        const label = restyleActionLabel(action.label, kind);
+        const label = restyleActionLabel(action.label, kind, grouping);
         return (
           <button
             key={`${action.key}-${action.label}-${action.href || action.vendorId || ''}`}
@@ -119,6 +117,7 @@ function FinanceSectionCard({
   icon,
   bucket,
   columns,
+  grouping,
   onAction,
   flashKey,
   labels = {},
@@ -215,6 +214,7 @@ function FinanceSectionCard({
                         actions={row.displayActions ?? row.actions}
                         badges={row.badges}
                         kind={rowKind}
+                        grouping={grouping}
                         onAction={onAction}
                       />
                     </td>
@@ -361,10 +361,12 @@ function WaterfallCard({ segments, onSegmentClick, mode = 'spot' }) {
 }
 
 /**
- * PHP payment_grid.php — Contract Finance for Ops VC.
- * Opened from In Ops / Post Ops / History F&A chip under Contract Finance.
+ * Contract Finance for Spot Ops (PHP payment_grid.php) and TC Ops
+ * (PHP payment_grid_tc.php). Opened from the In Ops / Post Ops / History
+ * F&A chip. `profile` names a CONTRACT_FINANCE_PROFILES entry.
  */
-export default function OpsVcPaymentGridPage() {
+export default function OpsVcPaymentGridPage({ profile: profileKey }) {
+  const profile = CONTRACT_FINANCE_PROFILES[profileKey];
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const comId = searchParams.get('comid')
@@ -381,9 +383,9 @@ export default function OpsVcPaymentGridPage() {
   const flashTimer = useRef(null);
 
   const backHref = useMemo(() => {
-    const path = BACK_PATHS[Number(page)] || BACK_PATHS[1];
+    const path = profile.backPaths[Number(page)] || profile.backPaths[1];
     return appPath(path);
-  }, [page]);
+  }, [profile, page]);
 
   const cashHref = useMemo(() => {
     if (!comId) return '';
@@ -391,8 +393,8 @@ export default function OpsVcPaymentGridPage() {
     params.set('comid', comId);
     params.set('page', String(page || '1'));
     if (voyageNoParam) params.set('voyage_no', voyageNoParam);
-    return appPath(`/internal-user/vc/ops/soa-report?${params.toString()}`);
-  }, [comId, page, voyageNoParam]);
+    return appPath(`${profile.cashRoute}?${params.toString()}`);
+  }, [profile, comId, page, voyageNoParam]);
 
   useEffect(() => {
     if (!comId) {
@@ -405,7 +407,7 @@ export default function OpsVcPaymentGridPage() {
       setLoading(true);
       setError('');
       try {
-        const result = await fetchPaymentGridVc(comId, { page, voyageNo: voyageNoParam });
+        const result = await profile.fetchGrid(comId, { page, voyageNo: voyageNoParam });
         if (!cancelled) setData(result);
       } catch (err) {
         if (!cancelled) {
@@ -417,7 +419,7 @@ export default function OpsVcPaymentGridPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [comId, page, voyageNoParam]);
+  }, [profile, comId, page, voyageNoParam]);
 
   useEffect(() => () => {
     if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -437,22 +439,17 @@ export default function OpsVcPaymentGridPage() {
   const costSheetId = data?.costSheetId || '';
   const sections = data?.sections || [];
   const isVcIn = isVcInFixtureTypeId(data?.fixtureTypeId);
-  const contractType = getFixtureTypeLabel(data?.fixtureTypeId);
-  const financeBreadcrumbs = useMemo(() => ([
-    { label: 'SOC', href: appPath('/internal-user/vc') },
-    { label: 'Spot Ops', href: appPath('/internal-user/vc/ops/in-ops-glance') },
-    { label: 'Contract Finance' },
-  ]), []);
+  const contractType = profile.contractTypeLabel(data);
   const paymentsCrumb = contractType ? `${contractType} Payments` : 'Payments';
   const worksheetHref = comId && costSheetId
-    ? appPath(`/internal-user/vc/ops/cost-sheet?comid=${encodeURIComponent(comId)}&cost_sheet_id=${encodeURIComponent(costSheetId)}&page=${encodeURIComponent(page || '1')}`)
+    ? appPath(`${profile.worksheetRoute}?comid=${encodeURIComponent(comId)}&cost_sheet_id=${encodeURIComponent(costSheetId)}&page=${encodeURIComponent(page || '1')}`)
     : '';
 
   const model = useMemo(() => (
     isVcIn
       ? groupPaymentGridSectionsVcIn(sections, { totalDays: data?.totalDays })
-      : groupPaymentGridSections(sections, { totalDays: data?.totalDays })
-  ), [sections, isVcIn, data?.totalDays]);
+      : groupPaymentGridSections(sections, { totalDays: data?.totalDays, grouping: profile.grouping })
+  ), [sections, isVcIn, data?.totalDays, profile]);
 
   const waterfall = useMemo(() => (
     isVcIn ? buildWaterfallSegmentsVcIn(model) : buildWaterfallSegments(model)
@@ -476,7 +473,7 @@ export default function OpsVcPaymentGridPage() {
     : `${Number(kpis.expenseCount) || 0} expense${(Number(kpis.expenseCount) || 0) === 1 ? '' : 's'}`;
   const incomeSub = `${Number(kpis.incomeCount) || 0} line item${(Number(kpis.incomeCount) || 0) === 1 ? '' : 's'}`;
   const tceValue = kpis.tce != null
-    ? `${formatMoney(kpis.tce) || '$0'}/day`
+    ? `${formatMoney(kpis.tce, { signed: kpis.tce < 0 }) || '$0'}/day`
     : '—';
 
   const summaryTiles = (
@@ -491,7 +488,7 @@ export default function OpsVcPaymentGridPage() {
           </span>
           <span className={styles.stLabel}>Total Income</span>
         </div>
-        <div className={styles.stValue}>{formatMoney(kpis.incomeTotal) || '$0'}</div>
+        <TileValue text={formatMoney(kpis.incomeTotal) || '$0'} />
         <div className={styles.stSub}>{incomeSub}</div>
       </div>
 
@@ -505,7 +502,7 @@ export default function OpsVcPaymentGridPage() {
           </span>
           <span className={styles.stLabel}>Total Expenses</span>
         </div>
-        <div className={styles.stValue}>{formatMoney(kpis.expenseTotal) || '$0'}</div>
+        <TileValue text={formatMoney(kpis.expenseTotal) || '$0'} />
         <div className={styles.stSub}>{expenseSub}</div>
       </div>
 
@@ -519,7 +516,7 @@ export default function OpsVcPaymentGridPage() {
           </span>
           <span className={styles.stLabel}>Net Result</span>
         </div>
-        <div className={styles.stValue}>{formatMoney(kpis.net, { signed: true }) || '$0'}</div>
+        <TileValue text={formatMoney(kpis.net, { signed: true }) || '$0'} />
         <div className={styles.stSub}>Income − Expenses (incl. Hire)</div>
       </div>
 
@@ -534,7 +531,7 @@ export default function OpsVcPaymentGridPage() {
           </span>
           <span className={styles.stLabel}>TCE</span>
         </div>
-        <div className={styles.stValue}>{tceValue}</div>
+        <TileValue text={tceValue} />
       </div>
     </div>
   );
@@ -570,7 +567,7 @@ export default function OpsVcPaymentGridPage() {
         voyageNo={voyageNo}
         vesselName={vesselName}
         worksheetHref={worksheetHref}
-        breadcrumbs={financeBreadcrumbs}
+        breadcrumbs={profile.breadcrumbs}
         currentPage={paymentsCrumb}
       />
       <OpsVcPaymentGridHeaderActions
@@ -602,6 +599,7 @@ export default function OpsVcPaymentGridPage() {
                 bucket={model.freightDem}
                 columns={{ showDate: false }}
                 labels={vcinExpenseLabels}
+                grouping={profile.grouping}
                 onAction={handleAction}
                 flashKey={flashKey}
               />
@@ -613,6 +611,7 @@ export default function OpsVcPaymentGridPage() {
                 bucket={model.others}
                 columns={{ showDate: true }}
                 labels={vcinExpenseLabels}
+                grouping={profile.grouping}
                 onAction={handleAction}
                 flashKey={flashKey}
               />
@@ -630,6 +629,7 @@ export default function OpsVcPaymentGridPage() {
                 icon={incomeIcon}
                 bucket={model.income}
                 columns={{ showDate: false }}
+                grouping={profile.grouping}
                 onAction={handleAction}
                 flashKey={flashKey}
               />
@@ -640,6 +640,7 @@ export default function OpsVcPaymentGridPage() {
                 icon={expenseIcon}
                 bucket={model.expenses.table}
                 columns={{ showDate: true }}
+                grouping={profile.grouping}
                 onAction={handleAction}
                 flashKey={flashKey}
               />

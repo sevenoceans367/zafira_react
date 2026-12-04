@@ -22,6 +22,7 @@ import {
   resolveTcInExpensesForWrite,
   shouldPreserveStoredDormantJson,
   mapOtherIncomeRow,
+  vendorCode,
   withCanonicalTcInFinalHireage,
 } from './tcEstimateMappers.js';
 import {
@@ -501,12 +502,12 @@ async function loadCalcExtras(pool, slave1Id) {
     };
   }
   const [incomeRows] = await pool.query(
-    `SELECT DESCRIPTION, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT DESCRIPTION, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 1`,
     [slave1Id],
   );
   const [expenseRows] = await pool.query(
-    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 2`,
     [slave1Id],
   );
@@ -648,10 +649,10 @@ async function loadCalcExtras(pool, slave1Id) {
           grossHireage: r.GROSS_HIERAGE != null ? String(r.GROSS_HIERAGE) : '',
           addCommPct: r.ADD_COMM != null ? String(r.ADD_COMM) : '',
           addCommAmt: r.ADD_COMM_AMT != null ? String(r.ADD_COMM_AMT) : '',
-          addCommVendor: r.ADD_COMM_VENDOR != null ? String(r.ADD_COMM_VENDOR) : '',
+          addCommVendor: vendorCode(r.ADD_COMM_VENDOR),
           brokerCommPct: r.BROKERAGE_COMM != null ? String(r.BROKERAGE_COMM) : '',
           brokerCommAmt: r.BROKERAGE_COMM_AMT != null ? String(r.BROKERAGE_COMM_AMT) : '',
-          brokerVendor: r.BRO_COMM_VENDOR != null ? String(r.BRO_COMM_VENDOR) : '',
+          brokerVendor: vendorCode(r.BRO_COMM_VENDOR),
           nettHireage: r.NET_HIERAGE != null ? String(r.NET_HIERAGE) : '',
           cveMonth: r.CVE_MONTH != null ? String(r.CVE_MONTH) : '',
           cveAmt: r.CVE_AMOUNT != null ? String(r.CVE_AMOUNT) : '',
@@ -695,6 +696,7 @@ async function loadCalcExtras(pool, slave1Id) {
       description: r.DESCRIPTION ?? '',
       addToTotal: Number(r.CHK_ADDTTL || 0) === 1,
       amount: r.OTHER_AMT != null ? String(r.OTHER_AMT) : '',
+      vendor: vendorCode(r.OTHER_EXP_VENDOR),
     })),
     offHires: offHireRows.map((r, index) => ({
       reason: r.OFF_REASON ?? '',
@@ -1130,37 +1132,47 @@ export async function dbGetTcEstimate(tcOutId) {
     hirePeriods: extras.hirePeriods,
     itinerary: extras.itinerary,
     itineraryExpenses: extras.itineraryExpenses,
-    tcInExpenses: (() => {
-      const fromJson = parseTcInRecapJson(rows[0].TC_IN_RECAP_JSON);
-      const fromSlaves = extras.tcInExpenses
-        ? {
-            ...extras.tcInExpenses,
-            cpDate: calc.tcCpDate || formatDateDMY(rows[0].CP_DATE1),
-            contractRef: calc.tcCpNumber || rows[0].TC_NO || '',
-            deliveryPort: calc.tcDeliveryPort || rows[0].DEL_RANGE_PORT || '',
-            redeliveryPort: calc.tcRedeliveryPort || rows[0].RE_DEL_RANGE || '',
-            offHireCveMonth: calc.tcOffHireCveMonth || '',
-            offHireCveAmt: calc.tcOffHireCveAmt || '',
-            bunkerOnOwner: calc.tcBunkerOnOwner || '',
-            lessOffHire: calc.tcLessOffHire || '',
-            ilohc: calc.tcIlohc || '',
-            awrpCost: calc.awrpCost || '',
-            finalHireage: calc.tcFinalHireage || '',
-            finalVendor: calc.tcFinalVendor || '',
-          }
-        : null;
-      if (fromJson) {
-        return {
-          ...(fromSlaves || {}),
-          ...fromJson,
-          // Prefer JSON hire/bunker/off-hire when present; keep calc scalars as fallback.
-          finalHireage: fromJson.finalHireage ?? fromSlaves?.finalHireage ?? calc.tcFinalHireage ?? '',
-          finalVendor: fromJson.finalVendor ?? fromSlaves?.finalVendor ?? calc.tcFinalVendor ?? '',
-        };
-      }
-      return fromSlaves;
-    })(),
+    tcInExpenses: storedTcInExpenses(rows[0], calc, extras.tcInExpenses),
   });
+}
+
+/** Stored Hire Recap: JSON snapshot first, else relational TC In slaves + slave1 TC_* scalars. */
+function storedTcInExpenses(master, calc, slaveTcIn) {
+  const fromJson = parseTcInRecapJson(master.TC_IN_RECAP_JSON);
+  const fromSlaves = slaveTcIn
+    ? {
+        ...slaveTcIn,
+        cpDate: calc.tcCpDate || formatDateDMY(master.CP_DATE1),
+        contractRef: calc.tcCpNumber || master.TC_NO || '',
+        deliveryPort: calc.tcDeliveryPort || master.DEL_RANGE_PORT || '',
+        redeliveryPort: calc.tcRedeliveryPort || master.RE_DEL_RANGE || '',
+        offHireCveMonth: calc.tcOffHireCveMonth || '',
+        offHireCveAmt: calc.tcOffHireCveAmt || '',
+        bunkerOnOwner: calc.tcBunkerOnOwner || '',
+        lessOffHire: calc.tcLessOffHire || '',
+        ilohc: calc.tcIlohc || '',
+        awrpCost: calc.awrpCost || '',
+        finalHireage: calc.tcFinalHireage || '',
+        finalVendor: calc.tcFinalVendor || '',
+      }
+    : null;
+  if (fromJson) {
+    return {
+      ...(fromSlaves || {}),
+      ...fromJson,
+      // Prefer JSON hire/bunker/off-hire when present; keep calc scalars as fallback.
+      finalHireage: fromJson.finalHireage ?? fromSlaves?.finalHireage ?? calc.tcFinalHireage ?? '',
+      finalVendor: fromJson.finalVendor ?? fromSlaves?.finalVendor ?? calc.tcFinalVendor ?? '',
+    };
+  }
+  return fromSlaves;
+}
+
+/** TC Cost Sheet GET: the TC-In section of a master + trip slave1, read as dbGetTcEstimate does. */
+export async function dbLoadTcInExpenses(pool, master, slave1Row = null) {
+  if (!master) return null;
+  const extras = await loadCalcExtras(pool, slave1Row?.TC_SLAVE1ID);
+  return storedTcInExpenses(master, mapCalcRow(slave1Row || null), extras.tcInExpenses);
 }
 
 export async function dbCreateTcEstimate(body = {}, upload = {}) {
@@ -1644,6 +1656,148 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
   }
 }
 
+/** Relational-only Hire Recap: TC In slaves + the prior slave1 TC_* scalars. */
+async function loadRelationalTcIn(connection, slave1Id, priorSlave1) {
+  if (!slave1Id) return null;
+  const extras = await loadCalcExtras(connection, slave1Id);
+  if (!extras?.tcInExpenses) return null;
+  return {
+    ...extras.tcInExpenses,
+    finalHireage: extras.tcInExpenses.finalHireage
+      || (priorSlave1?.TC_FINAL_HIERAGE != null ? String(priorSlave1.TC_FINAL_HIERAGE) : ''),
+    finalVendor: extras.tcInExpenses.finalVendor
+      || (priorSlave1?.TC_FINAL_HIERAGE_VENDOR != null ? String(priorSlave1.TC_FINAL_HIERAGE_VENDOR) : ''),
+    offHireCveMonth: priorSlave1?.TC_CVE_MONTH_OFFHIRE != null ? String(priorSlave1.TC_CVE_MONTH_OFFHIRE) : '',
+    offHireCveAmt: priorSlave1?.TC_CVE_AMOUNT_OFFHIRE != null ? String(priorSlave1.TC_CVE_AMOUNT_OFFHIRE) : '',
+    bunkerOnOwner: priorSlave1?.TC_BUNKERS_ON_OWNER != null ? String(priorSlave1.TC_BUNKERS_ON_OWNER) : '',
+    lessOffHire: priorSlave1?.TC_OFF_HIRE != null ? String(priorSlave1.TC_OFF_HIRE) : '',
+    ilohc: priorSlave1?.TXT_ILOHC_TC != null ? String(priorSlave1.TXT_ILOHC_TC) : '',
+    awrpCost: priorSlave1?.AWRPCOST != null ? String(priorSlave1.AWRPCOST) : '',
+  };
+}
+
+/**
+ * TC Cost Sheet TC-In section (Legacy insertTCCostSheetDetails,
+ * functions_internal_user_dryout.inc.php:24891): same contract-type, Hire Recap and canonical
+ * hireage rules as dbSaveTcCalculation. Call inside the cost-sheet transaction before the trip
+ * slave1 write; returns the slave1 TC_* columns and the recap to persist afterwards.
+ */
+export async function resolveCostSheetTcIn(connection, {
+  tcOutId,
+  priorSlave1Id = null,
+  contractType,
+  hasTcInKey = false,
+  tcInExpenses,
+  calc = {},
+} = {}) {
+  const [masters] = await connection.query(
+    `SELECT CONTRACT_TYPE, TC_IN_RECAP_JSON
+     FROM chartering_estimate_tc_master
+     WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?
+     LIMIT 1
+     FOR UPDATE`,
+    [tcOutId, MODULE_ID, COMPANY_ID],
+  );
+  const master = masters[0] || {};
+  const mode = resolveContractTypeForWrite({ contractType }, master.CONTRACT_TYPE);
+  const isTcInOut = mode === 'tcinout';
+  await connection.query(
+    `UPDATE chartering_estimate_tc_master
+     SET CONTRACT_TYPE = ?
+     WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+    [mode, tcOutId, MODULE_ID, COMPANY_ID],
+  );
+
+  const dormantJson = parseTcInRecapJson(master.TC_IN_RECAP_JSON);
+  const preserveDormant = shouldPreserveStoredDormantJson({
+    priorMode: normalizeContractType(master.CONTRACT_TYPE),
+    bodyHasTcInKey: hasTcInKey,
+    dormantJson,
+  });
+  let priorSlave1 = null;
+  if (priorSlave1Id) {
+    const [rows] = await connection.query(
+      `SELECT * FROM chartering_tc_estimate_slave1 WHERE TC_SLAVE1ID = ? AND TCOUTID = ? LIMIT 1`,
+      [priorSlave1Id, tcOutId],
+    );
+    priorSlave1 = rows[0] || null;
+  }
+  const relationalTcIn = await loadRelationalTcIn(connection, priorSlave1?.TC_SLAVE1ID, priorSlave1);
+  const snapshotSource = dormantJson || relationalTcIn;
+
+  const authoritativeEdit = isTcInOut && hasTcInKey && isAuthoritativeTcInEdit(tcInExpenses);
+  const resolved = isTcInOut
+    ? resolveTcInExpensesForWrite({
+      bodyTcIn: hasTcInKey ? tcInExpenses : undefined,
+      dormantJson: snapshotSource,
+    })
+    : null;
+  const ignoreBodyFinalHireage = hasTcInKey && (
+    tcInExpenses?.recapSource === 'synthetic'
+    || (!authoritativeEdit && isNonRetainedTcInRecap(tcInExpenses))
+  );
+  const retainedSnapshot = snapshotSource && !isNonRetainedTcInRecap(snapshotSource)
+    ? snapshotSource
+    : null;
+  const hireage = resolveActiveTcInHireage({
+    isTcInOut,
+    bodyFinalHireage: tcInExpenses?.finalHireage,
+    ignoreBodyFinalHireage,
+    calcFinalHireage: calc.tcFinalHireage,
+    jsonFinalHireage: retainedSnapshot?.finalHireage,
+    tcInExpenses: resolved,
+    authoritativeEdit,
+  });
+
+  let dormant = null;
+  if (!isTcInOut && !preserveDormant) {
+    const candidate = hasTcInKey && isAuthoritativeTcInEdit(tcInExpenses)
+      ? tcInExpenses
+      : resolveTcInExpensesForWrite({
+        bodyTcIn: hasTcInKey ? tcInExpenses : undefined,
+        dormantJson: snapshotSource,
+      });
+    if (candidate != null && !isNonRetainedTcInRecap(candidate)) {
+      dormant = withCanonicalTcInFinalHireage(candidate);
+    }
+  }
+
+  // Columns the Legacy cost-sheet slave1 INSERT writes (:24891); it has no AWRPCOST.
+  const pick = (calcKey, recapKey) => (isTcInOut ? nullIfEmpty(calc[calcKey] || resolved?.[recapKey]) : null);
+  return {
+    contractType: mode,
+    fields: {
+      TC_CP_DATE: toDbDate(calc.tcCpDate || resolved?.cpDate),
+      TC_PORT_DELIVERY: nullIfEmpty(calc.tcDeliveryPort),
+      TC_PORT_REDELIVERY: nullIfEmpty(calc.tcRedeliveryPort),
+      TC_CP_NUMBER: nullIfEmpty(calc.tcCpNumber),
+      TC_FINAL_HIERAGE: isTcInOut ? String(hireage) : '0',
+      TC_FINAL_HIERAGE_VENDOR: pick('tcFinalVendor', 'finalVendor'),
+      TC_CVE_MONTH_OFFHIRE: pick('tcOffHireCveMonth', 'offHireCveMonth'),
+      TC_CVE_AMOUNT_OFFHIRE: pick('tcOffHireCveAmt', 'offHireCveAmt'),
+      TC_BUNKERS_ON_OWNER: pick('tcBunkerOnOwner', 'bunkerOnOwner'),
+      TC_OFF_HIRE: pick('tcLessOffHire', 'lessOffHire'),
+      TXT_ILOHC_TC: pick('tcIlohc', 'ilohc'),
+    },
+    activeTcInExpenses: isTcInOut ? withCanonicalTcInFinalHireage(resolved, hireage) : null,
+    dormantTcInExpenses: dormant,
+  };
+}
+
+/** After the trip slave1 write: TC In child rows (:25035-25130) and the Hire Recap JSON. */
+export async function persistCostSheetTcIn(connection, tcOutId, slave1Id, resolved) {
+  if (resolved.dormantTcInExpenses != null) {
+    const ok = await persistTcInRecapJson(connection, tcOutId, resolved.dormantTcInExpenses);
+    if (!ok) throw new Error('Failed to persist dormant TC In Hire Recap JSON before deactivating.');
+  }
+  // TC Out passes null, which clears the TC In child rows as the estimate save does.
+  await replaceCalcChildren(connection, slave1Id, { tcInExpenses: resolved.activeTcInExpenses });
+  if (resolved.activeTcInExpenses != null) {
+    const ok = await persistTcInRecapJson(connection, tcOutId, resolved.activeTcInExpenses);
+    if (!ok) throw new Error('Failed to persist TC In Hire Recap JSON.');
+  }
+}
+
 export async function dbSaveTcCalculation(tcOutId, body = {}) {
   const pool = getPool();
   await requireTcContractTypeSchema(pool);
@@ -1728,25 +1882,7 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
     const priorSlave1 = existing[0] || null;
 
     // Hydrate relational-only recap before any child replacement (active or deactivate).
-    let relationalTcIn = null;
-    if (slave1Id) {
-      const extras = await loadCalcExtras(connection, slave1Id);
-      if (extras?.tcInExpenses) {
-        relationalTcIn = {
-          ...extras.tcInExpenses,
-          finalHireage: extras.tcInExpenses.finalHireage
-            || (priorSlave1?.TC_FINAL_HIERAGE != null ? String(priorSlave1.TC_FINAL_HIERAGE) : ''),
-          finalVendor: extras.tcInExpenses.finalVendor
-            || (priorSlave1?.TC_FINAL_HIERAGE_VENDOR != null ? String(priorSlave1.TC_FINAL_HIERAGE_VENDOR) : ''),
-          offHireCveMonth: priorSlave1?.TC_CVE_MONTH_OFFHIRE != null ? String(priorSlave1.TC_CVE_MONTH_OFFHIRE) : '',
-          offHireCveAmt: priorSlave1?.TC_CVE_AMOUNT_OFFHIRE != null ? String(priorSlave1.TC_CVE_AMOUNT_OFFHIRE) : '',
-          bunkerOnOwner: priorSlave1?.TC_BUNKERS_ON_OWNER != null ? String(priorSlave1.TC_BUNKERS_ON_OWNER) : '',
-          lessOffHire: priorSlave1?.TC_OFF_HIRE != null ? String(priorSlave1.TC_OFF_HIRE) : '',
-          ilohc: priorSlave1?.TXT_ILOHC_TC != null ? String(priorSlave1.TXT_ILOHC_TC) : '',
-          awrpCost: priorSlave1?.AWRPCOST != null ? String(priorSlave1.AWRPCOST) : '',
-        };
-      }
-    }
+    const relationalTcIn = await loadRelationalTcIn(connection, slave1Id, priorSlave1);
     const snapshotSource = dormantJson || relationalTcIn;
 
     const authoritativeEdit = isTcInOut && bodyHasTcInKey && isAuthoritativeTcInEdit(body.tcInExpenses);
@@ -1844,7 +1980,8 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
       TC_PORT_REDELIVERY: nullIfEmpty(merged.tcRedeliveryPort),
       TC_CP_NUMBER: nullIfEmpty(merged.tcCpNumber),
       TC_CP_DATE: toDbDate(merged.tcCpDate || resolvedTcInExpenses?.cpDate),
-      BALLAST_BONUS_AMT: nullIfEmpty(merged.ballastBonus),
+      // Hire-currency input (Legacy txtBallastBonus); totals.ballastBonus is X-RATE converted.
+      BALLAST_BONUS_AMT: nullIfEmpty(calcInput.ballastBonus ?? calcInput.ballastBonusAmt),
       NET_HIRE_AMT: nullIfEmpty(merged.nettHireInvoice),
       TC_FINAL_HIERAGE: isTcInOut
         ? nullIfEmpty(merged.tcFinalHireage || resolvedTcInExpenses?.finalHireage)

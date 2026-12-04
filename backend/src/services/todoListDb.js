@@ -419,7 +419,7 @@ async function resolveIdentifyDetails(pool, alert, mode) {
 
   if (identify === 'OTHER TC INVOICE') {
     const [[row]] = await pool.query(
-      `SELECT COMID, INVOICEID, MESSAGE, VENDOR, STATUS, SHORT_DESC, PAYMENT_STATUS
+      `SELECT COMID, INVOICEID, INVOICE_NO, VENDOR, STATUS, SHORT_DESC
        FROM invoice_tcother_master WHERE INVOICEID = ? LIMIT 1`,
       [id],
     );
@@ -430,11 +430,12 @@ async function resolveIdentifyDetails(pool, alert, mode) {
       voyageNo: meta.voyageNo,
       vesselName: meta.vesselName,
       formName: row.SHORT_DESC || 'Other TC Invoice',
-      invoiceNo: row.MESSAGE ?? '',
+      invoiceNo: row.INVOICE_NO ?? '',
       payType: mode === 'hold' ? 'HOLD' : 'Receivable',
       vendorCode: row.VENDOR,
       status: row.STATUS,
-      paymentStatus: row.PAYMENT_STATUS,
+      // invoice_tcother_master has no payment hold flag.
+      paymentStatus: '',
     };
   }
 

@@ -107,6 +107,8 @@ export default function TcPeriodBlock({
   onPatchOffBunker,
   onAddOffBunkers,
   onRemoveOffBunker,
+  /** TC In only: { value, amount, onChange } for Legacy txtTCOffHireCVE (per month). */
+  offHireCve = null,
   resolveHirePeriod,
   resolveOffHire,
   emptyHire,
@@ -278,7 +280,7 @@ export default function TcPeriodBlock({
           <div className={styles.fgHead} />
           {hireRows.map((row, index) => {
             const resolved = hireTotals?.rows?.[index] || resolveHirePeriod(row);
-            const daysLocked = !isTcIn && Boolean(row.delDate && row.reDelDate);
+            const daysLocked = Boolean(row.delDate && row.reDelDate);
             return (
               <React.Fragment key={`${idPrefix}hire-${index}`}>
                 <div className={styles.fgCell}>
@@ -366,7 +368,7 @@ export default function TcPeriodBlock({
           {offRows.map((row, index) => {
             const resolved = resolveOffHire(row);
             const showBunkers = row.bunkersOpen || (row.bunkers || []).length > 0;
-            const offDaysLocked = !isTcIn && Boolean(row.from && row.to);
+            const offDaysLocked = Boolean(row.from && row.to);
             // Reason stays compact; From/To need room for dd-mm-yyyy HH:mm.
             const offCols = isTcIn
               ? '1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.55fr 0.75fr 0.85fr 44px'
@@ -462,12 +464,13 @@ export default function TcPeriodBlock({
                     <div className={styles.offhireBunkersInner}>
                       <div
                         className={styles.fieldGrid}
-                        style={{ '--cols': '1.2fr 0.8fr 0.9fr 1fr 44px' }}
+                        style={{ '--cols': isTcIn ? '1.2fr 0.8fr 0.9fr 1fr 0.9fr 44px' : '1.2fr 0.8fr 0.9fr 1fr 44px' }}
                       >
                         <div className={styles.fgHead}>Grade</div>
                         <div className={styles.fgHead}>Qty (MT)</div>
                         <div className={styles.fgHead}>Price (/MT)</div>
                         <div className={styles.fgHead}>Amount</div>
+                        {isTcIn ? <div className={styles.fgHead}>On Owner&apos;s Account</div> : null}
                         <div className={styles.fgHead} />
                         {(row.bunkers?.length ? row.bunkers : [emptyOffBunker]).map((bunker, bIndex) => {
                           const sorted = sortBunkersVlsfoFirst(bunkerOptions);
@@ -518,6 +521,20 @@ export default function TcPeriodBlock({
                               <div className={styles.fgCell}>
                                 <input value={bunker.amount || ''} readOnly className={styles.inputReadonly} />
                               </div>
+                              {isTcIn ? (
+                                <div className={styles.fgCell}>
+                                  {/* ChkOFFHireCal: unchecked by default; only checked rows reduce TC In hire. */}
+                                  <input
+                                    type="checkbox"
+                                    className={styles.expenseChk}
+                                    checked={bunker.onOwner === true}
+                                    onChange={(e) => onPatchOffBunker(index, bIndex, { onOwner: e.target.checked })}
+                                    disabled={readOnly}
+                                    aria-label="On owner's account"
+                                    title="On owner's account"
+                                  />
+                                </div>
+                              ) : null}
                               <div className={styles.fgCell}>
                                 {!readOnly ? (
                                   <div className="rowActions">
@@ -542,6 +559,20 @@ export default function TcPeriodBlock({
             );
           })}
         </div>
+        {isTcIn && offHireCve ? (
+          // updatetcestimatecal.php:1178-1181: CVE Off Hire (Per Month) × 12 / 365 × off-hire days.
+          <div className={styles.tcDetailsGrid} style={{ marginTop: '0.75rem' }}>
+            <TextInput
+              label="CVE Off Hire ($/Month)"
+              value={offHireCve.value}
+              onChange={offHireCve.onChange}
+              readOnly={readOnly}
+            />
+            <Field label="CVE Off Hire Amt ($)">
+              <input value={offHireCve.amount || '0.00'} readOnly className={styles.inputReadonly} />
+            </Field>
+          </div>
+        ) : null}
         <div className={styles.tsecTotalRow}>
           <span className={styles.tsecTotalLabel}>Total</span>
           {isTcIn ? (

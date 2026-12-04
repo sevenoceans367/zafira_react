@@ -15,7 +15,7 @@ function num(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function money(value) {
+export function money(value) {
   if (value == null || value === '') return '';
   const n = Number(value);
   if (!Number.isFinite(n)) return str(value);
@@ -32,7 +32,7 @@ function blankCpDate(value) {
   return formatted;
 }
 
-function rowCells(cells, estimated = '', colB = '', colC = '', balance = '', opts = {}) {
+export function rowCells(cells, estimated = '', colB = '', colC = '', balance = '', opts = {}) {
   return {
     cells: [...cells, '', '', '', '', ''].slice(0, 5).map((c) => (c == null ? '' : String(c))),
     estimated: estimated === '' ? '' : money(estimated),
@@ -44,7 +44,7 @@ function rowCells(cells, estimated = '', colB = '', colC = '', balance = '', opt
   };
 }
 
-function headerRow(title) {
+export function headerRow(title) {
   return { isHeader: true, title: String(title || '') };
 }
 

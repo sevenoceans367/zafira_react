@@ -174,6 +174,13 @@
       "path": "Menus, home, dashboard, whole-module gaps",
       "modern": "App.jsx, sidebars, ModuleHomePage.jsx",
       "legacy": "includes/display_internal_user_*.inc.php menus"
+    },
+    {
+      "key": "masters",
+      "name": "Port Data",
+      "path": "Masters › Port Data",
+      "modern": "backend/src/services/portDataDb.js",
+      "legacy": "Application integrity checks"
     }
   ],
   "issues": [
@@ -2649,6 +2656,42 @@
       "where": "tcInRecapCalcs.js resolveHireRow brokerCommAmt",
       "refs": "TC recap audit F7 · owner, 4 Dec 2026: everything as per Legacy (SOPF already matches; SOC follow-up not started) · Duplicate of TCO-35 for SOC; SOPF uses the other brokerage base.",
       "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226"
+    },
+    {
+      "id": "MST-01",
+      "page": "masters",
+      "kind": "wiring",
+      "sev": "high",
+      "status": "open",
+      "title": "A rejected Port Data deletion leaves its attachments missing",
+      "where": "backend/src/services/portDataDb.js:225",
+      "legacy": "Application consistency requirement. A rejected record deletion must preserve its files.",
+      "modern": "Two attachments were unlinked before the simulated SQL rejection. The row still referred to both. DB-free unit probe with a fake filesystem. No actual files deleted.",
+      "refs": "ZAF-273 · 367b78c · DB-free unit · Product behaviour changes on failure. No UI layout change."
+    },
+    {
+      "id": "MST-02",
+      "page": "masters",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "A comma in a Port Data attachment name shifts the next attachment label",
+      "where": "backend/src/services/portDataDb.js:17",
+      "legacy": "Application round-trip requirement. Each displayed name must correspond to its stored attachment.",
+      "modern": "Two files named “Port, West.pdf” and “Invoice.pdf” reopen as “Port” and “West.pdf”. The stored file references still identify two files. The upload writer joins original names with commas at backend/src/utils/ticketAttachments.js:31.",
+      "refs": "ZAF-274 · 367b78c · DB-free unit · Changes displayed attachment labels. No layout change."
+    },
+    {
+      "id": "RPT-10",
+      "page": "reports",
+      "kind": "bug",
+      "sev": "med",
+      "status": "open",
+      "title": "Bunker Consumption issues a separate serial query for every selected voyage",
+      "where": "backend/src/services/reportsOperationsDb.js:309",
+      "legacy": "Performance finding. Measured query count only.",
+      "modern": "The report issued 1, 2, 11 and 101 query calls for 0, 1, 10 and 100 voyages respectively. The voyage query has no result limit. All counts measured with the real report service and a query stub.",
+      "refs": "ZAF-275 · 367b78c · DB-free unit · Performance only. Preserve report rows, values and UI."
     }
   ],
   "rejected": [

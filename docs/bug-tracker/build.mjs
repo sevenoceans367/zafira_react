@@ -38,6 +38,7 @@ const stats = {
   fixed: count((i) => i.status === 'fixed'),
   kept: count((i) => i.status === 'kept'),
   parked: count((i) => i.status === 'parked'),
+  duplicate: count((i) => i.status === 'duplicate'),
   highOpen: count((i) => i.sev === 'high' && i.status === 'open'),
 };
 
@@ -277,4 +278,4 @@ const fragIdx = process.argv.indexOf('--fragment');
 if (fragIdx !== -1 && process.argv[fragIdx + 1]) {
   writeFileSync(process.argv[fragIdx + 1], `${title}\n${style}\n${body}\n${script}\n`);
 }
-console.log(`tracker: ${stats.total} issues (${stats.open} open, ${stats.pr} in PR, ${stats.owner} owner, ${stats.fixed} fixed, ${stats.kept} kept, ${stats.parked} parked), ${data.rejected.length} rejected`);
+console.log(`tracker: ${stats.total} issues (${stats.open} open, ${stats.pr} in PR, ${stats.owner} owner, ${stats.fixed} fixed, ${stats.kept} kept, ${stats.parked} parked, ${stats.duplicate} duplicate), ${data.rejected.length} rejected`);

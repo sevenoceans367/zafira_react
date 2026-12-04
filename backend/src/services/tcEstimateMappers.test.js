@@ -844,13 +844,19 @@ describe('empty off-hire rows (TC-25) and off-hire bunker numbering (TCO-36)', (
     assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '06-09-2026 05:00', amount: '0.00' }), false);
     assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', days: '1.5', amount: '' }), false);
     assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', days: '', amount: '1,500.00' }), false);
-    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', amount: '', bunkers: [{ bunkerId: '29', qty: '', price: '' }] }), false);
-    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', amount: '', bunkers: [{ bunkerId: '', qty: '', price: '' }] }), true);
+    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', amount: '', bunkers: [{ bunkerId: '29', qty: '10', price: '' }] }), false);
   });
 
-  it('numbers OFF<n> bunker rows by the saved off-hire rows and skips empty bunker rows', () => {
+  it('does not count a bunker row that would not be saved (grade pre-selected by Add Bunkers, or price alone)', () => {
+    const blank = { reason: '', from: '', to: '', days: '', amount: '0.00' };
+    assert.equal(isBlankOffHireRow({ ...blank, bunkers: [{ bunkerId: '29', qty: '', price: '' }, { bunkerId: '23', qty: '', price: '' }] }), true);
+    assert.equal(isBlankOffHireRow({ ...blank, bunkers: [{ bunkerId: '', qty: '', price: '600' }] }), true);
+    assert.equal(isBlankOffHireRow({ ...blank, bunkers: [{ bunkerId: '', qty: '', price: '' }] }), true);
+  });
+
+  it('numbers OFF<n> bunker rows by the saved off-hire rows and skips bunker rows without a grade and quantity', () => {
     const saved = [
-      { reason: 'ME breakdown', bunkers: [{ bunkerId: '29', qty: '10', price: '1000', amount: '10000' }, { bunkerId: '', qty: '', price: '' }] },
+      { reason: 'ME breakdown', bunkers: [{ bunkerId: '29', qty: '10', price: '1000', amount: '10000' }, { bunkerId: '23', qty: '', price: '' }] },
       { reason: 'Bad weather', bunkers: [] },
       { reason: 'Port strike', bunkers: [{ bunkerId: '23', qty: '5', price: '600', amount: '3000' }] },
     ];

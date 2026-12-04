@@ -99,7 +99,7 @@ async function loadTripExtras(pool, slave1Id) {
   ).catch(() => [[]]);
   const [offHireRows] = await pool.query(
     `SELECT OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE
-     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?`,
+     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE3ID`,
     [slave1Id],
   ).catch(() => [[]]);
   const [bunkerRows] = await pool.query(

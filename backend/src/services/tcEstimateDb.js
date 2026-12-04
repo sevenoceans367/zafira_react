@@ -516,7 +516,7 @@ async function loadCalcExtras(pool, slave1Id) {
   );
   const [offHireRows] = await pool.query(
     `SELECT OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE
-     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?`,
+     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE3ID`,
     [slave1Id],
   );
   const [bunkerRows] = await pool.query(
@@ -633,7 +633,7 @@ async function loadCalcExtras(pool, slave1Id) {
     if (hasOffHireTable) {
       const [rows] = await pool.query(
         `SELECT OFFHIRE_REASON, OFF_HIRE_FROM, OFF_HIRE_TO, OFF_HIRE_DAYS, OFF_HIRE_RATE, OF_HIRE_AMT, RANDOMID
-         FROM chartering_tc_estimate_slave4 WHERE TC_SLAVE1ID = ?`,
+         FROM chartering_tc_estimate_slave4 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE4ID`,
         [slave1Id],
       );
       tcInOffRows = rows;

@@ -55,10 +55,16 @@ function isZeroOrEmpty(value) {
   return !str || Number(str.replace(/,/g, '')) === 0;
 }
 
+/**
+ * An off-hire bunker is saved only with a grade and a quantity (Legacy slave7 insert also needs both,
+ * dryout F:25373). Add Bunkers pre-selects the grades, so a grade alone is not an entry.
+ */
+function isSavedOffHireBunker(b) {
+  return Boolean(b) && String(b.bunkerId ?? '').trim() !== '' && String(b.qty ?? '').trim() !== '';
+}
+
 function hasOffHireBunker(row = {}) {
-  return (row.bunkers || []).some((b) => b && (
-    String(b.bunkerId ?? '').trim() !== '' || !isZeroOrEmpty(b.qty) || !isZeroOrEmpty(b.price)
-  ));
+  return (row.bunkers || []).some(isSavedOffHireBunker);
 }
 
 /**
@@ -78,7 +84,7 @@ export function offHireBunkerInserts(savedOffHires = []) {
   const rows = [];
   savedOffHires.forEach((offRow, index) => {
     for (const bunker of offRow.bunkers || []) {
-      if (!bunker.bunkerId && !bunker.qty && !bunker.price) continue;
+      if (!isSavedOffHireBunker(bunker)) continue;
       rows.push({ ...bunker, identity: `OFF${index}` });
     }
   });

@@ -648,14 +648,16 @@ function resolveHirePeriod(row = {}, xrate = 1) {
 
 function resolveOffHire(row = {}, xrate = 1) {
   let days = Number(row.days) || 0;
-  if (hasDateValue(row.from) && hasDateValue(row.to)) {
+  const dated = hasDateValue(row.from) && hasDateValue(row.to);
+  if (dated) {
     days = daysBetween(row.to, row.from) || days;
   }
   const hireRate = Number(row.hireRate) || 0;
   return {
     ...row,
     days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-    amount: formatDaysRateAmount(days, hireRate, {
+    // PHP prices the row from the 4-decimal Days box (updatetcestimatecal.php:1737-1741).
+    amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, hireRate, {
       xrate,
       priorAmount: row.amount,
       daysRaw: row.days,

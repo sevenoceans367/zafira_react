@@ -251,7 +251,8 @@ export function resolveHireRow(row = {}, _opts = {}) {
     voyageDays = legacyDays(row.redeliveryDate, row.deliveryDate);
   }
   const dailyHire = num(row.dailyHire);
-  const hireage = dailyHire * voyageDays;
+  // PHP hireage_amt = (daily hire × tcdays).toFixed(2); gross, AD Comm and brokerage use that rounded value.
+  const hireage = Number((dailyHire * voyageDays).toFixed(2));
   const ballastBonus = num(row.ballastBonus);
   const grossHireage = hireage + ballastBonus;
   const addCommPct = num(row.addCommPct);
@@ -376,13 +377,15 @@ export function resolveTcInOffHire(tcIn = {}, offHireRows = tcIn.offHires || [],
   let hasBunkerRows = false;
   const offHires = (offHireRows || []).map((row) => {
     let days = num(row.days);
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    if (dated) {
       days = legacyDays(row.to, row.from);
     }
     const amount = days * num(row.hireRate) * xrate;
-    // OffhireDays = txtTCOffHireDays_*.sum(): typed days count without dates too.
-    offHireDays += days;
-    offHireAmt += amount;
+    // OffhireDays = txtTCOffHireDays_*.sum(): the Days boxes (4 decimals when dated); typed days count too.
+    offHireDays += dated ? Number(days.toFixed(4)) : days;
+    // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
+    offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {
       hasBunkerRows = true;
       for (const bunker of row.bunkers) {
@@ -419,8 +422,9 @@ export function calcTcInFinalHireage(tcIn = {}) {
   const terms = period?.terms || tcIn.terms || {};
   const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
   const hires = (tcIn.hires || []).map(resolveHireRow);
-  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
-  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
+  // PHP sums the txtTCDelAmount / txtTCReDelAmount boxes, each qty × price rounded to 2 decimals.
+  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
+  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
   const off = resolveTcInOffHire(tcIn, tcIn.offHires || [], xrate);
   const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
   const hirePayable = nettPlusCve + num(tcIn.awrpCost) + (num(tcIn.ilohc) * xrate);

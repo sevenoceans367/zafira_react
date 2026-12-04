@@ -27,9 +27,11 @@ import {
   toDbDate,
   vendorCode,
   withCanonicalTcInFinalHireage,
+  daysBetween,
 } from './tcEstimateMappers.js';
 import {
   calcTcTotals as feCalcTcTotals,
+  daysBetween as feDaysBetween,
   mergeTcCalcForSave,
 } from '../../../frontend/services/tcEstimates.js';
 import { calcTcInFinalHireage as feCalcTcInFinalHireage } from '../../../frontend/pages/internal-user/tc/tcInRecapCalcs.js';
@@ -153,6 +155,62 @@ describe('tcEstimateMappers', () => {
     assert.equal(totals.bunkerDiffAmt, '500.00');
     assert.equal(totals.cve, '1000.00');
     assert.equal(totals.totalRev, '103700.00');
+  });
+
+  it('rounds TC days to 5 decimals before pricing, like Legacy getTimeDiff', () => {
+    // updatetcestimatecal.php getTimeDiff returns days.toFixed(5): 26.7034722… → 26.70347.
+    assert.equal(daysBetween('31-12-2026 00:00', '04-12-2026 07:07'), 26.70347);
+    assert.equal(feDaysBetween('31-12-2026 00:00', '04-12-2026 07:07'), 26.70347);
+    const input = {
+      hirePeriods: [{ delDate: '04-12-2026 07:07', reDelDate: '31-12-2026 00:00', hireRate: '6500' }],
+      exchangeRate: 1,
+      addCommPct: 3.75,
+      brokerCommPct: 1.25,
+      ballastBonus: '',
+      cveMonth: 1500,
+      ilohcAmt: 0,
+      otherIncome: 0,
+      totalExp: 0,
+      offHires: [],
+    };
+    // Legacy SOPF Edit TC Estimate shows these values for the same inputs.
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.hireIncome, '173572.55');
+      assert.equal(totals.addCommAmt, '6508.97');
+      assert.equal(totals.brokerCommAmt, '2169.66');
+      assert.equal(totals.nettRev, '164893.92');
+      assert.equal(totals.cve, '1335.17');
+      assert.equal(totals.totalRev, '166229.09');
+    }
+  });
+
+  it('matches Legacy to the cent with off-hire, bunkers and P&L (Ops TC worksheet, 4 Dec 2026)', () => {
+    const input = {
+      hirePeriods: [{ delDate: '03-12-2026 05:13', reDelDate: '29-12-2026 17:47', hireRate: '12345.67' }],
+      exchangeRate: 1,
+      addCommPct: 3.75,
+      brokerCommPct: 1.25,
+      ballastBonus: '2500.55',
+      cveMonth: '1234.56',
+      ilohcAmt: '5000',
+      otherIncome: '1234.56',
+      deliveryBunkers: [{ qty: '415.176', price: '975.005' }],
+      redeliveryBunkers: [{ qty: '389.413', price: '632.123' }],
+      offHires: [{ from: '10-12-2026 03:17', to: '11-12-2026 21:41', hireRate: '12345.67', bunkers: [{ qty: '10.333', price: '611.117' }] }],
+      totalExp: 429414.21,
+    };
+    // Values Legacy shows for the same inputs: off-hire 1.7667 d (Days box) × 12,345.67 = 21,811.10;
+    // bunker boxes 404,798.68 − 246,156.91 = 158,641.77.
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.lessOffHire, '34440.44');
+      assert.equal(totals.bunkerDiffAmt, '158641.77');
+      assert.equal(totals.cve, '1018.80');
+      assert.equal(totals.nettHireInvoice, '443674.81');
+      assert.equal(totals.totalRev, '444909.37');
+      assert.equal(totals.utilisationDays, '24.7569');
+      assert.equal(totals.voyageEarn, '15495.16');
+      assert.equal(totals.profitPerDay, '625.89');
+    }
   });
 
   it('prefers date-derived hire days over stale stored days (PHP getFinalCalculation)', () => {
@@ -657,15 +715,16 @@ describe('tcEstimateMappers', () => {
     assert.equal(totals.nettHireInvoice, '3050806.43');
   });
 
-  it('rounds a dated off-hire to 5-decimal days and cents before Less Off Hire, as Legacy does', () => {
-    // One minute at 14,000/day: getTimeDiff 0.00069 days → 9.66 (unrounded days give 9.72).
+  it('prices a dated off-hire from the 4-decimal Days box, as Legacy does', () => {
+    // One minute at 14,000/day: Legacy shows Days 0.0007 and Amount 9.80, because its second
+    // loop reprices the row from the Days box (updatecost_sheet_tc.php:2164-2172).
     const input = {
       hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000' }],
       offHires: [{ from: '01-01-2026 10:00', to: '01-01-2026 10:01', hireRate: '14000' }],
     };
     for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
-      assert.equal(totals.lessOffHire, '9.66');
-      assert.equal(totals.nettHireInvoice, '990.34');
+      assert.equal(totals.lessOffHire, '9.80');
+      assert.equal(totals.nettHireInvoice, '990.20');
     }
   });
 

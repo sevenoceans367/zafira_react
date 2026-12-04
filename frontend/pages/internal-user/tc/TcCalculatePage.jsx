@@ -51,6 +51,25 @@ function legacyDays(end, start) {
   return Number.isFinite(days) ? Number(days.toFixed(5)) : 0;
 }
 
+/** Off-hire Days and Amount: dated rows take the 4-decimal Days box, as PHP prices the row from it. */
+function priceOffHireRow(row) {
+  let days = Number(row.days) || 0;
+  const hasFrom = row.from != null && String(row.from).trim() !== '';
+  const dated = Boolean(hasFrom && row.to);
+  if (dated) {
+    days = legacyDays(row.to, row.from);
+  }
+  return {
+    ...row,
+    days: days ? days.toFixed(4) : row.days,
+    amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, row.hireRate, {
+      priorAmount: row.amount,
+      daysRaw: days ? days.toFixed(4) : row.days,
+      rateRaw: row.hireRate,
+    }),
+  };
+}
+
 /**
  * A Legacy vendor picker (#selVendor: active vendors, value CODE, label "NAME ( CODE )").
  * A stored code that is no longer listed still shows, so a save never drops it silently.
@@ -302,8 +321,9 @@ function initFromDetail(detail) {
     otherExpenses: detail?.otherExpenses?.length
       ? detail.otherExpenses.map((row) => ({ ...EMPTY_EXPENSE, ...row }))
       : [{ ...EMPTY_EXPENSE }],
+    // Loaded rows are re-priced like an edited row, so an amount saved before the rounding fix is not kept.
     offHires: detail?.offHires?.length
-      ? detail.offHires.map((row) => ({ ...EMPTY_OFF, ...row }))
+      ? detail.offHires.map((row) => priceOffHireRow({ ...EMPTY_OFF, ...row }))
       : [{ ...EMPTY_OFF }],
     itinerary: {
       from: { place: '', date: '', notes: '', ...(detail?.itinerary?.from || {}) },
@@ -530,21 +550,7 @@ export default function TcCalculatePage({
   const patchOffHire = (index, patch) => {
     setForm((prev) => {
       const next = updateRow(prev.offHires, index, patch);
-      const row = next[index];
-      let days = Number(row.days) || 0;
-      const hasFrom = row.from != null && String(row.from).trim() !== '';
-      if (hasFrom && row.to) {
-        days = legacyDays(row.to, row.from);
-      }
-      next[index] = {
-        ...row,
-        days: days ? days.toFixed(4) : row.days,
-        amount: formatDaysRateAmount(days, row.hireRate, {
-          priorAmount: row.amount,
-          daysRaw: days ? days.toFixed(4) : row.days,
-          rateRaw: row.hireRate,
-        }),
-      };
+      next[index] = priceOffHireRow(next[index]);
       return { ...prev, offHires: next };
     });
   };

@@ -805,7 +805,42 @@ describe('syncRedeliveryFromDelivery', () => {
   });
 });
 
+describe('Legacy rounding, TC In', () => {
+  it('sums 2-decimal bunker boxes and matches the Legacy Final Hire-age to the cent', () => {
+    const final = calcTcInFinalHireage({
+      terms: { exchangeRate: '1' },
+      hires: [{ deliveryDate: '03-12-2026 05:13', redeliveryDate: '29-12-2026 17:47', dailyHire: '11111.11', ballastBonus: '1000.25', addCommPct: '2.5', brokerCommPct: '1.25', cveMonth: '1500.5' }],
+      deliveryBunkers: [{ qty: '415.176', price: '975.005' }],
+      redeliveryBunkers: [{ qty: '389.413', price: '632.123' }],
+      offHires: [{ from: '12-12-2026 01:01', to: '13-12-2026 13:13', hireRate: '11111.11', bunkers: [{ qty: '7.777', price: '599.99', onOwner: true }] }],
+      offHireCveMonth: '1500.5',
+      ilohc: '3000',
+    });
+    // Legacy Ops TC worksheet, same inputs.
+    assert.equal(final.bunkerDifferential, '158641.77');
+    assert.equal(final.offHireCveAmt, '74.49');
+    assert.equal(final.lessOffHire, '21499.83');
+    assert.equal(final.finalHireage, '426080.88');
+  });
+});
+
 describe('dated trip days', () => {
+  it('prices the leg on days rounded to 5 decimals and a 2-decimal hireage, like Legacy', () => {
+    // updatetcestimatecal.php: getTimeDiff → 26.70347; hireage_amt = (6500 × 26.70347).toFixed(2).
+    const row = resolveHireRow({
+      deliveryDate: '04-12-2026 07:07',
+      redeliveryDate: '31-12-2026 00:00',
+      dailyHire: '6500',
+      addCommPct: '3.75',
+      brokerCommPct: '1.25',
+    });
+    assert.equal(row.voyageDays, '26.7035');
+    assert.equal(row.hireage, '173572.55');
+    assert.equal(row.addCommAmt, '6508.97');
+    assert.equal(row.brokerCommAmt, '2169.66');
+    assert.equal(row.nettHireage, '164893.92');
+  });
+
   it('uses the date span for hire and the sidebar when a different day count is stored', () => {
     const row = resolveHireRow({
       deliveryDate: '01-11-2026 00:00',
@@ -1083,5 +1118,20 @@ describe('TC In TC Terms reach the legs and one Final Hire-age (Legacy parity)',
     assert.equal(hires[1].addCommPct, '2');
     assert.equal(hires[1].brokerCommPct, '1');
     assert.equal(hires[1].cveMonth, '300');
+  });
+});
+
+describe('TC In Off-Hire CVE days', () => {
+  it('sums the 4-decimal Days boxes before rounding to 2 decimals, as Legacy does', () => {
+    // 3 and 33 minutes: boxes 0.0021 + 0.0229 = 0.03 → 3,650 × 12 / 365 × 0.03 = 3.60 (5-decimal days give 0.02 → 2.40).
+    const tcIn = {
+      hires: [],
+      offHireCveMonth: '3650',
+      offHires: [
+        { reason: 'a', from: '01-01-2026 10:00', to: '01-01-2026 10:03', hireRate: '0' },
+        { reason: 'b', from: '02-01-2026 10:00', to: '02-01-2026 10:33', hireRate: '0' },
+      ],
+    };
+    assert.equal(calcTcInFinalHireage(tcIn).offHireCveAmt, '3.60');
   });
 });

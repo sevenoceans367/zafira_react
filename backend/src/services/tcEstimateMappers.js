@@ -165,7 +165,8 @@ export function daysBetween(endValue, startValue) {
   const end = parseDateTime(endValue);
   const start = parseDateTime(startValue);
   if (!end || !start) return 0;
-  return (end.getTime() - start.getTime()) / 86400000;
+  // Legacy getTimeDiff returns days.toFixed(5); hire and off-hire amounts multiply that rounded value.
+  return Number(((end.getTime() - start.getTime()) / 86400000).toFixed(5));
 }
 
 export function formatNumber(value, decimals = 2) {
@@ -483,22 +484,26 @@ export function computeTcInFinalHireage(tcIn = {}) {
   // Hire-currency X-RATE (owner PR #32): same multiplier as frontend calcTcInFinalHireage.
   const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
   const hires = tcIn.hires || [];
-  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
-  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
+  // PHP sums the txtTCDelAmount / txtTCReDelAmount boxes, each qty × price rounded to 2 decimals.
+  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
+  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
   let offHireDays = 0;
   let offHireAmt = 0;
   let ownerBunker = 0;
   let hasBunkerRows = false;
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    if (dated) {
       // Same 5-decimal days as the page (tcInRecapCalcs resolveTcInOffHire, Legacy getTimeDiff).
       days = Number(daysBetween(row.to, row.from).toFixed(5));
     }
     const amount = days * num(row.hireRate) * xrate;
-    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
-    offHireDays += days;
-    offHireAmt += amount;
+    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): the Days boxes, 4 decimals when
+    // dated; typed days count too.
+    offHireDays += dated ? Number(days.toFixed(4)) : days;
+    // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
+    offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {
       hasBunkerRows = true;
       for (const bunker of row.bunkers) {
@@ -889,7 +894,8 @@ function bunkerGridTotal(rows = []) {
     }
     const q = Number.isFinite(qty) ? qty : 0;
     const p = Number.isFinite(price) ? price : 0;
-    return sum + (q * p);
+    // PHP sums the txtDelAmount / txtReDelAmount boxes, each qty × price rounded to 2 decimals.
+    return sum + Number((q * p).toFixed(2));
   }, 0);
 }
 
@@ -945,9 +951,9 @@ export function calcTcTotals(input = {}) {
       days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
-    // Each txtHireAmt is rounded to cents, and gross hire is their sum (updatecost_sheet_tc.php:2044, :2097).
-    const amount = Number((hireRate * days * xrate).toFixed(2));
-    hireIncome += amount;
+    const amount = hireRate * days * xrate;
+    // PHP sums the txtHireAmt fields, which hold each row's amount rounded to 2 decimals.
+    hireIncome += Number(amount.toFixed(2));
     tcDays += days;
     return {
       ...period,
@@ -1010,8 +1016,9 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      // Each txtOffHireAmt is rounded to cents before Less Off Hire sums them (updatecost_sheet_tc.php:2145, :2201).
-      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
+      // PHP sums txtOffHireAmt = Days box (4 decimals when dated) × rate, rounded to 2 decimals.
+      const amountDays = hasFrom && hasTo ? Number(days.toFixed(4)) : days;
+      lessOffHire += Number((amountDays * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -1030,14 +1037,15 @@ export function calcTcTotals(input = {}) {
   const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
   const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
-  // Legacy reads CVE, less off-hire and bunker difference back from their 2-decimal fields; Net Rev stays
-  // the unrounded JS value (updatecost_sheet_tc.php:2228-2253).
-  const cents = (value) => Number(Number(value).toFixed(2));
-  const nettHireInvoice = nettRev - cents(lessOffHire) + cents(cve) + cents(bunkerDiffAmt) + ilohcAmt;
+  // PHP reads Less Off hire, CVE and Bunker Difference back from their 2-decimal fields.
+  const round2 = (v) => Number(v.toFixed(2));
+  const nettHireInvoice = nettRev - round2(lessOffHire) + round2(cve) + round2(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
-  const voyageEarn = totalRev - totalExp;
-  const profitPerDay = utilisationDays ? voyageEarn / utilisationDays : 0;
+  // PHP: TC Earnings = Total Rev box − Total Expenses box; Profit/Day = that ÷ Utilisation Days box (4 decimals).
+  const voyageEarn = round2(totalRev) - round2(totalExp);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const profitPerDay = utilisationBox ? round2(voyageEarn) / utilisationBox : 0;
 
   return {
     hirePeriods: resolvedPeriods,

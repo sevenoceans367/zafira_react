@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AttachmentDropzone, CardSelect, DmyDateInput } from '@bainbridge/shared-ui';
 import { exchangeAmount, exchangeRate, formatAmount, lineTotals } from './groupPaymentForm.js';
 import styles from './AddGroupPaymentPage.module.css';
@@ -102,8 +102,8 @@ function LineAttachments({ line, onChange, disabled, label }) {
     <div className={styles.lineFiles}>
       {attachments.map((item, index) => (
         <div className={styles.lineFile} key={item.file}>
-          {item.url ? <a href={item.url} target="_blank" rel="noreferrer" download={item.name}>{item.name || item.file}</a>
-            : <span>{item.name || item.file}</span>}
+          {item.url ? <a className={styles.lineFileName} title={item.name || item.file} href={item.url} target="_blank" rel="noreferrer" download={item.name}>{item.name || item.file}</a>
+            : <span className={styles.lineFileName} title={item.name || item.file}>{item.name || item.file}</span>}
           {!disabled ? (
             <button type="button" aria-label={'Remove ' + (item.name || item.file)} onClick={() => onChange({ attachments: attachments.filter((_, i) => i !== index) })}>×</button>
           ) : null}
@@ -111,7 +111,7 @@ function LineAttachments({ line, onChange, disabled, label }) {
       ))}
       {files.map((file, index) => (
         <div className={styles.lineFile} key={file.name + '-' + index}>
-          <span>{file.name}</span>
+          <span className={styles.lineFileName} title={file.name}>{file.name}</span>
           {!disabled ? (
             <button type="button" aria-label={'Remove ' + file.name} onClick={() => onChange({ files: files.filter((_, i) => i !== index) })}>×</button>
           ) : null}
@@ -148,7 +148,7 @@ function LineCell({ label, className, children }) {
   );
 }
 
-function CostLine({ line, index, selecting, disabled, onChange, rate, exchangeLabel }) {
+function CostLine({ line, index, selecting, copyHelpers, disabled, onChange, rate, exchangeLabel }) {
   const label = 'cost line ' + (index + 1) + (line.voyageNo ? ' (' + line.voyageNo + ')' : '');
   const editor = (name, field, extra = {}) => disabled ? (line[field] === '' ? '—' : line[field] ?? '—') : (
     <input
@@ -157,8 +157,8 @@ function CostLine({ line, index, selecting, disabled, onChange, rate, exchangeLa
       onChange={(event) => {
         const value = event.target.value;
         const patch = { [field]: value };
-        if (selecting && field === 'invoiceAmount') patch.actual = value;
-        if (selecting && field === 'paymentNo') patch.remarks = value;
+        if (copyHelpers && field === 'invoiceAmount') patch.actual = value;
+        if (copyHelpers && field === 'paymentNo') patch.remarks = value;
         onChange(patch);
       }}
       {...extra}
@@ -204,7 +204,8 @@ function CostLine({ line, index, selecting, disabled, onChange, rate, exchangeLa
   );
 }
 
-export function PaymentLines({ lines, onChange, currency, rate, selecting = false, disabled = false, emptyMessage }) {
+// copyHelpers: Legacy Spot Add only (setamtinActAmt / setValinRemarks). TC Add and the detail page have none.
+export function PaymentLines({ lines, onChange, currency, rate, selecting = false, copyHelpers = false, disabled = false, emptyMessage }) {
   const parsedRate = currency ? exchangeRate(rate) : 0;
   const totals = lineTotals(selecting ? lines.filter(({ selected }) => selected) : lines, parsedRate);
   const exchangeLabel = 'EX' + (currency ? ' (' + currency + ')' : '');
@@ -237,6 +238,7 @@ export function PaymentLines({ lines, onChange, currency, rate, selecting = fals
                   line={line}
                   index={index}
                   selecting={selecting}
+                  copyHelpers={copyHelpers}
                   disabled={disabled}
                   onChange={(patch) => onChange(line.key ?? line.reqId, patch)}
                   rate={parsedRate}
@@ -257,8 +259,16 @@ export function PaymentLines({ lines, onChange, currency, rate, selecting = fals
 }
 
 export function PaymentAttachments({ remarks, onRemarksChange, files, onFilesChange, attachments = [], onAttachmentsChange, disabled, children }) {
+  // The shared dropzone already truncates names with an ellipsis; give each the full name as a tooltip.
+  const listRef = useRef(null);
+  useEffect(() => {
+    listRef.current?.querySelectorAll('.attachment-row > a, .attachment-row > span').forEach((node) => {
+      node.title = node.textContent;
+    });
+  });
   return (
     <PaymentCard title="Attachments & Remarks">
+      <div ref={listRef}>
       <AttachmentDropzone
         files={files}
         onAddFiles={(added) => onFilesChange((current) => [...current, ...added])}
@@ -267,6 +277,7 @@ export function PaymentAttachments({ remarks, onRemarksChange, files, onFilesCha
         onRemoveExisting={(_, index) => onAttachmentsChange((current) => current.filter((_, i) => i !== index))}
         readOnly={disabled}
       />
+      </div>
       <div className={`${styles.field} ${styles.remarks}`}>
         <label htmlFor="gpRemarks">Remarks</label>
         <textarea id="gpRemarks" value={remarks} onChange={(event) => onRemarksChange(event.target.value)} readOnly={disabled} />

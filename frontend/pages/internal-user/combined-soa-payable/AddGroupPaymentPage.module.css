@@ -230,9 +230,17 @@
   display: flex;
   gap: 4px;
   justify-content: space-between;
-  align-items: start;
+  align-items: center;
   max-width: 160px;
-  overflow-wrap: anywhere;
+}
+
+/* One line, ellipsis; the full name is in the title tooltip and the remove button stays visible. */
+.lineFileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lineFile button,
@@ -247,6 +255,7 @@
 }
 
 .lineFile button {
+  flex: none;
   color: #b42318;
   font-size: 15px;
   line-height: 1;

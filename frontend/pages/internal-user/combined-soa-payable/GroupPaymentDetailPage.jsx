@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { groupPaymentsAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
@@ -38,6 +38,7 @@ function PaymentDetail({ variant, soaId }) {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
   const [flash, setNotice] = useFlashState();
+  const busyRef = useRef(false);
 
   const listPath = groupPaymentsAppPath() + (variant === 'tc' ? '?contractType=tc' : '');
 
@@ -85,7 +86,17 @@ function PaymentDetail({ variant, soaId }) {
   const approversEditable = actions.some((action) => Number(action.status) === 0 || Number(action.status) === 1);
 
   const save = async (action) => {
-    if (disabled) return;
+    // Ref guard: `saving` state lags a render, so a fast double-click could otherwise start two PUTs.
+    if (disabled || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await submit(action);
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const submit = async (action) => {
     let validation = '';
     if (!form.paymentDate) validation = 'Please enter Payment/SOA Date.';
     else if (!form.bankingId) validation = 'Please select Banking Details.';
@@ -108,6 +119,7 @@ function PaymentDetail({ variant, soaId }) {
     setSaving(true);
     setError('');
     setNotice(null);
+    let updated;
     try {
       const body = paymentFormData(form, files);
       body.set('status', String(action.status));
@@ -116,11 +128,22 @@ function PaymentDetail({ variant, soaId }) {
       body.set('keepAttachments', JSON.stringify(attachments.map(({ file }) => file)));
       appendPaymentLines(body, lines, false);
 
-      const updated = await updateGroupPayment(variant, soaId, body);
-      loadRecord(updated);
-      setNotice({ type: 'success', text: updated.soaNo + ' updated successfully.' });
+      updated = await updateGroupPayment(variant, soaId, body);
     } catch (err) {
+      // Only a failed PUT is an error: nothing was saved.
       setError(err.message);
+      setSaving(false);
+      return;
+    }
+
+    // The save is committed. The backend answers with the full detail, or with
+    // { ok, committed, soaId, variant } when its post-commit refresh failed: then re-read with GET.
+    const soaNo = updated?.soaNo || record.soaNo;
+    setNotice({ type: 'success', text: soaNo + ' updated successfully.' });
+    try {
+      loadRecord(Array.isArray(updated?.lines) && updated.soaNo ? updated : await fetchGroupPayment(variant, soaId));
+    } catch (err) {
+      setError('Saved, but the payment could not be reloaded: ' + err.message + ' Refresh the page to see the latest values.');
     } finally {
       setSaving(false);
     }

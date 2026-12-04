@@ -13,9 +13,9 @@ const GROUP_PAYMENTS_ICON = (
 const STATUS_LABELS = [
   'Submit to Edit',
   'Level 1 Approval Pending',
-  'Sent for Review to Creator',
+  'Sent for Review To Creator',
   'Level 2 Approval Pending',
-  'Sent for Review to Approver 1',
+  'Sent for Review To Approver 1',
   'Pending for Payment',
   'Paid',
 ];
@@ -25,7 +25,7 @@ export function GroupPaymentStatus({ status, label }) {
   const variant = code === 6 ? 'success' : 'neutral';
   const className = code === 1 || code === 3 ? styles.statusPending
     : code >= 0 && code <= 5 ? styles.statusReview : undefined;
-  return <StatusBadge variant={variant} className={[styles.statusBadge, className].filter(Boolean).join(' ')}>{STATUS_LABELS[code] || label || '—'}</StatusBadge>;
+  return <StatusBadge variant={variant} className={[styles.statusBadge, className].filter(Boolean).join(' ')}>{label || STATUS_LABELS[code] || '—'}</StatusBadge>;
 }
 
 export default function GroupPaymentHeading({ title, soaNo, status, statusLabel, vendor }) {

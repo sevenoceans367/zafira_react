@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { groupPaymentsAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
@@ -43,6 +43,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const [loading, setLoading] = useState(true);
   const [loadingLines, setLoadingLines] = useState(false);
   const [saving, setSaving] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState('');
   const [linesError, setLinesError] = useState('');
   const [lines, setLines] = useState([]);
@@ -126,7 +127,17 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (!canCreate || saving || loadingLines) return;
+    // Ref guard: `saving` state lags a render, so a fast double-click could otherwise POST twice.
+    if (!canCreate || saving || loadingLines || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await submit();
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const submit = async () => {
     const selected = lines.filter((line) => line.selected);
     let validation = '';
     if (!vendor) validation = 'Please select a vendor.';
@@ -210,6 +221,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
               currency={form.exchangeCurrency}
               rate={form.exchangeRate}
               selecting
+              copyHelpers={!isTc}
               disabled={saving}
               emptyMessage={emptyMessage}
             />

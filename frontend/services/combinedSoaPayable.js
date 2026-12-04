@@ -69,7 +69,13 @@ export async function downloadGroupPaymentPdf(variant, soaId, soaNo) {
     throw new Error('Failed to download the group payment PDF.');
   }
   const disposition = response.headers.get('Content-Disposition') || '';
-  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || soaNo + '.pdf';
+  // Prefer the server's per-SOA name; fall back to the Legacy-style name.
+  const encoded = /filename\*=(?:UTF-8|utf-8)''([^;]+)/.exec(disposition)?.[1];
+  let filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+  if (encoded) {
+    try { filename = decodeURIComponent(encoded.trim()); } catch { /* keep the plain filename */ }
+  }
+  filename ||= 'Combined_SOA_Payable_' + soaNo + '.pdf';
   const objectUrl = URL.createObjectURL(await response.blob());
   const anchor = document.createElement('a');
   anchor.href = objectUrl;

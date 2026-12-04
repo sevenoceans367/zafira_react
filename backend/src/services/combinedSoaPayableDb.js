@@ -69,6 +69,14 @@ export const CURRENCY_OPTIONS = Object.freeze([
   { id: 'NZD', name: 'New Zealand Dollar (NZD)' },
 ]);
 
+/** The Legacy list plus an older SOA's stored code when it is not in the list (e.g. 'EUR'). */
+export function currencyOptionsWith(storedCurrency) {
+  const options = CURRENCY_OPTIONS.map((c) => ({ ...c }));
+  const code = String(storedCurrency ?? '').trim();
+  if (code && !options.some((c) => c.id === code)) options.push({ id: code, name: code });
+  return options;
+}
+
 /** Legacy getBusinessTypeList1(): used when business_type_master has no active rows. */
 const BUSINESS_TYPE_FALLBACK = Object.freeze([
   { id: '1', name: 'Gas' },
@@ -142,10 +150,16 @@ function checkAmount(errors, value, label, { allowBlank = true } = {}) {
   else if (Math.abs(parseAmount(value)) > MAX_AMOUNT) errors.push(`${label} is too large.`);
 }
 
-/** Shared header checks: currency from the Legacy list, rate 0..MAX_RATE (blank is stored as 0, Legacy). */
-function checkExchange(errors, payload) {
-  if (!str(payload.selExchangeCurrency)) errors.push('Exchange Currency is required.');
-  else if (!CURRENCY_IDS.has(str(payload.selExchangeCurrency))) errors.push('Exchange Currency is not in the list.');
+/**
+ * Shared header checks: currency from the Legacy list, rate 0..MAX_RATE (blank is stored as 0, Legacy).
+ * An older SOA may hold a code outside today's list (e.g. 'EUR'); it may be kept unchanged.
+ */
+function checkExchange(errors, payload, { storedCurrency = '' } = {}) {
+  const currency = str(payload.selExchangeCurrency);
+  if (!currency) errors.push('Exchange Currency is required.');
+  else if (!CURRENCY_IDS.has(currency) && currency !== str(storedCurrency)) {
+    errors.push('Exchange Currency is not in the list.');
+  }
   if (str(payload.txtExchangeDate) && !parseDmyToSql(payload.txtExchangeDate)) {
     errors.push('Exchange Date must be dd-mm-yyyy.');
   }
@@ -293,6 +307,31 @@ export function parseJsonArray(value) {
     }
   }
   return [];
+}
+
+/**
+ * keepAttachments field: undefined = not sent (caller keeps every stored file); otherwise it must be
+ * a JSON array of stored file names (or { file } objects). null, blank text, non-arrays and bad
+ * entries return null so the caller answers 400 instead of clearing links.
+ */
+export function parseKeepList(value) {
+  if (value === undefined) return undefined;
+  let list = value;
+  if (typeof value === 'string') {
+    try {
+      list = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(list)) return null;
+  const files = [];
+  for (const entry of list) {
+    const file = typeof entry === 'string' ? entry : (entry && typeof entry === 'object' ? entry.file : null);
+    if (typeof file !== 'string' || !file.trim()) return null;
+    files.push(file.trim());
+  }
+  return files;
 }
 
 /** Stored "a,b" + names "x,y" → [{file,name,url}]. */
@@ -582,11 +621,11 @@ export function validateCreatePayload(payload = {}) {
 }
 
 /** Update-form validation (updatecombinedpayablesoa.php): date + banking required, approvers for Level 1. */
-export function validateUpdatePayload(payload = {}, { targetStatus, paymentStatus } = {}) {
+export function validateUpdatePayload(payload = {}, { targetStatus, paymentStatus, storedCurrency = '' } = {}) {
   const errors = [];
   if (!str(payload.txtPaymentDate)) errors.push('Payment/SOA Date is required.');
   else if (!parseDmyToSql(payload.txtPaymentDate)) errors.push('Payment/SOA Date must be dd-mm-yyyy.');
-  checkExchange(errors, payload);
+  checkExchange(errors, payload, { storedCurrency });
   if (!str(payload.selBankingDetails)) errors.push('Banking Details are required.');
   if (!PAYMENT_STATUSES.has(str(paymentStatus))) {
     errors.push('Please choose Payment Hold or Payment Payable.');
@@ -598,12 +637,16 @@ export function validateUpdatePayload(payload = {}, { targetStatus, paymentStatu
     errors.push('Cost lines are malformed.');
     return errors;
   }
+  const seenReq = new Set();
   for (const [i, line] of (payload.lines || []).entries()) {
     const n = i + 1;
     if (!line || typeof line !== 'object' || Array.isArray(line)) {
       errors.push(`Line ${n} is malformed.`);
       continue;
     }
+    // One entry per request row: a second entry would silently win and orphan the first one's files.
+    if (seenReq.has(str(line.reqId))) errors.push(`Line ${n} repeats cost line ${str(line.reqId)}.`);
+    seenReq.add(str(line.reqId));
     if (str(line.paymentNo).length > MAX_PAYMENT_NO_CHARS) errors.push(`Line ${n}: Payment No is too long.`);
     checkAmount(errors, line.actual, `Line ${n}: Actual Amount`);
     checkAmount(errors, line.invoiceAmount, `Line ${n}: Vendor Invoice Amount`);
@@ -1128,8 +1171,10 @@ export async function dbListGroupPaymentCostLines({
   selVendor = '',
   selYear = '',
   businessType = '',
+  db = null,
 } = {}) {
-  const pool = requirePool();
+  // Create passes its locked connection so the check does not borrow a second pool connection.
+  const pool = db || requirePool();
   const vendorCode = str(selVendor);
   if (!vendorCode) return { records: [], banking: [], variant };
   const banking = await getVendorBanking(pool, vendorCode);
@@ -1174,21 +1219,109 @@ export async function dbCreateCombinedSoaPayable({ variant = 'spot', body = {}, 
   }
 
   // One create at a time: the availability check, the SOA number and the inserts run under a
-  // named lock, so two submits of the same line cannot both pass the check.
-  const conn = await pool.getConnection();
-  let locked = false;
-  try {
-    const [[lockRow]] = await conn.query('SELECT GET_LOCK(?, 15) AS got', [CREATE_LOCK]);
-    locked = Number(lockRow?.got) === 1;
-    if (!locked) throw httpError(503, 'Another group payment is being saved; please try again.');
-    return await createUnderLock({ conn, variant, body, files, userId, lines, vendor, vendorCode, bankingId });
-  } finally {
-    if (locked) await conn.query('SELECT RELEASE_LOCK(?)', [CREATE_LOCK]).catch(() => {});
-    conn.release();
-  }
+  // named lock, so two submits of the same line cannot both pass the check. Creates queue inside
+  // this process first, so waiting creates do not hold pool connections.
+  return runCreateExclusive(async () => {
+    const requestKey = str(body.requestKey);
+    const fingerprint = createFingerprint({ variant, userId, body });
+    const replay = requestKey ? recentCreates.get(requestKey) : null;
+    if (replay) {
+      // Same Add form submitted again (double click, retry after a lost response). The first
+      // submit stored its own copies of the files; this request's copies are not needed.
+      if (replay.fingerprint === fingerprint) {
+        removeUploadedFiles(files);
+        return replay.result;
+      }
+      throw httpError(409, `This form was already saved as ${replay.result.soaNo}. Open the list to see it.`);
+    }
+
+    const conn = await pool.getConnection();
+    let locked = false;
+    let connBroken = false;
+    try {
+      const [[lockRow]] = await conn.query('SELECT GET_LOCK(?, 15) AS got', [CREATE_LOCK]);
+      locked = Number(lockRow?.got) === 1;
+      if (!locked) throw httpError(503, 'Another group payment is being saved; please try again.');
+      const result = await createUnderLock({ conn, variant, body, files, userId, lines, vendor, vendorCode, bankingId });
+      if (requestKey) rememberCreate(requestKey, { fingerprint, result });
+      return result;
+    } catch (error) {
+      if (error?.connBroken) connBroken = true;
+      throw error;
+    } finally {
+      if (locked) {
+        try {
+          const [[released]] = await conn.query('SELECT RELEASE_LOCK(?) AS ok', [CREATE_LOCK]);
+          if (Number(released?.ok) !== 1) connBroken = true;
+        } catch {
+          connBroken = true;
+        }
+      }
+      releaseOrDestroy(conn, connBroken);
+    }
+  });
 }
 
 const CREATE_LOCK = 'zafira_group_payment_create';
+const MAX_QUEUED_CREATES = 20;
+let createQueue = Promise.resolve();
+let queuedCreates = 0;
+
+function runCreateExclusive(task) {
+  if (queuedCreates >= MAX_QUEUED_CREATES) {
+    return Promise.reject(httpError(503, 'Too many group payments are being saved; please try again.'));
+  }
+  queuedCreates += 1;
+  const run = createQueue.then(task, task).finally(() => { queuedCreates -= 1; });
+  createQueue = run.catch(() => undefined);
+  return run;
+}
+
+/**
+ * Replay protection for the Add form: the page sends one requestKey per form. A repeat of the same
+ * key returns the first result instead of a second SOA. Kept in memory for a day (single API
+ * process); a new form gets a new key, so a deliberate second payment still goes through.
+ */
+const recentCreates = new Map();
+const RECENT_CREATE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_RECENT_CREATES = 500;
+
+function rememberCreate(key, entry) {
+  const now = Date.now();
+  for (const [k, v] of recentCreates) {
+    if (now - v.at > RECENT_CREATE_TTL_MS || recentCreates.size >= MAX_RECENT_CREATES) recentCreates.delete(k);
+    else break;
+  }
+  recentCreates.set(key, { ...entry, at: now });
+}
+
+export function createFingerprint({ variant, userId, body = {} }) {
+  const { requestKey, ...rest } = body;
+  const keys = Object.keys(rest).sort();
+  return JSON.stringify([variant, String(userId ?? ''), keys.map((k) => [k, rest[k]])]);
+}
+
+/** Roll back; false when the connection's state is unknown (then destroy, don't pool it). */
+async function rollbackQuietly(conn) {
+  try {
+    await conn.rollback();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function releaseOrDestroy(conn, broken) {
+  if (broken) {
+    try {
+      conn.destroy();
+    } catch {
+      /* already gone */
+    }
+    return;
+  }
+  conn.release();
+}
 
 async function createUnderLock({ conn, variant, body, files, userId, lines, vendor, vendorCode, bankingId }) {
   // Server-side copy of the add grid: a submitted line must still be offered (not already
@@ -1198,6 +1331,7 @@ async function createUnderLock({ conn, variant, body, files, userId, lines, vend
     selVendor: vendorCode,
     selYear: body.selYear,
     businessType: body.businessType,
+    db: conn,
   })).records;
   const availableById = new Map();
   for (const line of available) {
@@ -1250,6 +1384,8 @@ async function createUnderLock({ conn, variant, body, files, userId, lines, vend
     );
     const soaId = masterResult.insertId;
     const bankingDetails = str(vendor.BANKING_DETAILS);
+    // File names this create stores; any other upload in the request is deleted after commit.
+    const boundFiles = new Set(splitCsv(header.files));
 
     for (const { server, input } of resolved) {
       // Spot: Legacy getCompareEstimateData() reads the latest freight estimate for the COMID.
@@ -1257,6 +1393,7 @@ async function createUnderLock({ conn, variant, body, files, userId, lines, vend
       // voyage. Bainbridge's stored TC rows carry no CP date and VESSELID 0, so TC writes that.
       const compare = variant === 'tc' ? null : await getCompareEstimate(conn, server.comId);
       const lineFiles = mergeAttachments({ uploaded: filesForField(files, str(input.fileField)) });
+      splitCsv(lineFiles.files).forEach((f) => boundFiles.add(f));
       const actual = checkNullVal(input.actual);
       const columns = [
         'COMID', 'MODULEID', 'MCOMPANYID', 'LOGIN', 'NAME', 'NAME_ID', 'GRADEID', 'VENDOR', 'PORT',
@@ -1293,18 +1430,31 @@ async function createUnderLock({ conn, variant, body, files, userId, lines, vend
 
     await saveRecentWork(conn, userId, recentWorkText(variant, 'create', soaNo));
     await conn.commit();
-    const used = new Set(['attach_file', ...resolved.map(({ input }) => str(input.fileField)).filter(Boolean)]);
-    removeUploadedFiles((files || []).filter((f) => !used.has(f.fieldname.replace(/\[\]$/, ''))));
+    settleUploads(files, boundFiles);
     return { soaId, soaNo, variant };
   } catch (error) {
-    await conn.rollback().catch(() => undefined);
+    if (!(await rollbackQuietly(conn)) && error && typeof error === 'object') error.connBroken = true;
     throw error;
   }
 }
 
 /** Delete multer uploads that were not stored on any row (failed or unbound files). */
+/**
+ * After a commit: mark the uploads the saved rows reference (so no later error path deletes them)
+ * and delete the rest of the request's uploads.
+ */
+export function settleUploads(files = [], boundFiles = new Set()) {
+  const unbound = [];
+  for (const file of files || []) {
+    if (boundFiles.has(file?.filename)) file.committed = true;
+    else unbound.push(file);
+  }
+  removeUploadedFiles(unbound);
+}
+
 export function removeUploadedFiles(files = []) {
   for (const file of files || []) {
+    if (file?.committed) continue;
     const target = file?.path || (file?.filename ? path.join(attachmentDir, file.filename) : '');
     if (!target || path.dirname(path.resolve(target)) !== path.resolve(attachmentDir)) continue;
     fs.unlink(target, () => {});
@@ -1441,16 +1591,17 @@ async function describeSpotLine(db, row) {
 async function describeTcLine(db, row) {
   const latest = await getLatestTcEstimate(db, row.COMID);
   const base = { voyageNo: str(latest?.TC_NO), vessel: str(latest?.VESSEL_NAME) };
+  // Match the stored parent (TC_SLAVE) as well as the child id, as the add grid offered them.
   if (str(row.DESCID) === TC_OSB_DESC) {
     const [[osb]] = await db.query(
-      'SELECT BROKERAGE_COMM_AMT FROM chartering_tc_estimate_slave2 WHERE TC_SLAVE2ID = ? LIMIT 1',
-      [row.MAIN_TC_SLAVE],
+      'SELECT BROKERAGE_COMM_AMT FROM chartering_tc_estimate_slave2 WHERE TC_SLAVE2ID = ? AND TC_SLAVE1ID = ? LIMIT 1',
+      [row.MAIN_TC_SLAVE, row.TC_SLAVE],
     );
     return { ...base, costDesc: TC_OSB_DESC, costType: 'OSB', estimated: amountString(osb?.BROKERAGE_COMM_AMT) };
   }
   const [[expense]] = await db.query(
-    'SELECT DESCRIPTION, EXPENSETYPEID, OTHER_AMT FROM chartering_estimate_tc_slave2 WHERE TC_SLAVE2ID = ? LIMIT 1',
-    [row.MAIN_TC_SLAVE],
+    'SELECT DESCRIPTION, EXPENSETYPEID, OTHER_AMT FROM chartering_estimate_tc_slave2 WHERE TC_SLAVE2ID = ? AND TC_SLAVE1ID = ? LIMIT 1',
+    [row.MAIN_TC_SLAVE, row.TC_SLAVE],
   );
   return {
     ...base,
@@ -1553,7 +1704,7 @@ export async function dbGetCombinedSoaPayableDetail({ variant = 'spot', soaId, u
     attachments: mapAttachments(master.UPLOAD, master.UPLOAD_NAME),
     approvers: splitCsv(master.APPROVERS),
     approverOptions,
-    currencies: CURRENCY_OPTIONS.map((c) => ({ ...c })),
+    currencies: currencyOptionsWith(master.EXCHANGE_CURRENCY),
     lines,
     totals: {
       estimated: round2(totalEstimated).toFixed(2),
@@ -1588,15 +1739,24 @@ export async function dbUpdateCombinedSoaPayable({
   const approvers = parseJsonArray(body.approvers);
   const lineInput = parseJsonArray(body.lines);
   // keepAttachments omitted = keep every stored file; [] = remove all; anything else must be an array.
-  const keepHeader = body.keepAttachments === undefined ? undefined : parseJsonArray(body.keepAttachments);
-  const badLineKeep = (lineInput || []).some((l) => l && typeof l === 'object'
-    && Object.prototype.hasOwnProperty.call(l, 'keepAttachments') && parseJsonArray(l.keepAttachments) === null);
-  if (approvers === null || lineInput === null || keepHeader === null || badLineKeep) {
+  const keepHeader = parseKeepList(body.keepAttachments);
+  const lineKeeps = new Map();
+  let badLineKeep = false;
+  for (const l of lineInput || []) {
+    if (l && typeof l === 'object' && Object.prototype.hasOwnProperty.call(l, 'keepAttachments')) {
+      const keep = parseKeepList(l.keepAttachments);
+      if (!keep) badLineKeep = true;
+      else lineKeeps.set(str(l.reqId), keep);
+    }
+  }
+  const badApprover = (approvers || []).some((a) => typeof a !== 'string' && typeof a !== 'number');
+  if (approvers === null || lineInput === null || keepHeader === null || badLineKeep || badApprover) {
     throw httpError(400, 'approvers, lines and keepAttachments must be JSON arrays.');
   }
   const approverIds = [...new Set(approvers.map((a) => str(a)).filter(Boolean))];
 
   const conn = await pool.getConnection();
+  let connBroken = false;
   try {
     await conn.beginTransaction();
     const master = await loadMaster(conn, variant, soaId, { forUpdate: true });
@@ -1616,7 +1776,7 @@ export async function dbUpdateCombinedSoaPayable({
     const paymentStatus = str(body.paymentStatus) || str(master.PAYMENT_STATUS);
     const errors = validateUpdatePayload(
       { ...body, approvers: approverIds, lines: lineInput },
-      { targetStatus, paymentStatus },
+      { targetStatus, paymentStatus, storedCurrency: master.EXCHANGE_CURRENCY },
     );
     if (approverIds.length) {
       const allowed = new Set((await getApproverOptions(conn)).map((o) => o.id));
@@ -1653,6 +1813,8 @@ export async function dbUpdateCombinedSoaPayable({
     if (header.files.length > MAX_UPLOAD_CHARS) {
       throw httpError(400, 'Too many header attachments; remove some or attach fewer files.');
     }
+    // File names this save stores; any other upload in the request is deleted after commit.
+    const boundFiles = new Set(splitCsv(header.files));
     const approversCsv = targetStatus === 0 || targetStatus === 1 ? approverIds.join(',') : master.APPROVERS;
     const accUser = targetStatus === 5 ? userId : master.ACC_USER;
 
@@ -1676,11 +1838,12 @@ export async function dbUpdateCombinedSoaPayable({
       const lineFiles = mergeAttachments({
         storedFiles: row.ATTACHMENTS,
         storedNames: row.ATTACHMENTS_NAME,
-        keep: input && Object.prototype.hasOwnProperty.call(input, 'keepAttachments')
-          ? parseJsonArray(input.keepAttachments)
+        keep: lineKeeps.has(String(row.REQ_ID))
+          ? lineKeeps.get(String(row.REQ_ID))
           : mapAttachments(row.ATTACHMENTS, row.ATTACHMENTS_NAME).map((a) => a.file),
         uploaded: input ? filesForField(files, str(input.fileField)) : [],
       });
+      splitCsv(lineFiles.files).forEach((f) => boundFiles.add(f));
       const sets = [
         'PAYMENT_NO = ?', 'DATE = ?', 'REMARKS = ?', 'TTL_OUTSTANDINGS = ?', 'BAL_OUTSTANDINGS = ?',
         'REQ_TO_PAY = ?', 'STATUS = ?', 'INVOICE_AMT = ?', 'INVOICE_DATE = ?', 'NET_AMT = ?',
@@ -1745,13 +1908,12 @@ export async function dbUpdateCombinedSoaPayable({
       }
     }
     await conn.commit();
-    const used = new Set(['attach_file', ...lineInput.map((l) => str(l?.fileField)).filter(Boolean)]);
-    removeUploadedFiles((files || []).filter((f) => !used.has(f.fieldname.replace(/\[\]$/, ''))));
+    settleUploads(files, boundFiles);
   } catch (error) {
-    await conn.rollback().catch(() => undefined);
+    connBroken = !(await rollbackQuietly(conn));
     throw error;
   } finally {
-    conn.release();
+    releaseOrDestroy(conn, connBroken);
   }
   // The save is committed at this point; a failed refresh must not read as a failed save.
   try {

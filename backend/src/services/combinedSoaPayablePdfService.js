@@ -98,9 +98,8 @@ const SPOT_LINES = `
 `;
 
 const TC_LINES = `
-  SELECT r.REQ_ID AS reqId, e.TC_NO AS voyage, v.VESSEL_NAME AS vessel, s.DESCRIPTION AS costDesc,
-         CASE s.EXPENSETYPEID WHEN 1 THEN 'Charterer' WHEN 2 THEN 'Shipowner' ELSE 'Technical' END AS costType,
-         s.OTHER_AMT AS estimated, r.INVOICE_AMT AS invoiceAmount,
+  SELECT r.REQ_ID AS reqId, e.TC_NO AS voyage, v.VESSEL_NAME AS vessel, r.DESCID AS costDesc,
+         '' AS costType, NULL AS estimated, r.INVOICE_AMT AS invoiceAmount,
          CAST(r.INVOICE_DATE AS CHAR) AS invoiceDate, r.PAYMENT_NO AS paymentNo,
          r.TTL_OUTSTANDINGS AS actual, r.REMARKS AS remarks
     FROM request_mastertc r
@@ -109,7 +108,6 @@ const TC_LINES = `
        WHERE COMID = r.COMID AND MODULEID = r.MODULEID ORDER BY TCOUTID DESC LIMIT 1
     )
     LEFT JOIN vessel_imo_master v ON v.VESSEL_IMO_ID = e.VESSEL_IMO_ID
-    LEFT JOIN chartering_estimate_tc_slave2 s ON s.TC_SLAVE2ID = r.MAIN_TC_SLAVE
    WHERE r.SOAID = ?
    ORDER BY r.REQ_ID
 `;

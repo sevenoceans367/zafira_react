@@ -19,6 +19,10 @@ import {
   validateUpdatePayload,
   parseJsonArray,
   safeUploadName,
+  parseKeepList,
+  currencyOptionsWith,
+  createFingerprint,
+  settleUploads,
 } from './combinedSoaPayableDb.js';
 
 const statuses = (actions) => actions.map((a) => a.status);
@@ -354,4 +358,49 @@ test('upload names: commas cannot shift the stored name list', () => {
   assert.equal(safeUploadName('Invoice, Oct.pdf'), 'Invoice  Oct.pdf');
   const merged = mergeAttachments({ uploaded: [{ filename: 'x.pdf', originalname: 'a,b.pdf' }, { filename: 'y.pdf', originalname: 'c.pdf' }] });
   assert.deepEqual(merged, { files: 'x.pdf,y.pdf', names: 'a b.pdf,c.pdf' });
+});
+
+test('keepAttachments: omitted keeps all, arrays of names pass, null / blank / bad entries are rejected', () => {
+  assert.equal(parseKeepList(undefined), undefined);
+  assert.deepEqual(parseKeepList('[]'), []);
+  assert.deepEqual(parseKeepList('["a.pdf",{"file":"b.pdf"}]'), ['a.pdf', 'b.pdf']);
+  assert.deepEqual(parseKeepList(['a.pdf']), ['a.pdf']);
+  assert.equal(parseKeepList(null), null);
+  assert.equal(parseKeepList(''), null);
+  assert.equal(parseKeepList('null'), null);
+  assert.equal(parseKeepList('{"a":1}'), null);
+  assert.equal(parseKeepList('[null]'), null);
+  assert.equal(parseKeepList([1]), null);
+});
+
+test('currency: an older SOA keeps its stored code, a new or changed value must be in the Legacy list', () => {
+  const ok = { txtPaymentDate: '04-12-2026', selBankingDetails: '1' };
+  const opts = { targetStatus: 0, paymentStatus: 'payment_hold' };
+  assert.deepEqual(validateUpdatePayload({ ...ok, selExchangeCurrency: 'EUR' }, { ...opts, storedCurrency: 'EUR' }), []);
+  assert.ok(validateUpdatePayload({ ...ok, selExchangeCurrency: 'EUR' }, { ...opts, storedCurrency: 'USD' })
+    .includes('Exchange Currency is not in the list.'));
+  assert.deepEqual(validateUpdatePayload({ ...ok, selExchangeCurrency: 'EURO' }, { ...opts, storedCurrency: 'EUR' }), []);
+  assert.deepEqual(currencyOptionsWith('EUR').at(-1), { id: 'EUR', name: 'EUR' });
+  assert.equal(currencyOptionsWith('USD').length, currencyOptionsWith('').length);
+});
+
+test('update lines: a cost line sent twice is rejected', () => {
+  const ok = { txtPaymentDate: '04-12-2026', selBankingDetails: '1', selExchangeCurrency: 'USD' };
+  const errors = validateUpdatePayload({ ...ok, lines: [{ reqId: 7 }, { reqId: '7' }] }, { targetStatus: 0, paymentStatus: 'payment_hold' });
+  assert.ok(errors.includes('Line 2 repeats cost line 7.'));
+});
+
+test('uploads after commit: stored files are marked kept, the rest are not', () => {
+  const files = [{ filename: 'kept.pdf', path: '/nowhere/kept.pdf' }, { filename: 'loose.pdf', path: '/nowhere/loose.pdf' }];
+  settleUploads(files, new Set(['kept.pdf']));
+  assert.equal(files[0].committed, true);
+  assert.equal(files[1].committed, undefined);
+});
+
+test('create replay fingerprint ignores the request key and field order', () => {
+  const a = createFingerprint({ variant: 'tc', userId: 201, body: { requestKey: 'k1', selVendor: 'V', lines: '[1]' } });
+  const b = createFingerprint({ variant: 'tc', userId: 201, body: { lines: '[1]', selVendor: 'V', requestKey: 'k2' } });
+  const c = createFingerprint({ variant: 'tc', userId: 201, body: { lines: '[2]', selVendor: 'V' } });
+  assert.equal(a, b);
+  assert.notEqual(a, c);
 });

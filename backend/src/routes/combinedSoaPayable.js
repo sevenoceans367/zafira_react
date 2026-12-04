@@ -21,12 +21,19 @@ const upload = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, attachmentDir),
     filename: (_req, file, cb) => {
-      const safeName = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_');
-      cb(null, `${Date.now()}_${Math.round(Math.random() * 1e6)}_${safeName}`);
+      cb(null, `${Date.now()}_${Math.round(Math.random() * 1e6)}_${storedUploadName(file.originalname)}`);
     },
   }),
   limits: { files: 50, fileSize: 25 * 1024 * 1024 },
 }).any();
+
+/** Disk-safe stored name, at most 100 characters; the original name is kept as the display name. */
+export function storedUploadName(originalName) {
+  const safe = path.basename(String(originalName || 'file')).replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (safe.length <= 100) return safe;
+  const ext = path.extname(safe).slice(0, 20);
+  return safe.slice(0, 100 - ext.length) + ext;
+}
 
 function withUpload(req, res, next) {
   const ct = String(req.headers['content-type'] || '');
@@ -37,7 +44,13 @@ function withUpload(req, res, next) {
   upload(req, res, (err) => {
     if (err) {
       removeUploadedFiles(req.files);
-      res.status(400).json({ message: err.message || 'Upload failed.' });
+      if (err instanceof multer.MulterError) {
+        // Size, count and field-name limits: multer's own messages, no server paths.
+        res.status(400).json({ message: err.message || 'Upload rejected.' });
+        return;
+      }
+      console.error(err);
+      res.status(500).json({ message: 'The attachment could not be saved.' });
       return;
     }
     next();

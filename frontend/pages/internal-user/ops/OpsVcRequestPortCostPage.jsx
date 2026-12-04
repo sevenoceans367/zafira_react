@@ -1602,6 +1602,7 @@ export default function OpsVcRequestPortCostPage() {
             className={[
               fi.card,
               fi.stickyPayableSummary,
+              s.payablesNoDockPhone,
               summaryStuck ? fi.stickyPayableSummaryStuck : '',
             ].filter(Boolean).join(' ')}
           >

@@ -42,6 +42,32 @@ router.get('/health', async (_req, res) => {
   res.json(payload);
 });
 
+/**
+ * Every API below needs a logged-in session. Without this, a request with no (or an expired)
+ * token fell through to the server env user (USER_ID / USER_TYPE) and could read or write as them.
+ * The frontend sends the Bearer token on every /api fetch and returns to login on 401.
+ * Exception: GET downloads that pages open as plain links (<a href> / window.open carry no
+ * Authorization header): PDFs and exports. Those stay reachable until they move to fetch downloads.
+ */
+const LINK_DOWNLOAD_PATH = /\/(pdf|export|excel|xlsx|csv|download)(\/|$)/i;
+
+router.use((req, res, next) => {
+  const user = getRequestUser(req);
+  if (user?.id) {
+    if (user.userType === 'agent' && req.path.startsWith('/internal-user')) {
+      res.status(403).json({ message: 'Internal users only.' });
+      return;
+    }
+    next();
+    return;
+  }
+  if (req.method === 'GET' && LINK_DOWNLOAD_PATH.test(req.path)) {
+    next();
+    return;
+  }
+  res.status(401).json({ message: 'Please log in again.' });
+});
+
 router.get('/recent_work', async (req, res) => {
   try {
     const user = getRequestUser(req);

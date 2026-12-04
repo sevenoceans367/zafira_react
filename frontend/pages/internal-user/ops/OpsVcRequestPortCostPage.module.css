@@ -472,3 +472,11 @@
 table.paidTable td {
   vertical-align: middle;
 }
+
+/* Phone: the three Payables tiles would cover half the screen if docked; keep them inline. */
+@media (max-width: 640px) {
+  .payablesNoDockPhone.payablesNoDockPhone {
+    position: static !important;
+    box-shadow: none !important;
+  }
+}

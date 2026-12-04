@@ -108,19 +108,19 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <body>
 <div class="wrap">
 <h1>Zafira v5 parity tracker</h1>
-<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>zafira_react origin/main 470ce3c</code> with <code>Bainbridge Legacy PHP d4dd2d5 (canonical)</code>. Updated 2026-12-03.</p>
+<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>zafira_react origin/main 470ce3c</code> with <code>Bainbridge Legacy PHP d4dd2d5 (canonical)</code>. Updated 2026-12-04.</p>
 <p class="lede">11 Haiku module auditors + Fable independent P&amp;L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated. Entries marked “filed” keep their step-by-step reproductions in the <a href="https://github.com/sevenoceans367/zafira_react/blob/2dd6cbe/docs/bug-tracker/index.html">original bug log</a>.</p>
 <p class="prs">Merged and deployed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a> TC recap calc flow (with #44, #45, #46, #57)</p>
 <p class="prs">Open fix PRs: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save</p>
 <div class="stats">
-  <div class="stat"><b>166</b><span>issues</span></div>
-  <div class="stat s-open"><b>44</b><span>open</span></div>
+  <div class="stat"><b>167</b><span>issues</span></div>
+  <div class="stat s-open"><b>45</b><span>open</span></div>
   <div class="stat s-pr"><b>68</b><span>fix in an open PR</span></div>
   <div class="stat s-owner"><b>32</b><span>need an owner decision</span></div>
   <div class="stat s-fixed"><b>18</b><span>fixed on main</span></div>
   <div class="stat s-high"><b>3</b><span>high severity, no fix yet</span></div>
 </div>
-<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>24</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>35</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>1</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>13</span></a></nav>
+<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>25</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>35</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>1</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>13</span></a></nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
   <div class="seg" role="group" aria-label="status" data-filter="status"><button type="button" data-value="all" aria-pressed="true">All</button><button type="button" data-value="open" aria-pressed="false">Open</button><button type="button" data-value="pr" aria-pressed="false">Fix in PR</button><button type="button" data-value="owner" aria-pressed="false">Owner</button><button type="button" data-value="fixed" aria-pressed="false">Fixed</button><button type="button" data-value="kept" aria-pressed="false">Kept</button><button type="button" data-value="parked" aria-pressed="false">Parked</button></div>
@@ -322,7 +322,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 </section>
 <section class="page" id="p-sopf-tc">
 <header class="page-head">
-  <h2>Time Charter recap <span class="count" data-total="24">24</span></h2>
+  <h2>Time Charter recap <span class="count" data-total="25">25</span></h2>
   <p class="path">SOPF › Time Charter › Edit TC Recap / Calculate / TC In Hire Recap</p>
   <p class="src"><span>Modern</span> <code>services/tcEstimates.js, tc/tcInRecapCalcs.js, backend tcEstimateMappers.js</code></p>
   <p class="src"><span>Legacy</span> <code>addtcestimate.php, updatetcestimatecal.php</code></p>
@@ -447,6 +447,11 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
   <div class="issue-head"><a class="id" href="#TC-14">TC-14</a><span class="sev sev-low">Low</span><h4>TC In bunker grid shows an amount the total ignores</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>amount always qty × price</dd></div><div><dt>Zafira v5</dt><dd>grid falls back to stored amount</dd></div></dl>
   <p class="meta"><code>tcInRecapCalcs.js bunkerAmount</code><span class="refs">A2-8 (PARTIAL) · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
+</article>
+<article class="issue" id="TC-25" data-status="open" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#TC-25">TC-25</a><span class="sev sev-low">Low</span><h4>Saving a TC Recap after Apply on the TC In Hire Recap popup stores an empty TC In off-hire row dated 01-01-1970</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>AddNewTCOffHire rows with no dates are not saved</dd></div><div><dt>Zafira v5</dt><dd>popup Apply spreads calcTcInFinalHireage output, so a blank off-hire row carries amount '0.00'; the server skips a row only when reason, from, to and amount are all empty, so it inserts it with 1970 dates</dd></div></dl>
+  <p class="meta"><code>TcInHireRecapModal.jsx handleApply (...final); tcEstimateDb.js replaceCalcChildren TC In off-hire insert (skip check)</code><span class="refs">found 4 Dec while checking the TC Ops stack bugs · prod has 2 such rows (PVT260021 TCOUTID 14, GV260026 TCOUTID 16), amount 0, so no money impact · same mechanism as the 08c4119 worksheet regression, which was fixed before merge · a worksheet created from such an estimate copies the row</span></p>
 </article></div>
 </section>
 <section class="page" id="p-soc-ws">

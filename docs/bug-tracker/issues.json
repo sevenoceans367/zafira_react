@@ -3,7 +3,7 @@
     "title": "Zafira v5 parity tracker",
     "modern": "zafira_react origin/main 470ce3c",
     "legacy": "Bainbridge Legacy PHP d4dd2d5 (canonical)",
-    "updated": "2026-12-03",
+    "updated": "2026-12-04",
     "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated.",
     "prs": [
       {
@@ -2264,6 +2264,18 @@
       "modern": "extension periods are UI-only: their trips and off-hires do not reach any total, and the save payload drops them",
       "where": "TcFixtureFormPage.jsx tcPeriodExtensions (deleted from payload); TcInHireRecapModal.jsx periods[1..]",
       "refs": "TC recap audit F6 · owner, 3 Dec 2026: leave unresolved for now; per-period terms need a schema change"
+    },
+    {
+      "id": "TC-25",
+      "page": "sopf-tc",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Saving a TC Recap after Apply on the TC In Hire Recap popup stores an empty TC In off-hire row dated 01-01-1970",
+      "legacy": "AddNewTCOffHire rows with no dates are not saved",
+      "modern": "popup Apply spreads calcTcInFinalHireage output, so a blank off-hire row carries amount '0.00'; the server skips a row only when reason, from, to and amount are all empty, so it inserts it with 1970 dates",
+      "where": "TcInHireRecapModal.jsx handleApply (...final); tcEstimateDb.js replaceCalcChildren TC In off-hire insert (skip check)",
+      "refs": "found 4 Dec while checking the TC Ops stack bugs · prod has 2 such rows (PVT260021 TCOUTID 14, GV260026 TCOUTID 16), amount 0, so no money impact · same mechanism as the 08c4119 worksheet regression, which was fixed before merge · a worksheet created from such an estimate copies the row"
     }
   ],
   "rejected": [

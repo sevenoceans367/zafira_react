@@ -385,3 +385,90 @@
     max-width: none;
   }
 }
+
+/* Paid Payment dialog (Legacy options.php getPaymentInvoicePaymentDetails).
+   Rendered in a portal on <body>, so it must sit above the app sidebar (z-index 1000/1100). */
+.paidBackdrop {
+  z-index: 1200;
+}
+
+.paidModal {
+  width: min(760px, 96vw);
+  padding: 24px 24px 20px;
+}
+
+.paidModalSmall {
+  width: min(440px, 96vw);
+  padding: 24px 24px 20px;
+}
+
+.paidTitle {
+  margin: 0 32px 18px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fi-text-dark);
+}
+
+.paidGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.paidWide {
+  grid-column: 1 / -1;
+}
+
+.paidGridTwo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .paidGridTwo {
+    grid-template-columns: 1fr;
+  }
+}
+
+.paidFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--fi-line);
+}
+
+.paidHoldBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paidHold {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fi-orange-tint);
+  color: #b4441b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.paidHoldText {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--fi-text-mid);
+}
+
+.paidNoAccess {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--fi-text-mid);
+}
+
+table.paidTable td {
+  vertical-align: middle;
+}

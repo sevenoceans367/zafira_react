@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
   AttachmentDropzone,
@@ -17,6 +18,7 @@ import {
   downloadRequestPortCostPdf,
   fetchRequestPortCostForm,
   fetchRequestPortCostVendorBanking,
+  receiveRequestPortCostPayment,
   saveRequestPortCost,
 } from '../../../services/opsVc.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
@@ -435,6 +437,238 @@ function AdjustmentSection({
 /**
  * React port of PHP request_port_cost.php (Operational Costs / Others payment).
  */
+function todayDmy() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  return `${dd}-${mm}-${now.getFullYear()}`;
+}
+
+/**
+ * Legacy "Paid Payment" (request_port_cost.php openWin1 → options.php id=47
+ * getPaymentInvoicePaymentDetails, saved by insertRequestUploadDetails): Amount To Pay,
+ * Date, Remarks, Amount Paid (USD), Amount Paid in the request's exchange currency, and
+ * attachments. Only management users or users with payment access may edit Amount Paid and
+ * submit; an accrual shows "Payment Hold".
+ */
+function PaidPaymentModal({ request, canPay, costDesc, onClose, onSubmit }) {
+  const amountToPay = money2(request?.amount);
+  const currency = strOrEmpty(request?.exchangeCurrency);
+  const showExchange = currency !== '' && currency !== 'USD';
+  const [date, setDate] = useState(strOrEmpty(request?.pDate) || todayDmy());
+  const [remarks, setRemarks] = useState(strOrEmpty(request?.pRemarks));
+  const [amountPaid, setAmountPaid] = useState(
+    request?.pAmt != null ? money2(request.pAmt).toFixed(2) : amountToPay.toFixed(2),
+  );
+  const [amountPaidEx, setAmountPaidEx] = useState(
+    parseAmount(request?.pAmtEx) !== 0 ? money2(request.pAmtEx).toFixed(2) : '',
+  );
+  const [existing, setExisting] = useState(() => (request?.paymentAttachments || []).map((item, index) => ({
+    key: `${item.file}-${index}`,
+    file: item.file,
+    name: item.name || item.file,
+    url: attachmentUrl(item.file),
+  })));
+  const [files, setFiles] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!strOrEmpty(date)) {
+      setError('Please enter the payment date.');
+      return;
+    }
+    const raw = String(amountPaid ?? '').replace(/,/g, '').trim();
+    if (raw === '' || !Number.isFinite(Number(raw))) {
+      setError('Please enter the Amount Paid.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('amount', raw);
+      fd.append('amountEx', showExchange ? String(amountPaidEx ?? '').trim() : '');
+      fd.append('paymentDate', date);
+      fd.append('remarks', remarks);
+      fd.append('costDesc', costDesc || '');
+      fd.append('existingUpload', existing.map((item) => item.file).join(','));
+      fd.append('existingUploadName', existing.map((item) => item.name).join(','));
+      files.forEach((file) => fd.append('mul_file', file));
+      await onSubmit(fd);
+    } catch (err) {
+      setError(err.message || 'Failed to record payment.');
+      setSaving(false);
+    }
+  };
+
+  const hold = Boolean(request?.paymentHold);
+  const dateField = (
+    <div className={fi.paymentField}>
+      <label htmlFor="ppDate">Date</label>
+      <DmyDateInput id="ppDate" value={date} onChange={setDate} />
+    </div>
+  );
+
+  // Portal to <body> so the dialog and its backdrop sit above the app sidebar (z-index 1000+).
+  return createPortal(
+    <div className={fi.page}>
+    <div className={`${fi.modalBackdrop} ${s.paidBackdrop}`} role="presentation" onClick={onClose}>
+      <div
+        className={`${fi.paymentModal} ${hold ? s.paidModalSmall : s.paidModal}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paid Payment"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button type="button" className={fi.paymentClose} onClick={onClose} aria-label="Close">×</button>
+        <h4 className={s.paidTitle}>
+          Paid Payment{request?.paymentNo ? ` — ${request.paymentNo}` : ''}
+        </h4>
+        {hold ? (
+          <div className={s.paidHoldBox}>
+            <p className={s.paidHold}>Payment Hold</p>
+            <p className={s.paidHoldText}>
+              This request is an accrual (Payment Hold), so it cannot be marked as paid.
+            </p>
+            <div className={s.paidFooter}>
+              <Button variant="outline" label="Close" onClick={onClose} />
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            {error ? <div className={fi.modalError}>{error}</div> : null}
+            {/* USD only: one row of three. With an exchange currency: two rows of two
+                (Amount To Pay | Date, then the two Amount Paid fields side by side). */}
+            <div className={`${s.paidGrid} ${showExchange ? s.paidGridTwo : ''}`}>
+              <div className={fi.paymentField}>
+                <label htmlFor="ppAmountToPay">Amount To Pay</label>
+                <input id="ppAmountToPay" className={fi.paymentReadonly} value={amountToPay.toFixed(2)} readOnly />
+              </div>
+              {showExchange ? dateField : null}
+              <div className={fi.paymentField}>
+                <label htmlFor="ppAmountPaid">Amount Paid (USD)</label>
+                <input
+                  id="ppAmountPaid"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className={canPay ? undefined : fi.paymentReadonly}
+                  readOnly={!canPay}
+                  value={amountPaid}
+                  onChange={(event) => setAmountPaid(event.target.value)}
+                />
+              </div>
+              {showExchange ? (
+                <div className={fi.paymentField}>
+                  <label htmlFor="ppAmountPaidEx">Amount Paid ({currency})</label>
+                  <input
+                    id="ppAmountPaidEx"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={amountPaidEx}
+                    onChange={(event) => setAmountPaidEx(event.target.value)}
+                  />
+                </div>
+              ) : null}
+              {showExchange ? null : dateField}
+              <div className={`${fi.paymentField} ${s.paidWide}`}>
+                <label htmlFor="ppRemarks">Remarks</label>
+                <textarea
+                  id="ppRemarks"
+                  rows={2}
+                  placeholder="Remarks.."
+                  value={remarks}
+                  onChange={(event) => setRemarks(event.target.value)}
+                />
+              </div>
+            </div>
+
+            <p className={fi.paymentAttachLabel}>Attachments</p>
+            <AttachmentDropzone
+              files={files}
+              onAddFiles={(added) => setFiles((current) => [...current, ...added])}
+              onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+              existing={existing}
+              onRemoveExisting={(_item, index) => setExisting((current) => current.filter((_, i) => i !== index))}
+            />
+
+            <div className={s.paidFooter}>
+              {canPay ? null : (
+                <span className={s.paidNoAccess}>Only users with payment access can record a payment.</span>
+              )}
+              <Button variant="outline" label="Close" onClick={onClose} disabled={saving} />
+              {canPay ? (
+                <Button type="submit" variant="primary" label={saving ? 'Saving…' : 'Submit'} disabled={saving} />
+              ) : null}
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+    </div>,
+    document.body,
+  );
+}
+
+function PaidPaymentsCard({ num, rows, onPaidPayment, onPdf }) {
+  return (
+    <PaymentCard num={num} title="Paid Payment">
+      <div className={fi.tableWrap} id="request-port-cost-approved">
+        <table className={`${fi.existingTable} ${s.paidTable}`}>
+          <thead>
+            <tr>
+              <th>Fixture No</th>
+              <th>Payment No.</th>
+              <th>Account Type</th>
+              <th>SOA Id</th>
+              <th>Date</th>
+              <th>Amount</th>
+              <th>Amount Paid</th>
+              <th>Paid On</th>
+              <th>Creator</th>
+              <th>PDF</th>
+              <th>Paid Payment</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={11} className={fi.emptyExisting}>
+                  No approved payments for this cost yet.
+                </td>
+              </tr>
+            ) : rows.map((row) => (
+              <tr key={row.reqId}>
+                <td>{row.fixtureNo || '—'}</td>
+                <td>{row.paymentNo || '—'}</td>
+                <td>{row.accountType || '—'}</td>
+                <td>{row.soaNo || '—'}</td>
+                <td>{row.date || '—'}</td>
+                <td>{formatMoney(row.amount)}</td>
+                <td>{row.pAmt != null ? formatMoney(row.pAmt) : '—'}</td>
+                <td>{row.pDate || '—'}</td>
+                <td>{row.creator || '—'}</td>
+                <td>
+                  <Button size="sm" variant="outline" icon="download" label="Generate PDF" onClick={() => onPdf(row)} />
+                </td>
+                <td>
+                  <Button
+                    size="sm"
+                    variant={row.paymentHold ? 'outline' : 'primary'}
+                    label="Paid Payment"
+                    onClick={() => onPaidPayment(row)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </PaymentCard>
+  );
+}
+
 export default function OpsVcRequestPortCostPage() {
   const alert = useAlert();
   const confirm = useConfirm();
@@ -461,6 +695,7 @@ export default function OpsVcRequestPortCostPage() {
   const [existingUploadName, setExistingUploadName] = useState('');
   const [vendorBanking, setVendorBanking] = useState([]);
   const [reloadToken, setReloadToken] = useState(0);
+  const [paidRequest, setPaidRequest] = useState(null);
   const requestedDirtyRef = useRef(false);
   const summaryRef = useRef(null);
   const summaryHeadRef = useRef(null);
@@ -538,6 +773,7 @@ export default function OpsVcRequestPortCostPage() {
       approver1: Boolean(fromCtx.approver1),
       approver2: Boolean(fromCtx.approver2),
       isMgmtUser: Boolean(fromCtx.isMgmtUser),
+      canPay: Boolean(fromCtx.canPay),
       sendForApprovalStatus: Number(
         fromCtx.sendForApprovalStatus
           ?? context?.sendForApprovalStatus
@@ -952,6 +1188,25 @@ export default function OpsVcRequestPortCostPage() {
     } catch (err) {
       setError(err.message || 'Failed to generate PDF.');
     }
+  };
+
+  const handleApprovedPdf = async (row) => {
+    try {
+      await downloadRequestPortCostPdf(row.reqId);
+    } catch (err) {
+      setError(err.message || 'Failed to generate PDF.');
+    }
+  };
+
+  const handlePaidPaymentSubmit = async (payload) => {
+    await receiveRequestPortCostPayment(paidRequest.reqId, payload);
+    setPaidRequest(null);
+    await alert({
+      title: 'Saved',
+      message: 'Payment recorded successfully.',
+      confirmLabel: 'OK',
+    });
+    setReloadToken((token) => token + 1);
   };
 
   const status = requestStatus;
@@ -1448,9 +1703,25 @@ export default function OpsVcRequestPortCostPage() {
           </PaymentCard>
           </>
           )}
+
+          <PaidPaymentsCard
+            num={accrualLocked ? '1' : '6'}
+            rows={context.existingRequests || []}
+            onPaidPayment={setPaidRequest}
+            onPdf={handleApprovedPdf}
+          />
         </>
       ) : null}
 
+      {paidRequest ? (
+        <PaidPaymentModal
+          request={paidRequest}
+          canPay={auth.canPay}
+          costDesc={context?.costDesc || name}
+          onClose={() => setPaidRequest(null)}
+          onSubmit={handlePaidPaymentSubmit}
+        />
+      ) : null}
     </div>
   );
 }

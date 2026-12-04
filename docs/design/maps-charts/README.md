@@ -30,6 +30,21 @@ The CARTO key is read from `frontend/pages/internal-user/live-vessel-map/liveVes
 - Prototype map data: `node prototypes/scripts/snapshot-data.mjs --db-port 13337` (refuses port 3306).
 - Round 1 option shots and measurements: `node prototypes/scripts/capture.mjs`.
 
+## Record map clips
+
+Map tiles do not load inside the artifact, so each map design has short clips in `designs/video/` that the doc's
+"Watch it" button plays in turn. After `npm run build`, serve `dist/` and record:
+
+```sh
+npx vite preview --port 5413 --strictPort --host 127.0.0.1
+PW_MODULE=<bainbridge>/node_modules/playwright/index.js \
+FFMPEG=<ms-playwright>/ffmpeg-1013/ffmpeg-win64.exe \
+node scripts/record-maps.mjs http://127.0.0.1:5413 m1r2-grey=map-style-grey m2-dot-clusters=map-markers-dot-clusters:markers
+```
+
+Modes: default (light then dark), `:light` (no dark style), `:markers` (adds the selected-vessel clip), `:routes`.
+Pages: `map-style-*` (map style round 2), `map-markers-*` (vessel icons), `map-routes-*` (route lines).
+
 ## Team input stored with the artifact
 
 Each person's votes, notes, +1s and attachment ids live in one document, `people/<user id>`, in the artifact's

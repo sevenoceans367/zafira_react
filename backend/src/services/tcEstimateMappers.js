@@ -42,6 +42,75 @@ export function toDbDate(value, withTime = false) {
   return `${parsed} 00:00:00`;
 }
 
+/** An off-hire date nobody entered: empty, or the 1970 sentinel toDbDate stores for an empty date. */
+function isUnsetOffHireDate(value) {
+  if (value == null) return true;
+  const str = String(value).trim();
+  return !str || /^0?1-0?1-1970\b/.test(str) || str.startsWith('1970-01-01') || str.startsWith('0000-00-00');
+}
+
+function isZeroOrEmpty(value) {
+  if (value == null) return true;
+  const str = String(value).trim();
+  return !str || Number(str.replace(/,/g, '')) === 0;
+}
+
+/**
+ * An off-hire bunker is saved only with a grade and a quantity (Legacy slave7 insert also needs both,
+ * dryout F:25373). Add Bunkers pre-selects the grades, so a grade alone is not an entry.
+ */
+function isSavedOffHireBunker(b) {
+  return Boolean(b) && String(b.bunkerId ?? '').trim() !== '' && String(b.qty ?? '').trim() !== '';
+}
+
+function hasOffHireBunker(row = {}) {
+  return (row.bunkers || []).some(isSavedOffHireBunker);
+}
+
+/**
+ * An off-hire row with nothing entered: no reason, no real dates, no days, no amount and no bunker.
+ * The hire rate does not count, because Add Row pre-fills it. The recap calc hands back amount '0.00' for an
+ * empty row, so checking `!row.amount` stored such rows dated 1970 (TC-25). Legacy saves no row without a reason.
+ */
+export function isBlankOffHireRow(row = {}) {
+  if (String(row.reason ?? '').trim()) return false;
+  if (!isUnsetOffHireDate(row.from) || !isUnsetOffHireDate(row.to)) return false;
+  if (!isZeroOrEmpty(row.days) || !isZeroOrEmpty(row.amount)) return false;
+  return !hasOffHireBunker(row);
+}
+
+/** Revenue off-hire bunker rows for chartering_estimate_tc_slave5: IDENTITY OFF<n>, n = index among saved rows. */
+export function offHireBunkerInserts(savedOffHires = []) {
+  const rows = [];
+  savedOffHires.forEach((offRow, index) => {
+    for (const bunker of offRow.bunkers || []) {
+      if (!isSavedOffHireBunker(bunker)) continue;
+      rows.push({ ...bunker, identity: `OFF${index}` });
+    }
+  });
+  return rows;
+}
+
+/** Group slave5 OFF<n> rows by n, as the off-hire rows were stored. */
+export function groupOffHireBunkers(bunkerRows = []) {
+  const byIndex = new Map();
+  for (const row of bunkerRows) {
+    const identity = String(row.IDENTITY ?? row.IDENTIFY ?? '').trim().toUpperCase();
+    const match = identity.match(/^OFF(\d+)$/);
+    if (!match) continue;
+    const index = Number(match[1]);
+    const list = byIndex.get(index) || [];
+    list.push({
+      bunkerId: row.BUNKERID != null ? String(row.BUNKERID) : '',
+      qty: row.QTY != null ? String(row.QTY) : '',
+      price: row.PRICE != null ? String(row.PRICE) : '',
+      amount: row.AMOUNT != null ? String(row.AMOUNT) : '',
+    });
+    byIndex.set(index, list);
+  }
+  return byIndex;
+}
+
 /** Format DB datetime as dd-mm-yyyy HH:mm (legacy calc page). */
 export function formatDateTimeDMY(value) {
   if (!value) return '';
@@ -458,13 +527,15 @@ export function computeTcInFinalHireage(tcIn = {}) {
   let hasBunkerRows = false;
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    if (dated) {
       // Same 5-decimal days as the page (tcInRecapCalcs resolveTcInOffHire, Legacy getTimeDiff).
       days = Number(daysBetween(row.to, row.from).toFixed(5));
     }
     const amount = days * num(row.hireRate) * xrate;
-    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
-    offHireDays += days;
+    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): the Days boxes, 4 decimals when
+    // dated; typed days count too.
+    offHireDays += dated ? Number(days.toFixed(4)) : days;
     // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
     offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {
@@ -1091,9 +1162,11 @@ export function calcTcTotals(input = {}) {
   };
 }
 
+const isBlankDate = (value) => value == null || !String(value).trim() || /^0?1-0?1-1970/.test(String(value).trim());
+
 /** Trip Schedule / Off Hire rows a save writes to chartering_estimate_tc_slave8 / slave3 (empty rows are skipped). */
 export const isSavedHirePeriodRow = (row = {}) => Boolean(row.delDate || row.reDelDate || row.hireRate);
-export const isSavedTcOffHireRow = (row = {}) => Boolean(row.reason || row.amount || row.from || row.to);
+export const isSavedTcOffHireRow = (row = {}) => !isBlankOffHireRow(row);
 
 /** Add Period (Extension) blocks as saved: TC Terms plus the rows the save writes for them. */
 export function normalizeTcPeriodExtensions(list) {
@@ -1123,28 +1196,35 @@ export function tcExtensionCalcInputs(extensions = []) {
  * the last rows of each table; if they no longer match what was saved (e.g. Legacy edited the TC),
  * every row stays in Period 1 and the extensions are dropped, because Legacy has no periods.
  */
-export function splitTcPeriodExtensions({ hirePeriods = [], offHires = [] } = {}, raw = null) {
-  let stored = null;
+/** Saved Add Period (Extension) blocks from TC_PERIOD_EXT_JSON; [] when absent or unreadable. */
+export function parseTcPeriodExtensions(raw) {
   try {
-    stored = typeof raw === 'string' && raw.trim() ? JSON.parse(raw) : null;
+    const stored = typeof raw === 'string' && raw.trim() ? JSON.parse(raw) : null;
+    return normalizeTcPeriodExtensions(stored?.periods);
   } catch {
-    stored = null;
+    return [];
   }
-  const periods = normalizeTcPeriodExtensions(stored?.periods);
+}
+
+export function splitTcPeriodExtensions({ hirePeriods = [], offHires = [] } = {}, raw = null) {
+  const periods = parseTcPeriodExtensions(raw);
   const none = { hirePeriods, offHires, tcPeriodExtensions: [] };
   if (!periods.length) return none;
   const extHire = periods.reduce((n, p) => n + p.hirePeriods.length, 0);
   const extOff = periods.reduce((n, p) => n + p.offHires.length, 0);
   if (hirePeriods.length < extHire || offHires.length < extOff) return none;
-  const same = (a, b) => Number(a || 0) === Number(b || 0);
+  // Compare at the stored precision: HIRE_RATE / OFF_HIRE rate DECIMAL(12,2), OFF_DAYS 4 decimals.
+  const same = (a, b, dp = 2) => Number(Number(a || 0).toFixed(dp)) === Number(Number(b || 0).toFixed(dp));
+  const sameDate = (a, b) => (isBlankDate(a) ? '' : String(a).trim()) === (isBlankDate(b) ? '' : String(b).trim());
   const hireTail = hirePeriods.slice(hirePeriods.length - extHire);
   const offTail = offHires.slice(offHires.length - extOff);
   const savedHire = periods.flatMap((p) => p.hirePeriods);
   const savedOff = periods.flatMap((p) => p.offHires);
-  const hireMatches = hireTail.every((row, i) => (row.delDate || '') === (savedHire[i].delDate || '')
-    && (row.reDelDate || '') === (savedHire[i].reDelDate || '') && same(row.hireRate, savedHire[i].hireRate));
+  const hireMatches = hireTail.every((row, i) => sameDate(row.delDate, savedHire[i].delDate)
+    && sameDate(row.reDelDate, savedHire[i].reDelDate) && same(row.hireRate, savedHire[i].hireRate));
   const offMatches = offTail.every((row, i) => (row.reason || '') === (savedOff[i].reason || '')
-    && same(row.hireRate, savedOff[i].hireRate) && same(row.days, savedOff[i].days));
+    && sameDate(row.from, savedOff[i].from) && sameDate(row.to, savedOff[i].to)
+    && same(row.hireRate, savedOff[i].hireRate) && same(row.days, savedOff[i].days, 4));
   if (!hireMatches || !offMatches) return none;
   let h = 0;
   let o = 0;

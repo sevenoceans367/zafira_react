@@ -1169,3 +1169,38 @@ describe('TC In Add Period (Extension)', () => {
     assert.equal(gross.netTcDays, '45.7826');
   });
 });
+
+describe('TC In Off-Hire CVE days', () => {
+  it('sums the 4-decimal Days boxes before rounding to 2 decimals, as Legacy does', () => {
+    // 3 and 33 minutes: boxes 0.0021 + 0.0229 = 0.03 → 3,650 × 12 / 365 × 0.03 = 3.60 (5-decimal days give 0.02 → 2.40).
+    const tcIn = {
+      hires: [],
+      offHireCveMonth: '3650',
+      offHires: [
+        { reason: 'a', from: '01-01-2026 10:00', to: '01-01-2026 10:03', hireRate: '0' },
+        { reason: 'b', from: '02-01-2026 10:00', to: '02-01-2026 10:33', hireRate: '0' },
+      ],
+    };
+    assert.equal(calcTcInFinalHireage(tcIn).offHireCveAmt, '3.60');
+  });
+});
+
+describe('TC In extension owner bunkers', () => {
+  it('counts Period 2 owner bunkers once, also after Apply stores the recap scalar', () => {
+    const tcIn = {
+      hires: [{ deliveryDate: '', redeliveryDate: '', voyageDays: '1', dailyHire: '1000' }],
+      offHires: [],
+      periods: [
+        { terms: { exchangeRate: '1' }, hires: [], offHires: [] },
+        { terms: { exchangeRate: '1' }, hires: [], offHires: [{ reason: 'x', days: '0', hireRate: '0',
+          bunkers: [{ bunkerId: '1', qty: '10', price: '10', onOwner: true }] }] },
+      ],
+    };
+    const first = calcTcInFinalHireage(tcIn);
+    assert.equal(first.finalHireage, '900.00');
+    assert.equal(first.bunkerOnOwner, '100.00');
+    const applied = { ...tcIn, bunkerOnOwner: first.periodOneBunkerOnOwner };
+    assert.equal(calcTcInFinalHireage(applied).finalHireage, '900.00');
+    assert.equal(calcTcInFinalHireage({ ...applied, periods: [applied.periods[0]] }).finalHireage, '1000.00');
+  });
+});

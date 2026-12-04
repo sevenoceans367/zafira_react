@@ -3,9 +3,12 @@ import { getPool } from '../db.js';
 import {
   formatDateDMY,
   formatDateTimeDMY,
+  groupOffHireBunkers,
+  isBlankOffHireRow,
   mapCalcRow,
   mapTcDetail,
   mapTcListRow,
+  offHireBunkerInserts,
   computeTcListStats,
   nullIfEmpty,
   normalizeContractType,
@@ -14,6 +17,7 @@ import {
   toDbDate,
   calcTcTotals,
   normalizeTcPeriodExtensions,
+  parseTcPeriodExtensions,
   splitTcPeriodExtensions,
   tcExtensionCalcInputs,
   isTcSentToOps,
@@ -159,6 +163,20 @@ function parseTcInRecapJson(raw) {
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+async function readStoredTcPeriodExtensions(connection, tcOutId) {
+  try {
+    const [[row]] = await connection.query(
+      `SELECT ${TC_PERIOD_EXT_COLUMN} AS ext FROM chartering_estimate_tc_master
+       WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+      [tcOutId, MODULE_ID, COMPANY_ID],
+    );
+    return parseTcPeriodExtensions(row?.ext);
+  } catch (error) {
+    if (isMissingColumnError(error)) return [];
+    throw error;
   }
 }
 
@@ -535,7 +553,7 @@ async function loadCalcExtras(pool, slave1Id) {
   );
   const [offHireRows] = await pool.query(
     `SELECT OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE
-     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?`,
+     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE3ID`,
     [slave1Id],
   );
   const [bunkerRows] = await pool.query(
@@ -548,7 +566,7 @@ async function loadCalcExtras(pool, slave1Id) {
   try {
     const [periodRows] = await pool.query(
       `SELECT DEL_DATE, RE_DEL_DATE, HIRE_DAYS, HIRE_RATE, HIRE_AMT, RANDOMID
-       FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?`,
+       FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE8ID`,
       [slave1Id],
     );
     hirePeriods = periodRows.map((r) => ({
@@ -652,7 +670,7 @@ async function loadCalcExtras(pool, slave1Id) {
     if (hasOffHireTable) {
       const [rows] = await pool.query(
         `SELECT OFFHIRE_REASON, OFF_HIRE_FROM, OFF_HIRE_TO, OFF_HIRE_DAYS, OFF_HIRE_RATE, OF_HIRE_AMT, RANDOMID
-         FROM chartering_tc_estimate_slave4 WHERE TC_SLAVE1ID = ?`,
+         FROM chartering_tc_estimate_slave4 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE4ID`,
         [slave1Id],
       );
       tcInOffRows = rows;
@@ -681,6 +699,7 @@ async function loadCalcExtras(pool, slave1Id) {
         })),
         deliveryBunkers: tcInBunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
         redeliveryBunkers: tcInBunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
+        // Empty rows stored dated 1970 before TC-25 was fixed are not shown; the next save deletes them.
         offHires: tcInOffRows.map((r) => ({
           reason: r.OFFHIRE_REASON ?? '',
           from: formatDateTimeDMY(r.OFF_HIRE_FROM),
@@ -689,27 +708,12 @@ async function loadCalcExtras(pool, slave1Id) {
           hireRate: r.OFF_HIRE_RATE != null ? String(r.OFF_HIRE_RATE) : '',
           amount: r.OF_HIRE_AMT != null ? String(r.OF_HIRE_AMT) : '',
           randomId: r.RANDOMID != null ? String(r.RANDOMID) : '',
-        })),
+        })).filter((row) => !isBlankOffHireRow(row)),
       };
     }
   }
 
-  const offHireBunkerByIndex = new Map();
-  for (const row of bunkerRows) {
-    const identity = bunkerIdentity(row);
-    const match = identity.match(/^OFF(\d+)$/);
-    if (!match) continue;
-    const index = Number(match[1]);
-    if (!Number.isFinite(index)) continue;
-    const list = offHireBunkerByIndex.get(index) || [];
-    list.push({
-      bunkerId: row.BUNKERID != null ? String(row.BUNKERID) : '',
-      qty: row.QTY != null ? String(row.QTY) : '',
-      price: row.PRICE != null ? String(row.PRICE) : '',
-      amount: row.AMOUNT != null ? String(row.AMOUNT) : '',
-    });
-    offHireBunkerByIndex.set(index, list);
-  }
+  const offHireBunkerByIndex = groupOffHireBunkers(bunkerRows);
 
   return {
     otherIncome: incomeRows.map((r) => mapOtherIncomeRow(r)),
@@ -728,7 +732,7 @@ async function loadCalcExtras(pool, slave1Id) {
       hireRate: r.HIRE_RATE != null ? String(r.HIRE_RATE) : '',
       amount: r.OFF_HIRE != null ? String(r.OFF_HIRE) : '',
       bunkers: offHireBunkerByIndex.get(index) || [],
-    })),
+    })).filter((row) => !isBlankOffHireRow(row)),
     calcBunkersDel: bunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
     calcBunkersRedel: bunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
     hirePeriods,
@@ -1340,7 +1344,6 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
 async function replaceCalcChildren(connection, slave1Id, body = {}) {
   // Add Period (Extension) rows are saved after Period 1's rows, so Legacy screens and hire invoices see them.
   const extensions = normalizeTcPeriodExtensions(body.tcPeriodExtensions);
-  const offHireRows = [...(body.offHires || []), ...extensions.flatMap((p) => p.offHires)];
   const replaceIncome = Object.prototype.hasOwnProperty.call(body, 'otherIncome');
   const replaceExpenses = Object.prototype.hasOwnProperty.call(body, 'otherExpenses');
   const replaceOffHires = Object.prototype.hasOwnProperty.call(body, 'offHires');
@@ -1373,7 +1376,13 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     || Object.prototype.hasOwnProperty.call(body, 'redeliveryBunkers')
     || Object.prototype.hasOwnProperty.call(body.calc || {}, 'redeliveryBunkers');
   if (replaceCalcBunkers) {
-    await connection.query('DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?', [slave1Id]);
+    // OFF<n> rows belong to the off-hire rows: keep them unless the off-hire rows are rewritten too.
+    await connection.query(
+      replaceOffHires
+        ? 'DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?'
+        : "DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ? AND COALESCE(IDENTITY, '') NOT LIKE 'OFF%'",
+      [slave1Id],
+    );
   }
   // Optional itinerary/period tables — soft-skip only when table/column missing.
   if (hasHirePeriods) {
@@ -1431,9 +1440,12 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
       );
     }
   }
+  // OFF<n> bunker rows are numbered by the saved off-hire rows, which is how the loaders read them back.
+  // Extension off-hire rows follow Period 1's, from the same filtered list the extension JSON records.
+  const savedOffHires = [...(body.offHires || []), ...extensions.flatMap((p) => p.offHires)]
+    .filter((row) => !isBlankOffHireRow(row));
   if (replaceOffHires) {
-    for (const row of offHireRows) {
-      if (!row.reason && !row.amount && !row.from && !row.to) continue;
+    for (const row of savedOffHires) {
       await connection.query(
         `INSERT INTO chartering_estimate_tc_slave3
          (TC_SLAVE1ID, OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE)
@@ -1452,16 +1464,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
   }
 
   if (replaceCalcBunkers) {
-    const offHireBunkerRows = [];
-    offHireRows.forEach((offRow, offIndex) => {
-      for (const bunker of offRow.bunkers || []) {
-        if (!bunker.bunkerId && !bunker.qty && !bunker.price) continue;
-        offHireBunkerRows.push({
-          ...bunker,
-          identity: `OFF${offIndex}`,
-        });
-      }
-    });
+    const offHireBunkerRows = replaceOffHires ? offHireBunkerInserts(savedOffHires) : [];
     const calcBunkers = [
       ...(body.calc?.deliveryBunkers || body.deliveryBunkers || []).map((r) => ({ ...r, identity: 'DEL' })),
       ...(body.calc?.redeliveryBunkers || body.redeliveryBunkers || []).map((r) => ({ ...r, identity: 'REDEL' })),
@@ -1513,7 +1516,13 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
           nullIfEmpty(row.randomId) || String(Math.floor(10000 + Math.random() * 90000)),
         ],
       );
-      if (inserted == null) skipHirePeriods = true;
+      if (inserted == null) {
+        // Without slave8 the extension rows would be counted and recorded in the JSON but not stored.
+        if (extensions.some((p) => p.hirePeriods.length)) {
+          throw new Error('chartering_estimate_tc_slave8 is unavailable; Add Period (Extension) trips cannot be saved.');
+        }
+        skipHirePeriods = true;
+      }
     }
   }
 
@@ -1670,7 +1679,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
 
     if (hasTcInOffHireTable) {
       for (const row of [...(tcIn.offHires || []), ...tcInExtensions.flatMap((p) => p.offHires || [])]) {
-        if (!row.reason && !row.from && !row.to && !row.amount) continue;
+        if (isBlankOffHireRow(row)) continue;
         await connection.query(
           `INSERT INTO chartering_tc_estimate_slave4
            (TC_SLAVE1ID, OFFHIRE_REASON, OFF_HIRE_FROM, OFF_HIRE_TO, OFF_HIRE_DAYS, OFF_HIRE_RATE, OF_HIRE_AMT, RANDOMID)
@@ -1884,8 +1893,12 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
     if (!calcInput.offHires?.length && body.offHires?.length) {
       calcInput.offHires = body.offHires;
     }
+    // Only the TC Recap page edits extensions. Any other save (Calculate page, a stale tab) keeps the stored ones,
+    // and their rows are written back after the body's rows.
     const bodyHasExtensions = Object.prototype.hasOwnProperty.call(body, 'tcPeriodExtensions');
-    const extensions = bodyHasExtensions ? normalizeTcPeriodExtensions(body.tcPeriodExtensions) : [];
+    const extensions = bodyHasExtensions
+      ? normalizeTcPeriodExtensions(body.tcPeriodExtensions)
+      : await readStoredTcPeriodExtensions(connection, tcOutId);
     calcInput.extensionPeriods = tcExtensionCalcInputs(extensions);
     // Optimistic concurrency: reject stale Calculate saves that would flip a newer mode.
     if (
@@ -2120,6 +2133,7 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
       : null;
     const childBody = {
       ...body,
+      tcPeriodExtensions: extensions,
       hirePeriods: body.hirePeriods || merged.hirePeriods,
       calc: {
         ...(body.calc || {}),

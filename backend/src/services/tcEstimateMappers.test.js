@@ -9,7 +9,10 @@ import {
   mapTcDetail,
   mapTcListRow,
   normalizeContractType,
+  groupOffHireBunkers,
   isAuthoritativeTcInEdit,
+  isBlankOffHireRow,
+  offHireBunkerInserts,
   isNonRetainedTcInRecap,
   mapCalcRow,
   mapOtherIncomeRow,
@@ -955,5 +958,80 @@ describe('TC Recap Add Period (Extension)', () => {
     assert.equal(edited.hirePeriods.length, 4);
     assert.equal(edited.tcPeriodExtensions.length, 0);
     assert.equal(splitTcPeriodExtensions(rows, null).hirePeriods.length, 5);
+  });
+});
+
+describe('empty off-hire rows (TC-25) and off-hire bunker numbering (TCO-36)', () => {
+  it('treats the row the TC In Hire Recap popup hands back for an empty off-hire as blank', () => {
+    // Apply spreads calcTcInFinalHireage output, so an empty row comes back with amount '0.00'.
+    const final = feCalcTcInFinalHireage({ hires: [], offHires: [{ reason: '', from: '', to: '', days: '', hireRate: '6500', amount: '' }] });
+    const [row] = final.offHires;
+    assert.equal(row.amount, '0.00');
+    assert.equal(isBlankOffHireRow(row), true);
+  });
+
+  it('treats a stored empty row read back with 1970 dates as blank', () => {
+    assert.equal(isBlankOffHireRow({ reason: '', from: '01-01-1970 08:00', to: '01-01-1970 08:00', days: '', hireRate: '6500.0000', amount: '0.0000' }), true);
+    assert.equal(isBlankOffHireRow({ reason: null, from: '1970-01-01 08:00:00', to: '', days: '0', amount: '0' }), true);
+  });
+
+  it('keeps a row once anything other than the hire rate is entered', () => {
+    assert.equal(isBlankOffHireRow({ reason: 'ME breakdown', from: '', to: '', amount: '' }), false);
+    assert.equal(isBlankOffHireRow({ reason: '', from: '05-09-2026 05:00', to: '', amount: '0.00' }), false);
+    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '06-09-2026 05:00', amount: '0.00' }), false);
+    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', days: '1.5', amount: '' }), false);
+    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', days: '', amount: '1,500.00' }), false);
+    assert.equal(isBlankOffHireRow({ reason: '', from: '', to: '', amount: '', bunkers: [{ bunkerId: '29', qty: '10', price: '' }] }), false);
+  });
+
+  it('does not count a bunker row that would not be saved (grade pre-selected by Add Bunkers, or price alone)', () => {
+    const blank = { reason: '', from: '', to: '', days: '', amount: '0.00' };
+    assert.equal(isBlankOffHireRow({ ...blank, bunkers: [{ bunkerId: '29', qty: '', price: '' }, { bunkerId: '23', qty: '', price: '' }] }), true);
+    assert.equal(isBlankOffHireRow({ ...blank, bunkers: [{ bunkerId: '', qty: '', price: '600' }] }), true);
+    assert.equal(isBlankOffHireRow({ ...blank, bunkers: [{ bunkerId: '', qty: '', price: '' }] }), true);
+  });
+
+  it('numbers OFF<n> bunker rows by the saved off-hire rows and skips bunker rows without a grade and quantity', () => {
+    const saved = [
+      { reason: 'ME breakdown', bunkers: [{ bunkerId: '29', qty: '10', price: '1000', amount: '10000' }, { bunkerId: '23', qty: '', price: '' }] },
+      { reason: 'Bad weather', bunkers: [] },
+      { reason: 'Port strike', bunkers: [{ bunkerId: '23', qty: '5', price: '600', amount: '3000' }] },
+    ];
+    assert.deepEqual(offHireBunkerInserts(saved).map((b) => [b.identity, b.bunkerId]), [['OFF0', '29'], ['OFF2', '23']]);
+  });
+
+  it('groups stored OFF<n> rows by n and ignores DEL / REDEL', () => {
+    const byIndex = groupOffHireBunkers([
+      { IDENTITY: 'DEL', BUNKERID: 1, QTY: 1, PRICE: 1, AMOUNT: 1 },
+      { IDENTITY: 'OFF0', BUNKERID: 29, QTY: '10.000', PRICE: '1000.00', AMOUNT: '10000.00' },
+      { IDENTITY: 'off1', BUNKERID: 23, QTY: '10.000', PRICE: '1000.00', AMOUNT: '10000.00' },
+    ]);
+    assert.deepEqual([...byIndex.keys()], [0, 1]);
+    assert.deepEqual(byIndex.get(0), [{ bunkerId: '29', qty: '10.000', price: '1000.00', amount: '10000.00' }]);
+  });
+});
+
+describe('Add Period (Extension) reload split precision', () => {
+  const saved = JSON.stringify({ version: 1, periods: [{
+    terms: { exchangeRate: '2' },
+    hirePeriods: [{ delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000.125' }],
+    offHires: [{ reason: 'ext', from: '02-01-2026 06:00', to: '02-01-2026 18:00', days: '0.5', hireRate: '1000' }],
+  }] });
+  const p1 = { delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000.00' };
+  it('matches rows stored at DECIMAL(12,2) / 4-decimal days', () => {
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [p1, { delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000.13' }],
+      offHires: [{ reason: 'ext', from: '02-01-2026 06:00', to: '02-01-2026 18:00', days: '0.5000', hireRate: '1000.00' }],
+    }, saved);
+    assert.equal(split.tcPeriodExtensions.length, 1);
+    assert.equal(split.hirePeriods.length, 1);
+  });
+  it('drops the split when Legacy moved the off-hire to another day', () => {
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [p1, { delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000.13' }],
+      offHires: [{ reason: 'ext', from: '05-01-2026 06:00', to: '05-01-2026 18:00', days: '0.5000', hireRate: '1000.00' }],
+    }, saved);
+    assert.equal(split.tcPeriodExtensions.length, 0);
+    assert.equal(split.hirePeriods.length, 2);
   });
 });

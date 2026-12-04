@@ -805,7 +805,7 @@ export default function TcInHireRecapModal({
 
   const handleApply = () => {
     const synced = withResolvedTcInExtensions(syncPeriodOneToLegacy(draft));
-    const final = calcTcInFinalHireage(synced);
+    const { extensionPeriods: _extensions, periodOneBunkerOnOwner, ...final } = calcTcInFinalHireage(synced);
     const gross = calcTcInGrossHireExpense(synced);
     // Persist new dropzone files as metadata in the TC In JSON snapshot (same UI as TC Out).
     const pendingDocs = (synced.attachmentFiles || []).map((f) => ({
@@ -819,6 +819,8 @@ export default function TcInHireRecapModal({
       ...final,
       documents,
       attachmentFiles: [],
+      // Period 1's owner bunkers only, or the next calculation would add the extensions' rows twice.
+      bunkerOnOwner: periodOneBunkerOnOwner,
       finalHireage: final.finalHireage,
       offHireCveAmt: final.offHireCveAmt,
       lessOffHire: final.lessOffHire,

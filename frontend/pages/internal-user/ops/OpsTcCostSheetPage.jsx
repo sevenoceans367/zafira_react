@@ -55,6 +55,7 @@ function costSheetToDetail(data) {
     otherIncome: trip.otherIncome || [],
     otherExpenses: trip.otherExpenses || [],
     offHires: trip.offHires || [],
+    tcPeriodExtensions: trip.tcPeriodExtensions || [],
     itinerary: trip.itinerary || { from: {}, to: {} },
     itineraryExpenses: trip.itineraryExpenses || [],
     tcInExpenses: trip.tcInExpenses || null,

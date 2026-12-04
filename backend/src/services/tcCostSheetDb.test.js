@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { tripSlave1Fields } from './tcCostSheetDb.js';
+import { replaceTripChildren, tripSlave1Fields } from './tcCostSheetDb.js';
 
 const trip = {
   randomId: '93761',
@@ -31,5 +31,62 @@ describe('worksheet trip slave1 columns (updatecost_sheet_tc.php parity)', () =>
       'TC_OFF_HIRE', 'TXT_ILOHC_TC',
     ];
     assert.deepEqual(tcInColumns.filter((col) => col in fields), []);
+  });
+});
+
+describe('worksheet trip children (TC-25, TCO-36)', () => {
+  const fakeConnection = () => {
+    const calls = [];
+    return {
+      calls,
+      async query(sql, params) {
+        calls.push({ sql: sql.replace(/\s+/g, ' ').trim(), params });
+        return [[]];
+      },
+    };
+  };
+  const inserts = (calls, table) => calls.filter((c) => c.sql.startsWith(`INSERT INTO ${table} `));
+
+  it('writes revenue off-hire bunkers back as OFF<n> and skips empty off-hire rows', async () => {
+    const connection = fakeConnection();
+    await replaceTripChildren(connection, 7, {
+      offHires: [
+        { reason: '', from: '01-01-1970 08:00', to: '01-01-1970 08:00', days: '', hireRate: '30000', amount: '0.00', bunkers: [] },
+        { reason: 'ME breakdown', from: '05-09-2026 05:00', to: '06-09-2026 05:00', days: '1.0000', hireRate: '15000', amount: '15000.00',
+          bunkers: [{ bunkerId: '29', qty: '10.000', price: '1000.00', amount: '10000.00' }] },
+        { reason: 'Bad weather', from: '06-09-2026 09:00', to: '07-09-2026 09:00', days: '1.0000', hireRate: '15000', amount: '15000.00',
+          bunkers: [{ bunkerId: '23', qty: '10.000', price: '1000.00', amount: '10000.00' }] },
+      ],
+      deliveryBunkers: [{ bunkerId: '29', qty: '100', price: '600', amount: '60000', bunkerDate: '' }],
+      redeliveryBunkers: [],
+    });
+
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave3').map((c) => c.params[1]), ['ME breakdown', 'Bad weather']);
+    const slave5 = inserts(connection.calls, 'chartering_estimate_tc_slave5').map((c) => [c.params[6], c.params[1], c.params[2]]);
+    assert.deepEqual(slave5, [['DEL', '29', '60000'], ['OFF0', '29', '10000.00'], ['OFF1', '23', '10000.00']]);
+  });
+
+  it('a removed trip (no rows) still clears every slave5 row', async () => {
+    const connection = fakeConnection();
+    await replaceTripChildren(connection, 7, {});
+    assert.ok(connection.calls.some((c) => c.sql === 'DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?'));
+    assert.equal(inserts(connection.calls, 'chartering_estimate_tc_slave5').length, 0);
+  });
+
+  it('writes the stored Add Period (Extension) rows after the trip rows, with one OFF<n> numbering', async () => {
+    const connection = fakeConnection();
+    await replaceTripChildren(connection, 7, {
+      hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '1000', amount: '1000.00' }],
+      offHires: [{ reason: '', from: '', to: '', days: '', hireRate: '1000', amount: '0.00', bunkers: [] }],
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '2' },
+        hirePeriods: [{ delDate: '02-01-2026 00:00', reDelDate: '03-01-2026 00:00', hireRate: '1000', amount: '2000.00' }],
+        offHires: [{ reason: 'ext', from: '02-01-2026 06:00', to: '02-01-2026 18:00', days: '0.5000', hireRate: '1000', amount: '1000.00',
+          bunkers: [{ bunkerId: '29', qty: '10', price: '10', amount: '100.00' }] }],
+      }],
+    });
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave8').map((c) => c.params[5]), ['1000.00', '2000.00']);
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave3').map((c) => c.params[1]), ['ext']);
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave5').map((c) => c.params[6]), ['OFF0']);
   });
 });

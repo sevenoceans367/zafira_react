@@ -605,7 +605,7 @@ router.post('/ops/request-port-cost/:reqId/payment', (req, res, next) => {
       upload: attachment,
       uploadName: attachmentName,
     },
-    { userId: user?.id },
+    { userId: user?.id, mgmtUser: resolveRequestIsMgmtUser(req) },
   );
   res.json(data);
 }));

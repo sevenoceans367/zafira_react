@@ -362,6 +362,34 @@ async function getApproverContext(pool, userId, cols = APPROVAL_COLS) {
   };
 }
 
+/**
+ * Legacy request_port_cost.php L1311-1366 shows each role only the buttons for its stage.
+ * The server enforces the same table so a user cannot post a status the page would not offer:
+ * - creator, new / 0 / 2: Submit to edit (0), Send for Approval (1, 4 when there is no
+ *   Level 1, 5 when there are no approvers);
+ * - Level 1, at 1 / 4: Send for Review (2), Submit & Approve (3, or 5 when there is no Level 2);
+ * - Level 2, at 3: Send for Review (4, or 2 when there is no Level 1), Submit & Approve (5).
+ * TBN vendors never get the Send / Approve button.
+ */
+export function allowedSaveStatuses({ currentStatus = null, auth = {}, vendorIsTbn = false } = {}) {
+  const allowed = new Set();
+  const stage = currentStatus == null ? null : Number(currentStatus);
+  const canSend = !vendorIsTbn;
+  if (auth.creator && (stage == null || stage === 0 || stage === 2)) {
+    allowed.add(0);
+    if (canSend) allowed.add(Number(auth.sendForApprovalStatus ?? 1));
+  }
+  if (auth.approver1 && (stage === 1 || stage === 4)) {
+    allowed.add(2);
+    if (canSend) allowed.add(auth.hasApp2 ? 3 : 5);
+  }
+  if (auth.approver2 && stage === 3) {
+    allowed.add(auth.hasApp1 ? 4 : 2);
+    if (canSend) allowed.add(5);
+  }
+  return allowed;
+}
+
 async function inactiveUserAlerts(poolOrConn, identify, identifyId) {
   if (!identify || !identifyId) return;
   await poolOrConn.query(
@@ -1102,6 +1130,26 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
     randomId: parsed.fdaRandom,
   });
   const userName = (await getContactPerson(pool, userId)) || 'User';
+
+  // A request is edited only while it is open (Legacy loads STATUS < 5) and only for its own cost row.
+  if (existing && (Number(existing.STATUS) >= 5
+    || str(existing.COMID) !== comId
+    || str(existing.NAME) !== nameKey
+    || str(existing.VENDOR) !== vendorId)) {
+    throw Object.assign(new Error('This payment request can no longer be changed here.'), { status: 409 });
+  }
+  const roleAuth = await getApproverContext(pool, userId, approvalCols);
+  const allowedStatuses = allowedSaveStatuses({
+    currentStatus: existing ? Number(existing.STATUS) : null,
+    auth: roleAuth,
+    vendorIsTbn: str(vendor?.NAME).slice(0, 3) === 'TBN',
+  });
+  if (!allowedStatuses.has(status)) {
+    throw Object.assign(
+      new Error('You do not have access to save this payment at its current stage.'),
+      { status: 403 },
+    );
+  }
 
   const connection = await pool.getConnection();
   try {

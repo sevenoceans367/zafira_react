@@ -113,14 +113,14 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <p class="prs">Merged and deployed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a> TC recap calc flow (with #44, #45, #46, #57)</p>
 <p class="prs">Open fix PRs: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save</p>
 <div class="stats">
-  <div class="stat"><b>167</b><span>issues</span></div>
-  <div class="stat s-open"><b>45</b><span>open</span></div>
+  <div class="stat"><b>182</b><span>issues</span></div>
+  <div class="stat s-open"><b>60</b><span>open</span></div>
   <div class="stat s-pr"><b>68</b><span>fix in an open PR</span></div>
   <div class="stat s-owner"><b>32</b><span>need an owner decision</span></div>
   <div class="stat s-fixed"><b>18</b><span>fixed on main</span></div>
-  <div class="stat s-high"><b>3</b><span>high severity, no fix yet</span></div>
+  <div class="stat s-high"><b>5</b><span>high severity, no fix yet</span></div>
 </div>
-<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>25</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>35</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>1</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>13</span></a></nav>
+<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>25</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>35</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>16</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>13</span></a></nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
   <div class="seg" role="group" aria-label="status" data-filter="status"><button type="button" data-value="all" aria-pressed="true">All</button><button type="button" data-value="open" aria-pressed="false">Open</button><button type="button" data-value="pr" aria-pressed="false">Fix in PR</button><button type="button" data-value="owner" aria-pressed="false">Owner</button><button type="button" data-value="fixed" aria-pressed="false">Fixed</button><button type="button" data-value="kept" aria-pressed="false">Kept</button><button type="button" data-value="parked" aria-pressed="false">Parked</button></div>
@@ -1028,19 +1028,92 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 </section>
 <section class="page" id="p-group-pay">
 <header class="page-head">
-  <h2>Group payments <span class="count" data-total="1">1</span></h2>
+  <h2>Group payments <span class="count" data-total="16">16</span></h2>
   <p class="path">Commercial Ops › Group Payments › Add (Spot / TC)</p>
   <p class="src"><span>Modern</span> <code>combinedSoaPayableService.js</code></p>
   <p class="src"><span>Legacy</span> <code>addcombinedpayablesoa.php, addcombinedpayablesoa_tc.php</code></p>
 </header>
 
-
+<div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="GP-06" data-status="open" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#GP-06">GP-06</a><span class="sev sev-med">Medium</span><h4>List drops the Voyage Numbers column</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Spot: GROUP_CONCAT(DISTINCT freight_cost_estimete_master.VOYAGE_NO) per SOA; TC: latest chartering_estimate_tc_master.TC_NO per request row</dd></div><div><dt>Zafira v5</dt><dd>columns #, SOA No., Trade Type, Date, Vendor, Amount, PIC, Status, Details; query never joins voyages, so search can't find a voyage either</dd></div></dl>
+  <p class="meta"><code>combinedSoaPayableDb.js dbListCombinedSoaPayable; CombinedSoaPayablePage.jsx 232-243</code><span class="refs">seed SOA-0001-2026 spans 26001-10, 26003, 260003-1 (Legacy query) - not visible in v5</span></p>
+</article>
+<article class="issue" id="GP-08" data-status="open" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#GP-08">GP-08</a><span class="sev sev-med">Medium</span><h4>Add Payment uses free-text cost lines with invented cost types instead of the estimate's vendor cost lines</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>lines come only from the latest estimate for the vendor and year: bunkers nett supply, brokerage, ORC, OSB, load/discharge/transit/bunkering port cost, OPA fee (TC: other expenses typed Charterer/Shipowner/Technical, plus OSB); voyage, vessel, cost desc, type and estimate are read-only; lines already in request_master are excluded</dd></div><div><dt>Zafira v5</dt><dd>one blank editable row; Voy No, Vessel, Cost Desc and Estimated are typed by hand; cost types add Agency, Insurance, Other (Spot) and Hire, Off Hire, Owners Expenses (TC); hidden COMID/NAME_ID/GRADEID/PORT/ACCOUNT_TYPE are never carried</dd></div></dl>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 28-50, 65-95, 584-705</code><span class="refs">pairs with GP-01 · addcombinedpayablesoa.php 36-530, options.php getCombinedSOAPayableDataTC</span></p>
+</article>
+<article class="issue" id="GP-09" data-status="open" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#GP-09">GP-09</a><span class="sev sev-med">Medium</span><h4>Per-line attachments are dropped</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>attach_file_N[] stored on each request_master row (ATTACHMENTS, ATTACHMENTS_NAME); header upload is empty on create</dd></div><div><dt>Zafira v5</dt><dd>line attach button keeps only the file name in state and never sends the file; only the header dropzone files are posted</dd></div></dl>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 680-694, 415</code><span class="refs">createCombinedSOAPayable</span></p>
+</article>
+<article class="issue" id="GP-10" data-status="open" data-kind="wiring" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-10">GP-10</a><span class="sev sev-low">Low</span><h4>Exchange currency list is hardcoded on a real database</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>getCurrencyList() from the currency master (local DB: USD, EURO, ...)</dd></div><div><dt>Zafira v5</dt><dd>/new returns mock USD, EUR, SGD, INR even when the DB is configured; EUR would not match the master's EURO</dd></div></dl>
+  <p class="meta"><code>combinedSoaPayableService.js 122-135</code><span class="refs">API 4 Dec</span></p>
+</article>
+<article class="issue" id="GP-11" data-status="open" data-kind="wiring" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-11">GP-11</a><span class="sev sev-low">Low</span><h4>Banking option ids and labels differ from Legacy</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>option value vendor_master_slave.RANDOMID (stored in BANKING_ID and request_master.VENDOR_SLAVEID); label NAME - ACCOUNTNO - IBAN_NO</dd></div><div><dt>Zafira v5</dt><dd>Generic Finances vendor banking returns SLAVEID as id and the bank name as label</dd></div></dl>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 292-304; genericFinances vendor banking</code><span class="refs">API 4 Dec: vendor 15 bank id 23 (SLAVEID) vs RANDOMID 990005</span></p>
+</article>
+<article class="issue" id="GP-12" data-status="open" data-kind="wiring" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-12">GP-12</a><span class="sev sev-low">Low</span><h4>TC Add Payment has no business-type filter</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>TC lines filtered by chartering_estimate_tc_master.ESTIMATE_TYPE = selected business type (and FIXED=1, FINAL_ID set)</dd></div><div><dt>Zafira v5</dt><dd>no business type on the form or in the request</dd></div></dl>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 484-497</code><span class="refs">options.php getCombinedSOAPayableDataTC</span></p>
+</article></div>
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="GP-01" data-status="open" data-kind="route" data-sev="high">
   <div class="issue-head"><a class="id" href="#GP-01">GP-01</a><span class="sev sev-high">High</span><h4>Add Group Payment can't load cost lines or save on the live DB</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>insert SOA master + request rows; cost lines options.php 111/114</dd></div><div><dt>Zafira v5</dt><dd>501 'not wired yet', empty lines and vendors</dd></div></dl>
-  <p class="meta"><code>combinedSoaPayableService.js 135-224</code><span class="refs">A10-04, A11-01 · large</span></p>
+  <p class="meta"><code>combinedSoaPayableService.js 135-224</code><span class="refs">A10-04, A11-01 · large · re-checked 4 Dec on local 3306: /cost-lines returns [] with &quot;Live cost-line lookup is not wired yet&quot; (UI ignores the message), POST returns 501</span></p>
+</article>
+<article class="issue" id="GP-03" data-status="open" data-kind="route" data-sev="high">
+  <div class="issue-head"><a class="id" href="#GP-03">GP-03</a><span class="sev sev-high">High</span><h4>No screen to open, edit or approve a group payment; the Edit icon leads to a blank page</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>updatecombinedpayablesoa.php(_tc): request lines with estimated cost per line, Level 1 approver pick, Submit to edit / Send for Approval / L1 Submit &amp; Approve / L2 / Accounts Approve (status 0-6), Payment Hold/Payable, attachments, user_alerts per step, request_master P_AMT/P_DATE on Paid</dd></div><div><dt>Zafira v5</dt><dd>Edit icon links to /legacy-dryout/updatecombinedpayablesoa.php?id=N: HTTP 500 locally, and on prod the URL serves the React index page; no API to read lines or change status</dd></div></dl>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 57-70, 271; combinedSoaPayableDb.js editHref; routes/combinedSoaPayable.js (list + create only)</code><span class="refs">browser 4 Dec: blank page, status 500 · prod GET 200 returns the SPA index · large</span></p>
+</article>
+<article class="issue" id="GP-04" data-status="open" data-kind="route" data-sev="med">
+  <div class="issue-head"><a class="id" href="#GP-04">GP-04</a><span class="sev sev-med">Medium</span><h4>Generate PDF for a group payment is missing</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Generate PDF button, allPdf.php?id=90&amp;csp=SOAID; also produced automatically when the SOA reaches Pending for Payment</dd></div><div><dt>Zafira v5</dt><dd>no PDF anywhere for Group Payments</dd></div></dl>
+  <p class="meta"><code>(no route)</code><span class="refs">depends on GP-03</span></p>
+</article>
+<article class="issue" id="GP-05" data-status="open" data-kind="route" data-sev="med">
+  <div class="issue-head"><a class="id" href="#GP-05">GP-05</a><span class="sev sev-med">Medium</span><h4>Management 'Open' (re-open for editing) action is missing from the list</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>mgmt users see Open on every row with status != 0; POST soaid_to_open sets STATUS = 0</dd></div><div><dt>Zafira v5</dt><dd>Details column has only the Edit icon</dd></div></dl>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 270-274</code><span class="refs">combined_payable_soa.php 12-21, 147-150</span></p>
 </article></div>
-
+<div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="GP-02" data-status="open" data-kind="bug" data-sev="high">
+  <div class="issue-head"><a class="id" href="#GP-02">GP-02</a><span class="sev sev-high">High</span><h4>Add Payment's Vendor dropdown is always empty on a real database</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>vendor list from vendor_master (getVendorListNewUpdate)</dd></div><div><dt>Zafira v5</dt><dd>/combined-soa-payable/new returns vendors [] on a live DB; the fallback reads gf.vendors, but /generic-finances/new returns { lookups: { vendors } }, so the list stays empty and nothing can be picked</dd></div></dl>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 236-246; combinedSoaPayableService.js getGroupPaymentLookups 131-142</code><span class="refs">browser 4 Dec, stack on local 3306 zafira, user support: dropdown opens with 0 options · /generic-finances/new has 28 vendors under lookups · since 11ca561 (26 Aug)</span></p>
+</article>
+<article class="issue" id="GP-07" data-status="open" data-kind="bug" data-sev="med">
+  <div class="issue-head"><a class="id" href="#GP-07">GP-07</a><span class="sev sev-med">Medium</span><h4>Year filter and 'All trades' paginate wrongly once there are more rows than one page</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>one DataTable with every row</dd></div><div><dt>Zafira v5</dt><dd>Year + one trade type: filters only the current server page, then slices it again, so page 2+ is empty and the total is the page count. All trades: fetches max 500 per type and pages in the browser (Bainbridge has 1,519 Spot SOAs). Year options are only the last 3 years</dd></div></dl>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 132-187, 49-55</code><span class="refs">code-traced; not reproduced in browser (seed has 7 rows)</span></p>
+</article>
+<article class="issue" id="GP-13" data-status="open" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-13">GP-13</a><span class="sev sev-low">Low</span><h4>Creator permission fails open and isn't enforced on Add</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Add New only when SOA_CHK_CRETR = 1</dd></div><div><dt>Zafira v5</dt><dd>creator check returns true on any query error; /new always sends canCreate true; the add route and POST don't check the permission</dd></div></dl>
+  <p class="meta"><code>combinedSoaPayableDb.js 52-66; combinedSoaPayableService.js 135; routes/combinedSoaPayable.js 93-99</code><span class="refs">code-traced</span></p>
+</article>
+<article class="issue" id="GP-14" data-status="open" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-14">GP-14</a><span class="sev sev-low">Low</span><h4>List display differences: status colours, badge casing, TC order, empty amount</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>red for Submit to Edit / Sent for Review / Pending for Payment, amber for L1/L2, green Paid; TC list ordered SOAID ascending; missing amount shows 0</dd></div><div><dt>Zafira v5</dt><dd>red states shown amber; 'SUBMIT TO EDIT' and 'PAID' render upper-case while other states are title case; TC ordered descending; missing amount shows a dash</dd></div></dl>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 32-36, 263; combinedSoaPayableDb.js ORDER BY</code><span class="refs">browser 4 Dec screenshot 01</span></p>
+</article>
+<article class="issue" id="GP-15" data-status="open" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-15">GP-15</a><span class="sev sev-low">Low</span><h4>Add Payment line helpers differ: Payment No doesn't copy to Remarks; clearing invoice amount keeps Actual</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>setValinRemarks copies Payment No into Remarks; setamtinActAmt always copies Vendor Invoice Amount into Actual</dd></div><div><dt>Zafira v5</dt><dd>no Payment No copy; actual = value || previous actual</dd></div></dl>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 630-653</code><span class="refs">addcombinedpayablesoa.php setValinRemarks, setamtinActAmt</span></p>
+</article>
+<article class="issue" id="GP-16" data-status="open" data-kind="bug" data-sev="low">
+  <div class="issue-head"><a class="id" href="#GP-16">GP-16</a><span class="sev sev-low">Low</span><h4>Dead and mock code in Group Payments</h4><span class="status st-open">Open</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>-</dd></div><div><dt>Zafira v5</dt><dd>~200 lines of mock rows, vendors, currencies and cost lines in the service; unused exports combinedSoaPayableAppPath, combinedSoaPayableTcAppPath, groupPaymentsAddTcAppPath; header 'Add Payment (TC)' check looks for contractType=tc in the pathname, which never has the query, so the TC breadcrumb says 'Add Payment'</dd></div></dl>
+  <p class="meta"><code>combinedSoaPayableService.js 8-112, 114-323; combinedSoaPayablePageHeaders.js 23-38, 46-50</code><span class="refs">grep: 0 uses of the three exports</span></p>
+</article></div>
 </section>
 <section class="page" id="p-app">
 <header class="page-head">

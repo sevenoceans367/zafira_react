@@ -413,13 +413,15 @@ export default function TcCalculatePage({
       const row = next[index];
       let days = Number(row.days) || 0;
       const hasFrom = row.from != null && String(row.from).trim() !== '';
-      if (hasFrom && row.to) {
+      const dated = Boolean(hasFrom && row.to);
+      if (dated) {
         days = daysBetween(row.to, row.from);
       }
       next[index] = {
         ...row,
         days: days ? days.toFixed(4) : row.days,
-        amount: formatDaysRateAmount(days, row.hireRate, {
+        // PHP prices the row from the 4-decimal Days box.
+        amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, row.hireRate, {
           priorAmount: row.amount,
           daysRaw: days ? days.toFixed(4) : row.days,
           rateRaw: row.hireRate,

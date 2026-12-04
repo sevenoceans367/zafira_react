@@ -805,6 +805,25 @@ describe('syncRedeliveryFromDelivery', () => {
   });
 });
 
+describe('Legacy rounding, TC In', () => {
+  it('sums 2-decimal bunker boxes and matches the Legacy Final Hire-age to the cent', () => {
+    const final = calcTcInFinalHireage({
+      terms: { exchangeRate: '1' },
+      hires: [{ deliveryDate: '03-12-2026 05:13', redeliveryDate: '29-12-2026 17:47', dailyHire: '11111.11', ballastBonus: '1000.25', addCommPct: '2.5', brokerCommPct: '1.25', cveMonth: '1500.5' }],
+      deliveryBunkers: [{ qty: '415.176', price: '975.005' }],
+      redeliveryBunkers: [{ qty: '389.413', price: '632.123' }],
+      offHires: [{ from: '12-12-2026 01:01', to: '13-12-2026 13:13', hireRate: '11111.11', bunkers: [{ qty: '7.777', price: '599.99', onOwner: true }] }],
+      offHireCveMonth: '1500.5',
+      ilohc: '3000',
+    });
+    // Legacy Ops TC worksheet, same inputs.
+    assert.equal(final.bunkerDifferential, '158641.77');
+    assert.equal(final.offHireCveAmt, '74.49');
+    assert.equal(final.lessOffHire, '21499.83');
+    assert.equal(final.finalHireage, '426080.88');
+  });
+});
+
 describe('dated trip days', () => {
   it('prices the leg on days rounded to 5 decimals and a 2-decimal hireage, like Legacy', () => {
     // updatetcestimatecal.php: getTimeDiff → 26.70347; hireage_amt = (6500 × 26.70347).toFixed(2).

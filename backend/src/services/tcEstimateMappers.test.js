@@ -180,6 +180,35 @@ describe('tcEstimateMappers', () => {
     }
   });
 
+  it('matches Legacy to the cent with off-hire, bunkers and P&L (Ops TC worksheet, 4 Dec 2026)', () => {
+    const input = {
+      hirePeriods: [{ delDate: '03-12-2026 05:13', reDelDate: '29-12-2026 17:47', hireRate: '12345.67' }],
+      exchangeRate: 1,
+      addCommPct: 3.75,
+      brokerCommPct: 1.25,
+      ballastBonus: '2500.55',
+      cveMonth: '1234.56',
+      ilohcAmt: '5000',
+      otherIncome: '1234.56',
+      deliveryBunkers: [{ qty: '415.176', price: '975.005' }],
+      redeliveryBunkers: [{ qty: '389.413', price: '632.123' }],
+      offHires: [{ from: '10-12-2026 03:17', to: '11-12-2026 21:41', hireRate: '12345.67', bunkers: [{ qty: '10.333', price: '611.117' }] }],
+      totalExp: 429414.21,
+    };
+    // Values Legacy shows for the same inputs: off-hire 1.7667 d (Days box) × 12,345.67 = 21,811.10;
+    // bunker boxes 404,798.68 − 246,156.91 = 158,641.77.
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.lessOffHire, '34440.44');
+      assert.equal(totals.bunkerDiffAmt, '158641.77');
+      assert.equal(totals.cve, '1018.80');
+      assert.equal(totals.nettHireInvoice, '443674.81');
+      assert.equal(totals.totalRev, '444909.37');
+      assert.equal(totals.utilisationDays, '24.7569');
+      assert.equal(totals.voyageEarn, '15495.16');
+      assert.equal(totals.profitPerDay, '625.89');
+    }
+  });
+
   it('prefers date-derived hire days over stale stored days (PHP getFinalCalculation)', () => {
     const totals = calcTcTotals({
       hirePeriods: [

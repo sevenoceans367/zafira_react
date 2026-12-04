@@ -254,7 +254,8 @@ function bunkerGridTotal(rows = []) {
     if (Number.isFinite(amount) && amount !== 0 && (!Number.isFinite(qty) || !Number.isFinite(price))) {
       return sum + amount;
     }
-    return sum + ((Number.isFinite(qty) ? qty : 0) * (Number.isFinite(price) ? price : 0));
+    // PHP sums the txtDelAmount / txtReDelAmount boxes, each qty × price rounded to 2 decimals.
+    return sum + Number(((Number.isFinite(qty) ? qty : 0) * (Number.isFinite(price) ? price : 0)).toFixed(2));
   }, 0);
 }
 
@@ -380,8 +381,9 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      // PHP sums txtOffHireAmt, the row's days × rate rounded to 2 decimals.
-      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
+      // PHP sums txtOffHireAmt = Days box (4 decimals when dated) × rate, rounded to 2 decimals.
+      const amountDays = hasFrom && hasTo ? Number(days.toFixed(4)) : days;
+      lessOffHire += Number((amountDays * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -404,8 +406,10 @@ export function calcTcTotals(input = {}) {
   const nettHireInvoice = nettRev - round2(lessOffHire) + round2(cve) + round2(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
-  const voyageEarn = totalRev - totalExp;
-  const profitPerDay = utilisationDays ? voyageEarn / utilisationDays : 0;
+  // PHP: TC Earnings = Total Rev box − Total Expenses box; Profit/Day = that ÷ Utilisation Days box (4 decimals).
+  const voyageEarn = round2(totalRev) - round2(totalExp);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const profitPerDay = utilisationBox ? round2(voyageEarn) / utilisationBox : 0;
 
   return {
     hirePeriods: resolvedPeriods,

@@ -415,8 +415,9 @@ export function calcTcInFinalHireage(tcIn = {}) {
   const terms = period?.terms || tcIn.terms || {};
   const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
   const hires = (tcIn.hires || []).map(resolveHireRow);
-  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
-  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
+  // PHP sums the txtTCDelAmount / txtTCReDelAmount boxes, each qty × price rounded to 2 decimals.
+  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
+  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
   const off = resolveTcInOffHire(tcIn, tcIn.offHires || [], xrate);
   const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
   const hirePayable = nettPlusCve + num(tcIn.awrpCost) + (num(tcIn.ilohc) * xrate);

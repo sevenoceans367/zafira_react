@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { appContext } from '../config.js';
 import { getPool } from '../db.js';
+import { dbDescribeTcLines } from './combinedSoaPayableDb.js';
 
 const LOGO = fileURLToPath(new URL('../assets/zafira-pdf-logo.jpg', import.meta.url));
 const MM = 72 / 25.4;
@@ -97,7 +98,7 @@ const SPOT_LINES = `
 `;
 
 const TC_LINES = `
-  SELECT e.TC_NO AS voyage, v.VESSEL_NAME AS vessel, s.DESCRIPTION AS costDesc,
+  SELECT r.REQ_ID AS reqId, e.TC_NO AS voyage, v.VESSEL_NAME AS vessel, s.DESCRIPTION AS costDesc,
          CASE s.EXPENSETYPEID WHEN 1 THEN 'Charterer' WHEN 2 THEN 'Shipowner' ELSE 'Technical' END AS costType,
          s.OTHER_AMT AS estimated, r.INVOICE_AMT AS invoiceAmount,
          CAST(r.INVOICE_DATE AS CHAR) AS invoiceDate, r.PAYMENT_NO AS paymentNo,
@@ -120,7 +121,7 @@ async function readPayment(variant, soaId) {
   const isTc = variant === 'tc';
   const table = isTc ? 'combined_soa_payable_master_tc' : 'combined_soa_payable_master';
   const [[payment]] = await pool.execute(
-    `SELECT CAST(SOA_DATE AS CHAR) AS soaDate, EXCHANGE_CURRENCY AS currency,
+    `SELECT SOA_NO AS soaNo, CAST(SOA_DATE AS CHAR) AS soaDate, EXCHANGE_CURRENCY AS currency,
             CAST(EXCHANGE_DATE AS CHAR) AS exchangeDate, EXCHANGE_RATE AS exchangeRate,
             BANKING_ID AS bankingId, VENDOR AS vendor
        FROM ${table} WHERE SOAID = ?`,
@@ -153,6 +154,19 @@ async function readPayment(variant, soaId) {
       [appContext.companyId],
     ),
   ]);
+
+  // TC: Legacy report 91 reads every line from the other-expense table, so owner-side-broker lines
+  // print as "Technical" with no estimate. Use the same line resolution as the open page instead.
+  if (isTc) {
+    const views = await dbDescribeTcLines(soaId);
+    for (const line of lines) {
+      const view = views.get(String(line.reqId));
+      if (!view) continue;
+      line.costDesc = view.costDesc;
+      line.costType = view.costType;
+      line.estimated = view.estimated;
+    }
+  }
 
   return { payment, lines, banks, company };
 }
@@ -329,5 +343,7 @@ export async function generateCombinedSoaPayablePdf({ variant, soaId }) {
   }
 
   doc.end();
-  return { buffer: await readBuffer(doc), filename: 'Combined_SOA_Payable.pdf' };
+  // Legacy always names the file Combined_SOA_Payable.pdf; v5 adds the SOA number so downloads differ.
+  const suffix = String(payment.soaNo || soaId).replace(/[^\w.-]/g, '_');
+  return { buffer: await readBuffer(doc), filename: `Combined_SOA_Payable_${suffix}.pdf` };
 }

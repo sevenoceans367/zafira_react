@@ -42,6 +42,69 @@ export function toDbDate(value, withTime = false) {
   return `${parsed} 00:00:00`;
 }
 
+/** An off-hire date nobody entered: empty, or the 1970 sentinel toDbDate stores for an empty date. */
+function isUnsetOffHireDate(value) {
+  if (value == null) return true;
+  const str = String(value).trim();
+  return !str || /^0?1-0?1-1970\b/.test(str) || str.startsWith('1970-01-01') || str.startsWith('0000-00-00');
+}
+
+function isZeroOrEmpty(value) {
+  if (value == null) return true;
+  const str = String(value).trim();
+  return !str || Number(str.replace(/,/g, '')) === 0;
+}
+
+function hasOffHireBunker(row = {}) {
+  return (row.bunkers || []).some((b) => b && (
+    String(b.bunkerId ?? '').trim() !== '' || !isZeroOrEmpty(b.qty) || !isZeroOrEmpty(b.price)
+  ));
+}
+
+/**
+ * An off-hire row with nothing entered: no reason, no real dates, no days, no amount and no bunker.
+ * The hire rate does not count, because Add Row pre-fills it. The recap calc hands back amount '0.00' for an
+ * empty row, so checking `!row.amount` stored such rows dated 1970 (TC-25). Legacy saves no row without a reason.
+ */
+export function isBlankOffHireRow(row = {}) {
+  if (String(row.reason ?? '').trim()) return false;
+  if (!isUnsetOffHireDate(row.from) || !isUnsetOffHireDate(row.to)) return false;
+  if (!isZeroOrEmpty(row.days) || !isZeroOrEmpty(row.amount)) return false;
+  return !hasOffHireBunker(row);
+}
+
+/** Revenue off-hire bunker rows for chartering_estimate_tc_slave5: IDENTITY OFF<n>, n = index among saved rows. */
+export function offHireBunkerInserts(savedOffHires = []) {
+  const rows = [];
+  savedOffHires.forEach((offRow, index) => {
+    for (const bunker of offRow.bunkers || []) {
+      if (!bunker.bunkerId && !bunker.qty && !bunker.price) continue;
+      rows.push({ ...bunker, identity: `OFF${index}` });
+    }
+  });
+  return rows;
+}
+
+/** Group slave5 OFF<n> rows by n, as the off-hire rows were stored. */
+export function groupOffHireBunkers(bunkerRows = []) {
+  const byIndex = new Map();
+  for (const row of bunkerRows) {
+    const identity = String(row.IDENTITY ?? row.IDENTIFY ?? '').trim().toUpperCase();
+    const match = identity.match(/^OFF(\d+)$/);
+    if (!match) continue;
+    const index = Number(match[1]);
+    const list = byIndex.get(index) || [];
+    list.push({
+      bunkerId: row.BUNKERID != null ? String(row.BUNKERID) : '',
+      qty: row.QTY != null ? String(row.QTY) : '',
+      price: row.PRICE != null ? String(row.PRICE) : '',
+      amount: row.AMOUNT != null ? String(row.AMOUNT) : '',
+    });
+    byIndex.set(index, list);
+  }
+  return byIndex;
+}
+
 /** Format DB datetime as dd-mm-yyyy HH:mm (legacy calc page). */
 export function formatDateTimeDMY(value) {
   if (!value) return '';

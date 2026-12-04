@@ -3,9 +3,12 @@ import { getPool } from '../db.js';
 import {
   formatDateDMY,
   formatDateTimeDMY,
+  groupOffHireBunkers,
+  isBlankOffHireRow,
   mapCalcRow,
   mapTcDetail,
   mapTcListRow,
+  offHireBunkerInserts,
   computeTcListStats,
   nullIfEmpty,
   normalizeContractType,
@@ -659,6 +662,7 @@ async function loadCalcExtras(pool, slave1Id) {
         })),
         deliveryBunkers: tcInBunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
         redeliveryBunkers: tcInBunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
+        // Empty rows stored dated 1970 before TC-25 was fixed are not shown; the next save deletes them.
         offHires: tcInOffRows.map((r) => ({
           reason: r.OFFHIRE_REASON ?? '',
           from: formatDateTimeDMY(r.OFF_HIRE_FROM),
@@ -667,27 +671,12 @@ async function loadCalcExtras(pool, slave1Id) {
           hireRate: r.OFF_HIRE_RATE != null ? String(r.OFF_HIRE_RATE) : '',
           amount: r.OF_HIRE_AMT != null ? String(r.OF_HIRE_AMT) : '',
           randomId: r.RANDOMID != null ? String(r.RANDOMID) : '',
-        })),
+        })).filter((row) => !isBlankOffHireRow(row)),
       };
     }
   }
 
-  const offHireBunkerByIndex = new Map();
-  for (const row of bunkerRows) {
-    const identity = bunkerIdentity(row);
-    const match = identity.match(/^OFF(\d+)$/);
-    if (!match) continue;
-    const index = Number(match[1]);
-    if (!Number.isFinite(index)) continue;
-    const list = offHireBunkerByIndex.get(index) || [];
-    list.push({
-      bunkerId: row.BUNKERID != null ? String(row.BUNKERID) : '',
-      qty: row.QTY != null ? String(row.QTY) : '',
-      price: row.PRICE != null ? String(row.PRICE) : '',
-      amount: row.AMOUNT != null ? String(row.AMOUNT) : '',
-    });
-    offHireBunkerByIndex.set(index, list);
-  }
+  const offHireBunkerByIndex = groupOffHireBunkers(bunkerRows);
 
   return {
     otherIncome: incomeRows.map((r) => mapOtherIncomeRow(r)),
@@ -706,7 +695,7 @@ async function loadCalcExtras(pool, slave1Id) {
       hireRate: r.HIRE_RATE != null ? String(r.HIRE_RATE) : '',
       amount: r.OFF_HIRE != null ? String(r.OFF_HIRE) : '',
       bunkers: offHireBunkerByIndex.get(index) || [],
-    })),
+    })).filter((row) => !isBlankOffHireRow(row)),
     calcBunkersDel: bunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
     calcBunkersRedel: bunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
     hirePeriods,
@@ -1343,7 +1332,13 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     || Object.prototype.hasOwnProperty.call(body, 'redeliveryBunkers')
     || Object.prototype.hasOwnProperty.call(body.calc || {}, 'redeliveryBunkers');
   if (replaceCalcBunkers) {
-    await connection.query('DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?', [slave1Id]);
+    // OFF<n> rows belong to the off-hire rows: keep them unless the off-hire rows are rewritten too.
+    await connection.query(
+      replaceOffHires
+        ? 'DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?'
+        : "DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ? AND COALESCE(IDENTITY, '') NOT LIKE 'OFF%'",
+      [slave1Id],
+    );
   }
   // Optional itinerary/period tables — soft-skip only when table/column missing.
   if (hasHirePeriods) {
@@ -1401,9 +1396,10 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
       );
     }
   }
+  // OFF<n> bunker rows are numbered by the saved off-hire rows, which is how the loaders read them back.
+  const savedOffHires = (body.offHires || []).filter((row) => !isBlankOffHireRow(row));
   if (replaceOffHires) {
-    for (const row of body.offHires || []) {
-      if (!row.reason && !row.amount && !row.from && !row.to) continue;
+    for (const row of savedOffHires) {
       await connection.query(
         `INSERT INTO chartering_estimate_tc_slave3
          (TC_SLAVE1ID, OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE)
@@ -1422,16 +1418,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
   }
 
   if (replaceCalcBunkers) {
-    const offHireBunkerRows = [];
-    (body.offHires || []).forEach((offRow, offIndex) => {
-      for (const bunker of offRow.bunkers || []) {
-        if (!bunker.bunkerId && !bunker.qty && !bunker.price) continue;
-        offHireBunkerRows.push({
-          ...bunker,
-          identity: `OFF${offIndex}`,
-        });
-      }
-    });
+    const offHireBunkerRows = replaceOffHires ? offHireBunkerInserts(savedOffHires) : [];
     const calcBunkers = [
       ...(body.calc?.deliveryBunkers || body.deliveryBunkers || []).map((r) => ({ ...r, identity: 'DEL' })),
       ...(body.calc?.redeliveryBunkers || body.redeliveryBunkers || []).map((r) => ({ ...r, identity: 'REDEL' })),
@@ -1635,7 +1622,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
 
     if (hasTcInOffHireTable) {
       for (const row of tcIn.offHires || []) {
-        if (!row.reason && !row.from && !row.to && !row.amount) continue;
+        if (isBlankOffHireRow(row)) continue;
         await connection.query(
           `INSERT INTO chartering_tc_estimate_slave4
            (TC_SLAVE1ID, OFFHIRE_REASON, OFF_HIRE_FROM, OFF_HIRE_TO, OFF_HIRE_DAYS, OFF_HIRE_RATE, OF_HIRE_AMT, RANDOMID)

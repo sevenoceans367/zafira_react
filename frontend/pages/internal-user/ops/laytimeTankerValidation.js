@@ -325,24 +325,44 @@ export function manualOverrideSavePlan(draft) {
     settlesDemurrage = Boolean(demurrage);
     settlesDespatch = !demurrage;
   }
+  // Final Demurrage/Despatch are edited in the summary, so a used amount needs no notice.
   if (clearsDespatch) {
-    parts.push(`Stored manual despatch is USD ${despatch}. Confirming clears it so Detention can be saved. The calculated Detention amount is unchanged.`);
+    parts.push(`Final Despatch is USD ${despatch}. Confirming clears it so Detention can be saved. The calculated Detention amount is unchanged.`);
   } else if (despatch && settlesDemurrage) {
-    parts.push(`Stored manual despatch is USD ${despatch}. This port now settles demurrage, so it is not used.`);
-  } else if (despatch) {
-    parts.push(`Stored manual despatch is USD ${despatch}. Saving keeps it, and the laytime statement uses it instead of the calculated despatch.`);
+    parts.push(`Final Despatch is USD ${despatch}. This port now settles demurrage, so it is not used.`);
   }
   if (demurrage && settlesDespatch) {
-    parts.push(`Stored manual demurrage is USD ${demurrage}. This port now settles despatch, so it is not used.`);
-  } else if (demurrage) {
-    parts.push(`Stored manual demurrage is USD ${demurrage}. Saving keeps it, and the laytime statement uses it instead of the calculated ${detention ? 'detention' : 'demurrage'}.`);
+    parts.push(`Final Demurrage is USD ${demurrage}. This port now settles despatch, so it is not used.`);
   }
+  if (!parts.length) return null;
   return {
-    title: 'Stored manual amounts',
+    title: 'Final amounts',
     message: parts.join(' '),
     clearsDespatch,
     draft: clearsDespatch ? { ...draft, ttlDespatchManual: '' } : draft,
   };
+}
+
+export const FINAL_AMOUNT_ZERO_MESSAGE = 'Dem/Des should be greater than zero';
+export const FINAL_AMOUNT_DIFF_MESSAGE = 'Dem/Des difference should not exceed 1000 USD';
+
+/**
+ * Legacy MannualDemOrDes (Bainbridge dryout and sopf laytime_calculation.php): a manual demurrage or
+ * despatch needs a nonzero calculated amount and must stay within 1000 USD of it; Legacy alerts and
+ * clears the field. Returns the alert message, or '' when accepted. Blank (no override) is accepted.
+ */
+export function finalAmountError(value, calculated) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const calc = Number(String(calculated ?? '').replaceAll(',', ''));
+  if (!Number.isFinite(calc) || calc === 0) return FINAL_AMOUNT_ZERO_MESSAGE;
+  if (Math.abs(Number(raw) - calc) > 1000) return FINAL_AMOUNT_DIFF_MESSAGE;
+  return '';
+}
+
+/** Amount the statement and freight invoice use: a nonzero manual amount wins over the calculated one. */
+export function effectiveFinalAmount(manual, calculated) {
+  return storedManualAmount(manual) || String(calculated ?? '').trim();
 }
 
 /**

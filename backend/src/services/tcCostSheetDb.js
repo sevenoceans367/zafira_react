@@ -4,9 +4,12 @@ import { requireTcContractTypeSchema } from '../migrations/tcContractTypeMigrati
 import {
   formatDateDMY,
   formatDateTimeDMY,
+  groupOffHireBunkers,
+  isBlankOffHireRow,
   mapCalcRow,
   normalizeContractType,
   nullIfEmpty,
+  offHireBunkerInserts,
   toDbDate,
   vendorCode,
 } from './tcEstimateMappers.js';
@@ -96,7 +99,7 @@ async function loadTripExtras(pool, slave1Id) {
   ).catch(() => [[]]);
   const [offHireRows] = await pool.query(
     `SELECT OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE
-     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?`,
+     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE3ID`,
     [slave1Id],
   ).catch(() => [[]]);
   const [bunkerRows] = await pool.query(
@@ -124,6 +127,10 @@ async function loadTripExtras(pool, slave1Id) {
     hirePeriods = [];
   }
 
+  // Revenue off-hire bunkers (slave5 OFF<n>, written by the fixture page) ride on their off-hire row, as on
+  // the estimate calc, so the worksheet's Less Off Hire includes them and a save writes them back (TCO-36).
+  const offHireBunkerByIndex = groupOffHireBunkers(bunkerRows);
+
   return {
     otherIncome: incomeRows.map((r) => ({
       description: r.DESCRIPTION ?? '',
@@ -137,14 +144,15 @@ async function loadTripExtras(pool, slave1Id) {
       amount: r.OTHER_AMT != null ? String(r.OTHER_AMT) : '',
       vendor: vendorCode(r.OTHER_EXP_VENDOR),
     })),
-    offHires: offHireRows.map((r) => ({
+    offHires: offHireRows.map((r, index) => ({
       reason: r.OFF_REASON ?? '',
       from: formatDateTimeDMY(r.OFF_FROM) || formatDateDMY(r.OFF_FROM),
       to: formatDateTimeDMY(r.OFF_TO) || formatDateDMY(r.OFF_TO),
       days: r.OFF_DAYS != null ? String(r.OFF_DAYS) : '',
       hireRate: r.HIRE_RATE != null ? String(r.HIRE_RATE) : '',
       amount: r.OFF_HIRE != null ? String(r.OFF_HIRE) : '',
-    })),
+      bunkers: offHireBunkerByIndex.get(index) || [],
+    })).filter((row) => !isBlankOffHireRow(row)),
     deliveryBunkers: bunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
     redeliveryBunkers: bunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
     hirePeriods,
@@ -372,7 +380,7 @@ function emptyTrip(header = {}) {
   };
 }
 
-async function replaceTripChildren(connection, slave1Id, trip = {}) {
+export async function replaceTripChildren(connection, slave1Id, trip = {}) {
   await connection.query('DELETE FROM chartering_estimate_tc_slave2 WHERE TC_SLAVE1ID = ?', [slave1Id]);
   await connection.query('DELETE FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?', [slave1Id]);
   await connection.query('DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?', [slave1Id]);
@@ -405,8 +413,8 @@ async function replaceTripChildren(connection, slave1Id, trip = {}) {
       ],
     );
   }
-  for (const row of trip.offHires || []) {
-    if (!row.reason && !row.amount && !row.from && !row.to) continue;
+  const savedOffHires = (trip.offHires || []).filter((row) => !isBlankOffHireRow(row));
+  for (const row of savedOffHires) {
     await connection.query(
       `INSERT INTO chartering_estimate_tc_slave3
        (TC_SLAVE1ID, OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE)
@@ -426,6 +434,7 @@ async function replaceTripChildren(connection, slave1Id, trip = {}) {
   const bunkers = [
     ...(trip.deliveryBunkers || []).map((r) => ({ ...r, identity: 'DEL' })),
     ...(trip.redeliveryBunkers || []).map((r) => ({ ...r, identity: 'REDEL' })),
+    ...offHireBunkerInserts(savedOffHires),
   ];
   for (const row of bunkers) {
     if (!row.bunkerId && !row.qty) continue;

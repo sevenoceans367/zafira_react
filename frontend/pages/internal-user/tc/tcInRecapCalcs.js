@@ -70,41 +70,6 @@ export function matchedTripHireRateForOffHire({
   return null;
 }
 
-/** Map TC In hire rows into the shape matchedTripHireRateForOffHire expects. */
-export function tcInHiresAsTripPeriods(hires = []) {
-  return (hires || []).map((h) => ({
-    delDate: h.delDate || h.deliveryDate || '',
-    reDelDate: h.reDelDate || h.redeliveryDate || '',
-    hireRate: h.hireRate ?? h.dailyHire ?? '',
-  }));
-}
-
-/** Apply trip-schedule hire rates to off-hire rows whose dates fall in a trip leg. */
-export function applyMatchedTripRatesToOffHires(offHires = [], hires = []) {
-  const hirePeriods = tcInHiresAsTripPeriods(hires);
-  return (offHires || []).map((row) => {
-    const matched = matchedTripHireRateForOffHire({
-      from: row.from,
-      to: row.to,
-      hirePeriods,
-    });
-    if (matched == null) return row;
-    let days = Number(row.days) || 0;
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = legacyDays(row.to, row.from) || days;
-    }
-    return {
-      ...row,
-      hireRate: matched,
-      days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
-      amount: formatDaysRateAmount(days, matched, {
-        priorAmount: row.amount,
-        daysRaw: days ? String(Number(days.toFixed(4))) : row.days,
-        rateRaw: matched,
-      }),
-    };
-  });
-}
 export const EMPTY_TC_IN_EXPENSE = {
   description: '',
   account: '',
@@ -406,6 +371,7 @@ export function resolveTcInOffHire(tcIn = {}, offHireRows = tcIn.offHires || [],
   const offHireCveAmt = ((offHireCveMonth * 12) / 365) * Number(offHireDays.toFixed(2)) * xrate;
   return {
     offHires,
+    offHireDays,
     offHireAmt,
     offHireCveAmt,
     ownerBunker,
@@ -413,6 +379,51 @@ export function resolveTcInOffHire(tcIn = {}, offHireRows = tcIn.offHires || [],
     bunkerOnOwner: hasBunkerRows
       ? (ownerBunker ? ownerBunker.toFixed(2) : '')
       : (tcIn.bunkerOnOwner || ''),
+  };
+}
+
+/**
+ * Add Period (Extension) blocks. Each one is extra Trip Schedule legs and off-hire rows priced with its
+ * own TC Terms, as Legacy prices every leg from its own inputs (updatetcestimatecal.php:1813-1849).
+ * TC In bunkers, AWRP and Off-Hire CVE/month stay on the recap; the CVE/month also prices extension off-hire.
+ */
+export function calcTcInExtensionPeriods(tcIn = {}) {
+  return (tcIn.periods || []).slice(1).map((period) => {
+    const terms = normalizeTcInTerms(period.terms || {});
+    const xrate = resolveXRate(terms.exchangeRate);
+    const hires = applyTcInTermsToHires(period.hires || [], terms);
+    const off = resolveTcInOffHire({ offHireCveMonth: tcIn.offHireCveMonth }, period.offHires || [], xrate);
+    const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
+    return {
+      ...period,
+      terms,
+      hires,
+      offHires: off.offHires,
+      xrate,
+      hirePayable: nettPlusCve + (num(terms.ilohcUsd) * xrate),
+      tripHire: hires.reduce((s, r) => s + num(r.hireage), 0) * xrate,
+      tripDays: hires.reduce((s, r) => s + num(r.voyageDays), 0),
+      offHireDays: off.offHireDays,
+      offHireAmt: off.offHireAmt,
+      offHireCveAmt: off.offHireCveAmt,
+      ownerBunker: off.ownerBunker,
+      lessOffHire: off.lessOffHire,
+    };
+  });
+}
+
+/** Extension legs carry their period's terms, so the saved JSON and Legacy leg rows match the totals. */
+export function withResolvedTcInExtensions(tcIn = {}) {
+  if (!(tcIn.periods || []).length) return tcIn;
+  const extensions = calcTcInExtensionPeriods(tcIn);
+  return {
+    ...tcIn,
+    periods: [tcIn.periods[0], ...extensions.map(({ terms, hires, offHires }, index) => ({
+      ...tcIn.periods[index + 1],
+      terms,
+      hires,
+      offHires,
+    }))],
   };
 }
 
@@ -425,9 +436,18 @@ export function calcTcInFinalHireage(tcIn = {}) {
   const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
   const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
   const off = resolveTcInOffHire(tcIn, tcIn.offHires || [], xrate);
+  const extensions = calcTcInExtensionPeriods(tcIn);
+  const extSum = (key) => extensions.reduce((s, p) => s + p[key], 0);
   const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
-  const hirePayable = nettPlusCve + num(tcIn.awrpCost) + (num(tcIn.ilohc) * xrate);
-  const finalHireage = hirePayable + delTotal - reDelTotal - off.lessOffHire;
+  const hirePayable = nettPlusCve + num(tcIn.awrpCost) + (num(tcIn.ilohc) * xrate) + extSum('hirePayable');
+  // Legacy prices Off-Hire CVE once, on all off-hire days rounded to 2 decimals (updatetcestimatecal.php:1894-1896);
+  // that is exact while every period shares Period 1's X-RATE, otherwise each period uses its own.
+  const offHireCveAmt = extensions.every((p) => p.xrate === xrate)
+    ? ((num(tcIn.offHireCveMonth) * 12) / 365) * Number((off.offHireDays + extSum('offHireDays')).toFixed(2)) * xrate
+    : off.offHireCveAmt + extSum('offHireCveAmt');
+  const lessOffHire = off.offHireAmt + off.ownerBunker + extSum('offHireAmt') + extSum('ownerBunker') + offHireCveAmt;
+  const extOwnerBunker = extSum('ownerBunker');
+  const finalHireage = hirePayable + delTotal - reDelTotal - lessOffHire;
   return {
     hirePayable: hirePayable.toFixed(2),
     bunkerDifferential: (delTotal - reDelTotal).toFixed(2),
@@ -435,10 +455,13 @@ export function calcTcInFinalHireage(tcIn = {}) {
     deliveryBunkers: (tcIn.deliveryBunkers || []).map((r) => ({ ...r, amount: bunkerAmount(r) })),
     redeliveryBunkers: (tcIn.redeliveryBunkers || []).map((r) => ({ ...r, amount: bunkerAmount(r) })),
     offHires: off.offHires,
-    bunkerOnOwner: off.bunkerOnOwner,
-    offHireCveAmt: off.offHireCveAmt.toFixed(2),
-    lessOffHire: off.lessOffHire.toFixed(2),
+    bunkerOnOwner: extOwnerBunker
+      ? (num(off.bunkerOnOwner) + extOwnerBunker).toFixed(2)
+      : off.bunkerOnOwner,
+    offHireCveAmt: offHireCveAmt.toFixed(2),
+    lessOffHire: lessOffHire.toFixed(2),
     finalHireage: finalHireage.toFixed(2),
+    extensionPeriods: extensions,
   };
 }
 
@@ -457,16 +480,17 @@ export function calcTcInGrossHireExpense(tcIn = {}) {
     offHires: period?.offHires || tcIn.offHires || [],
     ilohc: terms.ilohcUsd ?? terms.ilohc ?? tcIn.ilohc,
   });
-  const { hires, offHires } = final;
+  const { hires, offHires, extensionPeriods } = final;
   const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
+  const extSum = (key) => extensionPeriods.reduce((s, p) => s + p[key], 0);
 
-  const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0) * xrate;
-  const tripDays = hires.reduce((s, r) => s + num(r.voyageDays), 0);
+  const tripHire = hires.reduce((s, r) => s + num(r.hireage), 0) * xrate + extSum('tripHire');
+  const tripDays = hires.reduce((s, r) => s + num(r.voyageDays), 0) + extSum('tripDays');
   const bunkerDifferential = num(final.bunkerDifferential);
   const lessOffHire = num(final.lessOffHire);
   // Σ(Nett Hire-age + CVE) + AWRP + ILOHC: hire payable to owners after AD Comm and brokerage.
   const totalHirePayable = num(final.hirePayable);
-  const offHireDays = offHires.reduce((s, r) => s + num(r.days), 0);
+  const offHireDays = offHires.reduce((s, r) => s + num(r.days), 0) + extSum('offHireDays');
   const netHireExpense = num(final.finalHireage);
   const netTcDays = tripDays - offHireDays;
   const netHirePerDay = netTcDays > 0 ? netHireExpense / netTcDays : 0;

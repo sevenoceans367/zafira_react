@@ -68,6 +68,13 @@ function mapRedirectToReact(redirectTo, alertId) {
         return `/internal-user/vc/generic-finances/${encodeURIComponent(invoiceId)}/edit`;
       }
     }
+    if (file === 'updatecombinedpayablesoa.php' || file === 'updatecombinedpayablesoa_tc.php') {
+      const soaId = params.get('id');
+      if (soaId) {
+        const variant = file === 'updatecombinedpayablesoa_tc.php' ? 'tc' : 'spot';
+        return `/internal-user/vc/group-payments/${variant}/${encodeURIComponent(soaId)}`;
+      }
+    }
     const qs = params.toString();
     const reactPath = PHP_TO_REACT[file];
     if (reactPath) return qs ? `${reactPath}?${qs}` : reactPath;

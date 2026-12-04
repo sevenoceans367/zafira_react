@@ -464,19 +464,18 @@ async function resolveIdentifyDetails(pool, alert, mode) {
     const table = identify === 'COMBINED SOA PAYABLE TC'
       ? 'combined_soa_payable_master_tc'
       : 'combined_soa_payable_master';
+    // The SOA masters have no COMID; Legacy to_do_list.php shows the SOA number as the voyage
+    // and " - " as the vessel for these alerts.
     const [[row]] = await pool.query(
-      `SELECT SOAID, COMID, SOA_NO, VENDOR, STATUS, PAYMENT_STATUS
+      `SELECT SOAID, SOA_NO, VENDOR, STATUS, PAYMENT_STATUS
        FROM ${table} WHERE SOAID = ? LIMIT 1`,
       [id],
     );
     if (!row) return null;
-    const meta = identify.includes('TC')
-      ? await getTcMeta(pool, row.COMID)
-      : await getVcMeta(pool, row.COMID);
     return {
-      comid: row.COMID,
-      voyageNo: meta.voyageNo,
-      vesselName: meta.vesselName,
+      comid: '',
+      voyageNo: row.SOA_NO ?? '',
+      vesselName: ' - ',
       formName: identify,
       invoiceNo: row.SOA_NO ?? '',
       payType: mode === 'hold' ? 'HOLD' : 'Payable',
@@ -490,6 +489,10 @@ async function resolveIdentifyDetails(pool, alert, mode) {
 }
 
 function buildEditHref(alert, comid) {
+  const soaLink = /updatecombinedpayablesoa(_tc)?\.php\?(?:.*&)?id=(\d+)/i.exec(String(alert.REDIRECTTO || ''));
+  if (soaLink) {
+    return `/internal-user/vc/group-payments/${soaLink[1] ? 'tc' : 'spot'}/${soaLink[2]}`;
+  }
   if (alert.REDIRECTTO) {
     const base = String(alert.REDIRECTTO);
     const joiner = base.includes('?') ? '&' : '?';

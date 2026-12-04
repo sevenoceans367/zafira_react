@@ -78,7 +78,7 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .id { font: 600 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); text-decoration: none; min-width: 64px; }
 .sev, .status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; text-decoration: none; }
 .sev-high { color: var(--high); background: var(--high-bg); } .sev-med { color: var(--med); background: var(--med-bg); } .sev-low { color: var(--low); background: var(--low-bg); }
-.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept, .st-parked { color: var(--kept); background: var(--kept-bg); }
+.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept, .st-parked, .st-duplicate { color: var(--kept); background: var(--kept-bg); }
 .st-pr a, .st-fixed a { color: inherit; }
 .partial { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 7px; color: var(--med); border: 1px solid currentColor; white-space: nowrap; }
 .prs { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -108,22 +108,22 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <body>
 <div class="wrap">
 <h1>Zafira v5 parity tracker</h1>
-<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>zafira_react origin/main 470ce3c</code> with <code>Bainbridge Legacy PHP d4dd2d5 (canonical)</code>. Updated 2026-12-04.</p>
-<p class="lede">11 Haiku module auditors + Fable independent P&amp;L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated. Entries marked “filed” keep their step-by-step reproductions in the <a href="https://github.com/sevenoceans367/zafira_react/blob/2dd6cbe/docs/bug-tracker/index.html">original bug log</a>.</p>
-<p class="prs">Merged and deployed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a> TC recap calc flow (with #44, #45, #46, #57)</p>
-<p class="prs">Open fix PRs: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save</p>
+<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>zafira_react origin/main 367b78c</code> with <code>Bainbridge Legacy PHP d4dd2d5 (canonical)</code>. Updated 2026-12-05.</p>
+<p class="lede">11 Haiku module auditors + Fable independent P&amp;L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated. 5 Dec: source and GitHub PR-state reconciliation at 367b78c. PRs #56, #58, #59 and #60 held for integration checks. Earlier runtime evidence retains its original date. Entries marked “filed” keep their step-by-step reproductions in the <a href="https://github.com/sevenoceans367/zafira_react/blob/2dd6cbe/docs/bug-tracker/index.html">original bug log</a>.</p>
+<p class="prs">Merged on main: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a> TC recap calc flow (with #44, #45, #46, #57) · <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a> TC letters · <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a> TC Contract Finance forms · <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a> TC worksheet save · <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a> TC recap parity · <a href="https://github.com/sevenoceans367/zafira_react/pull/68">#68</a> Operational Costs Payment · <a href="https://github.com/sevenoceans367/zafira_react/pull/83">#83</a> session and payment checks · <a href="https://github.com/sevenoceans367/zafira_react/pull/88">#88</a> TC period extensions</p>
+<p class="prs">Open fix PRs: <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> spot estimate, worksheet, sensitivity · <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a> SOC invoices, bunker, SOA · <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a> TC ops, COA, period · <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a> reports · <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a> Group Payments</p>
 <div class="stats">
   <div class="stat"><b>187</b><span>issues</span></div>
-  <div class="stat s-open"><b>42</b><span>open</span></div>
-  <div class="stat s-pr"><b>83</b><span>fix in an open PR</span></div>
+  <div class="stat s-open"><b>40</b><span>open</span></div>
+  <div class="stat s-pr"><b>80</b><span>fix in an open PR</span></div>
   <div class="stat s-owner"><b>34</b><span>need an owner decision</span></div>
-  <div class="stat s-fixed"><b>23</b><span>fixed on main</span></div>
-  <div class="stat s-high"><b>2</b><span>high severity, no fix yet</span></div>
+  <div class="stat s-fixed"><b>27</b><span>fixed on main</span></div>
+  <div class="stat s-high"><b>1</b><span>high severity, no fix yet</span></div>
 </div>
-<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>29</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>35</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>16</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>13</span></a></nav>
+<nav class="toc" aria-label="Pages"><a href="#p-sopf-spot" data-page="sopf-spot">Spot Estimate <span>27</span></a><a href="#p-sopf-list" data-page="sopf-list">Spot Estimate list <span>1</span></a><a href="#p-sopf-sa" data-page="sopf-sa">Sensitivity analysis <span>4</span></a><a href="#p-sopf-tc" data-page="sopf-tc">Time Charter recap <span>29</span></a><a href="#p-soc-ws" data-page="soc-ws">Voyage Worksheet <span>7</span></a><a href="#p-soc-freight" data-page="soc-freight">Freight invoice <span>5</span></a><a href="#p-soc-hire" data-page="soc-hire">Hire statement <span>8</span></a><a href="#p-soc-other" data-page="soc-other">Other invoice <span>3</span></a><a href="#p-soc-bunker" data-page="soc-bunker">Bunker &amp; SOF <span>6</span></a><a href="#p-soc-pay" data-page="soc-pay">Payments &amp; SOA <span>9</span></a><a href="#p-tc-ops" data-page="tc-ops">TC Ops <span>36</span></a><a href="#p-coa" data-page="coa">COA &amp; Cargo Relet <span>7</span></a><a href="#p-period" data-page="period">Period Contract <span>7</span></a><a href="#p-reports" data-page="reports">Reports <span>9</span></a><a href="#p-group-pay" data-page="group-pay">Group payments <span>16</span></a><a href="#p-app" data-page="app">Navigation &amp; unported pages <span>13</span></a></nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
-  <div class="seg" role="group" aria-label="status" data-filter="status"><button type="button" data-value="all" aria-pressed="true">All</button><button type="button" data-value="open" aria-pressed="false">Open</button><button type="button" data-value="pr" aria-pressed="false">Fix in PR</button><button type="button" data-value="owner" aria-pressed="false">Owner</button><button type="button" data-value="fixed" aria-pressed="false">Fixed</button><button type="button" data-value="kept" aria-pressed="false">Kept</button><button type="button" data-value="parked" aria-pressed="false">Parked</button></div>
+  <div class="seg" role="group" aria-label="status" data-filter="status"><button type="button" data-value="all" aria-pressed="true">All</button><button type="button" data-value="open" aria-pressed="false">Open</button><button type="button" data-value="pr" aria-pressed="false">Fix in PR</button><button type="button" data-value="owner" aria-pressed="false">Owner</button><button type="button" data-value="fixed" aria-pressed="false">Fixed</button><button type="button" data-value="kept" aria-pressed="false">Kept</button><button type="button" data-value="parked" aria-pressed="false">Parked</button><button type="button" data-value="duplicate" aria-pressed="false">Duplicate</button></div>
   <div class="seg" role="group" aria-label="kind" data-filter="kind"><button type="button" data-value="all" aria-pressed="true">All kinds</button><button type="button" data-value="calc" aria-pressed="false">Calculations</button><button type="button" data-value="wiring" aria-pressed="false">Wiring</button><button type="button" data-value="route" aria-pressed="false">Routes</button><button type="button" data-value="bug" aria-pressed="false">Bugs</button></div>
   <div class="seg" role="group" aria-label="sev" data-filter="sev"><button type="button" data-value="all" aria-pressed="true">Any severity</button><button type="button" data-value="high" aria-pressed="false">High</button><button type="button" data-value="med" aria-pressed="false">Med</button><button type="button" data-value="low" aria-pressed="false">Low</button></div>
   <span class="shown" id="shown"></span>
@@ -154,7 +154,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="SOPF-19" data-status="open" data-kind="calc" data-sev="high">
   <div class="issue-head"><a class="id" href="#SOPF-19">SOPF-19</a><span class="sev sev-high">High</span><h4>Bunker quantity omits 'Others' consumption and the ballast/laden idle split</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>adds tank clean + inert + gas free + heating × hours; idle rate by passage type</dd></div><div><dt>Zafira v5</dt><dd>sea + port working/idle only (TK clean 0.5 MT/d × 2 d at $600 → 600 missing)</dd></div></dl>
-  <p class="meta"><code>computeFromConsumption, pickInPortConsumptionRates; addestimate.php 4178-4239, 4049-4056</code><span class="refs">A3-03 · large: needs new hour inputs</span></p>
+  <p class="meta"><code>computeFromConsumption, pickInPortConsumptionRates; addestimate.php 4178-4239, 4049-4056</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateCalculations.js:659 · A3-03 · large: needs new hour inputs</span></p>
 </article>
 <article class="issue" id="SOPF-04" data-status="pr" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOPF-04">SOPF-04</a><span class="sev sev-med">Medium</span><h4>Blank demurrage commission % is filled from address commission</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a></span></div>
@@ -204,17 +204,17 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="SOPF-20" data-status="open" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOPF-20">SOPF-20</a><span class="sev sev-med">Medium</span><h4>Dry single freight lacks BL qty less % and additional qty × rate</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>BL 10,000 less 2% + 500 MT × $8 → 102,000</dd></div><div><dt>Zafira v5</dt><dd>100,000 (fields don't exist)</dd></div></dl>
-  <p class="meta"><code>computeEstimateTotals ~1263; addestimate.php 5553-5562, 5697-5712</code><span class="refs">A3-11 · large: new inputs + persistence</span></p>
+  <p class="meta"><code>computeEstimateTotals ~1263; addestimate.php 5553-5562, 5697-5712</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateCalculations.js:1263 · A3-11 · large: new inputs + persistence</span></p>
 </article>
 <article class="issue" id="SOPF-21" data-status="owner" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOPF-21">SOPF-21</a><span class="sev sev-med">Medium</span><h4>Legacy Add and Edit pages use different Voyage Earnings formulas</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Add subtracts hireage CVE (6021); Edit does not (updateestimate.php 7179) and has ChkOFFHireBunker</dd></div><div><dt>Zafira v5</dt><dd>follows Add</dd></div></dl>
-  <p class="meta"><code>voyageEarnings</code><span class="refs">A3-07 · pick which Legacy page is right</span></p>
+  <p class="meta"><code>voyageEarnings</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateCalculations.js:1897 · A3-07 · pick which Legacy page is right</span></p>
 </article>
 <article class="issue" id="SOPF-22" data-status="owner" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOPF-22">SOPF-22</a><span class="sev sev-med">Medium</span><h4>Vessel Daily Ops × days, EU ETS and FuelEU are modern-only P&amp;L terms</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no such terms in Bainbridge estimate or cost sheet</dd></div><div><dt>Zafira v5</dt><dd>500/day × 40 d = 20,000 deducted when set</dd></div></dl>
-  <p class="meta"><code>operationalExpenses ~1509/1866</code><span class="refs">A3-09, A6-03 · Zafira Legacy has them</span></p>
+  <p class="meta"><code>operationalExpenses ~1509/1866</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateCalculations.js:1866 · A3-09, A6-03 · Zafira Legacy has them</span></p>
 </article>
 <article class="issue" id="SOPF-16" data-status="pr" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOPF-16">SOPF-16</a><span class="sev sev-med">Medium</span><h4>Off-hire bunkers are counted by default; Legacy owner's-account tick starts unchecked</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a></span></div>
@@ -234,22 +234,22 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="SOPF-23" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#SOPF-23">SOPF-23</a><span class="sev sev-low">Low</span><h4>New cargo rows prefill 3.75% address comm and 1.25% brokerage</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>blank</dd></div><div><dt>Zafira v5</dt><dd>seeded</dd></div></dl>
-  <p class="meta"><code>estimateDetail.constants.js 187-230</code><span class="refs">A3-13</span></p>
+  <p class="meta"><code>estimateDetail.constants.js 187-230</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateDetail.constants.js:187 · A3-13</span></p>
 </article>
 <article class="issue" id="SOPF-24" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#SOPF-24">SOPF-24</a><span class="sev sev-low">Low</span><h4>Blank passage speed falls back to 11/12 knots</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>NaN / Infinity</dd></div><div><dt>Zafira v5</dt><dd>silent default</dd></div></dl>
-  <p class="meta"><code>pickPassageSpeedKnots</code><span class="refs">A3-14</span></p>
+  <p class="meta"><code>pickPassageSpeedKnots</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateCalculations.js:880 · A3-14</span></p>
 </article>
 <article class="issue" id="SOPF-25" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#SOPF-25">SOPF-25</a><span class="sev sev-low">Low</span><h4>New-estimate ORC rows and CVE 1,500 are not seeded</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Bainbridge seeds 7 ORC rows (11,000 incl. ILOHC 5,000) and CVE 1,500</dd></div><div><dt>Zafira v5</dt><dd>one empty ORC row, CVE blank (follows Zafira Legacy)</dd></div></dl>
-  <p class="meta"><code>estimateDetail.constants.js 650-660</code><span class="refs">F-12 · company-specific defaults</span></p>
+  <p class="meta"><code>estimateDetail.constants.js 650-660</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/estimateDetail.constants.js:634 · F-12 · company-specific defaults</span></p>
 </article>
 <article class="issue" id="SOPF-27" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#SOPF-27">SOPF-27</a><span class="sev sev-low">Low</span><h4>VC-In 'Total Voy Expense' has no Legacy source</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>addestimate_in.php shows Voyage Earnings only</dd></div><div><dt>Zafira v5</dt><dd>adds revenue into an expense sum</dd></div></dl>
-  <p class="meta"><code>EstimateResultsPanels.jsx 80-96</code><span class="refs">A3-15</span></p>
+  <p class="meta"><code>EstimateResultsPanels.jsx 80-96</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/EstimateResultsPanels.jsx:80 · A3-15</span></p>
 </article></div>
 <div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="SOPF-17" data-status="pr" data-kind="wiring" data-sev="high">
   <div class="issue-head"><a class="id" href="#SOPF-17">SOPF-17</a><span class="sev sev-high">High</span><h4>Save never writes the hireage result columns other screens read</h4><span class="partial">Partial</span><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a></span></div>
@@ -259,7 +259,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="SOPF-26" data-status="owner" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOPF-26">SOPF-26</a><span class="sev sev-med">Medium</span><h4>Demm Comm (%), CO2/EUA price and NRT are sent but never saved</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>fields don't exist in Bainbridge</dd></div><div><dt>Zafira v5</dt><dd>reopen falls back (demm comm → default, CO2 cost → 0, NRT → 0.7 × GNRT)</dd></div></dl>
-  <p class="meta"><code>estimateDetailDb.js updateMasterEstimateFields / mapper ~897-985</code><span class="refs">A4-01, A4-02, A4-03 · persist or remove the modern-only fields</span></p>
+  <p class="meta"><code>estimateDetailDb.js updateMasterEstimateFields / mapper ~897-985</code><span class="refs">Main 367b78c · backend/src/services/estimateDetailDb.js:2637 · A4-01, A4-02, A4-03 · persist or remove the modern-only fields</span></p>
 </article>
 <article class="issue" id="SOPF-18" data-status="pr" data-kind="wiring" data-sev="low">
   <div class="issue-head"><a class="id" href="#SOPF-18">SOPF-18</a><span class="sev sev-low">Low</span><h4>Dry Freight $/MT vs Lumpsum choice is not saved</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a> <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a></span></div>
@@ -285,7 +285,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="EL-01" data-status="open" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#EL-01">EL-01</a><span class="sev sev-low">Low</span><h4>List lacks Business Type, Daily Time Charter and per-row PDF</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>columns + allPdf.php?id=77 for sent rows</dd></div><div><dt>Zafira v5</dt><dd>missing</dd></div></dl>
-  <p class="meta"><code>EstimateListPage.jsx, estimateListDb.js</code><span class="refs">A4-07 (PARTIAL)</span></p>
+  <p class="meta"><code>EstimateListPage.jsx, estimateListDb.js</code><span class="refs">Main 367b78c · frontend/pages/internal-user/sopf/EstimateListPage.jsx:587 · A4-07 (PARTIAL)</span></p>
 </article></div>
 
 </section>
@@ -330,12 +330,12 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <div class="kind-group" data-kind="calc"><h3><span class="kind kind-calc">Calculations</span></h3><article class="issue" id="TC-04" data-status="fixed" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-04">TC-04</a><span class="sev sev-med">Medium</span><h4>TC In dialog adds a full month of CVE to a shorter trip</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/44">#44</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>$3,000 × 12/365 × 22 = $2,169.86</dd></div><div><dt>Zafira v5</dt><dd>+$3,000</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js 379</code><span class="refs">filed 2 Dec · open <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a> prorates, but a blank field with a retained per-leg value still misbehaves · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
+  <p class="meta"><code>tcInRecapCalcs.js 379</code><span class="refs">filed 2 Dec · merged <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a> prorates, but a blank field with a retained per-leg value still misbehaves · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows).</span></p>
 </article>
 <article class="issue" id="TC-06" data-status="fixed" data-kind="calc" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TC-06">TC-06</a><span class="sev sev-med">Medium</span><h4>Editing Days in a dated trip changes the row only</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/46">#46</a></span></div>
+  <div class="issue-head"><a class="id" href="#TC-06">TC-06</a><span class="sev sev-med">Medium</span><h4>Editing Days in a dated trip changes the row only</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>dated trip stays 22 d / $220,000</dd></div><div><dt>Zafira v5</dt><dd>row $250,000, summary $220,000</dd></div></dl>
-  <p class="meta"><code>TcPeriodBlock.jsx 280</code><span class="refs">filed 2 Dec · fix proposed in open <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a> · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
+  <p class="meta"><code>TcPeriodBlock.jsx 280</code><span class="refs">filed 2 Dec · fix proposed in closed <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>; integrated in <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a> (includes <a href="https://github.com/sevenoceans367/zafira_react/pull/44">PR #44</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/46">PR #46</a>, <a href="https://github.com/sevenoceans367/zafira_react/pull/57">PR #57</a>), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser.</span></p>
 </article>
 <article class="issue" id="TC-08" data-status="fixed" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-08">TC-08</a><span class="sev sev-med">Medium</span><h4>TC In off-hire CVE ignores rows entered as typed days</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
@@ -345,7 +345,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TC-17" data-status="kept" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-17">TC-17</a><span class="sev sev-med">Medium</span><h4>TC Out off-hire bunker counted twice when From is set (Legacy bug, copied)</h4><span class="status st-kept">Kept (owner)</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>2 d × 10,000 + 5,000 bunker → 30,000 (should be 25,000)</dd></div><div><dt>Zafira v5</dt><dd>30,000 (deliberate port)</dd></div></dl>
-  <p class="meta"><code>tcEstimates.js 361-363</code><span class="refs">A2-4 · fix both or keep parity · Decision: owner, 3 Dec 2026: keep matching Legacy for now</span></p>
+  <p class="meta"><code>tcEstimates.js 361-363</code><span class="refs">Main 367b78c · frontend/services/tcEstimates.js:274 · A2-4 · fix both or keep parity · Decision: owner, 3 Dec 2026: keep matching Legacy for now</span></p>
 </article>
 <article class="issue" id="TC-20" data-status="fixed" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-20">TC-20</a><span class="sev sev-med">Medium</span><h4>TC In popup has no CVE Off Hire input</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
@@ -370,17 +370,17 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TC-16" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TC-16">TC-16</a><span class="sev sev-low">Low</span><h4>AWRP cost in TC In hireage has no Legacy term</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>none</dd></div><div><dt>Zafira v5</dt><dd>added from stored values only</dd></div></dl>
-  <p class="meta"><code>tcInRecapCalcs.js 337</code><span class="refs">A1-07</span></p>
+  <p class="meta"><code>tcInRecapCalcs.js 337</code><span class="refs">Main 367b78c · frontend/pages/internal-user/tc/tcInRecapCalcs.js:389 · A1-07</span></p>
 </article>
 <article class="issue" id="TC-22" data-status="kept" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TC-22">TC-22</a><span class="sev sev-low">Low</span><h4>ILOHC and CVE reach Total Revenue but not Net Hire or Net Hire/Day</h4><span class="status st-kept">Kept (owner)</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Nett Hire = hire − AD Comm − brokerage (no ILOHC/CVE); no Net Hire/Day field</dd></div><div><dt>Zafira v5</dt><dd>same Nett Hire; Net Hire/Day = Nett Rev ÷ Net TC Days, display-only (no DB column)</dd></div></dl>
-  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; services/tcEstimates.js calcTcTotals</code><span class="refs">original report that started the TC recap flow audit · Decision: owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days</span></p>
+  <p class="meta"><code>TcFixtureFormPage.jsx tcResults; services/tcEstimates.js calcTcTotals</code><span class="refs">Main 367b78c · frontend/services/tcEstimates.js:397 · original report that started the TC recap flow audit · Decision: owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days</span></p>
 </article>
 <article class="issue" id="TC-28" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TC-28">TC-28</a><span class="sev sev-low">Low</span><h4>TC Out off-hire Rate/Day is filled from the trip hire</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>txtOffHireRate_ is a plain typed box: a new row starts blank, a saved row reloads its saved rate, nothing ever fills it (updatetcestimatecal.php 486/501/2096)</dd></div><div><dt>Zafira v5</dt><dd>setting From/To, or adding a row, fills Rate/Day with the hire of the trip leg containing those dates (else the first trip rate); changing From/To later replaces a typed rate</dd></div></dl>
-  <p class="meta"><code>tcEstimates.js hireRateForOffHireEvent; TcFixtureFormPage.jsx patchOffHire, addOffHire, normalizeCapexFields</code><span class="refs">TC recap audit F8 (TC Out side; TC In side fixed as TC-23) · owner, 4 Dec 2026: do not change for now</span></p>
+  <p class="meta"><code>tcEstimates.js hireRateForOffHireEvent; TcFixtureFormPage.jsx patchOffHire, addOffHire, normalizeCapexFields</code><span class="refs">Main 367b78c · frontend/services/tcEstimates.js:217 · TC recap audit F8 (TC Out side; TC In side fixed as TC-23) · owner, 4 Dec 2026: do not change for now</span></p>
 </article></div>
 <div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="TC-19" data-status="fixed" data-kind="wiring" data-sev="high">
   <div class="issue-head"><a class="id" href="#TC-19">TC-19</a><span class="sev sev-high">High</span><h4>TC In popup AD Comm, Brokerage and Ballast Bonus never reach the hire legs</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
@@ -405,7 +405,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TC-18" data-status="open" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-18">TC-18</a><span class="sev sev-med">Medium</span><h4>Off-hire bunker owner flag not written to chartering_tc_estimate_slave5</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>IS_OWNER_ACCOUNT per bunker row</dd></div><div><dt>Zafira v5</dt><dd>kept only in TC_IN_RECAP_JSON</dd></div></dl>
-  <p class="meta"><code>tcEstimateDb.js</code><span class="refs">fix-wave note (#57), not Fable-verified</span></p>
+  <p class="meta"><code>tcEstimateDb.js</code><span class="refs">Main 367b78c · backend/src/services/tcEstimateDb.js:1411 · fix-wave note (#57), not Fable-verified</span></p>
 </article>
 <article class="issue" id="TC-21" data-status="fixed" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-21">TC-21</a><span class="sev sev-med">Medium</span><h4>TC Recap save writes TC_OFF_HIRE and TC_CVE_AMOUNT_OFFHIRE as 0</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/76">#76</a></span></div>
@@ -435,7 +435,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TC-29" data-status="kept" data-kind="wiring" data-sev="low">
   <div class="issue-head"><a class="id" href="#TC-29">TC-29</a><span class="sev sev-low">Low</span><h4>Bunker differential moves after reload when qty or price has 3 decimals</h4><span class="status st-kept">Kept (owner)</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>chartering_estimate_tc_slave4 QTY and PRICE are decimal(12,2); the page recalculates from them on load, so 415.176 × 975.005 reloads as 415.18 × 975.01</dd></div><div><dt>Zafira v5</dt><dd>same columns, same behaviour: 158,641.77 before save, 158,650.80 after reload</dd></div></dl>
-  <p class="meta"><code>tcEstimateDb.js replaceMasterBunkers / loadMasterBunkers</code><span class="refs">found 4 Dec in clone save → reload · schema shared with Legacy · Decision: matches Legacy; a fix needs a schema change in both apps</span></p>
+  <p class="meta"><code>tcEstimateDb.js replaceMasterBunkers / loadMasterBunkers</code><span class="refs">Main 367b78c · backend/src/services/tcEstimateDb.js:438 · found 4 Dec in clone save → reload · schema shared with Legacy · needs migration if increased precision is approved. · Decision: matches Legacy; a fix needs a schema change in both apps</span></p>
 </article></div>
 
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="TC-07" data-status="fixed" data-kind="bug" data-sev="high">
@@ -450,8 +450,8 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 </article>
 <article class="issue" id="TC-02" data-status="parked" data-kind="bug" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-02">TC-02</a><span class="sev sev-med">Medium</span><h4>Editing delivery overwrites the redelivery row</h4><span class="status st-parked">Parked (owner)</span></div>
-  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>independent prices → differential $1,200</dd></div><div><dt>Zafira v5</dt><dd>price kept since PR #45 (shipped), but the delivery quantity is still copied into redelivery: 450 @ 620 becomes 600 @ 620, differential +81,000 → −12,000</dd></div></dl>
-  <p class="meta"><code>TcInHireRecapModal.jsx 667</code><span class="refs">filed 2 Dec · fix proposed in open <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a> · full fix parked in <a href="https://github.com/sevenoceans367/zafira_react/pull/80">PR #80</a> (closed, reopen later) · Decision: owner, 3 Dec 2026: do not ship yet; owner, 4 Dec 2026: out of scope for now, leave documented here</span></p>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>independent prices → differential $1,200</dd></div><div><dt>Zafira v5</dt><dd>price kept on main via PR #76, but the delivery quantity is still copied into redelivery: 450 @ 620 becomes 600 @ 620, differential +81,000 → −12,000</dd></div></dl>
+  <p class="meta"><code>TcInHireRecapModal.jsx 667</code><span class="refs">Main 367b78c · frontend/pages/internal-user/tc/TcInHireRecapModal.jsx:653 · <a href="https://github.com/sevenoceans367/zafira_react/pull/45">PR #45</a> closed. The price correction reached main through <a href="https://github.com/sevenoceans367/zafira_react/pull/76">PR #76</a>. The quantity fix in <a href="https://github.com/sevenoceans367/zafira_react/pull/80">PR #80</a> was closed and parked by the owner. · Decision: owner, 3 Dec 2026: do not ship yet; owner, 4 Dec 2026: out of scope for now, leave documented here</span></p>
 </article>
 <article class="issue" id="TC-10" data-status="fixed" data-kind="bug" data-sev="med">
   <div class="issue-head"><a class="id" href="#TC-10">TC-10</a><span class="sev sev-med">Medium</span><h4>Owner/Charterer dropdown clears the Add-to-TTL tick</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/57">#57</a></span></div>
@@ -494,7 +494,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="WS-05" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#WS-05">WS-05</a><span class="sev sev-low">Low</span><h4>FIFO ledger 'Apply' overwrites total bunker cost</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no FIFO; qty × price</dd></div><div><dt>Zafira v5</dt><dd>user-initiated layered total</dd></div></dl>
-  <p class="meta"><code>CostSheetDetailSections.jsx 2886</code><span class="refs">A5-6</span></p>
+  <p class="meta"><code>CostSheetDetailSections.jsx 2886</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/voyage-financials/CostSheetDetailSections.jsx:44 · A5-6</span></p>
 </article></div>
 <div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="WS-01" data-status="pr" data-kind="wiring" data-sev="high">
   <div class="issue-head"><a class="id" href="#WS-01">WS-01</a><span class="sev sev-high">High</span><h4>Actual demurrage/despatch never comes from the finalised laytime</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/56">#56</a></span></div>
@@ -549,7 +549,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="SOC-05" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#SOC-05">SOC-05</a><span class="sev sev-low">Low</span><h4>PA0001 running sum resets after a later non-PA0001 row (Legacy quirk, ported)</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>resets</dd></div><div><dt>Zafira v5</dt><dd>resets (ported as-is in #58)</dd></div></dl>
-  <p class="meta"><code>freightInvoiceTotals.js</code><span class="refs">keep or fix in both</span></p>
+  <p class="meta"><code>freightInvoiceTotals.js</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsVcFreightInvoicePage.jsx:850 · keep or fix in both</span></p>
 </article></div>
 
 
@@ -585,7 +585,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="HS-08" data-status="open" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#HS-08">HS-08</a><span class="sev sev-med">Medium</span><h4>Spot Hire Statement balance equals the final amount; invoice_hire_slave5/7/61 are never written</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>balance after previous statements; slave5/7/61 written</dd></div><div><dt>Zafira v5</dt><dd>balance = final; not written</dd></div></dl>
-  <p class="meta"><code>hireStatementDb.js; invoice_hire.php</code><span class="refs">F3 in #72 QA (why TC got its own module) · check against #58, which touches slave61</span></p>
+  <p class="meta"><code>hireStatementDb.js; invoice_hire.php</code><span class="refs">Main 367b78c · backend/src/services/hireStatementDb.js:786 · F3 in #72 QA (why TC got its own module) · check against #58, which touches slave61</span></p>
 </article>
 <article class="issue" id="HS-06" data-status="pr" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#HS-06">HS-06</a><span class="sev sev-low">Low</span><h4>Blank off-hire percent is treated as 100%</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a></span></div>
@@ -650,7 +650,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="BK-05" data-status="owner" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#BK-05">BK-05</a><span class="sev sev-med">Medium</span><h4>Owner ROB amount is multiplied by the stemmed value (Legacy quirk, ported)</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>robAmt += robAmt × stemmedValue (bunker_calculation.php l.925)</dd></div><div><dt>Zafira v5</dt><dd>same (ported as-is in #58)</dd></div></dl>
-  <p class="meta"><code>bunkerCalculations.js ownerConsumedForGrade</code><span class="refs">looks like a Legacy bug; owner decides</span></p>
+  <p class="meta"><code>bunkerCalculations.js ownerConsumedForGrade</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/bunkerCalculations.js:76 · looks like a Legacy bug; owner decides</span></p>
 </article>
 <article class="issue" id="BK-03" data-status="pr" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#BK-03">BK-03</a><span class="sev sev-low">Low</span><h4>Stemmed value rounds the effective price first</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/58">#58</a></span></div>
@@ -661,7 +661,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="SOF-01" data-status="open" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOF-01">SOF-01</a><span class="sev sev-med">Medium</span><h4>SOF 'Download PDF' is permanently disabled</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>sof.php 455 → allPdf.php?id=15</dd></div><div><dt>Zafira v5</dt><dd>disabled button, no route</dd></div></dl>
-  <p class="meta"><code>OpsVcSofHeaderActions.jsx, routes/vc.js</code><span class="refs">A5-7, A11-09 · large: PDF port</span></p>
+  <p class="meta"><code>OpsVcSofHeaderActions.jsx, routes/vc.js</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsVcSofHeaderActions.jsx:6 · A5-7, A11-09 · large: PDF port</span></p>
 </article></div>
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="BK-04" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#BK-04">BK-04</a><span class="sev sev-low">Low</span><h4>Owner rows: Legacy shows a zero row for every stemmed grade</h4><span class="status st-open">Open</span></div>
@@ -689,7 +689,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="PG-01" data-status="owner" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#PG-01">PG-01</a><span class="sev sev-med">Medium</span><h4>Payment grid marks partly paid lines Paid and counts them fully settled</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no status tiles (modern-only)</dd></div><div><dt>Zafira v5</dt><dd>paid 8,000 of 10,000 → Paid, outstanding 0</dd></div></dl>
-  <p class="meta"><code>opsVcPaymentGridModel.js deriveStatus/summarize</code><span class="refs">A7-02 · recommend settled = min(paid, amount)</span></p>
+  <p class="meta"><code>opsVcPaymentGridModel.js deriveStatus/summarize</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/opsVcPaymentGridModel.js:99 · A7-02 · recommend settled = min(paid, amount)</span></p>
 </article>
 <article class="issue" id="SOA-02" data-status="open" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#SOA-02">SOA-02</a><span class="sev sev-med">Medium</span><h4>SOA Daily Hire uses HIRE_RATE</h4><span class="status st-open">Open</span></div>
@@ -699,12 +699,12 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="PG-03" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#PG-03">PG-03</a><span class="sev sev-low">Low</span><h4>Payment grid hire amount switches between paid-to-date and gross</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>only 'Total Payment made'</dd></div><div><dt>Zafira v5</dt><dd>basis changes with payment state</dd></div></dl>
-  <p class="meta"><code>paymentGridVcDb.js 1483</code><span class="refs">A7-06</span></p>
+  <p class="meta"><code>paymentGridVcDb.js 1483</code><span class="refs">Main 367b78c · backend/src/services/paymentGridVcDb.js:1483 · A7-06</span></p>
 </article>
 <article class="issue" id="PDA-01" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#PDA-01">PDA-01</a><span class="sev sev-low">Low</span><h4>PDA/FDA variance shows −estimate before actuals exist</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no variance column</dd></div><div><dt>Zafira v5</dt><dd>−42,173.76 shown as favourable</dd></div></dl>
-  <p class="meta"><code>opsPdaFdaDb.js buildPortPayload</code><span class="refs">A7-05</span></p>
+  <p class="meta"><code>opsPdaFdaDb.js buildPortPayload</code><span class="refs">Main 367b78c · backend/src/services/opsPdaFdaDb.js:314 · A7-05</span></p>
 </article>
 <article class="issue" id="RPC-02" data-status="open" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#RPC-02">RPC-02</a><span class="sev sev-low">Low</span><h4>Request Port Cost balance uses the grid amount, not the editable Vendor Invoice Amount</h4><span class="status st-open">Open</span></div>
@@ -719,13 +719,13 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="PG-02" data-status="owner" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#PG-02">PG-02</a><span class="sev sev-med">Medium</span><h4>'Owners Side brokerage' payment row removed from Hireage</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>row with Payment button (payment_grid.php 2040)</dd></div><div><dt>Zafira v5</dt><dd>omitted on purpose (Round 6)</dd></div></dl>
-  <p class="meta"><code>paymentGridVcDb.js 1561</code><span class="refs">A7-04 · confirm the removal</span></p>
+  <p class="meta"><code>paymentGridVcDb.js 1561</code><span class="refs">Main 367b78c · backend/src/services/paymentGridVcDb.js:1561 · A7-04 · confirm the removal</span></p>
 </article></div>
 
 </section>
 <section class="page" id="p-tc-ops">
 <header class="page-head">
-  <h2>TC Ops <span class="count" data-total="35">35</span></h2>
+  <h2>TC Ops <span class="count" data-total="36">36</span></h2>
   <p class="path">SOC › TC Ops (In Ops, Cost Sheet, Compare, Payment Grid, Letters)</p>
   <p class="src"><span>Modern</span> <code>ops/OpsTc*.jsx, opsTcDb.js, compareSheetsTcDb.js, paymentGridTcDb.js, tcCostSheetDb.js</code></p>
   <p class="src"><span>Legacy</span> <code>in_ops_tc.php, cost_sheet_tc.php, payment_grid_tc.php, options.php getCompareSheetDataTC</code></p>
@@ -748,17 +748,22 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TCO-22" data-status="owner" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-22">TCO-22</a><span class="sev sev-med">Medium</span><h4>A cancelled invoice and its Credit copy both count in Voyage Cashflow and previous-payment sums</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>same (no STATUS filter)</dd></div><div><dt>Zafira v5</dt><dd>same</dd></div></dl>
-  <p class="meta"><code>tcSoaReportDb.js, hire statement/invoice previous-payment readers</code><span class="refs">F4 in #72 QA · keep Legacy or filter STATUS 8</span></p>
+  <p class="meta"><code>tcSoaReportDb.js, hire statement/invoice previous-payment readers</code><span class="refs">Main 367b78c · backend/src/services/tcSoaReportDb.js:186 · F4 in #72 QA · keep Legacy or filter STATUS 8</span></p>
 </article>
 <article class="issue" id="TCO-26" data-status="open" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-26">TCO-26</a><span class="sev sev-med">Medium</span><h4>Voyage Cashflow overstates Invoiced when a receipt is recorded on an older hire invoice after a newer one exists</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>cashflowtc.php running calculation</dd></div><div><dt>Zafira v5</dt><dd>billed = receipts + latest due, so a late receipt raises Invoiced</dd></div></dl>
-  <p class="meta"><code>tcSoaReportDb.js runningStatementActuals</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · edge case of the running-statement rule</span></p>
+  <p class="meta"><code>tcSoaReportDb.js runningStatementActuals</code><span class="refs">Main 367b78c · backend/src/services/tcSoaReportDb.js:76 · GPT 6.2 Sol review of #69-#73, 3 Dec · edge case of the running-statement rule</span></p>
 </article>
 <article class="issue" id="TCO-35" data-status="open" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-35">TCO-35</a><span class="sev sev-med">Medium</span><h4>TC In hire row broker commission is computed on hire-age; Legacy computes it on gross hire-age (hire-age + ballast bonus)</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>updatecost_sheet_tc.php:2321 and updatetcestimatecal.php:2290 use txtGrossHireargeAmt</dd></div><div><dt>Zafira v5</dt><dd>brokerCommAmt = hireage x brokerCommPct / 100</dd></div></dl>
-  <p class="meta"><code>frontend/pages/internal-user/tc/tcInRecapCalcs.js resolveHireRow (line 260)</code><span class="refs">found while writing docs/legacy-map/tc-ops.md (<a href="https://github.com/sevenoceans367/zafira_react/pull/73">PR #73</a>), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy</span></p>
+  <p class="meta"><code>frontend/pages/internal-user/tc/tcInRecapCalcs.js resolveHireRow (line 260)</code><span class="refs">Main 367b78c · frontend/pages/internal-user/tc/tcInRecapCalcs.js:226 · found while writing docs/legacy-map/tc-ops.md (<a href="https://github.com/sevenoceans367/zafira_react/pull/73">PR #73</a>), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy</span></p>
+</article>
+<article class="issue" id="TC-30" data-status="duplicate" data-kind="calc" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TC-30">TC-30</a><span class="sev sev-med">Medium</span><h4>SOC TC In brokerage is charged on hire only; Bainbridge dryout charges hire + ballast</h4><span class="status st-duplicate">Duplicate</span></div>
+  <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>dryout/updatetcestimatecal.php: TC In brokerage on gross hireage (hire + ballast); SOPF charges hire only</dd></div><div><dt>Zafira v5</dt><dd>one shared calc (tcInRecapCalcs.js resolveHireRow) charges hire only for both SOPF and SOC</dd></div></dl>
+  <p class="meta"><code>tcInRecapCalcs.js resolveHireRow brokerCommAmt</code><span class="refs">Main 367b78c · frontend/pages/internal-user/tc/tcInRecapCalcs.js:226 · TC recap audit F7 · owner, 4 Dec 2026: everything as per Legacy (SOPF already matches; SOC follow-up not started) · Duplicate of TCO-35 for SOC; SOPF uses the other brokerage base.</span></p>
 </article>
 <article class="issue" id="TCO-17" data-status="open" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-17">TCO-17</a><span class="sev sev-low">Low</span><h4>Compare Sheets per-row Difference logic differs</h4><span class="status st-open">Open</span></div>
@@ -768,22 +773,22 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TCO-25" data-status="kept" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-25">TCO-25</a><span class="sev sev-low">Low</span><h4>Contract Finance Hire Income = Net Hire to invoice + commissions, while Voyage Cashflow Daily Hire = gross hire</h4><span class="status st-kept">Kept (owner)</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no amount column on payment_grid_tc.php</dd></div><div><dt>Zafira v5</dt><dd>FUGA 3,168,370.69 (CF) vs 3,135,046.81 (cashflow)</dd></div></dl>
-  <p class="meta"><code>paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep</span></p>
+  <p class="meta"><code>paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows</code><span class="refs">Main 367b78c · backend/src/services/paymentGridTcDb.js:32 · GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep</span></p>
 </article>
 <article class="issue" id="TCO-27" data-status="owner" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-27">TCO-27</a><span class="sev sev-low">Low</span><h4>Voyage Cashflow drops actual invoices/payments whose vendor has no current worksheet row</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>n/a (Spot SOA layout by decision)</dd></div><div><dt>Zafira v5</dt><dd>same as the Spot SOA: actuals are matched to estimate rows by vendor</dd></div></dl>
-  <p class="meta"><code>tcSoaReportDb.js vendorLedger</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · parity with Spot SOA; change both or keep</span></p>
+  <p class="meta"><code>tcSoaReportDb.js vendorLedger</code><span class="refs">Main 367b78c · backend/src/services/tcSoaReportDb.js:97 · GPT 6.2 Sol review of #69-#73, 3 Dec · parity with Spot SOA; change both or keep</span></p>
 </article></div>
-<div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="TCO-01" data-status="pr" data-kind="wiring" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TCO-01">TCO-01</a><span class="sev sev-med">Medium</span><h4>TC Cost Sheet doesn't load or save the TC-In section</h4><span class="partial">Partial</span><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a></span></div>
+<div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="TCO-01" data-status="fixed" data-kind="wiring" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TCO-01">TCO-01</a><span class="sev sev-med">Medium</span><h4>TC Cost Sheet doesn't load or save the TC-In section</h4><span class="partial">Partial</span><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/73">#73</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>hire-in rows + Final Hire-age in Total Expenses → Voyage Earnings 70,000</dd></div><div><dt>Zafira v5</dt><dd>first open shows/stores 590,000; cost-sheet edits to TC In not saved</dd></div></dl>
-  <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884</code><span class="refs">F-8, A2-9 · Partial: TC In section shipped with PR #57 (in PR #76, deployed 3 Dec 2026); PR #73 (open) also writes the vendors and Net Hire to invoice</span></p>
+  <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsTcCostSheetPage.jsx:182 · F-8, A2-9 · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/73">PR #73</a> on main dde5ddb; source checked at 367b78c. · Partial: TC In section shipped with PR #57 (in PR #76, deployed 3 Dec 2026); PR #73 (open) also writes the vendors and Net Hire to invoice</span></p>
 </article></div>
-<div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="TCO-02" data-status="pr" data-kind="route" data-sev="high">
-  <div class="issue-head"><a class="id" href="#TCO-02">TCO-02</a><span class="sev sev-high">High</span><h4>TC Hire Invoice, Hire Statement, Other Invoice and Payment Advice are not ported</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a></span></div>
+<div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="TCO-02" data-status="fixed" data-kind="route" data-sev="high">
+  <div class="issue-head"><a class="id" href="#TCO-02">TCO-02</a><span class="sev sev-high">High</span><h4>TC Hire Invoice, Hire Statement, Other Invoice and Payment Advice are not ported</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/72">#72</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>hireinvoicetc.php, invoice_hiretc.php, otherinvoicetc.php, payment_otherstc.php</dd></div><div><dt>Zafira v5</dt><dd>buttons disabled 'not migrated yet'</dd></div></dl>
-  <p class="meta"><code>paymentGridTcDb.js migrated:false</code><span class="refs">A8-01 · large: four page ports</span></p>
+  <p class="meta"><code>paymentGridTcDb.js migrated:false</code><span class="refs">Main 367b78c · backend/src/services/paymentGridTcDb.js:111 · A8-01 · large: four page ports · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/72">PR #72</a> on main dde5ddb; source checked at 367b78c.</span></p>
 </article>
 <article class="issue" id="TCO-03" data-status="pr" data-kind="route" data-sev="high">
   <div class="issue-head"><a class="id" href="#TCO-03">TCO-03</a><span class="sev sev-high">High</span><h4>Push to Post Ops has no mandatory-field gate</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a></span></div>
@@ -800,15 +805,15 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>in_ops_tc.php 276, 328</dd></div><div><dt>Zafira v5</dt><dd>only on Post Ops / History</dd></div></dl>
   <p class="meta"><code>OpsTcInOpsGlancePage.jsx</code><span class="refs">A8-06</span></p>
 </article>
-<article class="issue" id="TCO-08" data-status="pr" data-kind="route" data-sev="med">
-  <div class="issue-head"><a class="id" href="#TCO-08">TCO-08</a><span class="sev sev-med">Medium</span><h4>TC Agency Letter 'PDA Request Letter' returns 501</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a></span></div>
+<article class="issue" id="TCO-08" data-status="fixed" data-kind="route" data-sev="med">
+  <div class="issue-head"><a class="id" href="#TCO-08">TCO-08</a><span class="sev sev-med">Medium</span><h4>TC Agency Letter 'PDA Request Letter' returns 501</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/71">#71</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>allPdf.php?id=66</dd></div><div><dt>Zafira v5</dt><dd>live link → JSON 501</dd></div></dl>
-  <p class="meta"><code>routes/vc.js 1206</code><span class="refs">A8-07, A11-02 · PDF port · TC letters rebuilt on the Spot workflow</span></p>
+  <p class="meta"><code>routes/vc.js 1206</code><span class="refs">Main 367b78c · backend/src/services/agencyLetterPdfService.js:665 · A8-07, A11-02 · PDF port · TC letters rebuilt on the Spot workflow · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/71">PR #71</a> on main dde5ddb; source checked at 367b78c.</span></p>
 </article>
 <article class="issue" id="TCO-09" data-status="open" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-09">TCO-09</a><span class="sev sev-med">Medium</span><h4>TC Checklist 'Generate PDF' is an inert label</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>allPdf.php?id=80</dd></div><div><dt>Zafira v5</dt><dd>span 'PDF not migrated yet'</dd></div></dl>
-  <p class="meta"><code>OpsTcChecklistPage.jsx 191</code><span class="refs">A8-08, A11-10 · PDF port</span></p>
+  <p class="meta"><code>OpsTcChecklistPage.jsx 191</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsTcChecklistPage.jsx:191 · A8-08, A11-10 · PDF port</span></p>
 </article>
 <article class="issue" id="TCO-10" data-status="pr" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-10">TCO-10</a><span class="sev sev-med">Medium</span><h4>'Add TC Sheet' guard never applies</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a></span></div>
@@ -818,22 +823,22 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TCO-14" data-status="owner" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-14">TCO-14</a><span class="sev sev-med">Medium</span><h4>Finalised Voyage Fixtures (TC) page is unrouted</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>live menu item</dd></div><div><dt>Zafira v5</dt><dd>redirected; fixtures go straight to Ops (documented bypass)</dd></div></dl>
-  <p class="meta"><code>App.jsx 187-190</code><span class="refs">A8-10, A11-03</span></p>
+  <p class="meta"><code>App.jsx 187-190</code><span class="refs">Main 367b78c · frontend/src/App.jsx:189 · A8-10, A11-03</span></p>
 </article>
 <article class="issue" id="TCO-24" data-status="owner" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-24">TCO-24</a><span class="sev sev-low">Low</span><h4>Charterers side broker vendor is read-only, so that commission row never gets an Invoice button</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>readonly picker (updatecost_sheet_tc.php:775)</dd></div><div><dt>Zafira v5</dt><dd>same in #73</dd></div></dl>
-  <p class="meta"><code>TcCalculatePage.jsx worksheet pickers</code><span class="refs">found building #73 · make it editable?</span></p>
+  <p class="meta"><code>TcCalculatePage.jsx worksheet pickers</code><span class="refs">Main 367b78c · frontend/pages/internal-user/tc/TcCalculatePage.jsx:311 · found building #73 · make it editable?</span></p>
 </article>
 <article class="issue" id="TCO-31" data-status="owner" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-31">TCO-31</a><span class="sev sev-low">Low</span><h4>TC forms: a company with only Level 2 approvers cannot finish approval; a reopened paid Payment Advice counts its own payment</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>same (hireinvoicetc.php:4089, payment_otherstc.php:1120)</dd></div><div><dt>Zafira v5</dt><dd>same</dd></div></dl>
-  <p class="meta"><code>TC form approval status mapping; tcPaymentAdviceDb.js previous payments</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · Legacy parity, kept</span></p>
+  <p class="meta"><code>TC form approval status mapping; tcPaymentAdviceDb.js previous payments</code><span class="refs">Main 367b78c · backend/src/services/tcPaymentAdviceDb.js:16 · GPT 6.2 Sol review of #69-#73, 3 Dec · Legacy parity, kept</span></p>
 </article></div>
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="TCO-28" data-status="open" data-kind="bug" data-sev="med">
   <div class="issue-head"><a class="id" href="#TCO-28">TCO-28</a><span class="sev sev-med">Medium</span><h4>TC Letters: two agents at the same port share one tab, draft and saved-letter lookup</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>agency_letter_inops_tc.php</dd></div><div><dt>Zafira v5</dt><dd>port key and saved-letter query omit the agent</dd></div></dl>
-  <p class="meta"><code>agencyLetterDb.js loadLetterForPort, OpsVcAgencyLetterPage.jsx port key</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · Letters on hold</span></p>
+  <p class="meta"><code>agencyLetterDb.js loadLetterForPort, OpsVcAgencyLetterPage.jsx port key</code><span class="refs">Main 367b78c · backend/src/services/agencyLetterDb.js:584 · GPT 6.2 Sol review of #69-#73, 3 Dec · Letters on hold</span></p>
 </article>
 <article class="issue" id="TCO-11" data-status="pr" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-11">TCO-11</a><span class="sev sev-low">Low</span><h4>Other Expense 'Total Payment made' blank instead of 0</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a></span></div>
@@ -853,52 +858,52 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="TCO-18" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-18">TCO-18</a><span class="sev sev-low">Low</span><h4>Agency letter username takes '20' as the year (2020 for any 20xx date), Spot and TC</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>year of the letter date</dd></div><div><dt>Zafira v5</dt><dd>2020</dd></div></dl>
-  <p class="meta"><code>agencyLetterDb.js:29, OpsVcAgencyLetterPage.jsx:99 regex (\d{2}|\d{4})</code><span class="refs">found in #71 QA · owner 3 Dec: leave as is</span></p>
+  <p class="meta"><code>agencyLetterDb.js:29, OpsVcAgencyLetterPage.jsx:99 regex (\d{2}|\d{4})</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsVcAgencyLetterPage.jsx:99 · found in #71 QA · owner 3 Dec: leave as is</span></p>
 </article>
 <article class="issue" id="TCO-19" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-19">TCO-19</a><span class="sev sev-low">Low</span><h4>Bunkers Stemmed (master) letter text is prefilled with the agent wording, Spot and TC</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>master wording</dd></div><div><dt>Zafira v5</dt><dd>agent wording</dd></div></dl>
-  <p class="meta"><code>agency letter page, master letter body</code><span class="refs">found in #71 QA · owner 3 Dec: leave as is for now</span></p>
+  <p class="meta"><code>agency letter page, master letter body</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsVcAgencyLetterPreviewModal.jsx:651 · found in #71 QA · owner 3 Dec: leave as is for now</span></p>
 </article>
 <article class="issue" id="TCO-20" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-20">TCO-20</a><span class="sev sev-low">Low</span><h4>TC PDA Request letter keeps the voyage wording 'possible loading… for cargo'</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>TC wording</dd></div><div><dt>Zafira v5</dt><dd>voyage wording</dd></div></dl>
-  <p class="meta"><code>TC PDA Request letter text</code><span class="refs">found in #71 QA · owner 3 Dec: leave, letter works</span></p>
+  <p class="meta"><code>TC PDA Request letter text</code><span class="refs">Main 367b78c · backend/src/services/agencyLetterPdfService.js:665 · found in #71 QA · owner 3 Dec: leave, letter works</span></p>
 </article>
 <article class="issue" id="TCO-21" data-status="owner" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-21">TCO-21</a><span class="sev sev-low">Low</span><h4>Contract Finance 'Date paid' shows an arbitrary payment's date</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>same: SUM(P_AMT), P_DATE without GROUP BY</dd></div><div><dt>Zafira v5</dt><dd>same (08-03-2026 after a 03-12-2026 payment)</dd></div></dl>
-  <p class="meta"><code>paymentGridTcDb.js paid summaries; payment_grid_tc.php</code><span class="refs">F2 in #72 QA · fix (latest date) or keep Legacy</span></p>
+  <p class="meta"><code>paymentGridTcDb.js paid summaries; payment_grid_tc.php</code><span class="refs">Main 367b78c · backend/src/services/paymentGridTcDb.js:76 · F2 in #72 QA · fix (latest date) or keep Legacy</span></p>
 </article>
 <article class="issue" id="TCO-23" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-23">TCO-23</a><span class="sev sev-low">Low</span><h4>TC Hire Invoice Attn, Exchange Rate and Payment Terms inputs have no label association</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>n/a</dd></div><div><dt>Zafira v5</dt><dd>unlabelled inputs (accessibility)</dd></div></dl>
-  <p class="meta"><code>OpsTcHireInvoicePage.jsx</code><span class="refs">F5 in #72 QA</span></p>
+  <p class="meta"><code>OpsTcHireInvoicePage.jsx</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsTcHireInvoicePage.jsx:502 · F5 in #72 QA</span></p>
 </article>
 <article class="issue" id="TCO-29" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-29">TCO-29</a><span class="sev sev-low">Low</span><h4>TC letters saved before the tc_agency_letter migration (PORT/PORTID NULL) do not show in Saved Letters; added text columns stay latin1</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>lists rows by PORT_OF_CALL</dd></div><div><dt>Zafira v5</dt><dd>loader needs PORT = TC and PORTID</dd></div></dl>
-  <p class="meta"><code>tcAgencyLetterMigration.js, agencyLetterDb.js</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · clone has 0 such rows; prod not checked</span></p>
+  <p class="meta"><code>tcAgencyLetterMigration.js, agencyLetterDb.js</code><span class="refs">Main 367b78c · backend/src/migrations/tcAgencyLetterMigration.js:18 · GPT 6.2 Sol review of #69-#73, 3 Dec · clone has 0 such rows; prod not checked</span></p>
 </article>
 <article class="issue" id="TCO-30" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-30">TCO-30</a><span class="sev sev-low">Low</span><h4>Concurrency and stale keys on letters and TC forms: duplicate letter type or draft on parallel saves, a stale letter id can replace another letter's rows, stale form ids/keys are not scoped</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>same (no locks)</dd></div><div><dt>Zafira v5</dt><dd>shared Spot pattern, reachable by parallel tabs or direct API</dd></div></dl>
-  <p class="meta"><code>agencyLetterDb.js update/insert; hireInvoiceTcDb.js, hireStatementTcDb.js, tcPaymentAdviceDb.js, otherInvoiceDb.js saves</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec</span></p>
+  <p class="meta"><code>agencyLetterDb.js update/insert; hireInvoiceTcDb.js, hireStatementTcDb.js, tcPaymentAdviceDb.js, otherInvoiceDb.js saves</code><span class="refs">Main 367b78c · backend/src/services/agencyLetterDb.js:1216 · GPT 6.2 Sol review of #69-#73, 3 Dec</span></p>
 </article>
 <article class="issue" id="TCO-32" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-32">TCO-32</a><span class="sev sev-low">Low</span><h4>TC worksheet edge cases: multi-trip sheets show the estimate's last trip on trip 1; a stale new-sheet form can mix two source TCOUTIDs; X-RATE seeding rounds differently</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>renders each trip with its own id; seeds a cent-rounded USD rate</dd></div><div><dt>Zafira v5</dt><dd>trip 1 from the estimate endpoint; full-precision X-RATE</dd></div></dl>
-  <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js, tcEstimates.js calcTcTotals</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · 0 multi-trip sheets in Bainbridge (588) and prod (13)</span></p>
+  <p class="meta"><code>OpsTcCostSheetPage.jsx, tcCostSheetDb.js, tcEstimates.js calcTcTotals</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsTcCostSheetPage.jsx:182 · GPT 6.2 Sol review of #69-#73, 3 Dec · 0 multi-trip sheets in Bainbridge (588) and prod (13)</span></p>
 </article>
 <article class="issue" id="TCO-33" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-33">TCO-33</a><span class="sev sev-low">Low</span><h4>TC worksheet validation and defaults: a synthetic TC In recap shows no Final Hire-age vendor picker; a free-text expense description still needs a vendor; a new sheet pre-fills Hire Income with the charterer</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>selTCVendor_1 always required; select loads blank for unlisted text; setVendorForNetHire only on updatecost_sheet_tc.php</dd></div><div><dt>Zafira v5</dt><dd>as described</dd></div></dl>
-  <p class="meta"><code>TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep the charterer pre-fill on a new sheet; the picker and free-text items stay open</span></p>
+  <p class="meta"><code>TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ops/OpsTcCostSheetPage.jsx:69 · GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep the charterer pre-fill on a new sheet; the picker and free-text items stay open</span></p>
 </article>
 <article class="issue" id="TCO-34" data-status="open" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-34">TCO-34</a><span class="sev sev-low">Low</span><h4>Vendor pickers list at most 1000 active vendors</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>getVendorListNewUpdate: no limit</dd></div><div><dt>Zafira v5</dt><dd>LIMIT 1000 (prod has 35; Bainbridge 3104)</dd></div></dl>
-  <p class="meta"><code>tcEstimateDb.js lookups charterers query</code><span class="refs">found in the 3 Dec hand-read · pre-existing</span></p>
+  <p class="meta"><code>tcEstimateDb.js lookups charterers query</code><span class="refs">Main 367b78c · backend/src/services/tcEstimateDb.js:763 · found in the 3 Dec hand-read · pre-existing</span></p>
 </article>
 <article class="issue" id="TCO-36" data-status="fixed" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#TCO-36">TCO-36</a><span class="sev sev-low">Low</span><h4>Worksheet save deletes revenue off-hire bunker rows (chartering_estimate_tc_slave5 IDENTITY OFF&lt;n&gt;) that the fixture page writes</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/86">#86</a></span></div>
@@ -926,7 +931,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="COA-03" data-status="owner" data-kind="wiring" data-sev="low">
   <div class="issue-head"><a class="id" href="#COA-03">COA-03</a><span class="sev sev-low">Low</span><h4>'Minimum Quantity per Shipment' is modern-only and never saved</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>no field</dd></div><div><dt>Zafira v5</dt><dd>typed value lost</dd></div></dl>
-  <p class="meta"><code>CoaFormPage.jsx 449</code><span class="refs">A9-08 · persist or remove</span></p>
+  <p class="meta"><code>CoaFormPage.jsx 449</code><span class="refs">Main 367b78c · frontend/pages/internal-user/coa/CoaFormPage.jsx:449 · A9-08 · persist or remove</span></p>
 </article></div>
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="COA-01" data-status="pr" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#COA-01">COA-01</a><span class="sev sev-med">Medium</span><h4>Post Ops → Push to History is missing</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a></span></div>
@@ -936,7 +941,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="COA-02" data-status="open" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#COA-02">COA-02</a><span class="sev sev-med">Medium</span><h4>COA and relet rows have no payment-grid link</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>payment_gridcoa.php, payment_gridrelet.php</dd></div><div><dt>Zafira v5</dt><dd>no path</dd></div></dl>
-  <p class="meta"><code>CoaOpsListPage.jsx</code><span class="refs">A9-04 · may need grid ports</span></p>
+  <p class="meta"><code>CoaOpsListPage.jsx</code><span class="refs">Main 367b78c · frontend/pages/internal-user/coa/CoaOpsListPage.jsx:169 · A9-04 · may need grid ports</span></p>
 </article></div>
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="CR-03" data-status="pr" data-kind="bug" data-sev="high">
   <div class="issue-head"><a class="id" href="#CR-03">CR-03</a><span class="sev sev-high">High</span><h4>Cargo relet intake and stowage fields are dropped on save</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a></span></div>
@@ -964,7 +969,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="PC-05" data-status="owner" data-kind="calc" data-sev="med">
   <div class="issue-head"><a class="id" href="#PC-05">PC-05</a><span class="sev sev-med">Medium</span><h4>Any hire-rate edit overwrites every off-hire rate</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>off-hire rate typed by user</dd></div><div><dt>Zafira v5</dt><dd>replaced by covering hire rate</dd></div></dl>
-  <p class="meta"><code>AddPeriodContractSections.jsx 747/811</code><span class="refs">A9-05 · suggest fill-when-blank</span></p>
+  <p class="meta"><code>AddPeriodContractSections.jsx 747/811</code><span class="refs">Main 367b78c · frontend/pages/internal-user/period-contract/AddPeriodContractSections.jsx:747 · A9-05 · suggest fill-when-blank</span></p>
 </article>
 <article class="issue" id="PC-02" data-status="pr" data-kind="calc" data-sev="low">
   <div class="issue-head"><a class="id" href="#PC-02">PC-02</a><span class="sev sev-low">Low</span><h4>Off-hire dates without a time become full days</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/59">#59</a></span></div>
@@ -1033,7 +1038,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="RPT-07" data-status="open" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#RPT-07">RPT-07</a><span class="sev sev-med">Medium</span><h4>Five live Legacy reports have no modern definition</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Detailed Register VC/TC, Management P&amp;L VC/TC/Clubbed</dd></div><div><dt>Zafira v5</dt><dd>absent from reportsMenu</dd></div></dl>
-  <p class="meta"><code>reportsMenu.js, reportsDefinitions.js</code><span class="refs">A11-14 (PARTIAL) · large</span></p>
+  <p class="meta"><code>reportsMenu.js, reportsDefinitions.js</code><span class="refs">Main 367b78c · frontend/constants/reportsMenu.js:7 · A11-14 (PARTIAL) · large</span></p>
 </article></div>
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="RPT-08" data-status="open" data-kind="bug" data-sev="med">
   <div class="issue-head"><a class="id" href="#RPT-08">RPT-08</a><span class="sev sev-med">Medium</span><h4>COA/Spot report filter uses c.COAAID</h4><span class="status st-open">Open</span></div>
@@ -1057,82 +1062,82 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="GP-06" data-status="pr" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#GP-06">GP-06</a><span class="sev sev-med">Medium</span><h4>List drops the Voyage Numbers column</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Spot: GROUP_CONCAT(DISTINCT freight_cost_estimete_master.VOYAGE_NO) per SOA; TC: latest chartering_estimate_tc_master.TC_NO per request row</dd></div><div><dt>Zafira v5</dt><dd>columns #, SOA No., Trade Type, Date, Vendor, Amount, PIC, Status, Details; query never joins voyages, so search can't find a voyage either</dd></div></dl>
-  <p class="meta"><code>combinedSoaPayableDb.js dbListCombinedSoaPayable; CombinedSoaPayablePage.jsx 232-243</code><span class="refs">seed SOA-0001-2026 spans 26001-10, 26003, 260003-1 (Legacy query) - not visible in v5 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>combinedSoaPayableDb.js dbListCombinedSoaPayable; CombinedSoaPayablePage.jsx 232-243</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:232 · seed SOA-0001-2026 spans 26001-10, 26003, 260003-1 (Legacy query) - not visible in v5 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-08" data-status="pr" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#GP-08">GP-08</a><span class="sev sev-med">Medium</span><h4>Add Payment uses free-text cost lines with invented cost types instead of the estimate's vendor cost lines</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>lines come only from the latest estimate for the vendor and year: bunkers nett supply, brokerage, ORC, OSB, load/discharge/transit/bunkering port cost, OPA fee (TC: other expenses typed Charterer/Shipowner/Technical, plus OSB); voyage, vessel, cost desc, type and estimate are read-only; lines already in request_master are excluded</dd></div><div><dt>Zafira v5</dt><dd>one blank editable row; Voy No, Vessel, Cost Desc and Estimated are typed by hand; cost types add Agency, Insurance, Other (Spot) and Hire, Off Hire, Owners Expenses (TC); hidden COMID/NAME_ID/GRADEID/PORT/ACCOUNT_TYPE are never carried</dd></div></dl>
-  <p class="meta"><code>AddGroupPaymentPage.jsx 28-50, 65-95, 584-705</code><span class="refs">pairs with GP-01 · addcombinedpayablesoa.php 36-530, options.php getCombinedSOAPayableDataTC · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 28-50, 65-95, 584-705</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:584 · pairs with GP-01 · addcombinedpayablesoa.php 36-530, options.php getCombinedSOAPayableDataTC · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-09" data-status="pr" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#GP-09">GP-09</a><span class="sev sev-med">Medium</span><h4>Per-line attachments are dropped</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>attach_file_N[] stored on each request_master row (ATTACHMENTS, ATTACHMENTS_NAME); header upload is empty on create</dd></div><div><dt>Zafira v5</dt><dd>line attach button keeps only the file name in state and never sends the file; only the header dropzone files are posted</dd></div></dl>
-  <p class="meta"><code>AddGroupPaymentPage.jsx 680-694, 415</code><span class="refs">createCombinedSOAPayable · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 680-694, 415</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:680 · createCombinedSOAPayable · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-10" data-status="owner" data-kind="wiring" data-sev="low">
-  <div class="issue-head"><a class="id" href="#GP-10">GP-10</a><span class="sev sev-low">Low</span><h4>Exchange currency list is hardcoded on a real database</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
+  <div class="issue-head"><a class="id" href="#GP-10">GP-10</a><span class="sev sev-low">Low</span><h4>Exchange currency list is hardcoded on a real database</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>getCurrencyList() from the currency master (local DB: USD, EURO, ...)</dd></div><div><dt>Zafira v5</dt><dd>/new returns mock USD, EUR, SGD, INR even when the DB is configured; EUR would not match the master's EURO</dd></div></dl>
-  <p class="meta"><code>combinedSoaPayableService.js 122-135</code><span class="refs">API 4 Dec · <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> keeps the Legacy getCurrencyList() fixed list (Bainbridge has no currency table behind it); owner to confirm, 4 Dec</span></p>
+  <p class="meta"><code>combinedSoaPayableService.js 122-135</code><span class="refs">Main 367b78c · backend/src/services/combinedSoaPayableService.js:135 · API 4 Dec · <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> keeps the Legacy getCurrencyList() fixed list (Bainbridge has no currency table behind it); owner to confirm, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-11" data-status="pr" data-kind="wiring" data-sev="low">
   <div class="issue-head"><a class="id" href="#GP-11">GP-11</a><span class="sev sev-low">Low</span><h4>Banking option ids and labels differ from Legacy</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>option value vendor_master_slave.RANDOMID (stored in BANKING_ID and request_master.VENDOR_SLAVEID); label NAME - ACCOUNTNO - IBAN_NO</dd></div><div><dt>Zafira v5</dt><dd>Generic Finances vendor banking returns SLAVEID as id and the bank name as label</dd></div></dl>
-  <p class="meta"><code>AddGroupPaymentPage.jsx 292-304; genericFinances vendor banking</code><span class="refs">API 4 Dec: vendor 15 bank id 23 (SLAVEID) vs RANDOMID 990005 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 292-304; genericFinances vendor banking</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:292 · API 4 Dec: vendor 15 bank id 23 (SLAVEID) vs RANDOMID 990005 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-12" data-status="pr" data-kind="wiring" data-sev="low">
   <div class="issue-head"><a class="id" href="#GP-12">GP-12</a><span class="sev sev-low">Low</span><h4>TC Add Payment has no business-type filter</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>TC lines filtered by chartering_estimate_tc_master.ESTIMATE_TYPE = selected business type (and FIXED=1, FINAL_ID set)</dd></div><div><dt>Zafira v5</dt><dd>no business type on the form or in the request</dd></div></dl>
-  <p class="meta"><code>AddGroupPaymentPage.jsx 484-497</code><span class="refs">options.php getCombinedSOAPayableDataTC · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 484-497</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:484 · options.php getCombinedSOAPayableDataTC · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article></div>
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="GP-01" data-status="pr" data-kind="route" data-sev="high">
   <div class="issue-head"><a class="id" href="#GP-01">GP-01</a><span class="sev sev-high">High</span><h4>Add Group Payment can't load cost lines or save on the live DB</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>insert SOA master + request rows; cost lines options.php 111/114</dd></div><div><dt>Zafira v5</dt><dd>501 'not wired yet', empty lines and vendors</dd></div></dl>
-  <p class="meta"><code>combinedSoaPayableService.js 135-224</code><span class="refs">A10-04, A11-01 · large · re-checked 4 Dec on local 3306: /cost-lines returns [] with &quot;Live cost-line lookup is not wired yet&quot; (UI ignores the message), POST returns 501 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>combinedSoaPayableService.js 135-224</code><span class="refs">Main 367b78c · backend/src/services/combinedSoaPayableService.js:166 · A10-04, A11-01 · large · re-checked 4 Dec on local 3306: /cost-lines returns [] with &quot;Live cost-line lookup is not wired yet&quot; (UI ignores the message), POST returns 501 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-03" data-status="pr" data-kind="route" data-sev="high">
   <div class="issue-head"><a class="id" href="#GP-03">GP-03</a><span class="sev sev-high">High</span><h4>No screen to open, edit or approve a group payment; the Edit icon leads to a blank page</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>updatecombinedpayablesoa.php(_tc): request lines with estimated cost per line, Level 1 approver pick, Submit to edit / Send for Approval / L1 Submit &amp; Approve / L2 / Accounts Approve (status 0-6), Payment Hold/Payable, attachments, user_alerts per step, request_master P_AMT/P_DATE on Paid</dd></div><div><dt>Zafira v5</dt><dd>Edit icon links to /legacy-dryout/updatecombinedpayablesoa.php?id=N: HTTP 500 locally, and on prod the URL serves the React index page; no API to read lines or change status</dd></div></dl>
-  <p class="meta"><code>CombinedSoaPayablePage.jsx 57-70, 271; combinedSoaPayableDb.js editHref; routes/combinedSoaPayable.js (list + create only)</code><span class="refs">browser 4 Dec: blank page, status 500 · prod GET 200 returns the SPA index · large · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 57-70, 271; combinedSoaPayableDb.js editHref; routes/combinedSoaPayable.js (list + create only)</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:271 · browser 4 Dec: blank page, status 500 · prod GET 200 returns the SPA index · large · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-04" data-status="pr" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#GP-04">GP-04</a><span class="sev sev-med">Medium</span><h4>Generate PDF for a group payment is missing</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Generate PDF button, allPdf.php?id=90&amp;csp=SOAID; also produced automatically when the SOA reaches Pending for Payment</dd></div><div><dt>Zafira v5</dt><dd>no PDF anywhere for Group Payments</dd></div></dl>
-  <p class="meta"><code>(no route)</code><span class="refs">depends on GP-03 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>(no route)</code><span class="refs">Main 367b78c · backend/src/services/combinedSoaPayableService.js:67 · depends on GP-03 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-05" data-status="pr" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#GP-05">GP-05</a><span class="sev sev-med">Medium</span><h4>Management 'Open' (re-open for editing) action is missing from the list</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>mgmt users see Open on every row with status != 0; POST soaid_to_open sets STATUS = 0</dd></div><div><dt>Zafira v5</dt><dd>Details column has only the Edit icon</dd></div></dl>
-  <p class="meta"><code>CombinedSoaPayablePage.jsx 270-274</code><span class="refs">combined_payable_soa.php 12-21, 147-150 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 270-274</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:271 · combined_payable_soa.php 12-21, 147-150 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article></div>
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="GP-02" data-status="pr" data-kind="bug" data-sev="high">
   <div class="issue-head"><a class="id" href="#GP-02">GP-02</a><span class="sev sev-high">High</span><h4>Add Payment's Vendor dropdown is always empty on a real database</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>vendor list from vendor_master (getVendorListNewUpdate)</dd></div><div><dt>Zafira v5</dt><dd>/combined-soa-payable/new returns vendors [] on a live DB; the fallback reads gf.vendors, but /generic-finances/new returns { lookups: { vendors } }, so the list stays empty and nothing can be picked</dd></div></dl>
-  <p class="meta"><code>AddGroupPaymentPage.jsx 236-246; combinedSoaPayableService.js getGroupPaymentLookups 131-142</code><span class="refs">browser 4 Dec, stack on local 3306 zafira, user support: dropdown opens with 0 options · /generic-finances/new has 28 vendors under lookups · since 11ca561 (26 Aug) · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 236-246; combinedSoaPayableService.js getGroupPaymentLookups 131-142</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:236 · browser 4 Dec, stack on local 3306 zafira, user support: dropdown opens with 0 options · /generic-finances/new has 28 vendors under lookups · since 11ca561 (26 Aug) · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-07" data-status="pr" data-kind="bug" data-sev="med">
   <div class="issue-head"><a class="id" href="#GP-07">GP-07</a><span class="sev sev-med">Medium</span><h4>Year filter and 'All trades' paginate wrongly once there are more rows than one page</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>one DataTable with every row</dd></div><div><dt>Zafira v5</dt><dd>Year + one trade type: filters only the current server page, then slices it again, so page 2+ is empty and the total is the page count. All trades: fetches max 500 per type and pages in the browser (Bainbridge has 1,519 Spot SOAs). Year options are only the last 3 years</dd></div></dl>
-  <p class="meta"><code>CombinedSoaPayablePage.jsx 132-187, 49-55</code><span class="refs">code-traced; not reproduced in browser (seed has 7 rows) · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 132-187, 49-55</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:132 · code-traced; not reproduced in browser (seed has 7 rows) · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-13" data-status="pr" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#GP-13">GP-13</a><span class="sev sev-low">Low</span><h4>Creator permission fails open and isn't enforced on Add</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Add New only when SOA_CHK_CRETR = 1</dd></div><div><dt>Zafira v5</dt><dd>creator check returns true on any query error; /new always sends canCreate true; the add route and POST don't check the permission</dd></div></dl>
-  <p class="meta"><code>combinedSoaPayableDb.js 52-66; combinedSoaPayableService.js 135; routes/combinedSoaPayable.js 93-99</code><span class="refs">code-traced · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>combinedSoaPayableDb.js 52-66; combinedSoaPayableService.js 135; routes/combinedSoaPayable.js 93-99</code><span class="refs">Main 367b78c · backend/src/services/combinedSoaPayableDb.js:52 · code-traced · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-14" data-status="pr" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#GP-14">GP-14</a><span class="sev sev-low">Low</span><h4>List display differences: status colours, badge casing, TC order, empty amount</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>red for Submit to Edit / Sent for Review / Pending for Payment, amber for L1/L2, green Paid; TC list ordered SOAID ascending; missing amount shows 0</dd></div><div><dt>Zafira v5</dt><dd>red states shown amber; 'SUBMIT TO EDIT' and 'PAID' render upper-case while other states are title case; TC ordered descending; missing amount shows a dash</dd></div></dl>
-  <p class="meta"><code>CombinedSoaPayablePage.jsx 32-36, 263; combinedSoaPayableDb.js ORDER BY</code><span class="refs">browser 4 Dec screenshot 01 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>CombinedSoaPayablePage.jsx 32-36, 263; combinedSoaPayableDb.js ORDER BY</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:263 · browser 4 Dec screenshot 01 · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-15" data-status="pr" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#GP-15">GP-15</a><span class="sev sev-low">Low</span><h4>Add Payment line helpers differ: Payment No doesn't copy to Remarks; clearing invoice amount keeps Actual</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>setValinRemarks copies Payment No into Remarks; setamtinActAmt always copies Vendor Invoice Amount into Actual</dd></div><div><dt>Zafira v5</dt><dd>no Payment No copy; actual = value || previous actual</dd></div></dl>
-  <p class="meta"><code>AddGroupPaymentPage.jsx 630-653</code><span class="refs">addcombinedpayablesoa.php setValinRemarks, setamtinActAmt · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>AddGroupPaymentPage.jsx 630-653</code><span class="refs">Main 367b78c · frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:630 · addcombinedpayablesoa.php setValinRemarks, setamtinActAmt · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article>
 <article class="issue" id="GP-16" data-status="pr" data-kind="bug" data-sev="low">
   <div class="issue-head"><a class="id" href="#GP-16">GP-16</a><span class="sev sev-low">Low</span><h4>Dead and mock code in Group Payments</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/85">#85</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>-</dd></div><div><dt>Zafira v5</dt><dd>~200 lines of mock rows, vendors, currencies and cost lines in the service; unused exports combinedSoaPayableAppPath, combinedSoaPayableTcAppPath, groupPaymentsAddTcAppPath; header 'Add Payment (TC)' check looks for contractType=tc in the pathname, which never has the query, so the TC breadcrumb says 'Add Payment'</dd></div></dl>
-  <p class="meta"><code>combinedSoaPayableService.js 8-112, 114-323; combinedSoaPayablePageHeaders.js 23-38, 46-50</code><span class="refs">grep: 0 uses of the three exports · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
+  <p class="meta"><code>combinedSoaPayableService.js 8-112, 114-323; combinedSoaPayablePageHeaders.js 23-38, 46-50</code><span class="refs">Main 367b78c · backend/src/services/combinedSoaPayableService.js:8 · grep: 0 uses of the three exports · fixed in <a href="https://github.com/sevenoceans367/zafira_react/pull/85">PR #85</a> (open, not merged), live-checked on clone 13357, 4 Dec</span></p>
 </article></div>
 </section>
 <section class="page" id="p-app">
@@ -1146,32 +1151,32 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <div class="kind-group" data-kind="wiring"><h3><span class="kind kind-wiring">Wiring & persistence</span></h3><article class="issue" id="APP-07" data-status="owner" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-07">APP-07</a><span class="sev sev-med">Medium</span><h4>Home shows literal activity counts and a client-side 'Demo view'</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>—</dd></div><div><dt>Zafira v5</dt><dd>cards follow a demo role picker, not permissions</dd></div></dl>
-  <p class="meta"><code>ModuleHomePage.jsx 75-197</code><span class="refs">A11-05</span></p>
+  <p class="meta"><code>ModuleHomePage.jsx 75-197</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ModuleHomePage.jsx:75 · A11-05</span></p>
 </article>
 <article class="issue" id="APP-08" data-status="owner" data-kind="wiring" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-08">APP-08</a><span class="sev sev-med">Medium</span><h4>VC Dashboard charts are sample data</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>sopf/index.php live</dd></div><div><dt>Zafira v5</dt><dd>labelled 'Sample data'</dd></div></dl>
-  <p class="meta"><code>VcDashboardPage.jsx, dashboardDemoData.js</code><span class="refs">A10-07, A11-16 · the false 'sourced from Daily Positions' text is fixed in the reports PR</span></p>
+  <p class="meta"><code>VcDashboardPage.jsx, dashboardDemoData.js</code><span class="refs">Main 367b78c · frontend/pages/internal-user/vc/VcDashboardPage.jsx:73 · A10-07, A11-16 · the false 'sourced from Daily Positions' text is fixed in the reports PR</span></p>
 </article></div>
 <div class="kind-group" data-kind="route"><h3><span class="kind kind-route">Routes & actions</span></h3><article class="issue" id="APP-01" data-status="open" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-01">APP-01</a><span class="sev sev-med">Medium</span><h4>Historical Data entry (VC and TC) not ported</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>addhistoricaldata(tc).php + STATUS=5 lists</dd></div><div><dt>Zafira v5</dt><dd>no route</dd></div></dl>
-  <p class="meta"><code>—</code><span class="refs">A8-11, A11-11 · large</span></p>
+  <p class="meta"><code>—</code><span class="refs">Main 367b78c · frontend/src/App.jsx:122 · A8-11, A11-11 · large</span></p>
 </article>
 <article class="issue" id="APP-02" data-status="open" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-02">APP-02</a><span class="sev sev-med">Medium</span><h4>Upload Voyage Reports not ported</h4><span class="status st-open">Open</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>uploadvoyagereport.php</dd></div><div><dt>Zafira v5</dt><dd>no route</dd></div></dl>
-  <p class="meta"><code>—</code><span class="refs">A11-12 · large</span></p>
+  <p class="meta"><code>—</code><span class="refs">Main 367b78c · frontend/src/App.jsx:122 · A11-12 · large</span></p>
 </article>
 <article class="issue" id="APP-04" data-status="owner" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-04">APP-04</a><span class="sev sev-med">Medium</span><h4>Dryin and Relet menu screens have no modern route</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>Open Cargo Position, Nominations, TC Contract, Vessel Relet …</dd></div><div><dt>Zafira v5</dt><dd>none</dd></div></dl>
-  <p class="meta"><code>—</code><span class="refs">A11-13 · scope decision</span></p>
+  <p class="meta"><code>—</code><span class="refs">Main 367b78c · frontend/src/App.jsx:122 · A11-13 · scope decision</span></p>
 </article>
 <article class="issue" id="APP-05" data-status="owner" data-kind="route" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-05">APP-05</a><span class="sev sev-med">Medium</span><h4>Risk / FFA / bunker hedge module not ported</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>display_internal_user_risk.inc.php</dd></div><div><dt>Zafira v5</dt><dd>HedgeX placeholder</dd></div></dl>
-  <p class="meta"><code>—</code><span class="refs">A11-17 · scope decision</span></p>
+  <p class="meta"><code>—</code><span class="refs">Main 367b78c · frontend/src/App.jsx:122 · A11-17 · scope decision</span></p>
 </article>
 <article class="issue" id="APP-03" data-status="pr" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#APP-03">APP-03</a><span class="sev sev-low">Low</span><h4>'Year Updation-VC/COA' hidden from the VC Ops sidebar</h4><span class="status st-pr">Fix in PR <a href="https://github.com/sevenoceans367/zafira_react/pull/60">#60</a></span></div>
@@ -1181,32 +1186,32 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 <article class="issue" id="APP-06" data-status="owner" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#APP-06">APP-06</a><span class="sev sev-low">Low</span><h4>No 'VC Out Estimates' entry in the SOC menu</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>SOC menu item</dd></div><div><dt>Zafira v5</dt><dd>reachable via SOPF only</dd></div></dl>
-  <p class="meta"><code>InternalUserSidebar.jsx</code><span class="refs">A11-15</span></p>
+  <p class="meta"><code>InternalUserSidebar.jsx</code><span class="refs">Main 367b78c · frontend/components/InternalUserSidebar.jsx:11 · A11-15</span></p>
 </article>
 <article class="issue" id="APP-09" data-status="owner" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#APP-09">APP-09</a><span class="sev sev-low">Low</span><h4>HedgeX card, Ask AI box and 'See more on Hedgex' do nothing</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>—</dd></div><div><dt>Zafira v5</dt><dd>no-op controls</dd></div></dl>
-  <p class="meta"><code>ModuleHomePage.jsx, DashboardDemoCharts.jsx</code><span class="refs">A11-18, A11-24, A11-25</span></p>
+  <p class="meta"><code>ModuleHomePage.jsx, DashboardDemoCharts.jsx</code><span class="refs">Main 367b78c · frontend/pages/internal-user/ModuleHomePage.jsx:197 · A11-18, A11-24, A11-25</span></p>
 </article>
 <article class="issue" id="APP-10" data-status="owner" data-kind="route" data-sev="low">
   <div class="issue-head"><a class="id" href="#APP-10">APP-10</a><span class="sev sev-low">Low</span><h4>Agent portal document buttons disabled</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>source not identified</dd></div><div><dt>Zafira v5</dt><dd>'Documents coming soon'</dd></div></dl>
-  <p class="meta"><code>AgentDashboardPage.jsx 286/293</code><span class="refs">A11-20</span></p>
+  <p class="meta"><code>AgentDashboardPage.jsx 286/293</code><span class="refs">Main 367b78c · frontend/pages/agent/AgentDashboardPage.jsx:286 · A11-20</span></p>
 </article></div>
 <div class="kind-group" data-kind="bug"><h3><span class="kind kind-bug">Bugs</span></h3><article class="issue" id="APP-12" data-status="owner" data-kind="bug" data-sev="high">
   <div class="issue-head"><a class="id" href="#APP-12">APP-12</a><span class="sev sev-high">High</span><h4>Default admin/agent logins accepted when the DB is not configured</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>DB-backed only</dd></div><div><dt>Zafira v5</dt><dd>admin/admin and a fixed agent code</dd></div></dl>
-  <p class="meta"><code>authService.js 104-146</code><span class="refs">A11-07 · security hardening</span></p>
+  <p class="meta"><code>authService.js 104-146</code><span class="refs">Main 367b78c · backend/src/services/authService.js:107 · A11-07 · security hardening</span></p>
 </article>
-<article class="issue" id="APP-13" data-status="open" data-kind="bug" data-sev="high">
-  <div class="issue-head"><a class="id" href="#APP-13">APP-13</a><span class="sev sev-high">High</span><h4>API routes answer without a session: the VC router (and others, e.g. the TC estimates list) has no auth guard, and writes fall back to the configured user</h4><span class="status st-open">Open</span></div>
+<article class="issue" id="APP-13" data-status="fixed" data-kind="bug" data-sev="high">
+  <div class="issue-head"><a class="id" href="#APP-13">APP-13</a><span class="sev sev-high">High</span><h4>API routes answer without a session: the VC router (and others, e.g. the TC estimates list) has no auth guard, and writes fall back to the configured user</h4><span class="status st-fixed">Fixed <a href="https://github.com/sevenoceans367/zafira_react/pull/83">#83</a></span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>every page checks the internal session (logout_iu)</dd></div><div><dt>Zafira v5</dt><dd>no guard on /api/internal-user/*; curl without a token returns 200</dd></div></dl>
-  <p class="meta"><code>backend/src/routes/api.js router.use(...), backend/src/index.js</code><span class="refs">GPT 6.2 Sol review of #69-#73, 3 Dec (blocker on #69-#73, pre-existing app-wide) · needs its own PR</span></p>
+  <p class="meta"><code>backend/src/routes/api.js router.use(...), backend/src/index.js</code><span class="refs">Main 367b78c · backend/src/routes/api.js:68 · GPT 6.2 Sol review of #69-#73, 3 Dec (blocker on #69-#73, pre-existing app-wide) · needs its own PR · Fixed: <a href="https://github.com/sevenoceans367/zafira_react/pull/83">PR #83</a> on main c7380b7; source checked at 367b78c. The GET download exception at api.js:64 remains outside the write/list fix.</span></p>
 </article>
 <article class="issue" id="APP-11" data-status="owner" data-kind="bug" data-sev="med">
   <div class="issue-head"><a class="id" href="#APP-11">APP-11</a><span class="sev sev-med">Medium</span><h4>Services return mock data when the DB is not configured</h4><span class="status st-owner">Owner decision</span></div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>always DB</dd></div><div><dt>Zafira v5</dt><dd>fabricated rows with HTTP 200 (ops, TC ops, reports, dashboard, SOA)</dd></div></dl>
-  <p class="meta"><code>isDbConfigured() consumers</code><span class="refs">A5-11, A8-16, A10-08, A6-07</span></p>
+  <p class="meta"><code>isDbConfigured() consumers</code><span class="refs">Main 367b78c · backend/src/config.js:39 · A5-11, A8-16, A10-08, A6-07</span></p>
 </article></div>
 </section>
 <p class="empty" id="empty">No issues match these filters.</p>

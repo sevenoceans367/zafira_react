@@ -1,10 +1,10 @@
 {
   "meta": {
     "title": "Zafira v5 parity tracker",
-    "modern": "zafira_react origin/main 470ce3c",
+    "modern": "zafira_react origin/main 367b78c",
     "legacy": "Bainbridge Legacy PHP d4dd2d5 (canonical)",
-    "updated": "2026-12-04",
-    "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated.",
+    "updated": "2026-12-05",
+    "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated. 5 Dec: source and GitHub PR-state reconciliation at 367b78c. PRs #56, #58, #59 and #60 held for integration checks. Earlier runtime evidence retains its original date.",
     "prs": [
       {
         "n": 56,
@@ -23,6 +23,16 @@
         "label": "reports"
       },
       {
+        "n": 85,
+        "label": "Group Payments"
+      }
+    ],
+    "merged": [
+      {
+        "n": 76,
+        "label": "TC recap calc flow (with #44, #45, #46, #57)"
+      },
+      {
         "n": 71,
         "label": "TC letters"
       },
@@ -33,12 +43,22 @@
       {
         "n": 73,
         "label": "TC worksheet save"
-      }
-    ],
-    "merged": [
+      },
       {
-        "n": 76,
-        "label": "TC recap calc flow (with #44, #45, #46, #57)"
+        "n": 57,
+        "label": "TC recap parity"
+      },
+      {
+        "n": 68,
+        "label": "Operational Costs Payment"
+      },
+      {
+        "n": 83,
+        "label": "session and payment checks"
+      },
+      {
+        "n": 88,
+        "label": "TC period extensions"
       }
     ]
   },
@@ -389,7 +409,8 @@
       "legacy": "adds tank clean + inert + gas free + heating × hours; idle rate by passage type",
       "modern": "sea + port working/idle only (TK clean 0.5 MT/d × 2 d at $600 → 600 missing)",
       "where": "computeFromConsumption, pickInPortConsumptionRates; addestimate.php 4178-4239, 4049-4056",
-      "refs": "A3-03 · large: needs new hour inputs"
+      "refs": "A3-03 · large: needs new hour inputs",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateCalculations.js:659"
     },
     {
       "id": "SOPF-20",
@@ -401,7 +422,8 @@
       "legacy": "BL 10,000 less 2% + 500 MT × $8 → 102,000",
       "modern": "100,000 (fields don't exist)",
       "where": "computeEstimateTotals ~1263; addestimate.php 5553-5562, 5697-5712",
-      "refs": "A3-11 · large: new inputs + persistence"
+      "refs": "A3-11 · large: new inputs + persistence",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateCalculations.js:1263"
     },
     {
       "id": "SOPF-21",
@@ -413,7 +435,8 @@
       "legacy": "Add subtracts hireage CVE (6021); Edit does not (updateestimate.php 7179) and has ChkOFFHireBunker",
       "modern": "follows Add",
       "where": "voyageEarnings",
-      "refs": "A3-07 · pick which Legacy page is right"
+      "refs": "A3-07 · pick which Legacy page is right",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateCalculations.js:1897"
     },
     {
       "id": "SOPF-22",
@@ -425,7 +448,8 @@
       "legacy": "no such terms in Bainbridge estimate or cost sheet",
       "modern": "500/day × 40 d = 20,000 deducted when set",
       "where": "operationalExpenses ~1509/1866",
-      "refs": "A3-09, A6-03 · Zafira Legacy has them"
+      "refs": "A3-09, A6-03 · Zafira Legacy has them",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateCalculations.js:1866"
     },
     {
       "id": "SOPF-23",
@@ -437,7 +461,8 @@
       "legacy": "blank",
       "modern": "seeded",
       "where": "estimateDetail.constants.js 187-230",
-      "refs": "A3-13"
+      "refs": "A3-13",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateDetail.constants.js:187"
     },
     {
       "id": "SOPF-24",
@@ -449,7 +474,8 @@
       "legacy": "NaN / Infinity",
       "modern": "silent default",
       "where": "pickPassageSpeedKnots",
-      "refs": "A3-14"
+      "refs": "A3-14",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateCalculations.js:880"
     },
     {
       "id": "SOPF-25",
@@ -461,7 +487,8 @@
       "legacy": "Bainbridge seeds 7 ORC rows (11,000 incl. ILOHC 5,000) and CVE 1,500",
       "modern": "one empty ORC row, CVE blank (follows Zafira Legacy)",
       "where": "estimateDetail.constants.js 650-660",
-      "refs": "F-12 · company-specific defaults"
+      "refs": "F-12 · company-specific defaults",
+      "auditSource": "frontend/pages/internal-user/sopf/estimateDetail.constants.js:634"
     },
     {
       "id": "SOPF-26",
@@ -473,7 +500,8 @@
       "legacy": "fields don't exist in Bainbridge",
       "modern": "reopen falls back (demm comm → default, CO2 cost → 0, NRT → 0.7 × GNRT)",
       "where": "estimateDetailDb.js updateMasterEstimateFields / mapper ~897-985",
-      "refs": "A4-01, A4-02, A4-03 · persist or remove the modern-only fields"
+      "refs": "A4-01, A4-02, A4-03 · persist or remove the modern-only fields",
+      "auditSource": "backend/src/services/estimateDetailDb.js:2637"
     },
     {
       "id": "SOPF-27",
@@ -485,7 +513,8 @@
       "legacy": "addestimate_in.php shows Voyage Earnings only",
       "modern": "adds revenue into an expense sum",
       "where": "EstimateResultsPanels.jsx 80-96",
-      "refs": "A3-15"
+      "refs": "A3-15",
+      "auditSource": "frontend/pages/internal-user/sopf/EstimateResultsPanels.jsx:80"
     },
     {
       "id": "SOPF-16",
@@ -510,7 +539,8 @@
       "legacy": "columns + allPdf.php?id=77 for sent rows",
       "modern": "missing",
       "where": "EstimateListPage.jsx, estimateListDb.js",
-      "refs": "A4-07 (PARTIAL)"
+      "refs": "A4-07 (PARTIAL)",
+      "auditSource": "frontend/pages/internal-user/sopf/EstimateListPage.jsx:587"
     },
     {
       "id": "SA-01",
@@ -584,13 +614,13 @@
       "kind": "bug",
       "sev": "med",
       "status": "parked",
-      "pr": "#45",
       "title": "Editing delivery overwrites the redelivery row",
       "legacy": "independent prices → differential $1,200",
-      "modern": "price kept since PR #45 (shipped), but the delivery quantity is still copied into redelivery: 450 @ 620 becomes 600 @ 620, differential +81,000 → −12,000",
+      "modern": "price kept on main via PR #76, but the delivery quantity is still copied into redelivery: 450 @ 620 becomes 600 @ 620, differential +81,000 → −12,000",
       "where": "TcInHireRecapModal.jsx 667",
-      "refs": "filed 2 Dec · fix proposed in open PR #45 · full fix parked in PR #80 (closed, reopen later)",
-      "decision": "owner, 3 Dec 2026: do not ship yet; owner, 4 Dec 2026: out of scope for now, leave documented here"
+      "refs": "PR #45 closed. The price correction reached main through PR #76. The quantity fix in PR #80 was closed and parked by the owner.",
+      "decision": "owner, 3 Dec 2026: do not ship yet; owner, 4 Dec 2026: out of scope for now, leave documented here",
+      "auditSource": "frontend/pages/internal-user/tc/TcInHireRecapModal.jsx:653"
     },
     {
       "id": "TC-03",
@@ -617,7 +647,7 @@
       "legacy": "$3,000 × 12/365 × 22 = $2,169.86",
       "modern": "+$3,000",
       "where": "tcInRecapCalcs.js 379",
-      "refs": "filed 2 Dec · open PR #44 prorates, but a blank field with a retained per-leg value still misbehaves",
+      "refs": "filed 2 Dec · merged PR #44 prorates, but a blank field with a retained per-leg value still misbehaves",
       "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Browser-checked against Legacy (FUGA, 256/256 rows)."
     },
     {
@@ -640,12 +670,12 @@
       "kind": "calc",
       "sev": "med",
       "status": "fixed",
-      "pr": "#46",
+      "pr": "#76",
       "title": "Editing Days in a dated trip changes the row only",
       "legacy": "dated trip stays 22 d / $220,000",
       "modern": "row $250,000, summary $220,000",
       "where": "TcPeriodBlock.jsx 280",
-      "refs": "filed 2 Dec · fix proposed in open PR #46",
+      "refs": "filed 2 Dec · fix proposed in closed PR #46; integrated in PR #76",
       "fixedIn": "PR #76 (includes PR #44, PR #45, PR #46, PR #57), main da84aef, deployed 3 Dec 2026. Unit tests only; not re-checked in the browser."
     },
     {
@@ -785,7 +815,8 @@
       "legacy": "none",
       "modern": "added from stored values only",
       "where": "tcInRecapCalcs.js 337",
-      "refs": "A1-07"
+      "refs": "A1-07",
+      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:389"
     },
     {
       "id": "TC-17",
@@ -798,7 +829,8 @@
       "modern": "30,000 (deliberate port)",
       "where": "tcEstimates.js 361-363",
       "refs": "A2-4 · fix both or keep parity",
-      "decision": "owner, 3 Dec 2026: keep matching Legacy for now"
+      "decision": "owner, 3 Dec 2026: keep matching Legacy for now",
+      "auditSource": "frontend/services/tcEstimates.js:274"
     },
     {
       "id": "TC-18",
@@ -810,7 +842,8 @@
       "legacy": "IS_OWNER_ACCOUNT per bunker row",
       "modern": "kept only in TC_IN_RECAP_JSON",
       "where": "tcEstimateDb.js",
-      "refs": "fix-wave note (#57), not Fable-verified"
+      "refs": "fix-wave note (#57), not Fable-verified",
+      "auditSource": "backend/src/services/tcEstimateDb.js:1411"
     },
     {
       "id": "WS-01",
@@ -875,7 +908,8 @@
       "legacy": "no FIFO; qty × price",
       "modern": "user-initiated layered total",
       "where": "CostSheetDetailSections.jsx 2886",
-      "refs": "A5-6"
+      "refs": "A5-6",
+      "auditSource": "frontend/pages/internal-user/ops/voyage-financials/CostSheetDetailSections.jsx:44"
     },
     {
       "id": "WS-06",
@@ -962,7 +996,8 @@
       "legacy": "resets",
       "modern": "resets (ported as-is in #58)",
       "where": "freightInvoiceTotals.js",
-      "refs": "keep or fix in both"
+      "refs": "keep or fix in both",
+      "auditSource": "frontend/pages/internal-user/ops/OpsVcFreightInvoicePage.jsx:850"
     },
     {
       "id": "HS-01",
@@ -1064,7 +1099,8 @@
       "legacy": "balance after previous statements; slave5/7/61 written",
       "modern": "balance = final; not written",
       "where": "hireStatementDb.js; invoice_hire.php",
-      "refs": "F3 in #72 QA (why TC got its own module) · check against #58, which touches slave61"
+      "refs": "F3 in #72 QA (why TC got its own module) · check against #58, which touches slave61",
+      "auditSource": "backend/src/services/hireStatementDb.js:786"
     },
     {
       "id": "OI-01",
@@ -1153,7 +1189,8 @@
       "legacy": "sof.php 455 → allPdf.php?id=15",
       "modern": "disabled button, no route",
       "where": "OpsVcSofHeaderActions.jsx, routes/vc.js",
-      "refs": "A5-7, A11-09 · large: PDF port"
+      "refs": "A5-7, A11-09 · large: PDF port",
+      "auditSource": "frontend/pages/internal-user/ops/OpsVcSofHeaderActions.jsx:6"
     },
     {
       "id": "BK-04",
@@ -1177,7 +1214,8 @@
       "legacy": "robAmt += robAmt × stemmedValue (bunker_calculation.php l.925)",
       "modern": "same (ported as-is in #58)",
       "where": "bunkerCalculations.js ownerConsumedForGrade",
-      "refs": "looks like a Legacy bug; owner decides"
+      "refs": "looks like a Legacy bug; owner decides",
+      "auditSource": "frontend/pages/internal-user/ops/bunkerCalculations.js:76"
     },
     {
       "id": "SOA-01",
@@ -1215,7 +1253,8 @@
       "legacy": "no status tiles (modern-only)",
       "modern": "paid 8,000 of 10,000 → Paid, outstanding 0",
       "where": "opsVcPaymentGridModel.js deriveStatus/summarize",
-      "refs": "A7-02 · recommend settled = min(paid, amount)"
+      "refs": "A7-02 · recommend settled = min(paid, amount)",
+      "auditSource": "frontend/pages/internal-user/ops/opsVcPaymentGridModel.js:99"
     },
     {
       "id": "PG-02",
@@ -1227,7 +1266,8 @@
       "legacy": "row with Payment button (payment_grid.php 2040)",
       "modern": "omitted on purpose (Round 6)",
       "where": "paymentGridVcDb.js 1561",
-      "refs": "A7-04 · confirm the removal"
+      "refs": "A7-04 · confirm the removal",
+      "auditSource": "backend/src/services/paymentGridVcDb.js:1561"
     },
     {
       "id": "PG-03",
@@ -1239,7 +1279,8 @@
       "legacy": "only 'Total Payment made'",
       "modern": "basis changes with payment state",
       "where": "paymentGridVcDb.js 1483",
-      "refs": "A7-06"
+      "refs": "A7-06",
+      "auditSource": "backend/src/services/paymentGridVcDb.js:1483"
     },
     {
       "id": "PDA-01",
@@ -1251,7 +1292,8 @@
       "legacy": "no variance column",
       "modern": "−42,173.76 shown as favourable",
       "where": "opsPdaFdaDb.js buildPortPayload",
-      "refs": "A7-05"
+      "refs": "A7-05",
+      "auditSource": "backend/src/services/opsPdaFdaDb.js:314"
     },
     {
       "id": "PG-04",
@@ -1294,27 +1336,31 @@
       "page": "tc-ops",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC Cost Sheet doesn't load or save the TC-In section",
       "legacy": "hire-in rows + Final Hire-age in Total Expenses → Voyage Earnings 70,000",
       "modern": "first open shows/stores 590,000; cost-sheet edits to TC In not saved",
       "where": "OpsTcCostSheetPage.jsx, tcCostSheetDb.js; cost_sheet_tc.php 947/1013/1884",
       "refs": "F-8, A2-9",
       "pr": "#73",
-      "partial": "TC In section shipped with PR #57 (in PR #76, deployed 3 Dec 2026); PR #73 (open) also writes the vendors and Net Hire to invoice"
+      "partial": "TC In section shipped with PR #57 (in PR #76, deployed 3 Dec 2026); PR #73 (open) also writes the vendors and Net Hire to invoice",
+      "fixedIn": "PR #73 on main dde5ddb; source checked at 367b78c.",
+      "auditSource": "frontend/pages/internal-user/ops/OpsTcCostSheetPage.jsx:182"
     },
     {
       "id": "TCO-02",
       "page": "tc-ops",
       "kind": "route",
       "sev": "high",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC Hire Invoice, Hire Statement, Other Invoice and Payment Advice are not ported",
       "legacy": "hireinvoicetc.php, invoice_hiretc.php, otherinvoicetc.php, payment_otherstc.php",
       "modern": "buttons disabled 'not migrated yet'",
       "where": "paymentGridTcDb.js migrated:false",
       "refs": "A8-01 · large: four page ports",
-      "pr": "#72"
+      "pr": "#72",
+      "fixedIn": "PR #72 on main dde5ddb; source checked at 367b78c.",
+      "auditSource": "backend/src/services/paymentGridTcDb.js:111"
     },
     {
       "id": "TCO-03",
@@ -1375,13 +1421,15 @@
       "page": "tc-ops",
       "kind": "route",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "TC Agency Letter 'PDA Request Letter' returns 501",
       "legacy": "allPdf.php?id=66",
       "modern": "live link → JSON 501",
       "where": "routes/vc.js 1206",
       "refs": "A8-07, A11-02 · PDF port · TC letters rebuilt on the Spot workflow",
-      "pr": "#71"
+      "pr": "#71",
+      "fixedIn": "PR #71 on main dde5ddb; source checked at 367b78c.",
+      "auditSource": "backend/src/services/agencyLetterPdfService.js:665"
     },
     {
       "id": "TCO-09",
@@ -1393,7 +1441,8 @@
       "legacy": "allPdf.php?id=80",
       "modern": "span 'PDF not migrated yet'",
       "where": "OpsTcChecklistPage.jsx 191",
-      "refs": "A8-08, A11-10 · PDF port"
+      "refs": "A8-08, A11-10 · PDF port",
+      "auditSource": "frontend/pages/internal-user/ops/OpsTcChecklistPage.jsx:191"
     },
     {
       "id": "TCO-10",
@@ -1458,7 +1507,8 @@
       "legacy": "live menu item",
       "modern": "redirected; fixtures go straight to Ops (documented bypass)",
       "where": "App.jsx 187-190",
-      "refs": "A8-10, A11-03"
+      "refs": "A8-10, A11-03",
+      "auditSource": "frontend/src/App.jsx:189"
     },
     {
       "id": "TCO-15",
@@ -1506,7 +1556,8 @@
       "legacy": "year of the letter date",
       "modern": "2020",
       "where": "agencyLetterDb.js:29, OpsVcAgencyLetterPage.jsx:99 regex (\\d{2}|\\d{4})",
-      "refs": "found in #71 QA · owner 3 Dec: leave as is"
+      "refs": "found in #71 QA · owner 3 Dec: leave as is",
+      "auditSource": "frontend/pages/internal-user/ops/OpsVcAgencyLetterPage.jsx:99"
     },
     {
       "id": "TCO-19",
@@ -1518,7 +1569,8 @@
       "legacy": "master wording",
       "modern": "agent wording",
       "where": "agency letter page, master letter body",
-      "refs": "found in #71 QA · owner 3 Dec: leave as is for now"
+      "refs": "found in #71 QA · owner 3 Dec: leave as is for now",
+      "auditSource": "frontend/pages/internal-user/ops/OpsVcAgencyLetterPreviewModal.jsx:651"
     },
     {
       "id": "TCO-20",
@@ -1530,7 +1582,8 @@
       "legacy": "TC wording",
       "modern": "voyage wording",
       "where": "TC PDA Request letter text",
-      "refs": "found in #71 QA · owner 3 Dec: leave, letter works"
+      "refs": "found in #71 QA · owner 3 Dec: leave, letter works",
+      "auditSource": "backend/src/services/agencyLetterPdfService.js:665"
     },
     {
       "id": "TCO-21",
@@ -1542,7 +1595,8 @@
       "legacy": "same: SUM(P_AMT), P_DATE without GROUP BY",
       "modern": "same (08-03-2026 after a 03-12-2026 payment)",
       "where": "paymentGridTcDb.js paid summaries; payment_grid_tc.php",
-      "refs": "F2 in #72 QA · fix (latest date) or keep Legacy"
+      "refs": "F2 in #72 QA · fix (latest date) or keep Legacy",
+      "auditSource": "backend/src/services/paymentGridTcDb.js:76"
     },
     {
       "id": "TCO-22",
@@ -1554,7 +1608,8 @@
       "legacy": "same (no STATUS filter)",
       "modern": "same",
       "where": "tcSoaReportDb.js, hire statement/invoice previous-payment readers",
-      "refs": "F4 in #72 QA · keep Legacy or filter STATUS 8"
+      "refs": "F4 in #72 QA · keep Legacy or filter STATUS 8",
+      "auditSource": "backend/src/services/tcSoaReportDb.js:186"
     },
     {
       "id": "TCO-23",
@@ -1566,7 +1621,8 @@
       "legacy": "n/a",
       "modern": "unlabelled inputs (accessibility)",
       "where": "OpsTcHireInvoicePage.jsx",
-      "refs": "F5 in #72 QA"
+      "refs": "F5 in #72 QA",
+      "auditSource": "frontend/pages/internal-user/ops/OpsTcHireInvoicePage.jsx:502"
     },
     {
       "id": "TCO-24",
@@ -1578,7 +1634,8 @@
       "legacy": "readonly picker (updatecost_sheet_tc.php:775)",
       "modern": "same in #73",
       "where": "TcCalculatePage.jsx worksheet pickers",
-      "refs": "found building #73 · make it editable?"
+      "refs": "found building #73 · make it editable?",
+      "auditSource": "frontend/pages/internal-user/tc/TcCalculatePage.jsx:311"
     },
     {
       "id": "TCO-25",
@@ -1590,7 +1647,8 @@
       "legacy": "no amount column on payment_grid_tc.php",
       "modern": "FUGA 3,168,370.69 (CF) vs 3,135,046.81 (cashflow)",
       "where": "paymentGridTcDb.js grossHire; tcSoaReportDb.js hireIncomeRows",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep",
+      "auditSource": "backend/src/services/paymentGridTcDb.js:32"
     },
     {
       "id": "TCO-26",
@@ -1602,7 +1660,8 @@
       "legacy": "cashflowtc.php running calculation",
       "modern": "billed = receipts + latest due, so a late receipt raises Invoiced",
       "where": "tcSoaReportDb.js runningStatementActuals",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · edge case of the running-statement rule"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · edge case of the running-statement rule",
+      "auditSource": "backend/src/services/tcSoaReportDb.js:76"
     },
     {
       "id": "TCO-27",
@@ -1614,7 +1673,8 @@
       "legacy": "n/a (Spot SOA layout by decision)",
       "modern": "same as the Spot SOA: actuals are matched to estimate rows by vendor",
       "where": "tcSoaReportDb.js vendorLedger",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · parity with Spot SOA; change both or keep"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · parity with Spot SOA; change both or keep",
+      "auditSource": "backend/src/services/tcSoaReportDb.js:97"
     },
     {
       "id": "TCO-28",
@@ -1626,7 +1686,8 @@
       "legacy": "agency_letter_inops_tc.php",
       "modern": "port key and saved-letter query omit the agent",
       "where": "agencyLetterDb.js loadLetterForPort, OpsVcAgencyLetterPage.jsx port key",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · Letters on hold"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · Letters on hold",
+      "auditSource": "backend/src/services/agencyLetterDb.js:584"
     },
     {
       "id": "TCO-29",
@@ -1638,7 +1699,8 @@
       "legacy": "lists rows by PORT_OF_CALL",
       "modern": "loader needs PORT = TC and PORTID",
       "where": "tcAgencyLetterMigration.js, agencyLetterDb.js",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · clone has 0 such rows; prod not checked"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · clone has 0 such rows; prod not checked",
+      "auditSource": "backend/src/migrations/tcAgencyLetterMigration.js:18"
     },
     {
       "id": "TCO-30",
@@ -1650,7 +1712,8 @@
       "legacy": "same (no locks)",
       "modern": "shared Spot pattern, reachable by parallel tabs or direct API",
       "where": "agencyLetterDb.js update/insert; hireInvoiceTcDb.js, hireStatementTcDb.js, tcPaymentAdviceDb.js, otherInvoiceDb.js saves",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec",
+      "auditSource": "backend/src/services/agencyLetterDb.js:1216"
     },
     {
       "id": "TCO-31",
@@ -1662,7 +1725,8 @@
       "legacy": "same (hireinvoicetc.php:4089, payment_otherstc.php:1120)",
       "modern": "same",
       "where": "TC form approval status mapping; tcPaymentAdviceDb.js previous payments",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · Legacy parity, kept"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · Legacy parity, kept",
+      "auditSource": "backend/src/services/tcPaymentAdviceDb.js:16"
     },
     {
       "id": "TCO-32",
@@ -1674,7 +1738,8 @@
       "legacy": "renders each trip with its own id; seeds a cent-rounded USD rate",
       "modern": "trip 1 from the estimate endpoint; full-precision X-RATE",
       "where": "OpsTcCostSheetPage.jsx, tcCostSheetDb.js, tcEstimates.js calcTcTotals",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · 0 multi-trip sheets in Bainbridge (588) and prod (13)"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · 0 multi-trip sheets in Bainbridge (588) and prod (13)",
+      "auditSource": "frontend/pages/internal-user/ops/OpsTcCostSheetPage.jsx:182"
     },
     {
       "id": "TCO-33",
@@ -1686,7 +1751,8 @@
       "legacy": "selTCVendor_1 always required; select loads blank for unlisted text; setVendorForNetHire only on updatecost_sheet_tc.php",
       "modern": "as described",
       "where": "TcCalculatePage.jsx, OpsTcCostSheetPage.jsx worksheetVendorErrors",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep the charterer pre-fill on a new sheet; the picker and free-text items stay open"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec · owner 3 Dec: keep the charterer pre-fill on a new sheet; the picker and free-text items stay open",
+      "auditSource": "frontend/pages/internal-user/ops/OpsTcCostSheetPage.jsx:69"
     },
     {
       "id": "TCO-34",
@@ -1698,7 +1764,8 @@
       "legacy": "getVendorListNewUpdate: no limit",
       "modern": "LIMIT 1000 (prod has 35; Bainbridge 3104)",
       "where": "tcEstimateDb.js lookups charterers query",
-      "refs": "found in the 3 Dec hand-read · pre-existing"
+      "refs": "found in the 3 Dec hand-read · pre-existing",
+      "auditSource": "backend/src/services/tcEstimateDb.js:763"
     },
     {
       "id": "TCO-35",
@@ -1710,7 +1777,8 @@
       "legacy": "updatecost_sheet_tc.php:2321 and updatetcestimatecal.php:2290 use txtGrossHireargeAmt",
       "modern": "brokerCommAmt = hireage x brokerCommPct / 100",
       "where": "frontend/pages/internal-user/tc/tcInRecapCalcs.js resolveHireRow (line 260)",
-      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy"
+      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy",
+      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226"
     },
     {
       "id": "TCO-36",
@@ -1789,7 +1857,8 @@
       "legacy": "payment_gridcoa.php, payment_gridrelet.php",
       "modern": "no path",
       "where": "CoaOpsListPage.jsx",
-      "refs": "A9-04 · may need grid ports"
+      "refs": "A9-04 · may need grid ports",
+      "auditSource": "frontend/pages/internal-user/coa/CoaOpsListPage.jsx:169"
     },
     {
       "id": "COA-03",
@@ -1801,7 +1870,8 @@
       "legacy": "no field",
       "modern": "typed value lost",
       "where": "CoaFormPage.jsx 449",
-      "refs": "A9-08 · persist or remove"
+      "refs": "A9-08 · persist or remove",
+      "auditSource": "frontend/pages/internal-user/coa/CoaFormPage.jsx:449"
     },
     {
       "id": "COA-04",
@@ -1877,7 +1947,8 @@
       "legacy": "off-hire rate typed by user",
       "modern": "replaced by covering hire rate",
       "where": "AddPeriodContractSections.jsx 747/811",
-      "refs": "A9-05 · suggest fill-when-blank"
+      "refs": "A9-05 · suggest fill-when-blank",
+      "auditSource": "frontend/pages/internal-user/period-contract/AddPeriodContractSections.jsx:747"
     },
     {
       "id": "PC-06",
@@ -1991,7 +2062,8 @@
       "legacy": "Detailed Register VC/TC, Management P&L VC/TC/Clubbed",
       "modern": "absent from reportsMenu",
       "where": "reportsMenu.js, reportsDefinitions.js",
-      "refs": "A11-14 (PARTIAL) · large"
+      "refs": "A11-14 (PARTIAL) · large",
+      "auditSource": "frontend/constants/reportsMenu.js:7"
     },
     {
       "id": "RPT-08",
@@ -2028,7 +2100,8 @@
       "modern": "501 'not wired yet', empty lines and vendors",
       "where": "combinedSoaPayableService.js 135-224",
       "refs": "A10-04, A11-01 · large · re-checked 4 Dec on local 3306: /cost-lines returns [] with \"Live cost-line lookup is not wired yet\" (UI ignores the message), POST returns 501 · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "backend/src/services/combinedSoaPayableService.js:166"
     },
     {
       "id": "GP-02",
@@ -2041,7 +2114,8 @@
       "modern": "/combined-soa-payable/new returns vendors [] on a live DB; the fallback reads gf.vendors, but /generic-finances/new returns { lookups: { vendors } }, so the list stays empty and nothing can be picked",
       "where": "AddGroupPaymentPage.jsx 236-246; combinedSoaPayableService.js getGroupPaymentLookups 131-142",
       "refs": "browser 4 Dec, stack on local 3306 zafira, user support: dropdown opens with 0 options · /generic-finances/new has 28 vendors under lookups · since 11ca561 (26 Aug) · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:236"
     },
     {
       "id": "GP-03",
@@ -2054,7 +2128,8 @@
       "modern": "Edit icon links to /legacy-dryout/updatecombinedpayablesoa.php?id=N: HTTP 500 locally, and on prod the URL serves the React index page; no API to read lines or change status",
       "where": "CombinedSoaPayablePage.jsx 57-70, 271; combinedSoaPayableDb.js editHref; routes/combinedSoaPayable.js (list + create only)",
       "refs": "browser 4 Dec: blank page, status 500 · prod GET 200 returns the SPA index · large · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:271"
     },
     {
       "id": "GP-04",
@@ -2067,7 +2142,8 @@
       "modern": "no PDF anywhere for Group Payments",
       "where": "(no route)",
       "refs": "depends on GP-03 · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "backend/src/services/combinedSoaPayableService.js:67"
     },
     {
       "id": "GP-05",
@@ -2080,7 +2156,8 @@
       "modern": "Details column has only the Edit icon",
       "where": "CombinedSoaPayablePage.jsx 270-274",
       "refs": "combined_payable_soa.php 12-21, 147-150 · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:271"
     },
     {
       "id": "GP-06",
@@ -2093,7 +2170,8 @@
       "modern": "columns #, SOA No., Trade Type, Date, Vendor, Amount, PIC, Status, Details; query never joins voyages, so search can't find a voyage either",
       "where": "combinedSoaPayableDb.js dbListCombinedSoaPayable; CombinedSoaPayablePage.jsx 232-243",
       "refs": "seed SOA-0001-2026 spans 26001-10, 26003, 260003-1 (Legacy query) - not visible in v5 · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:232"
     },
     {
       "id": "GP-07",
@@ -2106,7 +2184,8 @@
       "modern": "Year + one trade type: filters only the current server page, then slices it again, so page 2+ is empty and the total is the page count. All trades: fetches max 500 per type and pages in the browser (Bainbridge has 1,519 Spot SOAs). Year options are only the last 3 years",
       "where": "CombinedSoaPayablePage.jsx 132-187, 49-55",
       "refs": "code-traced; not reproduced in browser (seed has 7 rows) · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:132"
     },
     {
       "id": "GP-08",
@@ -2119,7 +2198,8 @@
       "modern": "one blank editable row; Voy No, Vessel, Cost Desc and Estimated are typed by hand; cost types add Agency, Insurance, Other (Spot) and Hire, Off Hire, Owners Expenses (TC); hidden COMID/NAME_ID/GRADEID/PORT/ACCOUNT_TYPE are never carried",
       "where": "AddGroupPaymentPage.jsx 28-50, 65-95, 584-705",
       "refs": "pairs with GP-01 · addcombinedpayablesoa.php 36-530, options.php getCombinedSOAPayableDataTC · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:584"
     },
     {
       "id": "GP-09",
@@ -2132,7 +2212,8 @@
       "modern": "line attach button keeps only the file name in state and never sends the file; only the header dropzone files are posted",
       "where": "AddGroupPaymentPage.jsx 680-694, 415",
       "refs": "createCombinedSOAPayable · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:680"
     },
     {
       "id": "GP-10",
@@ -2145,7 +2226,8 @@
       "modern": "/new returns mock USD, EUR, SGD, INR even when the DB is configured; EUR would not match the master's EURO",
       "where": "combinedSoaPayableService.js 122-135",
       "refs": "API 4 Dec · PR #85 keeps the Legacy getCurrencyList() fixed list (Bainbridge has no currency table behind it); owner to confirm, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "backend/src/services/combinedSoaPayableService.js:135"
     },
     {
       "id": "GP-11",
@@ -2158,7 +2240,8 @@
       "modern": "Generic Finances vendor banking returns SLAVEID as id and the bank name as label",
       "where": "AddGroupPaymentPage.jsx 292-304; genericFinances vendor banking",
       "refs": "API 4 Dec: vendor 15 bank id 23 (SLAVEID) vs RANDOMID 990005 · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:292"
     },
     {
       "id": "GP-12",
@@ -2171,7 +2254,8 @@
       "modern": "no business type on the form or in the request",
       "where": "AddGroupPaymentPage.jsx 484-497",
       "refs": "options.php getCombinedSOAPayableDataTC · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:484"
     },
     {
       "id": "GP-13",
@@ -2184,7 +2268,8 @@
       "modern": "creator check returns true on any query error; /new always sends canCreate true; the add route and POST don't check the permission",
       "where": "combinedSoaPayableDb.js 52-66; combinedSoaPayableService.js 135; routes/combinedSoaPayable.js 93-99",
       "refs": "code-traced · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "backend/src/services/combinedSoaPayableDb.js:52"
     },
     {
       "id": "GP-14",
@@ -2197,7 +2282,8 @@
       "modern": "red states shown amber; 'SUBMIT TO EDIT' and 'PAID' render upper-case while other states are title case; TC ordered descending; missing amount shows a dash",
       "where": "CombinedSoaPayablePage.jsx 32-36, 263; combinedSoaPayableDb.js ORDER BY",
       "refs": "browser 4 Dec screenshot 01 · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx:263"
     },
     {
       "id": "GP-15",
@@ -2210,7 +2296,8 @@
       "modern": "no Payment No copy; actual = value || previous actual",
       "where": "AddGroupPaymentPage.jsx 630-653",
       "refs": "addcombinedpayablesoa.php setValinRemarks, setamtinActAmt · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "frontend/pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx:630"
     },
     {
       "id": "GP-16",
@@ -2223,7 +2310,8 @@
       "modern": "~200 lines of mock rows, vendors, currencies and cost lines in the service; unused exports combinedSoaPayableAppPath, combinedSoaPayableTcAppPath, groupPaymentsAddTcAppPath; header 'Add Payment (TC)' check looks for contractType=tc in the pathname, which never has the query, so the TC breadcrumb says 'Add Payment'",
       "where": "combinedSoaPayableService.js 8-112, 114-323; combinedSoaPayablePageHeaders.js 23-38, 46-50",
       "refs": "grep: 0 uses of the three exports · fixed in PR #85 (open, not merged), live-checked on clone 13357, 4 Dec",
-      "pr": "#85"
+      "pr": "#85",
+      "auditSource": "backend/src/services/combinedSoaPayableService.js:8"
     },
     {
       "id": "APP-01",
@@ -2235,7 +2323,8 @@
       "legacy": "addhistoricaldata(tc).php + STATUS=5 lists",
       "modern": "no route",
       "where": "—",
-      "refs": "A8-11, A11-11 · large"
+      "refs": "A8-11, A11-11 · large",
+      "auditSource": "frontend/src/App.jsx:122"
     },
     {
       "id": "APP-02",
@@ -2247,7 +2336,8 @@
       "legacy": "uploadvoyagereport.php",
       "modern": "no route",
       "where": "—",
-      "refs": "A11-12 · large"
+      "refs": "A11-12 · large",
+      "auditSource": "frontend/src/App.jsx:122"
     },
     {
       "id": "APP-03",
@@ -2272,7 +2362,8 @@
       "legacy": "Open Cargo Position, Nominations, TC Contract, Vessel Relet …",
       "modern": "none",
       "where": "—",
-      "refs": "A11-13 · scope decision"
+      "refs": "A11-13 · scope decision",
+      "auditSource": "frontend/src/App.jsx:122"
     },
     {
       "id": "APP-05",
@@ -2284,7 +2375,8 @@
       "legacy": "display_internal_user_risk.inc.php",
       "modern": "HedgeX placeholder",
       "where": "—",
-      "refs": "A11-17 · scope decision"
+      "refs": "A11-17 · scope decision",
+      "auditSource": "frontend/src/App.jsx:122"
     },
     {
       "id": "APP-06",
@@ -2296,7 +2388,8 @@
       "legacy": "SOC menu item",
       "modern": "reachable via SOPF only",
       "where": "InternalUserSidebar.jsx",
-      "refs": "A11-15"
+      "refs": "A11-15",
+      "auditSource": "frontend/components/InternalUserSidebar.jsx:11"
     },
     {
       "id": "APP-07",
@@ -2308,7 +2401,8 @@
       "legacy": "—",
       "modern": "cards follow a demo role picker, not permissions",
       "where": "ModuleHomePage.jsx 75-197",
-      "refs": "A11-05"
+      "refs": "A11-05",
+      "auditSource": "frontend/pages/internal-user/ModuleHomePage.jsx:75"
     },
     {
       "id": "APP-08",
@@ -2320,7 +2414,8 @@
       "legacy": "sopf/index.php live",
       "modern": "labelled 'Sample data'",
       "where": "VcDashboardPage.jsx, dashboardDemoData.js",
-      "refs": "A10-07, A11-16 · the false 'sourced from Daily Positions' text is fixed in the reports PR"
+      "refs": "A10-07, A11-16 · the false 'sourced from Daily Positions' text is fixed in the reports PR",
+      "auditSource": "frontend/pages/internal-user/vc/VcDashboardPage.jsx:73"
     },
     {
       "id": "APP-09",
@@ -2332,7 +2427,8 @@
       "legacy": "—",
       "modern": "no-op controls",
       "where": "ModuleHomePage.jsx, DashboardDemoCharts.jsx",
-      "refs": "A11-18, A11-24, A11-25"
+      "refs": "A11-18, A11-24, A11-25",
+      "auditSource": "frontend/pages/internal-user/ModuleHomePage.jsx:197"
     },
     {
       "id": "APP-10",
@@ -2344,7 +2440,8 @@
       "legacy": "source not identified",
       "modern": "'Documents coming soon'",
       "where": "AgentDashboardPage.jsx 286/293",
-      "refs": "A11-20"
+      "refs": "A11-20",
+      "auditSource": "frontend/pages/agent/AgentDashboardPage.jsx:286"
     },
     {
       "id": "APP-11",
@@ -2356,7 +2453,8 @@
       "legacy": "always DB",
       "modern": "fabricated rows with HTTP 200 (ops, TC ops, reports, dashboard, SOA)",
       "where": "isDbConfigured() consumers",
-      "refs": "A5-11, A8-16, A10-08, A6-07"
+      "refs": "A5-11, A8-16, A10-08, A6-07",
+      "auditSource": "backend/src/config.js:39"
     },
     {
       "id": "APP-12",
@@ -2368,19 +2466,23 @@
       "legacy": "DB-backed only",
       "modern": "admin/admin and a fixed agent code",
       "where": "authService.js 104-146",
-      "refs": "A11-07 · security hardening"
+      "refs": "A11-07 · security hardening",
+      "auditSource": "backend/src/services/authService.js:107"
     },
     {
       "id": "APP-13",
       "page": "app",
       "kind": "bug",
       "sev": "high",
-      "status": "open",
+      "status": "fixed",
       "title": "API routes answer without a session: the VC router (and others, e.g. the TC estimates list) has no auth guard, and writes fall back to the configured user",
       "legacy": "every page checks the internal session (logout_iu)",
       "modern": "no guard on /api/internal-user/*; curl without a token returns 200",
       "where": "backend/src/routes/api.js router.use(...), backend/src/index.js",
-      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec (blocker on #69-#73, pre-existing app-wide) · needs its own PR"
+      "refs": "GPT 6.2 Sol review of #69-#73, 3 Dec (blocker on #69-#73, pre-existing app-wide) · needs its own PR",
+      "pr": "#83",
+      "fixedIn": "PR #83 on main c7380b7; source checked at 367b78c. The GET download exception at api.js:64 remains outside the write/list fix.",
+      "auditSource": "backend/src/routes/api.js:68"
     },
     {
       "page": "sopf-tc",
@@ -2435,7 +2537,8 @@
       "modern": "same Nett Hire; Net Hire/Day = Nett Rev ÷ Net TC Days, display-only (no DB column)",
       "where": "TcFixtureFormPage.jsx tcResults; services/tcEstimates.js calcTcTotals",
       "refs": "original report that started the TC recap flow audit",
-      "decision": "owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days"
+      "decision": "owner, 3 Dec 2026: correct as is; keep Net Hire/Day = Nett Rev ÷ Net TC Days",
+      "auditSource": "frontend/services/tcEstimates.js:397"
     },
     {
       "page": "sopf-tc",
@@ -2517,7 +2620,8 @@
       "legacy": "txtOffHireRate_ is a plain typed box: a new row starts blank, a saved row reloads its saved rate, nothing ever fills it (updatetcestimatecal.php 486/501/2096)",
       "modern": "setting From/To, or adding a row, fills Rate/Day with the hire of the trip leg containing those dates (else the first trip rate); changing From/To later replaces a typed rate",
       "where": "tcEstimates.js hireRateForOffHireEvent; TcFixtureFormPage.jsx patchOffHire, addOffHire, normalizeCapexFields",
-      "refs": "TC recap audit F8 (TC Out side; TC In side fixed as TC-23) · owner, 4 Dec 2026: do not change for now"
+      "refs": "TC recap audit F8 (TC Out side; TC In side fixed as TC-23) · owner, 4 Dec 2026: do not change for now",
+      "auditSource": "frontend/services/tcEstimates.js:217"
     },
     {
       "id": "TC-29",
@@ -2529,20 +2633,22 @@
       "legacy": "chartering_estimate_tc_slave4 QTY and PRICE are decimal(12,2); the page recalculates from them on load, so 415.176 × 975.005 reloads as 415.18 × 975.01",
       "modern": "same columns, same behaviour: 158,641.77 before save, 158,650.80 after reload",
       "where": "tcEstimateDb.js replaceMasterBunkers / loadMasterBunkers",
-      "refs": "found 4 Dec in clone save → reload · schema shared with Legacy",
-      "decision": "matches Legacy; a fix needs a schema change in both apps"
+      "refs": "found 4 Dec in clone save → reload · schema shared with Legacy · needs migration if increased precision is approved.",
+      "decision": "matches Legacy; a fix needs a schema change in both apps",
+      "auditSource": "backend/src/services/tcEstimateDb.js:438"
     },
     {
       "id": "TC-30",
-      "page": "soc-tc",
+      "page": "tc-ops",
       "kind": "calc",
       "sev": "med",
-      "status": "open",
+      "status": "duplicate",
       "title": "SOC TC In brokerage is charged on hire only; Bainbridge dryout charges hire + ballast",
       "legacy": "dryout/updatetcestimatecal.php: TC In brokerage on gross hireage (hire + ballast); SOPF charges hire only",
       "modern": "one shared calc (tcInRecapCalcs.js resolveHireRow) charges hire only for both SOPF and SOC",
       "where": "tcInRecapCalcs.js resolveHireRow brokerCommAmt",
-      "refs": "TC recap audit F7 · owner, 4 Dec 2026: everything as per Legacy (SOPF already matches; SOC follow-up not started)"
+      "refs": "TC recap audit F7 · owner, 4 Dec 2026: everything as per Legacy (SOPF already matches; SOC follow-up not started) · Duplicate of TCO-35 for SOC; SOPF uses the other brokerage base.",
+      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226"
     }
   ],
   "rejected": [

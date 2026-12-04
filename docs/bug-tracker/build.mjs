@@ -21,7 +21,7 @@ const KINDS = [
   ['route', 'Routes & actions'],
   ['bug', 'Bugs'],
 ];
-const STATUS = { open: 'Open', pr: 'Fix in PR', owner: 'Owner decision', fixed: 'Fixed', kept: 'Kept (owner)', parked: 'Parked (owner)' };
+const STATUS = { open: 'Open', pr: 'Fix in PR', owner: 'Owner decision', fixed: 'Fixed', kept: 'Kept (owner)', parked: 'Parked (owner)', duplicate: 'Duplicate' };
 const SEV = { high: 'High', med: 'Medium', low: 'Low' };
 const SEV_RANK = { high: 0, med: 1, low: 2 };
 
@@ -48,11 +48,11 @@ function renderIssue(i) {
   // Fixed issues keep their PR list; `pr` alone means the fix is still in an open PR.
   const status = i.status === 'fixed'
     ? `<span class="status st-fixed">${STATUS.fixed}${i.pr ? ` ${prLinks(i.pr)}` : ''}</span>`
-    : !['kept', 'parked'].includes(i.status) && i.pr
+    : i.status === 'pr' && i.pr
     ? `<span class="status st-pr">${STATUS.pr} ${prLinks(i.pr)}</span>`
     : `<span class="status st-${i.status}">${STATUS[i.status]}</span>`;
   const partial = i.partial ? '<span class="partial">Partial</span>' : '';
-  const notes = [i.refs && linkPrs(esc(i.refs)), i.fixedIn && `Fixed: ${linkPrs(esc(i.fixedIn))}`, i.decision && `Decision: ${esc(i.decision)}`, i.partial && `Partial: ${esc(i.partial)}`].filter(Boolean).join(' · ');
+  const notes = [i.auditSource && `Main 367b78c · ${esc(i.auditSource)}`, i.refs && linkPrs(esc(i.refs)), i.fixedIn && `Fixed: ${linkPrs(esc(i.fixedIn))}`, i.decision && `Decision: ${esc(i.decision)}`, i.partial && `Partial: ${esc(i.partial)}`].filter(Boolean).join(' · ');
   return `<article class="issue" id="${esc(i.id)}" data-status="${i.status}" data-kind="${i.kind}" data-sev="${i.sev}">
   <div class="issue-head"><a class="id" href="#${esc(i.id)}">${esc(i.id)}</a><span class="sev sev-${i.sev}">${SEV[i.sev]}</span><h4>${esc(i.title)}</h4>${partial}${status}</div>
   <dl class="cmp"><div><dt>Bainbridge Legacy</dt><dd>${esc(i.legacy)}</dd></div><div><dt>Zafira v5</dt><dd>${esc(i.modern)}</dd></div></dl>
@@ -163,7 +163,7 @@ h1 { font: 600 30px/1.15 Georgia, "Iowan Old Style", serif; margin: 32px 0 6px; 
 .id { font: 600 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); text-decoration: none; min-width: 64px; }
 .sev, .status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; text-decoration: none; }
 .sev-high { color: var(--high); background: var(--high-bg); } .sev-med { color: var(--med); background: var(--med-bg); } .sev-low { color: var(--low); background: var(--low-bg); }
-.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept, .st-parked { color: var(--kept); background: var(--kept-bg); }
+.st-open { color: var(--open); background: var(--open-bg); } .st-pr { color: var(--pr); background: var(--pr-bg); } .st-owner { color: var(--owner); background: var(--owner-bg); } .st-fixed { color: var(--fixed); background: var(--fixed-bg); } .st-kept, .st-parked, .st-duplicate { color: var(--kept); background: var(--kept-bg); }
 .st-pr a, .st-fixed a { color: inherit; }
 .partial { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 7px; color: var(--med); border: 1px solid currentColor; white-space: nowrap; }
 .prs { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -194,7 +194,7 @@ const body = `<div class="wrap">
 <h1>${esc(data.meta.title)}</h1>
 <p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>${esc(data.meta.modern)}</code> with <code>${esc(data.meta.legacy)}</code>. Updated ${esc(data.meta.updated)}.</p>
 <p class="lede">${esc(data.meta.method)} Entries marked “filed” keep their step-by-step reproductions in the <a href="${FILED_LOG}">original bug log</a>.</p>
-${data.meta.merged ? `<p class="prs">Merged and deployed: ${data.meta.merged.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
+${data.meta.merged ? `<p class="prs">Merged on main: ${data.meta.merged.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
 ${data.meta.prs ? `<p class="prs">Open fix PRs: ${data.meta.prs.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
 <div class="stats">
   <div class="stat"><b>${stats.total}</b><span>issues</span></div>
@@ -207,7 +207,7 @@ ${data.meta.prs ? `<p class="prs">Open fix PRs: ${data.meta.prs.map((p) => `<a h
 <nav class="toc" aria-label="Pages">${toc}</nav>
 <div class="controls">
   <input type="search" id="q" placeholder="Search IDs, titles, files, values" aria-label="Search">
-  ${seg('status', [['all', 'All'], ['open', 'Open'], ['pr', 'Fix in PR'], ['owner', 'Owner'], ['fixed', 'Fixed'], ['kept', 'Kept'], ['parked', 'Parked']])}
+  ${seg('status', [['all', 'All'], ['open', 'Open'], ['pr', 'Fix in PR'], ['owner', 'Owner'], ['fixed', 'Fixed'], ['kept', 'Kept'], ['parked', 'Parked'], ['duplicate', 'Duplicate']])}
   ${seg('kind', [['all', 'All kinds'], ...KINDS.map(([k, l]) => [k, l.split(' ')[0]])])}
   ${seg('sev', [['all', 'Any severity'], ['high', 'High'], ['med', 'Med'], ['low', 'Low']])}
   <span class="shown" id="shown"></span>

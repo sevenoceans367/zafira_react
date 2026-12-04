@@ -91,6 +91,8 @@ code { font: 500 0.84em/1.4 var(--font-mono); background: var(--color-surface-2)
 .bar-votes { margin-left: auto; display: flex; align-items: center; gap: var(--space-2xs); flex-shrink: 0; }
 .bar-votes .lbl { font-size: var(--text-sm); color: var(--color-ink-2); }
 @media (max-width: 640px) { .wordmark span, .bar-votes .lbl { display: none; } }
+.bar-votes .bar-all { display: none; }
+@media (max-width: 980px) { .bar-votes .bar-one, .bar-votes .lbl { display: none; } .bar-votes .bar-all { display: inline-flex; } }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2xs); min-height: 36px; padding: 0 var(--space-sm);
@@ -133,7 +135,7 @@ main { min-width: 0; display: grid; gap: var(--space-2xl); padding-top: var(--sp
 .hero { display: grid; gap: var(--space-md); }
 .hero h1 { font-size: var(--text-2xl); line-height: 1.08; letter-spacing: -0.02em; max-width: 18ch; }
 .hero .lede { font-size: var(--text-lg); color: var(--color-ink-2); max-width: 56ch; }
-.open-votes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-sm); margin-top: var(--space-2xs); }
+.open-votes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-sm); margin-top: var(--space-2xs); }
 .vcard { display: grid; gap: var(--space-xs); padding: var(--space-md); background: var(--color-surface); border: 1px solid var(--color-rule); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .vcard h2 { font-size: var(--text-xl); line-height: 1.2; }
 .vcard p { color: var(--color-ink-2); }
@@ -229,6 +231,7 @@ main { min-width: 0; display: grid; gap: var(--space-2xl); padding-top: var(--sp
 .option-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
 .letter { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--color-brand-soft); color: var(--color-brand); font: 600 var(--text-md)/1 var(--font-display); }
 .option-name h4 { font-size: var(--text-lg); }
+.live-link { margin-left: auto; }
 .pros { display: grid; gap: var(--space-2xs); }
 .pros h5 { margin: 0; font: 600 var(--text-sm)/1.3 var(--font-body); }
 .pros h5.good { color: var(--color-ok); }
@@ -276,7 +279,8 @@ footer { max-width: 1240px; margin: 0 auto; padding: var(--space-md) var(--space
 /* Lightbox */
 dialog.lb { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
 dialog.lb::backdrop { background: var(--color-scrim); }
-dialog.lb img { display: block; max-width: 96vw; max-height: 86vh; width: auto; height: auto; border-radius: 8px; }
+dialog.lb img, dialog.lb video { display: block; max-width: 96vw; max-height: 86vh; width: auto; height: auto; border-radius: 8px; }
+dialog.lb video { width: min(1280px, 96vw); background: var(--color-scrim); }
 .lb-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); color: var(--color-lb-ink); font-size: var(--text-sm); padding: 0 2px var(--space-2xs); }
 .lb-bar button { font: 600 var(--text-sm) var(--font-body); color: var(--color-lb-ink); background: var(--color-lb-btn); border: 0; border-radius: var(--radius-pill); padding: 6px 14px; cursor: pointer; }
 
@@ -395,8 +399,8 @@ table.where tbody th { font-weight: 600; }
       <p>Maps and routes</p>
       <ol>
         <li><a href="#m1">Map style<span class="live" title="Voting open"></span></a></li>
-        <li><a href="#m2">Vessel icons</a></li>
-        <li><a href="#m3">Route lines</a></li>
+        <li><a href="#m2">Vessel icons<span class="live" title="Voting open"></span></a></li>
+        <li><a href="#m3">Route lines<span class="live" title="Voting open"></span></a></li>
         <li><a href="#m4">Distance calculator</a></li>
         <li><a href="#m5">Route and position data</a></li>
       </ol>
@@ -420,7 +424,7 @@ table.where tbody th { font-weight: 600; }
   <main>
     <section class="hero" id="overview">
       <h1>Better maps and charts for Zafira</h1>
-      <p class="lede">We are redesigning Zafira’s maps, routes and charts one decision at a time. Two are open for your vote.</p>
+      <p class="lede">We are redesigning Zafira’s maps, routes and charts one decision at a time. Vote on the open ones below.</p>
       <div class="open-votes" id="open-votes"></div>
     </section>
 
@@ -434,8 +438,8 @@ table.where tbody th { font-weight: 600; }
           <h3>Maps and routes</h3>
           <ol>
             <li><a href="#m1"><span class="code-tag">M1</span><span class="t">Map style</span><span class="chip voting">Voting open</span><span class="q">The background map every Zafira map uses</span></a></li>
-            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip">Not started</span><span class="q">How a vessel looks and what clicking it shows</span></a></li>
-            <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chip">Not started</span><span class="q">How a voyage route is drawn</span></a></li>
+            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip voting">Voting open</span><span class="q">How a vessel looks and what clicking it shows</span></a></li>
+            <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chip voting">Voting open</span><span class="q">How a voyage route is drawn</span></a></li>
             <li><a href="#m4"><span class="code-tag">M4</span><span class="t">Distance calculator</span><span class="chip">Not started</span><span class="q">The route calculator behind Sync on a port leg</span></a></li>
             <li><a href="#m5"><span class="code-tag">M5</span><span class="t">Route and position data</span><span class="chip">Not started</span><span class="q">Where route and position data comes from</span></a></li>
           </ol>
@@ -570,7 +574,130 @@ table.where tbody th { font-weight: 600; }
       </div>
 
       <details class="round" open>
-        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, three options, voting open</span></summary>
+        <summary><span class="round-title">Round 2</span><span class="round-meta">4 Dec 2026, five looks, voting open</span></summary>
+        <div class="round-body">
+          <p>Round 1 picked how the map is drawn. This round picks how it looks. All five use the same map data and the same vessels and routes, so only the background changes.</p>
+          <div class="options">
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-ocean-world.png" aria-label="Open full size: Ocean first"><img src="designs/m1r2-ocean-world.png" alt="Ocean first: blue sea, near-white land, the fleet and the Mumbai to Aqaba route" width="1440" height="900" loading="lazy"></button><figcaption><b>Wide view</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-ocean-redsea.png" aria-label="Open full size: Ocean first, Red Sea"><img src="designs/m1r2-ocean-redsea.png" alt="Ocean first zoomed to the Red Sea" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Ocean first</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1r2-ocean.webm" data-title="Ocean first">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Blue sea, near-white land. The sea is the first thing you see.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Sea and land are easy to tell apart.</li><li>Fleet routes read well on the blue.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The orange route is as bright as the sea, so it stands out by colour only.</li><li>No dark version.</li></ul></div>
+              </div>
+            </article>
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-grey-world.png" aria-label="Open full size: Quiet grey"><img src="designs/m1r2-grey-world.png" alt="Quiet grey: grey land, near-white sea, colour only on the routes and vessels" width="1440" height="900" loading="lazy"></button><figcaption><b>Wide view</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-grey-dark-world.png" aria-label="Open full size: Quiet grey, dark"><img src="designs/m1r2-grey-dark-world.png" alt="Quiet grey in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-grey-redsea.png" aria-label="Open full size: Quiet grey, Red Sea"><img src="designs/m1r2-grey-redsea.png" alt="Quiet grey zoomed to the Red Sea" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Quiet grey</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1r2-grey.webm designs/video/m1r2-grey-dark.webm" data-title="Quiet grey">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Grey land, near-white sea. The only colour on the map is our data.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Routes and vessels stand out most of the light options.</li><li>Has a matching dark version.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Can look plain.</li><li>Land and sea differ only a little.</li></ul></div>
+              </div>
+            </article>
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-night-world.png" aria-label="Open full size: Night ops"><img src="designs/m1r2-night-world.png" alt="Night ops: dark navy sea, near-black land and a thin lit coastline" width="1440" height="900" loading="lazy"></button><figcaption><b>Wide view</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-night-redsea.png" aria-label="Open full size: Night ops, Red Sea"><img src="designs/m1r2-night-redsea.png" alt="Night ops zoomed to the Red Sea" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Night ops</h4><span class="chip chip-rec">Recommended for dark</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1r2-night.webm" data-title="Night ops">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Dark navy sea, near-black land and a thin lit coastline.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Routes and vessels stand out strongly.</li><li>Made for dark mode and wall screens.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Dark only, so it needs a light partner.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-chart-world.png" aria-label="Open full size: Paper chart"><img src="designs/m1r2-chart-world.png" alt="Paper chart: buff land, pale blue sea, inked coastline and a latitude and longitude grid" width="1440" height="900" loading="lazy"></button><figcaption><b>Wide view</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-chart-redsea.png" aria-label="Open full size: Paper chart, Red Sea"><img src="designs/m1r2-chart-redsea.png" alt="Paper chart zoomed to the Red Sea with degree marks on the edges" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Paper chart</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1r2-chart.webm" data-title="Paper chart">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Buff land, pale blue sea, an inked coastline and a latitude and longitude grid.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Looks like a sea chart.</li><li>The grid helps read positions.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The busiest of the five; the grid competes with routes.</li><li>No real depth data, so it only looks like a chart.</li><li>No dark version.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-satellite-world.png" aria-label="Open full size: Satellite"><img src="designs/m1r2-satellite-world.png" alt="Satellite imagery with English names and borders drawn on top" width="1440" height="900" loading="lazy"></button><figcaption><b>Wide view</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1r2-satellite-redsea.png" aria-label="Open full size: Satellite, Red Sea"><img src="designs/m1r2-satellite-redsea.png" alt="Satellite imagery zoomed to the Red Sea" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">E</span><h4>Satellite</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1r2-satellite.webm" data-title="Satellite">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Satellite imagery with English names and borders on top.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Shows how coasts and ports really look.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Needs an Esri account and access key in production.</li><li>The route fades over bright desert near Aqaba.</li><li>About three times as many image downloads per view.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col">A · Ocean first</th><th scope="col" class="rec-col">B · Quiet grey</th><th scope="col" class="rec-col">C · Night ops</th><th scope="col">D · Paper chart</th><th scope="col">E · Satellite</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Dark mode</th><td><span class="no">No</span></td><td class="rec-col"><span class="yes">Yes</span></td><td class="rec-col">Dark only</td><td><span class="no">No</span></td><td>Dark by nature</td></tr>
+                  <tr><th scope="row">Routes stand out</th><td>By colour only</td><td class="rec-col"><span class="yes">Strongly</span></td><td class="rec-col"><span class="yes">Strongly</span></td><td>Well</td><td>Over sea yes, over desert weak</td></tr>
+                  <tr><th scope="row">Extra account or cost</th><td>None</td><td class="rec-col">None</td><td class="rec-col">None</td><td>None</td><td><span class="no">Esri account</span></td></tr>
+                  <tr><th scope="row">Best for</th><td>Sea-heavy overviews</td><td class="rec-col">Everyday light map</td><td class="rec-col">Dark mode, wall screens</td><td>Planning, chart feel</td><td>Checking a coast or port</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: B in light mode, C in dark mode</h4>
+            <p>Both give our routes and vessels the strongest contrast, which is the point of the map. Together they are the light and dark pair that maritime tools offer first. Add Satellite later only if people ask for it, because it needs an Esri account and loads more.</p>
+          </div>
+
+          <div class="vote-host" id="m1r2-vote" data-vote-host="m1r2"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 2</summary>
+            <div class="tech-body">
+              <h5>Research</h5>
+              <ul>
+                <li>MarineTraffic offers Light, Dark, Satellite and Nautical Charts map types; Nautical Charts is for its Enterprise plan only. <a href="https://support.marinetraffic.com/en/articles/9552739-changing-the-live-map-type" target="_blank" rel="noopener">MarineTraffic help</a></li>
+                <li>On MarineTraffic’s nautical charts, land is in earth tones and the sea in lighter blue for contrast against vessel icons. <a href="https://www.kpler.com/blog/4-ways-maritime-pros-use-charts-routes-and-etas-on-the-same-map" target="_blank" rel="noopener">Kpler blog</a></li>
+                <li>VesselFinder lists Simple, Detailed, Dark, Satellite and Nautical map styles. <a href="https://apps.apple.com/app/id918080862" target="_blank" rel="noopener">VesselFinder app listing</a></li>
+                <li>Esri World Imagery’s credit line is “Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community”, and Esri requires attribution in every app. <a href="https://developers.arcgis.com/esri-leaflet/terms-of-use/" target="_blank" rel="noopener">Esri terms of use</a></li>
+              </ul>
+              <h5>Measured</h5>
+              <ul>
+                <li>Contrast of the orange estimate route against the sea: Ocean first 1.7:1, Quiet grey 2.9:1, Night ops 6.1:1. Fleet legs: 5.2:1, 8.9:1 and 7.6:1.</li>
+                <li>Tile requests per view: 13 to 16 for the vector styles, 37 to 51 for Satellite.</li>
+                <li>All five are MapLibre GL 6.19 on CARTO vector tiles (Satellite adds Esri World Imagery). Roads, land cover and depth are left out on purpose.</li>
+                <li>Code: <code>prototypes/src/map-style.js</code>, <code>map-style-themes.js</code>, <code>map-style.css</code>; pages <code>map-style-*.html</code>. Checks: <code>designs/m1r2-checks.json</code>.</li>
+              </ul>
+              <p class="muted">Checked at the two fixed views only. Phone widths and colour-blind simulation not checked yet. The Esri token and attribution rules were read from a search summary, not the source pages.</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="round">
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, how the map is drawn, three options</span></summary>
         <div class="round-body">
           <p>Each option shows the same vessels and the same Mumbai to Aqaba route (2,925 NM) at the same zoom. Vessel icons and route lines are placeholders; M2 and M3 decide those.</p>
           <div class="options">
@@ -583,7 +710,7 @@ table.where tbody th { font-weight: 600; }
                 </div>
               </div>
               <div class="option-text">
-                <div class="option-name"><span class="letter">A</span><h4>Today’s map, tidied up</h4></div>
+                <div class="option-name"><span class="letter">A</span><h4>Today’s map, tidied up</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1-a.webm designs/video/m1-a-dark.webm" data-title="Option A, today’s map tidied up">Watch it <span aria-hidden="true">▶</span></button></div>
                 <p>The same map images we use now, plus the provider’s own dark style, which keeps place names.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Fastest to appear.</li><li>No new code to add.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>We cannot change its colours or labels.</li><li>Some sea names show in the local language.</li></ul></div>
@@ -598,7 +725,7 @@ table.where tbody th { font-weight: 600; }
                 </div>
               </div>
               <div class="option-text">
-                <div class="option-name"><span class="letter">B</span><h4>Restyled in our colours</h4><span class="chip chip-rec">Recommended</span></div>
+                <div class="option-name"><span class="letter">B</span><h4>Restyled in our colours</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1-b.webm designs/video/m1-b-dark.webm" data-title="Option B, restyled in our colours">Watch it <span aria-hidden="true">▶</span></button></div>
                 <p>The same map provider, drawn in the browser so we choose the colours, labels and language.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Sea names in English.</li><li>A dark mode in Zafira colours.</li><li>We can tune it so route lines stand out.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Bigger first download, then cached.</li><li>About 2 seconds to appear the first time.</li><li>Adds a new map library.</li></ul></div>
@@ -612,7 +739,7 @@ table.where tbody th { font-weight: 600; }
                 </div>
               </div>
               <div class="option-text">
-                <div class="option-name"><span class="letter">C</span><h4>Sea chart look</h4></div>
+                <div class="option-name"><span class="letter">C</span><h4>Sea chart look</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1-c.webm" data-title="Option C, sea chart look">Watch it <span aria-hidden="true">▶</span></button></div>
                 <p>An ocean map with depth shading and undersea feature names, from Esri.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Reads like a nautical chart.</li><li>Names in English.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>No dark mode.</li><li>Its blue competes with route colours.</li><li>Needs an Esri account.</li></ul></div>
@@ -694,7 +821,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M2 -->
     <section class="decision" id="m2">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M2</span><span class="chip">Not started</span></div>
+        <div class="d-tags"><span class="code-tag">M2</span><span class="chip voting">Voting open</span></div>
         <h2>Vessel icons</h2>
         <p class="ask">How should a vessel look on the map, and what should clicking it show?</p>
         <p class="where">Used on Vessels on Water and Open Vessels.</p>
@@ -726,8 +853,118 @@ table.where tbody th { font-weight: 600; }
             </ul>
           </div>
         </div>
-        <p class="empty-slot">No designs yet. Ideas so far: MarineTraffic colours vessels by type, and Vesseltracker uses a triangle for moving vessels and a diamond for stopped ones.</p>
       </div>
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options, voting open</span></summary>
+        <div class="round-body">
+          <p>All four use the recommended map from Map style and show the same vessels. The selected vessel is POLYAIGOS, because its long port name broke today’s popup. Market vessels, statuses, speeds and ETAs are sample data and are marked as such on every page.</p>
+          <div class="options">
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-name-pins-normal.png" aria-label="Open full size: Clean name pins"><img src="designs/m2-name-pins-normal.png" alt="Clean name pins: navy pins for our fleet, names only where there is room" width="1440" height="900" loading="lazy"></button><figcaption><b>Map</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-name-pins-selected.png" aria-label="Open full size: Clean name pins, selected"><img src="designs/m2-name-pins-selected.png" alt="A compact card above the selected pin" width="1440" height="900" loading="lazy"></button><figcaption><b>Clicked</b>Card above the pin</figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Clean name pins</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-name-pins.webm designs/video/m2-name-pins-selected.webm designs/video/m2-name-pins-dark.webm" data-title="Clean name pins">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Today’s pin, tidied. Names show only where there is room; a compact card opens above the pin.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Familiar.</li><li>Long port names cut off cleanly instead of wrapping.</li><li>The quietest map.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>No course or status.</li><li>Market vessels are not shown.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-heading-arrows-normal.png" aria-label="Open full size: Heading arrows"><img src="designs/m2-heading-arrows-normal.png" alt="Heading arrows: every vessel is an arrow along its course, shaped by status" width="1440" height="900" loading="lazy"></button><figcaption><b>Map</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-heading-arrows-selected.png" aria-label="Open full size: Heading arrows, selected"><img src="designs/m2-heading-arrows-selected.png" alt="A side panel with course, speed, distance to go and ETA" width="1440" height="900" loading="lazy"></button><figcaption><b>Clicked</b>Side panel</figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-heading-arrows-closeup.png" aria-label="Open full size: Heading arrows, close up"><img src="designs/m2-heading-arrows-closeup.png" alt="Close-up of the arrow shapes for laden, ballast and in port" width="1440" height="900" loading="lazy"></button><figcaption><b>Close up</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Heading arrows</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-heading-arrows.webm designs/video/m2-heading-arrows-selected.webm designs/video/m2-heading-arrows-dark.webm" data-title="Heading arrows">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Every vessel is an arrow along its course. Solid means laden, open means ballast, a square means in port. Our fleet sits on a ringed disc with its name.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Course and status at a glance.</li><li>Status is shown by shape, so it works for colour-blind readers.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The busiest map. Small arrows are hard to read zoomed out.</li><li>Zafira has no laden or ballast status data yet.</li></ul></div>
+              </div>
+            </article>
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-dot-clusters-normal.png" aria-label="Open full size: Dots and groups"><img src="designs/m2-dot-clusters-normal.png" alt="Dots and groups: grey market dots merged into numbered bubbles, our fleet in orange with names" width="1440" height="900" loading="lazy"></button><figcaption><b>Map</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-dot-clusters-selected.png" aria-label="Open full size: Dots and groups, selected"><img src="designs/m2-dot-clusters-selected.png" alt="A strip along the bottom with the selected vessel and nearby market vessels" width="1440" height="900" loading="lazy"></button><figcaption><b>Clicked</b>Strip along the bottom</figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-dot-clusters-closeup.png" aria-label="Open full size: Dots and groups, close up"><img src="designs/m2-dot-clusters-closeup.png" alt="Zoomed in, the bubbles split into single dots" width="1440" height="900" loading="lazy"></button><figcaption><b>Close up</b>Bubbles split</figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Dots and groups</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-dot-clusters.webm designs/video/m2-dot-clusters-selected.webm designs/video/m2-dot-clusters-dark.webm" data-title="Dots and groups">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Market vessels are grey dots that merge into numbered bubbles. Our fleet is an orange dot that never merges and always shows its name.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Stays readable with hundreds of vessels.</li><li>Our fleet always stands out.</li><li>The bottom strip keeps the map clear and counts nearby market vessels.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>No course or status on the map.</li><li>Bubbles hide exact positions until you zoom in.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-status-chips-normal.png" aria-label="Open full size: Status chips"><img src="designs/m2-status-chips-normal.png" alt="Status chips: our vessels carry a chip with name, status and ETA; market vessels are faint dots" width="1440" height="900" loading="lazy"></button><figcaption><b>Map</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-status-chips-selected.png" aria-label="Open full size: Status chips, selected"><img src="designs/m2-status-chips-selected.png" alt="A chip opened into a card in place" width="1440" height="900" loading="lazy"></button><figcaption><b>Clicked</b>Chip opens into a card</figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Status chips</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-status-chips.webm designs/video/m2-status-chips-selected.webm designs/video/m2-status-chips-dark.webm" data-title="Status chips">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Each of our vessels carries a chip with name, status and ETA. Market vessels are faint dots. Chips move so they never overlap.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Where and when, without clicking.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Suits tens of vessels, not hundreds.</li><li>Position marks are small in dark mode.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col">A · Name pins</th><th scope="col">B · Arrows</th><th scope="col" class="rec-col">C · Dots and groups</th><th scope="col">D · Status chips</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Shows course</th><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td class="rec-col"><span class="no">No</span></td><td>Small</td></tr>
+                  <tr><th scope="row">Shows status</th><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td class="rec-col"><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
+                  <tr><th scope="row">Market vessels</th><td>Hidden</td><td>Small arrows</td><td class="rec-col">Dots and counts</td><td>Faint dots</td></tr>
+                  <tr><th scope="row">Clicking opens</th><td>Card above pin</td><td>Side panel</td><td class="rec-col">Strip along the bottom</td><td>Card in place</td></tr>
+                  <tr><th scope="row">Hundreds of vessels</th><td><span class="no">Poor</span></td><td>Fair</td><td class="rec-col"><span class="yes">Best</span></td><td><span class="no">Poor</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: C</h4>
+            <p>It is the only option that stays readable once market vessels arrive in real numbers, and our fleet is always named. If course matters, a later round can swap dots for B’s arrows when zoomed in.</p>
+          </div>
+
+          <div class="vote-host" id="m2-vote" data-vote-host="m2"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 1</summary>
+            <div class="tech-body">
+              <h5>Research</h5>
+              <ul>
+                <li>MarineTraffic colours icons by ship type (cargo green, tankers red) and shows an area overview when zoomed out. <a href="https://support.marinetraffic.com/en/articles/9552654-live-map" target="_blank" rel="noopener">MarineTraffic help</a></li>
+                <li>Vesseltracker draws moving vessels as triangles along their course and stopped ones as diamonds; listed vessels get a coloured ring and the selected vessel an orange square. <a href="https://cockpit.vesseltracker.com/help/live-mode.html" target="_blank" rel="noopener">Vesseltracker help</a></li>
+                <li>Vesseltracker’s side panel shows position, speed, course and heading, plus a 24-hour track. <a href="https://cockpit.vesseltracker.com/help/vessel-information-sidebar.html" target="_blank" rel="noopener">Vesseltracker help</a></li>
+              </ul>
+              <h5>Sample data</h5>
+              <p>Our three fleet vessels and their legs are real (Voyage Worksheets). Their positions are placed along each leg because the test copy has no tracking feed. The 126 market vessels, every status, speed and ETA are sample values from a fixed seed, all placed on water.</p>
+              <h5>Checks and code</h5>
+              <ul>
+                <li>Status colours passed the colour validator on water and land in light and dark; shape carries status too.</li>
+                <li>Click test passed: cards open and close (A, B), a bubble zooms in (C), a chip opens by keyboard without overlap (D).</li>
+                <li>Code: <code>prototypes/src/map-markers-*.js</code>, shared <code>map-markers-kit.js</code>; checks in <code>designs/m2m3-checks.json</code>.</li>
+              </ul>
+              <p class="muted">Built for desktop width. Phone widths and colour-blind simulation not checked yet.</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
       <details class="tech">
         <summary>Technical details</summary>
         <div class="tech-body"><ul>
@@ -742,7 +979,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M3 -->
     <section class="decision" id="m3">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M3</span><span class="chip">Not started</span></div>
+        <div class="d-tags"><span class="code-tag">M3</span><span class="chip voting">Voting open</span></div>
         <h2>Route lines</h2>
         <p class="ask">How should a voyage route be drawn everywhere we show one?</p>
         <p class="where">Used on Vessels on Water, the route popup and the Voyage Status port rotation.</p>
@@ -774,8 +1011,114 @@ table.where tbody th { font-weight: 600; }
             </ul>
           </div>
         </div>
-        <p class="empty-slot">No designs yet.</p>
       </div>
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options, voting open</span></summary>
+        <div class="round-body">
+          <p>Each option draws the Mumbai to Aqaba estimate route and the CRANE voyage leg, on the recommended map from Map style. Routes and distances are real. Vessel positions, speeds and dates are sample data where an option needs them, and are marked on the page.</p>
+          <div class="options">
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-port-ends-light.png" aria-label="Open full size: Line with port ends"><img src="designs/m3-port-ends-light.png" alt="Solid route lines with a ring at the start port, a square at the end port and the distance on the line" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-port-ends-dark.png" aria-label="Open full size: Line with port ends, dark"><img src="designs/m3-port-ends-dark.png" alt="Line with port ends in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Line with port ends</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m3-port-ends.webm designs/video/m3-port-ends-dark.webm" data-title="Line with port ends">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>A solid line, a ring at the start, a square at the end, port names, and the distance on the line.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>The simplest.</li><li>Uses only real data.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>No direction, progress or ETA.</li></ul></div>
+              </div>
+            </article>
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-sailed-remaining-light.png" aria-label="Open full size: Sailed and to go"><img src="designs/m3-sailed-remaining-light.png" alt="Solid line for the part sailed, dashed for the part to go, with the vessel, distance to go and ETA" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-sailed-remaining-dark.png" aria-label="Open full size: Sailed and to go, dark"><img src="designs/m3-sailed-remaining-dark.png" alt="Sailed and to go in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Sailed and to go</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m3-sailed-remaining.webm designs/video/m3-sailed-remaining-dark.webm" data-title="Sailed and to go">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Solid for the part sailed, dashed for the part to go, with the vessel, distance to go and ETA.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Answers “how far along, and when”.</li><li>Reads without colour.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Needs a live vessel position.</li><li>The sailed part is the planned route, not the real track.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-passages-light.png" aria-label="Open full size: Direction and passages"><img src="designs/m3-passages-light.png" alt="Arrows along the routes and callouts for Bab-el-Mandeb, Strait of Tiran, Cape Comorin and Dondra Head" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-passages-dark.png" aria-label="Open full size: Direction and passages, dark"><img src="designs/m3-passages-dark.png" alt="Direction and passages in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Direction and passages</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m3-passages.webm designs/video/m3-passages-dark.webm" data-title="Direction and passages">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Arrows show the direction of travel. Callouts name the straits and capes passed, with the distance from the start port.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Direction is clear.</li><li>Names the passages that drive cost and risk.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Passages come from a fixed list, not from the route provider.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-stops-strip-light.png" aria-label="Open full size: Stops timeline"><img src="designs/m3-stops-strip-light.png" alt="The map above a strip showing each route as numbered stops with dates on one distance scale" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m3-stops-strip-dark.png" aria-label="Open full size: Stops timeline, dark"><img src="designs/m3-stops-strip-dark.png" alt="Stops timeline in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Stops timeline</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m3-stops-strip.webm designs/video/m3-stops-strip-dark.webm" data-title="Stops timeline">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>The map sits above a strip that shows each route as numbered stops with dates. Hovering a stop highlights it on the map.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Closest to today’s Voyage Status port rotation.</li><li>Dates and progress in one line.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Takes 300 px of height.</li><li>Our test data has only two stops per route.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col">A · Port ends</th><th scope="col" class="rec-col">B · Sailed and to go</th><th scope="col">C · Passages</th><th scope="col">D · Stops timeline</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Start and end</th><td><span class="yes">Yes</span></td><td class="rec-col"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td>Numbered stops</td></tr>
+                  <tr><th scope="row">Direction</th><td><span class="no">No</span></td><td class="rec-col">From the vessel</td><td><span class="yes">Yes</span></td><td>Stop order</td></tr>
+                  <tr><th scope="row">Progress and ETA</th><td><span class="no">No</span></td><td class="rec-col"><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>In the strip</td></tr>
+                  <tr><th scope="row">Straits and canals</th><td><span class="no">No</span></td><td class="rec-col"><span class="no">No</span></td><td><span class="yes">Yes</span></td><td>Marks on the strip</td></tr>
+                  <tr><th scope="row">Extra space</th><td>None</td><td class="rec-col">Small callouts</td><td>Small callouts</td><td>300 px strip</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: B</h4>
+            <p>It answers the most common question, how far along and when, and it reads without colour. An estimate with no vessel yet falls back to A’s look.</p>
+          </div>
+
+          <div class="vote-host" id="m3-vote" data-vote-host="m3"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 1</summary>
+            <div class="tech-body">
+              <h5>Research</h5>
+              <ul>
+                <li>The MarineTraffic API returns a reported ETA and a calculated ETA (from a given or average speed), plus distance travelled and to go. <a href="https://servicedocs.marinetraffic.com/tag/Voyage-Information" target="_blank" rel="noopener">MarineTraffic API docs</a></li>
+                <li>Free MarineTraffic shows about four days of past track and a 24-hour route forecast. <a href="https://bellingcat.gitbook.io/toolkit/more/all-tools/marinetraffic" target="_blank" rel="noopener">Bellingcat toolkit</a></li>
+                <li>Kpler says past tracks read better on a nautical basemap; its Voyage Planner gives an estimated time and path. <a href="https://www.kpler.com/zh/blog/4-ways-maritime-pros-use-charts-routes-and-etas-on-the-same-map" target="_blank" rel="noopener">Kpler blog</a></li>
+              </ul>
+              <h5>Sample data and checks</h5>
+              <ul>
+                <li>Real: both routes and their distances (SeaMetrix, 4 Dec). Sample: vessel positions, speeds, ETAs and every date on the stops strip; the vessel on the estimate route is a sample vessel.</li>
+                <li>Passages in C are matched by distance (within 40 NM) against a fixed list. Suez does not show because this route does not pass it.</li>
+                <li>Hover from the strip to the map passed a click test (D). Code: <code>prototypes/src/map-routes-*.js</code>, shared <code>map-routes-kit.js</code>.</li>
+              </ul>
+              <p class="muted">Built for desktop width. Phone widths not checked yet.</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
       <details class="tech">
         <summary>Technical details</summary>
         <div class="tech-body"><ul>
@@ -941,11 +1284,10 @@ table.where tbody th { font-weight: 600; }
                 </div>
               </div>
               <div class="option-text">
-                <div class="option-name"><span class="letter">A</span><h4>Recharts</h4></div>
+                <div class="option-name"><span class="letter">A</span><h4>Recharts</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/charts-recharts.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
                 <p>A popular ready-made chart library for React.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Many chart types ready to use.</li><li>Works with the keyboard.</li><li>Follows light and dark mode.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Adds 135 KB for every user (+19%).</li></ul></div>
-                <a class="btn btn-ghost btn-sm" href="prototypes/dist/charts-recharts.html" target="_blank" rel="noopener">Try it live</a>
               </div>
             </article>
             <article class="option">
@@ -957,11 +1299,10 @@ table.where tbody th { font-weight: 600; }
                 </div>
               </div>
               <div class="option-text">
-                <div class="option-name"><span class="letter">B</span><h4>ECharts</h4></div>
+                <div class="option-name"><span class="letter">B</span><h4>ECharts</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/charts-echarts.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
                 <p>A large chart engine built for big datasets.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Handles 10,000+ points smoothly.</li><li>The widest range of chart types.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Adds 184 KB for every user (+25%).</li><li>Keyboard users cannot reach the chart.</li><li>Dark mode needs extra code.</li></ul></div>
-                <a class="btn btn-ghost btn-sm" href="prototypes/dist/charts-echarts.html" target="_blank" rel="noopener">Try it live</a>
               </div>
             </article>
             <article class="option is-rec">
@@ -973,11 +1314,10 @@ table.where tbody th { font-weight: 600; }
                 </div>
               </div>
               <div class="option-text">
-                <div class="option-name"><span class="letter">C</span><h4>Our own small kit</h4><span class="chip chip-rec">Recommended</span></div>
+                <div class="option-name"><span class="letter">C</span><h4>Our own small kit</h4><span class="chip chip-rec">Recommended</span><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/charts-svgkit.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
                 <p>About 250 lines of our own code, shared with Bainbridge.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Adds only 5 KB.</li><li>Works with the keyboard.</li><li>Follows light and dark mode with no extra work.</li><li>Clear text for screen readers on every chart.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>We build each new chart type ourselves. Bar, line and area exist so far.</li></ul></div>
-                <a class="btn btn-ghost btn-sm" href="prototypes/dist/charts-svgkit.html" target="_blank" rel="noopener">Try it live</a>
               </div>
             </article>
           </div>
@@ -1269,26 +1609,56 @@ table.where tbody th { font-weight: 600; }
 
 <footer>Zafira maps and dashboards design doc. Updated 4 Dec 2026.</footer>
 
-<dialog class="lb" id="lb" aria-label="Screenshot">
+<dialog class="lb" id="lb" aria-label="Preview">
   <div class="lb-bar"><span id="lb-title"></span><button type="button" id="lb-close">Close</button></div>
   <img id="lb-img" alt="">
+  <video id="lb-video" controls muted playsinline loop preload="none" hidden></video>
 </dialog>
 
 <script>
-/* Screenshot lightbox and section highlighting in the side rail. */
+/* Lightbox for screenshots and design clips, and section highlighting in the side rail. */
 (() => {
   const dlg = document.getElementById('lb');
   const img = document.getElementById('lb-img');
+  const video = document.getElementById('lb-video');
   const title = document.getElementById('lb-title');
+  let clips = [];
+  let clip = 0;
+  video.addEventListener('ended', () => {
+    if (clips.length < 2) return;
+    clip = (clip + 1) % clips.length;
+    video.src = clips[clip];
+    video.play().catch(() => {});
+  });
+  const open = ({ kind, src, label, alt }) => {
+    title.textContent = label || '';
+    img.hidden = kind === 'video';
+    video.hidden = kind !== 'video';
+    if (kind === 'video') {
+      // A clip can be several files (light, then dark); they play in turn and start over.
+      clips = src.split(' ').filter(Boolean);
+      clip = 0;
+      video.loop = clips.length === 1;
+      video.src = clips[0];
+      video.setAttribute('aria-label', label || 'Design clip');
+      video.play().catch(() => {});
+    } else {
+      img.src = src;
+      img.alt = alt || label || '';
+    }
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+  };
+  dlg.addEventListener('lb-open', (e) => open(e.detail));
+  dlg.addEventListener('close', () => { video.pause(); video.removeAttribute('src'); video.load(); });
   document.querySelectorAll('button.shot-open[data-full]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const inner = btn.querySelector('img');
-      img.src = btn.dataset.full;
-      img.alt = inner ? inner.alt : '';
       const cap = btn.closest('figure')?.querySelector('figcaption b');
-      title.textContent = cap ? cap.textContent : '';
-      if (typeof dlg.showModal === 'function') dlg.showModal();
+      open({ kind: 'image', src: btn.dataset.full, alt: inner ? inner.alt : '', label: cap ? cap.textContent : '' });
     });
+  });
+  document.querySelectorAll('button[data-video]').forEach((btn) => {
+    btn.addEventListener('click', () => open({ kind: 'video', src: btn.dataset.video, label: btn.dataset.title }));
   });
   document.getElementById('lb-close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
@@ -1312,13 +1682,35 @@ table.where tbody th { font-weight: 600; }
    owner can remove any note. A "None of these" vote also saves the reason as a note on that section.
    Opened as a local file there is no db, so everything shows read-only. */
 (() => {
+  // One entry per open vote. The key is where votes are stored (picks[key]), so never rename a key once people vote.
+  // cta: shown as a card at the top and a button in the header. Older rounds keep their vote but drop the cta.
+  // section: the decision section whose notes get a "None of these" reason, when it differs from the key.
   const DECISIONS = {
-    m1: { title: 'Map style', short: 'Map style', question: 'Which map style should we build?', blurb: 'Pick the background map for every Zafira map. Three options, one recommended.', round: 'Round 1', options: [
+    m1r2: { title: 'Map style', short: 'Map style', section: 'm1', cta: true, question: 'Which look should we build first?', blurb: 'Pick the look of every Zafira map. Five options; we recommend a light and dark pair.', round: 'Round 2', options: [
+      { id: 'a', name: 'A · Ocean first', note: 'Blue sea, white land' },
+      { id: 'b', name: 'B · Quiet grey', note: 'Colour only on our data', rec: true },
+      { id: 'c', name: 'C · Night ops', note: 'Dark navy, for dark mode' },
+      { id: 'd', name: 'D · Paper chart', note: 'Sea chart feel, grid' },
+      { id: 'e', name: 'E · Satellite', note: 'Real imagery, Esri account' },
+    ] },
+    m2: { title: 'Vessel icons', short: 'Vessels', cta: true, question: 'Which vessel icons should we build?', blurb: 'Pick how vessels look on the map and what clicking one shows. Four options, one recommended.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · Clean name pins', note: 'Today’s pins, tidied' },
+      { id: 'b', name: 'B · Heading arrows', note: 'Course and status by shape' },
+      { id: 'c', name: 'C · Dots and groups', note: 'Readable with many vessels', rec: true },
+      { id: 'd', name: 'D · Status chips', note: 'Name, status and ETA on the map' },
+    ] },
+    m3: { title: 'Route lines', short: 'Routes', cta: true, question: 'Which route style should we build?', blurb: 'Pick how voyage routes are drawn. Four options, one recommended.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · Port ends', note: 'Simple, real data only' },
+      { id: 'b', name: 'B · Sailed and to go', note: 'Progress, distance to go, ETA', rec: true },
+      { id: 'c', name: 'C · Passages', note: 'Direction, straits and capes' },
+      { id: 'd', name: 'D · Stops timeline', note: 'Stops with dates under the map' },
+    ] },
+    m1: { title: 'Map technology (round 1)', short: 'Map tech', question: 'How should the map be drawn?', round: 'Round 1', options: [
       { id: 'a', name: 'A · Tidied up', note: 'Today’s map, fixed' },
       { id: 'b', name: 'B · Our colours', note: 'Restyled, English names', rec: true },
       { id: 'c', name: 'C · Sea chart', note: 'Depth shading, no dark mode' },
     ] },
-    c1: { title: 'How charts are drawn', short: 'Charts', question: 'Which chart approach should we build?', blurb: 'Pick what draws Zafira’s charts. Three options, one recommended.', round: 'Round 1', options: [
+    c1: { title: 'How charts are drawn', short: 'Charts', cta: true, question: 'Which chart approach should we build?', blurb: 'Pick what draws Zafira’s charts. Three options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Recharts', note: '+135 KB, keyboard works' },
       { id: 'b', name: 'B · ECharts', note: '+184 KB, no keyboard' },
       { id: 'c', name: 'C · Our own kit', note: '+5 KB, keyboard works', rec: true },
@@ -1389,12 +1781,7 @@ table.where tbody th { font-weight: 600; }
     .slice(0, MAX_FILES).map((f) => ({ id: f.id, name: String(f.name || 'file').slice(0, 120), type: String(f.type || ''), size: Number(f.size) || 0 }));
 
   function openLightbox(src, label) {
-    const dlg = document.getElementById('lb');
-    const img = document.getElementById('lb-img');
-    img.src = src;
-    img.alt = label;
-    document.getElementById('lb-title').textContent = label;
-    if (typeof dlg.showModal === 'function') dlg.showModal();
+    document.getElementById('lb').dispatchEvent(new CustomEvent('lb-open', { detail: { kind: 'image', src, label } }));
   }
 
   // A file picker for a note form: pick, drop or paste files; they upload when the note is posted.
@@ -1484,7 +1871,9 @@ table.where tbody th { font-weight: 600; }
   function buildCtas() {
     const cards = document.getElementById('open-votes');
     const bar = document.getElementById('bar-votes');
-    for (const [id, dec] of Object.entries(DECISIONS)) {
+    const open = Object.entries(DECISIONS).filter(([, dec]) => dec.cta);
+    bar.append(el('a', { class: 'btn btn-vote btn-sm bar-all', href: '#overview' }, `Open votes (${open.length})`));
+    for (const [id, dec] of open) {
       const count = el('span', { class: 'vcard-count', text: 'No votes yet' });
       const barN = el('span', { class: 'n' });
       ctaCounts.set(id, { count, barN });
@@ -1492,7 +1881,7 @@ table.where tbody th { font-weight: 600; }
         el('div', { class: 'd-tags' }, el('span', { class: 'chip voting', text: 'Voting open' }), el('span', { class: 'round-meta', text: dec.round })),
         el('h2', { text: dec.title }), el('p', { text: dec.blurb }),
         el('div', { class: 'vcard-foot' }, count, el('a', { class: 'btn btn-vote', href: `#${id}-vote`, text: 'Vote now' }))));
-      bar.append(el('a', { class: 'btn btn-vote btn-sm', href: `#${id}-vote`, title: `Go to the ${dec.title} vote` }, dec.short, barN));
+      bar.append(el('a', { class: 'btn btn-vote btn-sm bar-one', href: `#${id}-vote`, title: `Go to the ${dec.title} vote` }, dec.short, barN));
     }
   }
 
@@ -1648,7 +2037,7 @@ table.where tbody th { font-weight: 600; }
   function voteNone(dec, text, files) {
     if (!S.canWrite) return;
     S.myDoc.picks[dec] = 'none';
-    S.myDoc.items[newId()] = { section: dec, kind: 'instead', text, files: cleanFiles(files), createdAt: new Date().toISOString() };
+    S.myDoc.items[newId()] = { section: DECISIONS[dec].section || dec, kind: 'instead', text, files: cleanFiles(files), createdAt: new Date().toISOString() };
     commit();
   }
   function pick(dec, opt) {

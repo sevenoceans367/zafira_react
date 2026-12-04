@@ -34,8 +34,9 @@ it('uses synced rows for a draft PDF and keeps closed and classic reports on sto
   const closed = { ...port, locked: true };
   assert.equal(draftLaytimePdfPort(closed, 2), closed);
   const deductions = [{ activity: 'Weather', duration: '2', ltPartial: '100' }];
+  // 3 h counted − 2 h deduction = 1 h used, exactly the 1 h allowed.
   const fullyDeducted = draftLaytimePdfPort({ ...port, deductions }, 2);
-  assert.equal(fullyDeducted.actualLaytime, '3.0000');
+  assert.equal(fullyDeducted.actualLaytime, '1.0000');
   assert.equal(fullyDeducted.ttlDemurrage, '0.00');
 });
 
@@ -89,4 +90,28 @@ it('uses the saved Tanker allowance on the draft PDF with reversible actual time
   assert.equal(standalone.ttlDemurrage, '150.00');
   assert.equal(standalone.ttlDespatch, '0.00');
   assert.equal(draftLaytimePdfPort({ ...port, locked: true }, 2).ttlDespatch, '450.00');
+});
+
+it('gives the PDF the deducted hours and the hours that fell after laytime expired', () => {
+  // 10 h allowed, 12 h counted; 4 h rain at 25% from hour 9 to 13 -> 1 h weighted, part of it after expiry.
+  const port = {
+    norTendered: '01-01-2026 00:00', loadCommenced: '01-01-2026 00:00', loadCompleted: '01-01-2026 12:00',
+    laytimeAllowed: '10', demurrageRate: '2400', despatchRate: '2400', rateUnit: 'hours',
+    activities: [{ activity: 'Loading', start: '01-01-2026 00:00', end: '01-01-2026 12:00', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-01-2026 09:00', end: '01-01-2026 13:00', ltPartial: '25' }],
+  };
+  const draft = draftLaytimePdfPort(port, 2);
+  assert.equal(draft.deductions[0].duration, '4.0000');
+  assert.equal(draft.deductions[0].ltPartial, '25');
+  assert.ok(Number(draft.deductions[0].cumulative) < 1);
+  assert.equal((Number(draft.deductions[0].cumulative) + Number(draft.deductions[0].onDemurrageHours)).toFixed(4), '1.0000');
+  assert.ok(Number(draft.deductionsOnDemurrageHours) > 0);
+});
+
+it('does not read a blank stored net as a deduction on demurrage', async () => {
+  const { pdfDeductionsOnDemurrage } = await import('./laytimePdfService.js');
+  const stored = { deductions: [{ duration: '4.0000', ltPartial: '25', cumulative: '' }] };
+  assert.equal(pdfDeductionsOnDemurrage(stored), 0);
+  const clipped = { deductions: [{ duration: '4.0000', ltPartial: '25', cumulative: '0.6667' }] };
+  assert.equal(pdfDeductionsOnDemurrage(clipped).toFixed(4), '0.3333');
 });

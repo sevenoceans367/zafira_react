@@ -521,6 +521,12 @@
   display: block;
 }
 
+.iconPair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .compareHeader {
   width: 44px;
   text-align: center;

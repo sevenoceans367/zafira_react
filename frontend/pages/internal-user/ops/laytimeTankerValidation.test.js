@@ -8,6 +8,10 @@ import {
   parseStrictDecimal,
   parseStrictDisplayDateTime,
   manualOverrideSavePlan,
+  finalAmountError,
+  effectiveFinalAmount,
+  FINAL_AMOUNT_ZERO_MESSAGE,
+  FINAL_AMOUNT_DIFF_MESSAGE,
   recomputeTankerPortDraft,
   tankerCalcInputsValid,
   validateDateRangeOrder,
@@ -37,7 +41,7 @@ function baseDraft(overrides = {}) {
   };
 }
 
-it('applies Tanker deductions once to excess time and leaves actual and despatch unchanged', () => {
+it('deducts Tanker deductions once from time used, on both the demurrage and despatch side', () => {
   const draft = baseDraft({
     demurrageRate: '20000', despatchRate: '10000',
     activities: [{
@@ -49,8 +53,9 @@ it('applies Tanker deductions once to excess time and leaves actual and despatch
       ltPartial: '100',
     }],
   });
+  // 100 h counted − 4 h deduction = 96 h used, 24 h over the 72 h allowed.
   const demurrage = recomputeTankerPortDraft(draft);
-  assert.equal(demurrage.actualLaytime, '100.0000');
+  assert.equal(demurrage.actualLaytime, '96.0000');
   assert.equal(demurrage.timeToDemurrage, '24.0000');
   assert.equal(demurrage.ttlDemurrage, '20000.00');
 
@@ -58,9 +63,17 @@ it('applies Tanker deductions once to excess time and leaves actual and despatch
     ...draft,
     activities: [{ ...draft.activities[0], end: '03-06-2026 12:00' }],
   });
-  assert.equal(despatch.actualLaytime, '60.0000');
-  assert.equal(despatch.timeToDespatch, '12.0000');
-  assert.equal(despatch.ttlDespatch, '5000.00');
+  // 60 h counted − 4 h deduction = 56 h used, 16 h under the 72 h allowed.
+  assert.equal(despatch.actualLaytime, '56.0000');
+  assert.equal(despatch.timeToDespatch, '16.0000');
+  assert.equal(despatch.ttlDespatch, '6666.67');
+
+  const excess = recomputeTankerPortDraft({
+    ...draft,
+    activities: [{ ...draft.activities[0], end: '01-06-2026 02:00' }],
+  });
+  assert.equal(excess.calcUnavailable, true);
+  assert.match(excess.calcError, /Deductions exceed the time that counts as laytime/);
 });
 
 it('prices Tanker despatch in days when no time counts, not as Legacy hours × daily rate', () => {
@@ -351,7 +364,6 @@ it('shows the legacy Tanker settlement for the prefilled, edited and despatch al
     firstCargoCall: false,
     laytimeAllowedExtra: '72',
     actualLaytimeExtra: '48',
-    deductionHoursExtra: 24,
     demurrageRate: '600',
     despatchRate: '600',
     activities: [{
@@ -377,7 +389,7 @@ it('shows the legacy Tanker settlement for the prefilled, edited and despatch al
   assert.equal(despatch.ttlDemurrage, '0.00');
 });
 
-it('settles Tanker Detention on counted hours less local and carried deductions, ignoring allowance', () => {
+it('settles Tanker Detention on counted hours less this port deductions, ignoring allowance', () => {
   const plain = recomputeTankerPortDraft(baseDraft({
     detention: true,
     laytimeAllowed: '',
@@ -415,7 +427,6 @@ it('settles Tanker Detention on counted hours less local and carried deductions,
     laytimeAllowed: '24',
     laytimeAllowedExtra: '72',
     actualLaytimeExtra: '48',
-    deductionHoursExtra: 4,
     demurrageRate: '1200',
     activities: [{
       activity: 'Loading', start: '01-01-2026 00:00', end: '02-01-2026 06:00',
@@ -423,10 +434,11 @@ it('settles Tanker Detention on counted hours less local and carried deductions,
     }],
     deductions: [{ activity: 'Weather', start: '01-01-2026 00:00', end: '01-01-2026 06:00', ltPartial: '100' }],
   }));
+  // The predecessor's saved 48 h is already net of its own deductions: 30 + 48 − 6 = 72 h.
   assert.equal(receiving.actualLaytime, '78.0000');
-  assert.equal(receiving.detentionDeductionTime, '10.0000');
-  assert.equal(receiving.timeToDemurrage, '68.0000');
-  assert.equal(receiving.ttlDemurrage, '3400.00');
+  assert.equal(receiving.detentionDeductionTime, '6.0000');
+  assert.equal(receiving.timeToDemurrage, '72.0000');
+  assert.equal(receiving.ttlDemurrage, '3600.00');
   assert.equal(receiving.ttlDespatch, '0.00');
   assert.equal(recomputeTankerPortDraft({ ...receiving, detention: false }).detentionDeductionTime, undefined);
 });
@@ -437,17 +449,28 @@ it('plans an explicit save confirmation for stored manual amounts', () => {
   const stored = baseDraft({ detention: true, ttlDespatchManual: '45', ttlDemurrageManual: '1150', ttlDemurrage: '2400' });
   const blocked = manualOverrideSavePlan(stored);
   assert.match(blocked.message, /USD 45/);
-  assert.match(blocked.message, /USD 1150/);
+  assert.doesNotMatch(blocked.message, /USD 1150/);
   assert.equal(blocked.clearsDespatch, true);
   assert.equal(blocked.draft.ttlDespatchManual, '');
   assert.equal(blocked.draft.ttlDemurrageManual, '1150');
   assert.equal(stored.ttlDespatchManual, '45');
   assert.equal(validateTankerLaytimeDraft(blocked.draft).ok, true);
 
-  const kept = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '1150', ttlDespatchManual: '0' }));
-  assert.equal(kept.clearsDespatch, false);
-  assert.equal(kept.draft.ttlDemurrageManual, '1150');
-  assert.match(kept.message, /USD 1150/);
+  // A Final Demurrage the port uses is visible in the summary, so saving asks nothing extra.
+  assert.equal(manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '1150', ttlDespatchManual: '0', ttlDemurrage: '1000.00' })), null);
+});
+
+it('checks Final Demurrage and Final Despatch the way Legacy MannualDemOrDes does', () => {
+  assert.equal(finalAmountError('', '0.00'), '');
+  assert.equal(finalAmountError('500', '0.00'), FINAL_AMOUNT_ZERO_MESSAGE);
+  assert.equal(finalAmountError('500', ''), FINAL_AMOUNT_ZERO_MESSAGE);
+  assert.equal(finalAmountError('7000', '7,500.00'), '');
+  assert.equal(finalAmountError('6500', '7500.00'), '');
+  assert.equal(finalAmountError('6499.99', '7500.00'), FINAL_AMOUNT_DIFF_MESSAGE);
+  assert.equal(finalAmountError('33812.51', '32812.50'), FINAL_AMOUNT_DIFF_MESSAGE);
+  assert.equal(effectiveFinalAmount('', '32812.50'), '32812.50');
+  assert.equal(effectiveFinalAmount('0.00', '32812.50'), '32812.50');
+  assert.equal(effectiveFinalAmount('32000', '32812.50'), '32000');
 });
 
 it('requires allowance hours on non-first Tanker ports before Save/Close', () => {
@@ -463,4 +486,75 @@ it('requires allowance hours on non-first Tanker ports before Save/Close', () =>
   assert.equal(firstBlank.ok, true);
   const detentionBlank = validateTankerLaytimeDraft(baseDraft({ firstCargoCall: false, laytimeAllowed: '', detention: true }));
   assert.equal(detentionBlank.ok, true);
+});
+
+it('Tanker once on demurrage: deductions after laytime expires, or after a reversible carry used it up, do not count', () => {
+  const activity = { activity: 'Counting', start: '01-06-2026 00:00', end: '05-06-2026 04:00', ltCounts: true, ltPartial: '100' };
+  const rain = (start, end) => [{ activity: 'Rain', start, end, ltPartial: '100' }];
+  // 72 h allowed expires 04-06 00:00; 4 h of rain on 04-06 06:00 is on demurrage.
+  const after = recomputeTankerPortDraft(baseDraft({ demurrageRate: '24000', activities: [activity], deductions: rain('04-06-2026 06:00', '04-06-2026 10:00') }));
+  assert.equal(after.deductions[0].cumulative, '0.0000');
+  assert.equal(after.deductionsOnDemurrageHours, '4.0000');
+  assert.equal(after.actualLaytime, '100.0000');
+  assert.equal(after.timeToDemurrage, '28.0000');
+  assert.equal(after.ttlDemurrage, '28000.00');
+  // A receiving port that arrives with 80 h already used of a 72 h pool is on demurrage throughout.
+  const carried = recomputeTankerPortDraft(baseDraft({
+    firstCargoCall: false, laytimeAllowed: '72', laytimeAllowedExtra: '72', actualLaytimeExtra: '80', demurrageRate: '24000',
+    activities: [{ ...activity, end: '01-06-2026 10:00' }], deductions: rain('01-06-2026 02:00', '01-06-2026 04:00'),
+  }));
+  assert.equal(carried.deductions[0].cumulative, '0.0000');
+  assert.equal(carried.actualLaytime, '90.0000');
+  assert.equal(carried.timeToDemurrage, '18.0000');
+  // Detention charges counted time less every deduction; there is no laytime to expire.
+  const detention = recomputeTankerPortDraft(baseDraft({
+    detention: true, laytimeAllowed: '', demurrageRate: '1200', activities: [activity],
+    deductions: rain('04-06-2026 06:00', '04-06-2026 10:00'),
+  }));
+  assert.equal(detention.timeToDemurrage, '96.0000');
+  assert.equal(detention.deductionsOnDemurrageHours, '0.0000');
+});
+
+it('clears the once-on-demurrage note when a later edit brings the deduction back inside laytime', () => {
+  const draft = baseDraft({
+    laytimeAllowed: '10', demurrageRate: '2400', despatchRate: '2400',
+    activities: [{ activity: 'Counting', start: '01-06-2026 00:00', end: '01-06-2026 12:00', ltCounts: true, ltPartial: '100' }],
+    deductions: [{ activity: 'Rain', start: '01-06-2026 11:00', end: '01-06-2026 12:00', ltPartial: '100' }],
+  });
+  const clipped = recomputeTankerPortDraft(draft);
+  assert.equal(clipped.deductions[0].cumulative, '0.0000');
+  assert.equal(clipped.deductionsOnDemurrageHours, '1.0000');
+  // The editor feeds the previous result back in; raising the allowance to 20 h puts the rain inside laytime.
+  const raised = recomputeTankerPortDraft({ ...clipped, laytimeAllowed: '20' });
+  assert.equal(raised.deductions[0].cumulative, '1.0000');
+  assert.equal(raised.deductions[0].onDemurrageHours, undefined);
+  assert.equal(raised.deductionsOnDemurrageHours, '0.0000');
+  assert.equal(raised.timeToDespatch, '9.0000');
+  assert.equal(raised.ttlDespatch, '900.00');
+});
+
+it('says a stored manual amount on the other side of the settlement is not used', () => {
+  const despatchPort = manualOverrideSavePlan(baseDraft({ ttlDemurrageManual: '200', ttlDemurrage: '0.00', ttlDespatch: '200.00' }));
+  assert.match(despatchPort.message, /Final Demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  const demurragePort = manualOverrideSavePlan(baseDraft({ ttlDespatchManual: '45', ttlDemurrage: '300.00', ttlDespatch: '0.00' }));
+  assert.match(demurragePort.message, /Final Despatch is USD 45\. This port now settles demurrage, so it is not used/);
+  assert.equal(demurragePort.clearsDespatch, false);
+});
+
+it('takes the settled side from time in the save notice when the rate is zero', () => {
+  const plan = manualOverrideSavePlan(baseDraft({
+    timeToDespatch: '12.0000', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '200', ttlDespatchManual: '75',
+  }));
+  assert.match(plan.message, /Final Demurrage is USD 200\. This port now settles despatch, so it is not used/);
+  assert.doesNotMatch(plan.message, /Final Despatch/);
+});
+
+it('names the manual amount the invoice uses when the port has no settlement side', () => {
+  const plan = manualOverrideSavePlan(baseDraft({
+    timeToDespatch: '00.00', timeToDemurrage: '00.00', ttlDespatch: '0.00', ttlDemurrage: '0.00',
+    ttlDemurrageManual: '200', ttlDespatchManual: '75',
+  }));
+  assert.match(plan.message, /Final Despatch is USD 75\. This port now settles demurrage, so it is not used/);
+  assert.doesNotMatch(plan.message, /Final Demurrage/);
 });

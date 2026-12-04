@@ -236,7 +236,7 @@ async function getPortName(pool, portId) {
   return str(row?.PortName);
 }
 
-async function getPortNames(pool, fcaId) {
+export async function getPortNames(pool, fcaId) {
   const [legs] = await pool.query(
     `SELECT FROM_PORT, TO_PORT, LOAD_PORT_QTY, DISC_PORT_QTY, PASSAGE_TYPE
      FROM freight_cost_estimete_slave1
@@ -609,32 +609,134 @@ async function fireFreightAlerts(pool, {
   }
 }
 
-async function getLaytimeDemDesAmount(pool, comId, portId, portType, randomId) {
-  const [[row]] = await pool.query(
-    `SELECT
-       SUM(TTL_DEMURRAGE) AS dem,
-       SUM(TTL_DEMURRAGE_MANUAL) AS demManual,
-       SUM(TTL_DESPATCH) AS des,
-       SUM(TTL_DESPATCH_MANUAL) AS desManual
+/**
+ * Signed settlement of one closed laytime: demurrage (or Detention) positive, despatch negative.
+ * The side comes from Detention, then from the time on demurrage or despatch, then from the
+ * calculated money, the same order as the laytime statement. A nonzero manual amount replaces
+ * the calculated amount on that side. A manual amount on the other side is stale (deductions can
+ * move a port from demurrage to despatch), so it is ignored. With no side, the manual amount
+ * stands, as in Legacy.
+ */
+export function laytimeSettlementAmount(row) {
+  const dem = parseAmount(row.TTL_DEMURRAGE);
+  const des = parseAmount(row.TTL_DESPATCH);
+  const demManual = parseAmount(row.TTL_DEMURRAGE_MANUAL);
+  const desManual = parseAmount(row.TTL_DESPATCH_MANUAL);
+  const demTime = parseAmount(row.TIME_TO_DEMURRAGE);
+  const desTime = parseAmount(row.TIME_TO_DESPATCH);
+  let side = '';
+  if (String(row.DETENTION ?? '').trim() === '1' || demTime > 0) side = 'dem';
+  else if (desTime > 0) side = 'des';
+  else if (dem !== 0) side = 'dem';
+  else if (des !== 0) side = 'des';
+  if (side === 'dem') return demManual !== 0 ? demManual : dem;
+  if (side === 'des') return -Math.abs(desManual !== 0 ? desManual : des);
+  if (demManual !== 0) return demManual;
+  return desManual !== 0 ? -Math.abs(desManual) : 0;
+}
+
+async function getLaytimeDemDesAmount(db, comId, portId, portType, randomId, { lock = false } = {}) {
+  const [rows] = await db.query(
+    `SELECT TTL_DEMURRAGE, TTL_DEMURRAGE_MANUAL, TTL_DESPATCH, TTL_DESPATCH_MANUAL,
+       TIME_TO_DEMURRAGE, TIME_TO_DESPATCH, DETENTION
      FROM laytime_master
      WHERE COMID = ?
        AND PORT = ?
        AND PORTID = ?
        AND RANDOMID = ?
        AND SUBMITID = 5
-       AND IFNULL(REVERSIBLE, 0) != 1`,
+       AND IFNULL(REVERSIBLE, 0) != 1${lock ? ' LOCK IN SHARE MODE' : ''}`,
     [comId, portType, portId, randomId || 0],
-  ).catch(() => [[null]]);
+  ).catch((error) => {
+    if (lock) throw error;
+    return [[]];
+  });
+  return money2((rows || []).reduce((acc, row) => acc + laytimeSettlementAmount(row), 0));
+}
 
-  if (!row) return 0;
-  const demManual = parseAmount(row.demManual);
-  const dem = parseAmount(row.dem);
-  const desManual = parseAmount(row.desManual);
-  const des = parseAmount(row.des);
-  const demValue = demManual !== 0 ? demManual : dem;
-  if (demValue !== 0) return money2(demValue);
-  const desValue = desManual !== 0 ? desManual : des;
-  return money2(-Math.abs(desValue));
+/**
+ * COA share of a laytime amount for this vendor: (vendor quantity + its dead freight) / all cargo
+ * quantity. Returns null when the voyage is not a COA or has no cargo quantity, so the full
+ * amount is billed. The invoice screen and the save check both use this.
+ */
+async function coaProrateShare(db, { fcaId, vendorId, isCoa, quantity }) {
+  if (!isCoa) return null;
+  const [[tot]] = await db.query(
+    `SELECT (SUM(QUANTITY) + SUM(DF_QUANTITY)) AS TOTAL_QTY
+     FROM freight_cost_estimete_slave7
+     WHERE FCAID = ? AND IFNULL(CARGO, '') != ''`,
+    [fcaId],
+  ).catch(() => [[{ TOTAL_QTY: 0 }]]);
+  const totalQty = parseAmount(tot?.TOTAL_QTY);
+  if (!(totalQty > 0)) return null;
+  const [[df]] = await db.query(
+    `SELECT DF_QUANTITY AS TOTAL_QTY
+     FROM freight_cost_estimete_slave7
+     WHERE FCAID = ? AND QTY_VENDORID = ? AND IFNULL(CARGO, '') != ''
+     LIMIT 1`,
+    [fcaId, vendorId],
+  ).catch(() => [[{ TOTAL_QTY: 0 }]]);
+  const vendorQty = quantity + parseAmount(df?.TOTAL_QTY);
+  return (amount) => money2((amount * vendorQty) / totalQty);
+}
+
+/**
+ * The invoice screen can be stale: a laytime may have been reopened or re-closed with a new
+ * amount after the screen loaded. Every checked laytime row, including $0 rows, must still match
+ * its closed laytime. An unprorated row bills the closed amount itself. A prorated COA row bills
+ * a share of the full amount the screen loaded, so that full amount must still match, and the
+ * share must have its sign and be no larger. The share's quantities are not re-derived here
+ * (COA follow-up: no COA voyage exists yet to verify them against).
+ */
+export async function assertDemRowsMatchClosedLaytime(conn, comId, demRows, { isCoa = false } = {}) {
+  for (const row of demRows) {
+    // Prorate only exists on COA voyages; anywhere else the row bills the whole amount.
+    const prorated = isCoa && row.prorate;
+    const current = await getLaytimeDemDesAmount(conn, comId, row.portId, row.port, row.randomId, { lock: true });
+    const shareFits = current === 0
+      ? Math.abs(row.amount) < 0.005
+      : Math.sign(row.amount) === Math.sign(current) && Math.abs(row.amount) <= Math.abs(current) + 0.005;
+    const matches = prorated
+      ? row.fullAmount != null && Math.abs(current - row.fullAmount) < 0.005 && shareFits
+      : Math.abs(current - row.amount) < 0.005;
+    if (!matches) {
+      throw Object.assign(new Error(
+        `The ${row.port === 'DP' ? 'discharge' : 'load'} port laytime changed after this invoice was opened `
+        + `(invoice USD ${money2(row.amount).toFixed(2)}, closed laytime USD ${current.toFixed(2)}). Reload the invoice before saving.`,
+      ), { status: 409 });
+    }
+  }
+}
+
+/**
+ * COA voyage flag as the invoice screen derives it. `compare` is the compare row joined with its
+ * nominated estimate, whose COAID and QTY_TYPE_RADIO replace the compare row's own columns.
+ */
+export function invoiceVoyageIsCoa(master, compare) {
+  return Boolean(
+    master?.COAID
+    || compare?.COAID
+    || compare?.COAAID
+    || Number(master?.QTY_TYPE_RADIO) === 2
+    || Number(compare?.QTY_TYPE_RADIO) === 2,
+  );
+}
+
+async function invoiceVoyageIsCoaForSave(db, comId, fcaId) {
+  const [[compare]] = await db.query(
+    `SELECT c.*, m.COAID, m.QTY_TYPE_RADIO
+     FROM freight_cost_estimate_compare c
+     LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
+     WHERE c.COMID = ? AND c.MODULEID = ?
+     LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  const [[master]] = await db.query(
+    // Only a cost sheet of this voyage counts; any other sheet cannot make the voyage a COA.
+    `SELECT * FROM freight_cost_estimete_master WHERE FCAID = ? AND COMID = ? LIMIT 1`,
+    [fcaId, comId],
+  );
+  return invoiceVoyageIsCoa(master, compare);
 }
 
 async function hasOtherDemInvoice(pool, comId, portLabel, portKind) {
@@ -886,25 +988,7 @@ async function loadDemurrageRows(pool, {
     [fcaId],
   ).catch(() => [[]]);
 
-  let totalQty = 0;
-  let dfQty = 0;
-  if (isCoa) {
-    const [[tot]] = await pool.query(
-      `SELECT (SUM(QUANTITY) + SUM(DF_QUANTITY)) AS TOTAL_QTY
-       FROM freight_cost_estimete_slave7
-       WHERE FCAID = ? AND IFNULL(CARGO, '') != ''`,
-      [fcaId],
-    ).catch(() => [[{ TOTAL_QTY: 0 }]]);
-    totalQty = parseAmount(tot?.TOTAL_QTY);
-    const [[df]] = await pool.query(
-      `SELECT DF_QUANTITY AS TOTAL_QTY
-       FROM freight_cost_estimete_slave7
-       WHERE FCAID = ? AND QTY_VENDORID = ? AND IFNULL(CARGO, '') != ''
-       LIMIT 1`,
-      [fcaId, vendorId],
-    ).catch(() => [[{ TOTAL_QTY: 0 }]]);
-    dfQty = parseAmount(df?.TOTAL_QTY);
-  }
+  const share = await coaProrateShare(pool, { fcaId, vendorId, isCoa, quantity });
 
   const checkedMap = new Map();
   if (draftInvoiceId) {
@@ -944,12 +1028,12 @@ async function loadDemurrageRows(pool, {
       const portLabel = await getPortName(pool, portId);
       if (await hasOtherDemInvoice(pool, comId, portLabel, kind)) return;
 
-      let amount = await getLaytimeDemDesAmount(pool, comId, portId, port, randomId);
+      const fullAmount = await getLaytimeDemDesAmount(pool, comId, portId, port, randomId);
       const key = `${port}|${str(portId)}|${randomId}`;
       const prorateChecked = checkedMap.has(key) ? checkedMap.get(key) : false;
-      if (isCoa && prorateChecked && totalQty > 0) {
-        amount = money2((amount * (quantity + dfQty)) / totalQty);
-      }
+      // The screen switches between the two when Prorate is ticked.
+      const prorateAmount = share ? share(fullAmount) : fullAmount;
+      const amount = prorateChecked ? prorateAmount : fullAmount;
 
       idx += 1;
       out.push({
@@ -960,6 +1044,8 @@ async function loadDemurrageRows(pool, {
         randomId: randomId === '0' ? '' : randomId,
         vendorId: str(leg[vendorCol] || ''),
         amount,
+        fullAmount,
+        prorateAmount,
         prorate: prorateChecked,
         checked: checkedMap.has(key),
         showProrate: Boolean(isCoa),
@@ -1602,13 +1688,7 @@ export async function dbGetFreightInvoiceForm({
 
   const vesselName = str(compare.VESSEL_NAME);
   const estimateType = Number(master?.ESTIMATE_TYPE || compare.ESTIMATE_TYPE || 0);
-  const isCoa = Boolean(
-    master?.COAID
-    || compare.COAID
-    || compare.COAAID
-    || Number(master?.QTY_TYPE_RADIO) === 2
-    || Number(compare.QTY_TYPE_RADIO) === 2,
-  );
+  const isCoa = invoiceVoyageIsCoa(master, compare);
 
   const draft = await findDraftInvoice(pool, {
     invoiceId: str(invoiceIdParam),
@@ -1877,6 +1957,7 @@ function parseDemRows(rows) {
       randomId: str(row.randomId || row.RANDOMID || '0') || '0',
       vendorId: str(row.vendorId || row.VENDORID || ''),
       amount: parseAmount(row.amount || row.DEM_AMT),
+      fullAmount: row.fullAmount == null || row.fullAmount === '' ? null : parseAmount(row.fullAmount),
       prorate: row.prorate === true || row.prorate === 1 || row.prorate === '1' ? 1 : 0,
       checked: truthyChecked(row) || true,
     }))
@@ -2191,6 +2272,9 @@ export async function dbSaveFreightInvoice(payload = {}, { userId = appContext.u
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    // VC In does not store the rows, but they still count in its total.
+    const isCoa = demRows.some((row) => row.prorate) && await invoiceVoyageIsCoaForSave(connection, comId, fcaId);
+    await assertDemRowsMatchClosedLaytime(connection, comId, demRows, { isCoa });
 
     let invoiceId;
     let creatorLoginId = userId;

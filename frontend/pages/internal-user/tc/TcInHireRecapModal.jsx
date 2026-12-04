@@ -13,19 +13,18 @@ import {
   EMPTY_TC_IN_OFF,
   EMPTY_TC_IN_PERIOD,
   EMPTY_TC_IN_PRE_EXP,
-  applyMatchedTripRatesToOffHires,
+  applyTcInTermsToHires,
   bunkerAmount,
   buildTcInRecapDraft,
   calcTcInFinalHireage,
   calcTcInGrossHireExpense,
-  copyDeliveryBunkersToRedelivery,
+  syncRedeliveryFromDelivery,
   emptyTcInPeriodExtension,
   hasSavedTcInRecap,
-  matchedTripHireRateForOffHire,
   normalizeTcInTerms,
   resolveHireRow,
   syncPeriodOneToLegacy,
-  tcInHiresAsTripPeriods,
+  withResolvedTcInExtensions,
 } from './tcInRecapCalcs.js';
 import { formatDaysRateAmount } from './tcPeriodAmounts.js';
 import { getTcAddRowBlockMessage } from './tcRecapValidation.js';
@@ -127,13 +126,9 @@ const EMPTY_PERIOD_OFF = {
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 
 function resolveHirePeriod(row = {}, xrate = 1) {
-  // Prefer stored days (editable in TC In popup); fall back to date span when blank.
+  // PHP overwrites trip days from the date pair. Manual days apply only when a date is missing.
   let days = Number(row.days) || 0;
-  if (
-    (row.days === '' || row.days == null)
-    && hasDateValue(row.delDate)
-    && hasDateValue(row.reDelDate)
-  ) {
+  if (hasDateValue(row.delDate) && hasDateValue(row.reDelDate)) {
     days = daysBetween(row.reDelDate, row.delDate) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
@@ -150,13 +145,9 @@ function resolveHirePeriod(row = {}, xrate = 1) {
 }
 
 function resolveOffHirePeriod(row = {}, xrate = 1) {
-  // Prefer stored days (editable in TC In popup); fall back to date span when blank.
+  // PHP overwrites off-hire days from From/To when both are set.
   let days = Number(row.days) || 0;
-  if (
-    (row.days === '' || row.days == null)
-    && hasDateValue(row.from)
-    && hasDateValue(row.to)
-  ) {
+  if (hasDateValue(row.from) && hasDateValue(row.to)) {
     days = daysBetween(row.to, row.from) || 0;
   }
   const hireRate = Number(row.hireRate) || 0;
@@ -254,7 +245,8 @@ function gradeSelectClass(name) {
 }
 
 function sumBunkerAmounts(rows = []) {
-  const total = (rows || []).reduce((sum, row) => sum + (Number(row.amount) || (Number(row.qty) || 0) * (Number(row.price) || 0)), 0);
+  // txtTCDelAmount = qty × price (updatetcestimatecal.php:2436); no stale stored amount.
+  const total = (rows || []).reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.price) || 0), 0);
   return total.toFixed(2);
 }
 
@@ -561,6 +553,9 @@ export default function TcInHireRecapModal({
     const periods = [...(prev.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
     const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
     p0.terms = normalizeTcInTerms({ ...(p0.terms || {}), [key]: value });
+    // AD Comm, Brokerage, CVE/Month and Ballast feed every leg, as Legacy's per-leg inputs do.
+    // Only the edited term is copied, so other leg values loaded from Legacy stay as saved.
+    p0.hires = applyTcInTermsToHires(p0.hires || [], { [key]: value }, { onlyPresent: true });
     periods[0] = p0;
     return syncPeriodOneToLegacy({ ...prev, terms: p0.terms, periods });
   });
@@ -574,23 +569,17 @@ export default function TcInHireRecapModal({
       || Object.prototype.hasOwnProperty.call(fields, 'reDelDate')
       || Object.prototype.hasOwnProperty.call(fields, 'deliveryDate')
       || Object.prototype.hasOwnProperty.call(fields, 'redeliveryDate');
-    const rateChanging = Object.prototype.hasOwnProperty.call(fields, 'hireRate')
-      || Object.prototype.hasOwnProperty.call(fields, 'dailyHire');
     hires[index] = resolveHireRow(
       { ...hires[index], ...mapHirePatchToTcIn(fields) },
       { keepDays: !datesChanging },
     );
     p0.hires = hires;
-    // When trip dates/rates change, refresh Rate/Day on off-hire rows that fall inside a trip leg.
-    if (datesChanging || rateChanging) {
-      p0.offHires = applyMatchedTripRatesToOffHires(p0.offHires || [], hires);
-    }
+    // Off-hire Rate/Day is its own typed input (txtTCOffHireRate_); trip edits never rewrite it.
     periods[0] = p0;
     return syncPeriodOneToLegacy({
       ...prev,
       periods,
       hires,
-      offHires: p0.offHires,
     });
   });
 
@@ -606,14 +595,7 @@ export default function TcInHireRecapModal({
       days = daysBetween(next.to, next.from) || days;
     }
     next.days = days ? String(Number(days.toFixed(4))) : (Object.prototype.hasOwnProperty.call(fields, 'days') ? String(next.days ?? '') : '');
-    if (datesChanging && !Object.prototype.hasOwnProperty.call(fields, 'hireRate')) {
-      const matched = matchedTripHireRateForOffHire({
-        from: next.from,
-        to: next.to,
-        hirePeriods: tcInHiresAsTripPeriods(p0.hires || []),
-      });
-      if (matched != null) next.hireRate = matched;
-    }
+    // From/To only set the days; the Rate/Day the user typed stays (Legacy txtTCOffHireRate_).
     next.amount = formatDaysRateAmount(days, next.hireRate, {
       priorAmount: next.amount,
       daysRaw: next.days,
@@ -637,7 +619,8 @@ export default function TcInHireRecapModal({
     rows[offIndex] = row;
     p0.offHires = rows;
     periods[0] = p0;
-    return syncPeriodOneToLegacy({ ...prev, periods, offHires: rows });
+    // Edited bunker rows now own Bunker on Owner; drop the loaded total so it cannot resurface.
+    return syncPeriodOneToLegacy({ ...prev, periods, offHires: rows, bunkerOnOwner: '' });
   });
 
   const patchOffBunker = (offIndex, bunkerIndex, fields) => updateOffBunkers(offIndex, (bunkers) => {
@@ -667,8 +650,9 @@ export default function TcInHireRecapModal({
   const withRedeliveryCopiedFromDelivery = (prev, deliveryRows) => ({
     ...prev,
     deliveryBunkers: deliveryRows,
-    redeliveryBunkers: copyDeliveryBunkersToRedelivery(
+    redeliveryBunkers: syncRedeliveryFromDelivery(
       deliveryRows,
+      prev.redeliveryBunkers,
       redeliveryBunkerDateFromDraft(prev),
     ),
   });
@@ -782,7 +766,9 @@ export default function TcInHireRecapModal({
     setDraft((prev) => {
       const periods = [...(prev.periods || [])];
       const p = { ...(periods[periodIndex] || emptyTcInPeriodExtension()) };
-      p.hires = [...(p.hires || []), { ...EMPTY_TC_IN_HIRE }];
+      // A new primary-period leg inherits the TC Terms (ballast stays on the first leg).
+      const hires = [...(p.hires || []), { ...EMPTY_TC_IN_HIRE }];
+      p.hires = periodIndex === 0 ? applyTcInTermsToHires(hires, p.terms) : hires;
       periods[periodIndex] = p;
       if (periodIndex === 0) {
         return syncPeriodOneToLegacy({ ...prev, periods, hires: p.hires });
@@ -802,13 +788,10 @@ export default function TcInHireRecapModal({
     setDraft((prev) => {
       const periods = [...(prev.periods || [])];
       const p = { ...(periods[periodIndex] || emptyTcInPeriodExtension()) };
-      const lastRate = p.offHires?.[p.offHires.length - 1]?.hireRate
-        || p.hires?.[0]?.dailyHire
-        || p.hires?.[0]?.hireRate
-        || '';
+      // Legacy adds a TC In off-hire row with a blank Rate/Day (updatetcestimatecal.php addTCOffHire).
       p.offHires = [...(p.offHires || []), {
         ...EMPTY_TC_IN_OFF,
-        hireRate: lastRate,
+        hireRate: '',
         bunkers: [],
         bunkersOpen: false,
       }];
@@ -821,8 +804,8 @@ export default function TcInHireRecapModal({
   };
 
   const handleApply = () => {
-    const synced = syncPeriodOneToLegacy(draft);
-    const final = calcTcInFinalHireage(synced);
+    const synced = withResolvedTcInExtensions(syncPeriodOneToLegacy(draft));
+    const { extensionPeriods: _extensions, periodOneBunkerOnOwner, ...final } = calcTcInFinalHireage(synced);
     const gross = calcTcInGrossHireExpense(synced);
     // Persist new dropzone files as metadata in the TC In JSON snapshot (same UI as TC Out).
     const pendingDocs = (synced.attachmentFiles || []).map((f) => ({
@@ -836,6 +819,8 @@ export default function TcInHireRecapModal({
       ...final,
       documents,
       attachmentFiles: [],
+      // Period 1's owner bunkers only, or the next calculation would add the extensions' rows twice.
+      bunkerOnOwner: periodOneBunkerOnOwner,
       finalHireage: final.finalHireage,
       offHireCveAmt: final.offHireCveAmt,
       lessOffHire: final.lessOffHire,
@@ -1038,6 +1023,11 @@ export default function TcInHireRecapModal({
                     return defaultOffHireBunkers(lookups?.bunkers);
                   }, { open: true })}
                   onRemoveOffBunker={removeOffBunker}
+                  offHireCve={{
+                    value: draft.offHireCveMonth || '',
+                    amount: grossCalc.offHireCveAmt,
+                    onChange: (v) => patch({ offHireCveMonth: v }),
+                  }}
                   resolveHirePeriod={(row) => resolveHirePeriod(
                     row,
                     period.terms?.exchangeRate ?? period.terms?.xrate ?? 1,
@@ -1084,16 +1074,12 @@ export default function TcInHireRecapModal({
                         || Object.prototype.hasOwnProperty.call(fields, 'reDelDate')
                         || Object.prototype.hasOwnProperty.call(fields, 'deliveryDate')
                         || Object.prototype.hasOwnProperty.call(fields, 'redeliveryDate');
-                      const rateChanging = Object.prototype.hasOwnProperty.call(fields, 'hireRate')
-                        || Object.prototype.hasOwnProperty.call(fields, 'dailyHire');
                       hires[hireIndex] = resolveHireRow(
                         { ...hires[hireIndex], ...mapHirePatchToTcIn(fields) },
                         { keepDays: !datesChanging },
                       );
+                      // Off-hire Rate/Day is typed (txtTCOffHireRate_); trip edits never rewrite it.
                       p.hires = hires;
-                      if (datesChanging || rateChanging) {
-                        p.offHires = applyMatchedTripRatesToOffHires(p.offHires || [], hires);
-                      }
                       periods[extIndex + 1] = p;
                       return { ...prev, periods };
                     })}
@@ -1124,14 +1110,7 @@ export default function TcInHireRecapModal({
                         days = daysBetween(next.to, next.from) || days;
                       }
                       next.days = days ? String(Number(days.toFixed(4))) : (Object.prototype.hasOwnProperty.call(fields, 'days') ? String(next.days ?? '') : '');
-                      if (datesChanging && !Object.prototype.hasOwnProperty.call(fields, 'hireRate')) {
-                        const matched = matchedTripHireRateForOffHire({
-                          from: next.from,
-                          to: next.to,
-                          hirePeriods: tcInHiresAsTripPeriods(p.hires || []),
-                        });
-                        if (matched != null) next.hireRate = matched;
-                      }
+                      // From/To only set the days; the Rate/Day the user typed stays (Legacy txtTCOffHireRate_).
                       next.amount = formatDaysRateAmount(days, next.hireRate, {
                         priorAmount: next.amount,
                         daysRaw: next.days,
@@ -1750,7 +1729,7 @@ export default function TcInHireRecapModal({
                                 />
                               </div>
                               <div className={styles.fgCell}>
-                                <input value={row.amount || ''} readOnly className={styles.inputReadonly} placeholder="0.00" />
+                                <input value={bunkerAmount(row)} readOnly className={styles.inputReadonly} placeholder="0.00" />
                               </div>
                               <div className={styles.fgCell}>
                                 {!readOnly ? (
@@ -1880,6 +1859,10 @@ export default function TcInHireRecapModal({
                 <div className={styles.tcinResRow}>
                   <span className={styles.tcinResLabel}>Less Off-Hire</span>
                   <span className={styles.tcinResVal}>{money(grossCalc.lessOffHire)}</span>
+                </div>
+                <div className={styles.tcinResRow}>
+                  <span className={styles.tcinResLabel}>Bunker Differential</span>
+                  <span className={styles.tcinResVal}>{money(grossCalc.bunkerDifferential)}</span>
                 </div>
                 <div className={styles.tcinResRow}>
                   <span className={styles.tcinResLabel}>Net TC Days</span>

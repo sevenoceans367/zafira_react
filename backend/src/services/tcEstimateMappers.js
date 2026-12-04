@@ -15,12 +15,20 @@ export function nullIfEmpty(value) {
   return str === '' ? null : str;
 }
 
+/** A stored vendor CODE for a picker. Legacy writes '0' for an empty picker (getCheckNullValue). */
+export function vendorCode(value) {
+  if (value == null) return '';
+  const str = String(value).trim();
+  return str === '0' ? '' : str;
+}
+
 export function toDbDate(value, withTime = false) {
   if (!value) return withTime ? '1970-01-01 08:00:00' : '1970-01-01';
   const str = String(value).trim();
   const dmyTime = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?)?$/);
   if (dmyTime) {
-    const [, day, month, year, hh = '08', mm = '00'] = dmyTime;
+    // PHP strtotime('d-m-Y') is midnight; 08:00 is only the empty-date sentinel.
+    const [, day, month, year, hh = '00', mm = '00'] = dmyTime;
     const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
     return withTime ? `${date} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00` : date;
   }
@@ -31,7 +39,76 @@ export function toDbDate(value, withTime = false) {
   if (timeMatch) {
     return `${parsed} ${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}:00`;
   }
-  return `${parsed} 08:00:00`;
+  return `${parsed} 00:00:00`;
+}
+
+/** An off-hire date nobody entered: empty, or the 1970 sentinel toDbDate stores for an empty date. */
+function isUnsetOffHireDate(value) {
+  if (value == null) return true;
+  const str = String(value).trim();
+  return !str || /^0?1-0?1-1970\b/.test(str) || str.startsWith('1970-01-01') || str.startsWith('0000-00-00');
+}
+
+function isZeroOrEmpty(value) {
+  if (value == null) return true;
+  const str = String(value).trim();
+  return !str || Number(str.replace(/,/g, '')) === 0;
+}
+
+/**
+ * An off-hire bunker is saved only with a grade and a quantity (Legacy slave7 insert also needs both,
+ * dryout F:25373). Add Bunkers pre-selects the grades, so a grade alone is not an entry.
+ */
+function isSavedOffHireBunker(b) {
+  return Boolean(b) && String(b.bunkerId ?? '').trim() !== '' && String(b.qty ?? '').trim() !== '';
+}
+
+function hasOffHireBunker(row = {}) {
+  return (row.bunkers || []).some(isSavedOffHireBunker);
+}
+
+/**
+ * An off-hire row with nothing entered: no reason, no real dates, no days, no amount and no bunker.
+ * The hire rate does not count, because Add Row pre-fills it. The recap calc hands back amount '0.00' for an
+ * empty row, so checking `!row.amount` stored such rows dated 1970 (TC-25). Legacy saves no row without a reason.
+ */
+export function isBlankOffHireRow(row = {}) {
+  if (String(row.reason ?? '').trim()) return false;
+  if (!isUnsetOffHireDate(row.from) || !isUnsetOffHireDate(row.to)) return false;
+  if (!isZeroOrEmpty(row.days) || !isZeroOrEmpty(row.amount)) return false;
+  return !hasOffHireBunker(row);
+}
+
+/** Revenue off-hire bunker rows for chartering_estimate_tc_slave5: IDENTITY OFF<n>, n = index among saved rows. */
+export function offHireBunkerInserts(savedOffHires = []) {
+  const rows = [];
+  savedOffHires.forEach((offRow, index) => {
+    for (const bunker of offRow.bunkers || []) {
+      if (!isSavedOffHireBunker(bunker)) continue;
+      rows.push({ ...bunker, identity: `OFF${index}` });
+    }
+  });
+  return rows;
+}
+
+/** Group slave5 OFF<n> rows by n, as the off-hire rows were stored. */
+export function groupOffHireBunkers(bunkerRows = []) {
+  const byIndex = new Map();
+  for (const row of bunkerRows) {
+    const identity = String(row.IDENTITY ?? row.IDENTIFY ?? '').trim().toUpperCase();
+    const match = identity.match(/^OFF(\d+)$/);
+    if (!match) continue;
+    const index = Number(match[1]);
+    const list = byIndex.get(index) || [];
+    list.push({
+      bunkerId: row.BUNKERID != null ? String(row.BUNKERID) : '',
+      qty: row.QTY != null ? String(row.QTY) : '',
+      price: row.PRICE != null ? String(row.PRICE) : '',
+      amount: row.AMOUNT != null ? String(row.AMOUNT) : '',
+    });
+    byIndex.set(index, list);
+  }
+  return byIndex;
 }
 
 /** Format DB datetime as dd-mm-yyyy HH:mm (legacy calc page). */
@@ -88,7 +165,8 @@ export function daysBetween(endValue, startValue) {
   const end = parseDateTime(endValue);
   const start = parseDateTime(startValue);
   if (!end || !start) return 0;
-  return (end.getTime() - start.getTime()) / 86400000;
+  // Legacy getTimeDiff returns days.toFixed(5); hire and off-hire amounts multiply that rounded value.
+  return Number(((end.getTime() - start.getTime()) / 86400000).toFixed(5));
 }
 
 export function formatNumber(value, decimals = 2) {
@@ -102,6 +180,12 @@ export function dailyGrossHire(hireFixPer, exchangeRate) {
   const rate = Number(exchangeRate);
   const exchange = Number.isFinite(rate) && rate !== 0 ? rate : 1;
   return formatNumber(Number(hireFixPer || 0) * exchange);
+}
+
+/** Pure X-RATE multiplier (frontend resolveXRate): finite number as-is (incl. 0); blank/invalid → 0. */
+export function resolveXRate(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
 }
 
 export function isTcSentToOps(comId) {
@@ -382,6 +466,7 @@ export function mapOtherIncomeRow(row = {}) {
     amount: row.OTHER_AMT != null
       ? String(row.OTHER_AMT)
       : (row.amount != null ? String(row.amount) : ''),
+    vendor: vendorCode(row.OTHER_EXP_VENDOR ?? row.vendor),
   };
 }
 
@@ -394,43 +479,99 @@ export function computeTcInFinalHireage(tcIn = {}) {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   };
+  const period = (tcIn.periods && tcIn.periods[0]) || null;
+  const terms = period?.terms || tcIn.terms || {};
+  // Hire-currency X-RATE (owner PR #32): same multiplier as frontend calcTcInFinalHireage.
+  const xrate = resolveXRate(terms.exchangeRate ?? terms.xrate ?? tcIn.exchangeRate ?? 1);
   const hires = tcIn.hires || [];
-  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
-  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + num(r.qty) * num(r.price), 0);
+  // PHP sums the txtTCDelAmount / txtTCReDelAmount boxes, each qty × price rounded to 2 decimals.
+  const delTotal = (tcIn.deliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
+  const reDelTotal = (tcIn.redeliveryBunkers || []).reduce((s, r) => s + Number((num(r.qty) * num(r.price)).toFixed(2)), 0);
+  const offHireCveMonth = num(tcIn.offHireCveMonth);
+  // Off-hire rows of one period at that period's X-RATE: hire part, owner's-account bunkers, CVE.
+  const offHireTotals = (rows, rate) => {
+    let days = 0;
+    let amount = 0;
+    let owner = 0;
+    let bunkerRows = false;
+    for (const row of rows || []) {
+      let rowDays = num(row.days);
+      if (hasDateValue(row.from) && hasDateValue(row.to)) {
+        rowDays = Number(daysBetween(row.to, row.from).toFixed(5));
+      }
+      days += rowDays;
+      amount += Number((rowDays * num(row.hireRate) * rate).toFixed(2));
+      if (Array.isArray(row.bunkers) && row.bunkers.length) {
+        bunkerRows = true;
+        for (const bunker of row.bunkers) {
+          if (bunker.onOwner || bunker.calc) owner += (num(bunker.qty) * num(bunker.price)) || num(bunker.amount);
+        }
+      }
+    }
+    const cveAmt = ((offHireCveMonth * 12) / 365) * Number(days.toFixed(2)) * rate;
+    return { days, amount, owner, bunkerRows, cveAmt };
+  };
+  // Add Period (Extension): legs arrive priced with their period's terms; each period has its own X-RATE and ILOHC.
+  const extensions = (tcIn.periods || []).slice(1).map((period) => {
+    const t = period.terms || {};
+    const rate = resolveXRate(t.exchangeRate ?? t.xrate ?? 1);
+    const off = offHireTotals(period.offHires, rate);
+    const hirePayable = (period.hires || []).reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * rate
+      + num(t.ilohcUsd ?? t.ilohc) * rate;
+    return { rate, hirePayable, days: off.days, amount: off.amount, owner: off.owner, cveAmt: off.cveAmt };
+  });
+  const extSum = (key) => extensions.reduce((s, p) => s + p[key], 0);
   let offHireDays = 0;
   let offHireAmt = 0;
-  let ownerBunker = num(tcIn.bunkerOnOwner);
+  let ownerBunker = 0;
+  let hasBunkerRows = false;
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
-    if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from);
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    if (dated) {
+      // Same 5-decimal days as the page (tcInRecapCalcs resolveTcInOffHire, Legacy getTimeDiff).
+      days = Number(daysBetween(row.to, row.from).toFixed(5));
     }
-    const amount = days * num(row.hireRate);
-    if (hasDateValue(row.from)) offHireDays += days;
-    offHireAmt += amount;
-    if (!tcIn.bunkerOnOwner && Array.isArray(row.bunkers)) {
+    const amount = days * num(row.hireRate) * xrate;
+    // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): the Days boxes, 4 decimals when
+    // dated; typed days count too.
+    offHireDays += dated ? Number(days.toFixed(4)) : days;
+    // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
+    offHireAmt += Number(amount.toFixed(2));
+    if (Array.isArray(row.bunkers) && row.bunkers.length) {
+      hasBunkerRows = true;
       for (const bunker of row.bunkers) {
+        // ChkOFFHireCal (updatetcestimatecal.php:1886): only owner's-account bunkers reduce hire.
         if (bunker.onOwner || bunker.calc) {
           ownerBunker += (num(bunker.qty) * num(bunker.price)) || num(bunker.amount);
         }
       }
     }
   }
-  const offHireCveMonth = num(tcIn.offHireCveMonth);
-  const offHireCveAmt = ((offHireCveMonth * 12) / 365) * offHireDays;
-  const lessOffHire = offHireAmt + offHireCveAmt + ownerBunker;
-  const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0);
+  // Stored total only when no bunker rows are loaded (relational legacy load has none).
+  if (!hasBunkerRows) ownerBunker = num(tcIn.bunkerOnOwner);
+  // Legacy prices Off-Hire CVE once, on all off-hire days rounded to 2 decimals; exact while every period
+  // shares Period 1's X-RATE, otherwise each period uses its own (same rule as tcInRecapCalcs).
+  const offHireCveAmt = extensions.every((p) => p.rate === xrate)
+    ? ((offHireCveMonth * 12) / 365) * Number((offHireDays + extSum('days')).toFixed(2)) * xrate
+    : ((offHireCveMonth * 12) / 365) * Number(offHireDays.toFixed(2)) * xrate + extSum('cveAmt');
+  const lessOffHire = offHireAmt + ownerBunker + extSum('amount') + extSum('owner') + offHireCveAmt;
+  const nettPlusCve = hires.reduce((s, r) => s + num(r.nettHireage) + num(r.cveAmt), 0) * xrate;
   const finalHireage = nettPlusCve
     + num(tcIn.awrpCost)
     + delTotal
     - reDelTotal
     - lessOffHire
-    + num(tcIn.ilohc);
+    + (num(tcIn.ilohc) * xrate)
+    + extSum('hirePayable');
+  const totalOwner = ownerBunker + extSum('owner');
   return {
     finalHireage: finalHireage.toFixed(2),
     lessOffHire: lessOffHire.toFixed(2),
     offHireCveAmt: offHireCveAmt.toFixed(2),
-    bunkerOnOwner: ownerBunker ? ownerBunker.toFixed(2) : (tcIn.bunkerOnOwner || ''),
+    bunkerOnOwner: hasBunkerRows || extSum('owner')
+      ? (totalOwner ? totalOwner.toFixed(2) : '')
+      : (tcIn.bunkerOnOwner || ''),
   };
 }
 
@@ -561,6 +702,9 @@ export function mapTcDetail(row, extras = {}) {
     noOfTrip: row.NO_OF_TRIP != null ? String(row.NO_OF_TRIP) : '',
     delDate: formatDateDMY(row.DEL_DATE),
     reDelDate: formatDateDMY(row.RE_DEL_DATE),
+    // Trip Schedule master fallback keeps d-m-Y H:i (updatetcestimatecal.php:240-241).
+    delDateTime: formatDateDMY(row.DEL_DATE) ? formatDateTimeDMY(row.DEL_DATE) : '',
+    reDelDateTime: formatDateDMY(row.RE_DEL_DATE) ? formatDateTimeDMY(row.RE_DEL_DATE) : '',
     durOptPer: row.DUR_OPT_PER != null ? String(row.DUR_OPT_PER) : '',
     commOptPer: row.COMM_OPT_PER != null ? String(row.COMM_OPT_PER) : '',
     laycanFrom: formatDateDMY(row.LAYCAN_FROM),
@@ -700,6 +844,9 @@ export function mapCalcRow(row) {
       ilohcAmt: '',
       nettHireInvoice: '',
       hireIncome: '',
+      addCommVendor: '',
+      brokerCommVendor: '',
+      ttlRevVendor: '',
       tcCpDate: '',
       tcFinalHireage: '',
       tcFinalVendor: '',
@@ -758,6 +905,10 @@ export function mapCalcRow(row) {
     tcCpNumber: row.TC_CP_NUMBER ?? '',
     ballastBonus: row.BALLAST_BONUS_AMT != null ? String(row.BALLAST_BONUS_AMT) : '',
     nettHireInvoice: row.NET_HIRE_AMT != null ? String(row.NET_HIRE_AMT) : '',
+    // Worksheet vendor pickers (updatecost_sheet_tc.php selAddCommVendor / selBroCommVendor / selESTtcVendor).
+    addCommVendor: vendorCode(row.ADD_COMM_VENDOR),
+    brokerCommVendor: vendorCode(row.BROKER_COMM_VENDOR),
+    ttlRevVendor: vendorCode(row.TTL_REV_VENDOR),
     tcCpDate: formatDateDMY(row.TC_CP_DATE),
     tcFinalHireage: row.TC_FINAL_HIERAGE != null ? String(row.TC_FINAL_HIERAGE) : '',
     tcFinalVendor: row.TC_FINAL_HIERAGE_VENDOR != null ? String(row.TC_FINAL_HIERAGE_VENDOR) : '',
@@ -782,7 +933,8 @@ function bunkerGridTotal(rows = []) {
     }
     const q = Number.isFinite(qty) ? qty : 0;
     const p = Number.isFinite(price) ? price : 0;
-    return sum + (q * p);
+    // PHP sums the txtDelAmount / txtReDelAmount boxes, each qty × price rounded to 2 decimals.
+    return sum + Number((q * p).toFixed(2));
   }, 0);
 }
 
@@ -816,11 +968,14 @@ function offHireBunkerTotal(row = {}) {
  * Bunker diff = delivery total − redelivery total.
  * CVE amount = (cveMonth / 30) × utilisationDays when cveMonth is set.
  */
-export function calcTcTotals(input = {}) {
+function calcTcPeriodTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   };
+
+  // Hire-currency X-RATE (owner PR #32), same rule as frontend calcTcTotals; omitted → 1.
+  const xrate = resolveXRate(input.exchangeRate ?? 1);
 
   let hireIncome = 0;
   let tcDays = 0;
@@ -831,11 +986,13 @@ export function calcTcTotals(input = {}) {
     const hasDel = hasDateValue(period.delDate);
     const hasReDel = hasDateValue(period.reDelDate);
     if (hasDel && hasReDel) {
-      days = daysBetween(period.reDelDate, period.delDate);
+      // Legacy getTimeDiff rounds days to 5 decimals (updatecost_sheet_tc.php:1993).
+      days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
-    const amount = hireRate * days;
-    hireIncome += amount;
+    const amount = hireRate * days * xrate;
+    // PHP sums the txtHireAmt fields, which hold each row's amount rounded to 2 decimals.
+    hireIncome += Number(amount.toFixed(2));
     tcDays += days;
     return {
       ...period,
@@ -846,10 +1003,11 @@ export function calcTcTotals(input = {}) {
 
   if (!hirePeriods.length) {
     tcDays = num(input.tcDays);
+    // dailyGrossHire is already USD (HIRE_FIX_PER × EXCHANGE_RATE); do not multiply again.
     hireIncome = num(input.dailyGrossHire) * tcDays;
   }
 
-  const ballastBonus = num(input.ballastBonus ?? input.ballastBonusAmt);
+  const ballastBonus = num(input.ballastBonus ?? input.ballastBonusAmt) * xrate;
   const commissionBase = hireIncome + ballastBonus;
   const addCommPct = num(input.addCommPct);
   const brokerCommPct = num(input.brokerCommPct);
@@ -885,9 +1043,10 @@ export function calcTcTotals(input = {}) {
       let days = num(row.days);
       const hasFrom = hasDateValue(row.from);
       const hasTo = hasDateValue(row.to);
-      // PHP getTimeDiff requires both dates; amount can still use manual days×rate.
+      // PHP getTimeDiff requires both dates and rounds to 5 decimals (updatecost_sheet_tc.php:2135);
+      // amount can still use manual days×rate.
       if (hasFrom && hasTo) {
-        days = daysBetween(row.to, row.from);
+        days = Number(daysBetween(row.to, row.from).toFixed(5));
       }
       // Utilisation off-hire days only when From is filled and timediff is computed (both dates).
       if (hasFrom && hasTo) {
@@ -895,7 +1054,10 @@ export function calcTcTotals(input = {}) {
       }
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
-      lessOffHire += days * num(row.hireRate) + bunkerAmt;
+      // Hire portion is hire-currency; bunkers stay USD.
+      // PHP sums txtOffHireAmt = Days box (4 decimals when dated) × rate, rounded to 2 decimals.
+      const amountDays = hasFrom && hasTo ? Number(days.toFixed(4)) : days;
+      lessOffHire += Number((amountDays * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -908,16 +1070,21 @@ export function calcTcTotals(input = {}) {
   const hasCveMonth = input.cveMonth != null && String(input.cveMonth).trim() !== '';
   // PHP: empty txtCVEM → CVE amount 0 (do not keep a stale CVE_EST).
   const cveMonth = num(input.cveMonth);
-  const cve = hasCveMonth
+  const cveRaw = hasCveMonth
     ? (cveMonth / 30) * utilisationDays
     : (input.cveMonth != null ? 0 : num(input.cve));
+  const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
-  const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd);
-  const nettHireInvoice = nettRev - lessOffHire + cve + bunkerDiffAmt + ilohcAmt;
+  const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
+  // PHP reads Less Off hire, CVE and Bunker Difference back from their 2-decimal fields.
+  const round2 = (v) => Number(v.toFixed(2));
+  const nettHireInvoice = nettRev - round2(lessOffHire) + round2(cve) + round2(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
-  const voyageEarn = totalRev - totalExp;
-  const profitPerDay = utilisationDays ? voyageEarn / utilisationDays : 0;
+  // PHP: TC Earnings = Total Rev box − Total Expenses box; Profit/Day = that ÷ Utilisation Days box (4 decimals).
+  const voyageEarn = round2(totalRev) - round2(totalExp);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const profitPerDay = utilisationBox ? round2(voyageEarn) / utilisationBox : 0;
 
   return {
     hirePeriods: resolvedPeriods,
@@ -947,5 +1114,132 @@ export function calcTcTotals(input = {}) {
     totalRev: totalRev.toFixed(2),
     voyageEarn: voyageEarn.toFixed(2),
     profitPerDay: profitPerDay.toFixed(2),
+  };
+}
+
+// Add Period (Extension): each extension prices its own rows with its own terms (X-rate, ballast, CVE/month,
+// ILOHC, AD Comm, brokerage); TC-level bunkers, other income and expenses stay on period 1. Totals add the periods.
+const EXTENSION_SUM_KEYS = ['hireIncome', 'tcDays', 'offHireDays', 'utilisationDays', 'ballastBonus', 'addCommAmt',
+  'brokerCommAmt', 'nettHire', 'nettRev', 'lessOffHire', 'cve', 'ilohcAmt', 'nettHireInvoice'];
+
+export function calcTcTotals(input = {}) {
+  const base = calcTcPeriodTotals(input);
+  const extensions = Array.isArray(input.extensionPeriods) ? input.extensionPeriods : [];
+  if (!extensions.length) return base;
+  const parts = extensions.map((period) => calcTcPeriodTotals({
+    ...period,
+    hirePeriods: Array.isArray(period.hirePeriods) ? period.hirePeriods : [],
+    offHires: Array.isArray(period.offHires) ? period.offHires : [],
+    deliveryBunkers: [],
+    redeliveryBunkers: [],
+    otherIncome: 0,
+    totalExp: 0,
+  }));
+  const sum = (key) => [base, ...parts].reduce((s, part) => s + (Number(part[key]) || 0), 0);
+  const round2 = (v) => Number(v.toFixed(2));
+  const days4 = (v) => String(Number(v.toFixed(4)));
+  const utilisationDays = sum('utilisationDays');
+  const nettRev = sum('nettRev');
+  const nettHireInvoice = sum('nettHireInvoice');
+  const totalRev = nettHireInvoice + (Number(input.otherIncome) || 0);
+  const voyageEarn = round2(totalRev) - round2(Number(input.totalExp) || 0);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const combined = {};
+  for (const key of EXTENSION_SUM_KEYS) combined[key] = sum(key).toFixed(2);
+  return {
+    ...base,
+    ...combined,
+    tcDays: days4(sum('tcDays')),
+    offHireDays: days4(sum('offHireDays')),
+    utilisationDays: days4(utilisationDays),
+    netTcDays: days4(utilisationDays),
+    netHirePerDay: (utilisationDays > 0 ? nettRev / utilisationDays : 0).toFixed(2),
+    nettHireInvoice: nettHireInvoice.toFixed(2),
+    totalRev: totalRev.toFixed(2),
+    voyageEarn: voyageEarn.toFixed(2),
+    profitPerDay: (utilisationBox ? round2(voyageEarn) / utilisationBox : 0).toFixed(2),
+    extensionPeriods: parts,
+  };
+}
+
+const isBlankDate = (value) => value == null || !String(value).trim() || /^0?1-0?1-1970/.test(String(value).trim());
+
+/** Trip Schedule / Off Hire rows a save writes to chartering_estimate_tc_slave8 / slave3 (empty rows are skipped). */
+export const isSavedHirePeriodRow = (row = {}) => Boolean(row.delDate || row.reDelDate || row.hireRate);
+export const isSavedTcOffHireRow = (row = {}) => !isBlankOffHireRow(row);
+
+/** Add Period (Extension) blocks as saved: TC Terms plus the rows the save writes for them. */
+export function normalizeTcPeriodExtensions(list) {
+  return (Array.isArray(list) ? list : []).map((period = {}) => ({
+    terms: period.terms && typeof period.terms === 'object' ? period.terms : {},
+    hirePeriods: (period.hirePeriods || []).filter(isSavedHirePeriodRow),
+    offHires: (period.offHires || []).filter(isSavedTcOffHireRow),
+  }));
+}
+
+/** calcTcTotals input for each extension: its own X-RATE, ballast, CVE/month, ILOHC, AD Comm and brokerage. */
+export function tcExtensionCalcInputs(extensions = []) {
+  return (extensions || []).map(({ terms = {}, hirePeriods = [], offHires = [] }) => ({
+    exchangeRate: terms.exchangeRate ?? 1,
+    ballastBonus: terms.ballastBonus ?? '',
+    cveMonth: terms.cveMonth ?? '',
+    ilohcAmt: terms.ilohcUsd ?? '',
+    addCommPct: terms.addComm ?? '',
+    brokerCommPct: terms.brokerComm ?? '',
+    hirePeriods,
+    offHires,
+  }));
+}
+
+/**
+ * Split loaded slave8 / slave3 rows back into Period 1 and the saved extensions. Extension rows are
+ * the last rows of each table; if they no longer match what was saved (e.g. Legacy edited the TC),
+ * every row stays in Period 1 and the extensions are dropped, because Legacy has no periods.
+ */
+/** Saved Add Period (Extension) blocks from TC_PERIOD_EXT_JSON; [] when absent or unreadable. */
+export function parseTcPeriodExtensions(raw) {
+  try {
+    const stored = typeof raw === 'string' && raw.trim() ? JSON.parse(raw) : null;
+    return normalizeTcPeriodExtensions(stored?.periods);
+  } catch {
+    return [];
+  }
+}
+
+export function splitTcPeriodExtensions({ hirePeriods = [], offHires = [] } = {}, raw = null) {
+  const periods = parseTcPeriodExtensions(raw);
+  const none = { hirePeriods, offHires, tcPeriodExtensions: [] };
+  if (!periods.length) return none;
+  const extHire = periods.reduce((n, p) => n + p.hirePeriods.length, 0);
+  const extOff = periods.reduce((n, p) => n + p.offHires.length, 0);
+  if (hirePeriods.length < extHire || offHires.length < extOff) return none;
+  // Compare at the stored precision: HIRE_RATE / OFF_HIRE rate DECIMAL(12,2), OFF_DAYS 4 decimals.
+  const same = (a, b, dp = 2) => Number(Number(a || 0).toFixed(dp)) === Number(Number(b || 0).toFixed(dp));
+  const sameDate = (a, b) => (isBlankDate(a) ? '' : String(a).trim()) === (isBlankDate(b) ? '' : String(b).trim());
+  const hireTail = hirePeriods.slice(hirePeriods.length - extHire);
+  const offTail = offHires.slice(offHires.length - extOff);
+  const savedHire = periods.flatMap((p) => p.hirePeriods);
+  const savedOff = periods.flatMap((p) => p.offHires);
+  const hireMatches = hireTail.every((row, i) => sameDate(row.delDate, savedHire[i].delDate)
+    && sameDate(row.reDelDate, savedHire[i].reDelDate) && same(row.hireRate, savedHire[i].hireRate));
+  const offMatches = offTail.every((row, i) => (row.reason || '') === (savedOff[i].reason || '')
+    && sameDate(row.from, savedOff[i].from) && sameDate(row.to, savedOff[i].to)
+    && same(row.hireRate, savedOff[i].hireRate) && same(row.days, savedOff[i].days, 4));
+  if (!hireMatches || !offMatches) return none;
+  let h = 0;
+  let o = 0;
+  return {
+    hirePeriods: hirePeriods.slice(0, hirePeriods.length - extHire),
+    offHires: offHires.slice(0, offHires.length - extOff),
+    tcPeriodExtensions: periods.map((p) => {
+      const period = {
+        terms: p.terms,
+        hirePeriods: hireTail.slice(h, h + p.hirePeriods.length),
+        offHires: offTail.slice(o, o + p.offHires.length),
+      };
+      h += p.hirePeriods.length;
+      o += p.offHires.length;
+      return period;
+    }),
   };
 }

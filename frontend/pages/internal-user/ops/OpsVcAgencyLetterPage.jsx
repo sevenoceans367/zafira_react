@@ -12,23 +12,14 @@ import {
   useAlert,
 } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
-import {
-  fetchAgencyLetterForm,
-  saveAgencyLetter,
-} from '../../../services/opsVc.js';
+import PortSearchSelect from '../period-contract/PortSearchSelect.jsx';
 import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
-import { getFixtureTypeLabel } from '../sopf/estimateDetail.constants.js';
+import { AGENCY_LETTER_PROFILES } from './agencyLetterProfiles.js';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import { PortTabLabel } from './portTabLabel.jsx';
 import OpsVcAgencyLetterPreviewModal from './OpsVcAgencyLetterPreviewModal.jsx';
 import pageStyles from './OpsPages.module.css';
 import styles from './OpsVcAgencyLetterPage.module.css';
-
-const BACK_PATHS = {
-  1: '/internal-user/vc/ops/in-ops-glance',
-  2: '/internal-user/vc/ops/in-ops-glance?tab=post-ops',
-  3: '/internal-user/vc/ops/in-ops-glance?tab=history',
-};
 
 const FLASH = {
   0: { type: 'success', text: 'Letter saved. Agent portal credentials are ready for this port.' },
@@ -146,7 +137,7 @@ function draftFromPort(port, form) {
     username,
     password: existingPassword || (hasAgent ? generateAgentPassword() : ''),
     etaDate1: letter?.etaDate1 || port.etaNoon || port.etaFixture || '',
-    masterName: letter?.masterName || '',
+    masterName: letter?.masterName || form.mastersNameDefault || '',
     cargoDetails,
     tolerance,
     shipOwner: letter?.shipOwner || '',
@@ -165,6 +156,15 @@ function draftFromPort(port, form) {
 }
 
 function PortTypeIcon({ portType }) {
+  if (portType === 'TC') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="12" cy="5" r="3" />
+        <path d="M12 22V8" />
+        <path d="M5 12H2a10 10 0 0 0 20 0h-3" />
+      </svg>
+    );
+  }
   if (portType === 'DP') {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -266,16 +266,18 @@ function portTypeChipClass(portType) {
   if (type.startsWith('DP')) return styles.chipPortDP;
   if (type.startsWith('LP')) return styles.chipPortLP;
   if (type === 'TP') return styles.chipPortTP || '';
+  if (type === 'TC') return styles.chipPortTC;
   return '';
 }
 
-function isLpDpPort(port) {
+/** Port types that get a letter tab; the others (TP, OPA) are cost-sheet legs without letters. */
+function isLetterPort(port) {
   const type = String(port?.portType || '').toUpperCase();
-  return type === 'LP' || type === 'DP';
+  return type === 'LP' || type === 'DP' || type === 'TC';
 }
 
 function defaultLetterPortKey(ports, preferredKey = '') {
-  const visible = (ports || []).filter(isLpDpPort);
+  const visible = (ports || []).filter(isLetterPort);
   if (preferredKey && visible.some((port) => port.key === preferredKey)) return preferredKey;
   return visible.find((port) => String(port.portType).toUpperCase() === 'LP')?.key
     || visible[0]?.key
@@ -291,7 +293,7 @@ function letterTypeChipClass(letterType) {
   return styles[`chipLetter${color[0].toUpperCase()}${color.slice(1)}`] || styles.chipLetterOrange;
 }
 
-function pdfHrefForRecord(record, comId, activePort) {
+function pdfHrefForRecord(record, comId, activePort, pdfPath) {
   const type = record.letterType && LETTER_TYPE_META[record.letterType]
     ? record.letterType
     : 'voyage';
@@ -304,13 +306,14 @@ function pdfHrefForRecord(record, comId, activePort) {
     agentCode: record.vendorId || activePort?.agentCode || '',
     randomId: record.randomId || activePort?.randomId || '',
   });
-  return `/api/internal-user/vc/ops/agency-letter/${encodeURIComponent(record.genAgencyId)}/pdf?${params}`;
+  return `${pdfPath(record.genAgencyId)}?${params}`;
 }
 
 function SavedLettersDropdown({
   records,
   comId,
   activePort,
+  pdfPath,
 }) {
   const [open, setOpen] = useState(false);
 
@@ -367,7 +370,7 @@ function SavedLettersDropdown({
               records.map((record) => {
                 const portType = String(record.portType || activePort?.portType || '').toUpperCase();
                 const portLabel = [record.portName, record.countryName].filter(Boolean).join(', ') || '—';
-                const pdfHref = pdfHrefForRecord(record, comId, activePort);
+                const pdfHref = pdfHrefForRecord(record, comId, activePort, pdfPath);
                 const agentLabel = record.agentName || 'No agent assigned on worksheet';
                 const savedBy = record.savedByName || '';
                 return (
@@ -547,7 +550,9 @@ function LetterQuickButtons({
   );
 }
 
-export default function OpsVcAgencyLetterPage() {
+/** Letters for Spot and TC Ops; `profile` names an AGENCY_LETTER_PROFILES entry. */
+export default function OpsVcAgencyLetterPage({ profile: profileKey }) {
+  const profile = AGENCY_LETTER_PROFILES[profileKey];
   const alert = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
   const comId = searchParams.get('comid') || searchParams.get('comId') || '';
@@ -561,17 +566,19 @@ export default function OpsVcAgencyLetterPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [previewLetterId, setPreviewLetterId] = useState(null);
+  const [newPort, setNewPort] = useState({ portId: '', portName: '', agentCode: '' });
+  const [addingPort, setAddingPort] = useState(false);
 
   const backHref = useMemo(() => {
-    const path = BACK_PATHS[Number(page)] || BACK_PATHS[1];
+    const path = profile.backPaths[Number(page)] || profile.backPaths[1];
     return appPath(path);
-  }, [page]);
+  }, [profile, page]);
 
   const load = async (preferredKey = '') => {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchAgencyLetterForm(comId);
+      const data = await profile.fetchForm(comId);
       setForm(data);
       const nextDrafts = {};
       (data.ports || []).forEach((port) => {
@@ -595,7 +602,7 @@ export default function OpsVcAgencyLetterPage() {
     }
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comId]);
+  }, [profile, comId]);
 
   const activePort = form?.ports?.find((port) => port.key === activeKey) || null;
   const draft = activeKey ? drafts[activeKey] : null;
@@ -706,7 +713,7 @@ export default function OpsVcAgencyLetterPage() {
     setSaving(true);
     setError('');
     try {
-      const result = await saveAgencyLetter({
+      const result = await profile.saveLetter({
         comId,
         portType: activePort.portType,
         portId: activePort.portId,
@@ -759,19 +766,46 @@ export default function OpsVcAgencyLetterPage() {
     || draft?.masterLetterType === 'master-bunker';
 
   const letterPorts = useMemo(
-    () => (form?.ports || []).filter(isLpDpPort),
+    () => (form?.ports || []).filter(isLetterPort),
     [form?.ports],
   );
+
+  // TC port calls are picked by hand: the server builds the Port, the page adds it as a tab.
+  const addPortCall = async () => {
+    if (!newPort.portId || !newPort.agentCode) {
+      await alert({
+        title: 'Missing Information',
+        message: 'Please pick a port and an agent for the port call.',
+        confirmLabel: 'OK',
+      });
+      return;
+    }
+    setAddingPort(true);
+    setError('');
+    try {
+      const port = await profile.fetchPort({ comId, portId: newPort.portId, agentCode: newPort.agentCode });
+      setForm((prev) => (prev.ports.some((item) => item.key === port.key)
+        ? prev
+        : { ...prev, ports: [...prev.ports, port] }));
+      setDrafts((prev) => (prev[port.key] ? prev : { ...prev, [port.key]: draftFromPort(port, form) }));
+      setActiveKey(port.key);
+      setNewPort({ portId: '', portName: '', agentCode: '' });
+    } catch (err) {
+      setError(err.message || 'Failed to add port call.');
+    } finally {
+      setAddingPort(false);
+    }
+  };
   const voyageNo = form?.voyageNo || form?.nomId || '';
   const worksheetHref = comId && form?.worksheetId
-    ? appPath(`/internal-user/vc/ops/cost-sheet?comid=${encodeURIComponent(comId)}&cost_sheet_id=${encodeURIComponent(form.worksheetId)}&page=${encodeURIComponent(page || '1')}`)
+    ? appPath(`${profile.worksheetRoute}?comid=${encodeURIComponent(comId)}&cost_sheet_id=${encodeURIComponent(form.worksheetId)}&page=${encodeURIComponent(page || '1')}`)
     : '';
 
   return (
     <>
       <VoyageOpsHeading
         title="Letters"
-        contractType={getFixtureTypeLabel(form?.fixtureTypeId)}
+        contractType={profile.contractTypeLabel(form)}
         voyageNo={voyageNo}
         vesselName={form?.vesselName || ''}
         worksheetHref={worksheetHref}
@@ -785,14 +819,43 @@ export default function OpsVcAgencyLetterPage() {
         ) : null}
         {error ? <div className={pageStyles.error}>{error}</div> : null}
 
-        {!loading && form && !letterPorts.length ? (
-          <div className={pageStyles.empty}>
-            No load/discharge ports found on the cost sheet
-            {form?.costSheetId ? ` (sheet ${form.costSheetId}` : ''}
-            {form?.legsCount != null ? `, ${form.legsCount} leg(s)` : ''}
-            {form?.costSheetId ? ')' : ''}.
-            {' '}Add port agents on the FVF cost sheet, then reopen this page.
+        {!loading && form && profile.addPortCall ? (
+          <div className={styles.addPortRow}>
+            <div className={styles.fItem}>
+              <label htmlFor="vc-agency-new-port">Port of call</label>
+              <PortSearchSelect
+                id="vc-agency-new-port"
+                value={newPort.portId}
+                label={newPort.portName}
+                clearable={false}
+                onChange={(portId, portName) => setNewPort((prev) => ({ ...prev, portId, portName }))}
+              />
+            </div>
+            <div className={styles.fItem}>
+              <label htmlFor="vc-agency-new-agent">Agent</label>
+              <CardSelect
+                id="vc-agency-new-agent"
+                value={newPort.agentCode}
+                options={lookupOptions(lookups.agents || [], '---Select agent---')}
+                placeholder="---Select agent---"
+                ariaLabel="Agent"
+                align="start"
+                onChange={(agentCode) => setNewPort((prev) => ({ ...prev, agentCode }))}
+              />
+            </div>
+            <button
+              type="button"
+              className={styles.gprlQuickbtn}
+              disabled={addingPort}
+              onClick={addPortCall}
+            >
+              Add port call
+            </button>
           </div>
+        ) : null}
+
+        {!loading && form && !letterPorts.length ? (
+          <div className={pageStyles.empty}>{profile.emptyMessage(form)}</div>
         ) : null}
 
         {letterPorts.length ? (
@@ -948,6 +1011,7 @@ export default function OpsVcAgencyLetterPage() {
                       records={savedRecords}
                       comId={comId}
                       activePort={activePort}
+                      pdfPath={profile.pdfPath}
                     />
                   </div>
 
@@ -1113,6 +1177,7 @@ export default function OpsVcAgencyLetterPage() {
                       records={savedRecords}
                       comId={comId}
                       activePort={activePort}
+                      pdfPath={profile.pdfPath}
                     />
                   </div>
                 </div>
@@ -1123,6 +1188,7 @@ export default function OpsVcAgencyLetterPage() {
       </div>
 
       <OpsVcAgencyLetterPreviewModal
+        pdfPath={profile.pdfPath}
         open={Boolean(previewLetterId)}
         letterId={previewLetterId || 'pda'}
         onClose={() => setPreviewLetterId(null)}

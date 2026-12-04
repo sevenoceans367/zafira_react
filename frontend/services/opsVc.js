@@ -247,25 +247,31 @@ export async function downloadRequestPortCostPdf(reqId) {
   );
 }
 
-export async function fetchOtherInvoiceForm(params = {}) {
-  const response = await fetch(`${BASE}/ops/other-invoice${toQuery(params)}`);
+const OTHER_INVOICE_ROUTES = { spot: 'ops', tc: 'ops-tc' };
+
+function otherInvoiceBase(profile = 'spot') {
+  return `${BASE}/${OTHER_INVOICE_ROUTES[profile] || OTHER_INVOICE_ROUTES.spot}/other-invoice`;
+}
+
+export async function fetchOtherInvoiceForm(params = {}, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}${toQuery(params)}`);
   return parseJson(response, 'Failed to load other invoice form.');
 }
 
-export async function saveOtherInvoice(formData) {
-  const response = await fetch(`${BASE}/ops/other-invoice`, { method: 'POST', body: formData });
+export async function saveOtherInvoice(formData, profile = 'spot') {
+  const response = await fetch(otherInvoiceBase(profile), { method: 'POST', body: formData });
   return parseJson(response, 'Failed to save other invoice.');
 }
 
-export async function fetchOtherInvoiceBanking(bdId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/banking/${encodeURIComponent(bdId)}`);
+export async function fetchOtherInvoiceBanking(bdId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/banking/${encodeURIComponent(bdId)}`);
   return parseJson(response, 'Failed to load banking details.');
 }
 
-export async function receiveOtherInvoicePayment(invoiceId, payload = {}) {
+export async function receiveOtherInvoicePayment(invoiceId, payload = {}, profile = 'spot') {
   const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
   const response = await fetch(
-    `${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/payment`,
+    `${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/payment`,
     isFormData
       ? { method: 'POST', body: payload }
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
@@ -273,24 +279,24 @@ export async function receiveOtherInvoicePayment(invoiceId, payload = {}) {
   return parseJson(response, 'Failed to record payment.');
 }
 
-export async function cancelOtherInvoice(invoiceId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/cancel`, { method: 'POST' });
+export async function cancelOtherInvoice(invoiceId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/cancel`, { method: 'POST' });
   return parseJson(response, 'Failed to cancel invoice.');
 }
 
-export async function reopenOtherInvoice(invoiceId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/reopen`, { method: 'POST' });
+export async function reopenOtherInvoice(invoiceId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/reopen`, { method: 'POST' });
   return parseJson(response, 'Failed to reopen invoice.');
 }
 
-export async function deleteOtherInvoice(invoiceId) {
-  const response = await fetch(`${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}`, { method: 'DELETE' });
+export async function deleteOtherInvoice(invoiceId, profile = 'spot') {
+  const response = await fetch(`${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}`, { method: 'DELETE' });
   return parseJson(response, 'Failed to delete invoice.');
 }
 
-export async function downloadOtherInvoicePdf(invoiceId) {
+export async function downloadOtherInvoicePdf(invoiceId, profile = 'spot') {
   return downloadPdf(
-    `${BASE}/ops/other-invoice/${encodeURIComponent(invoiceId)}/pdf`,
+    `${otherInvoiceBase(profile)}/${encodeURIComponent(invoiceId)}/pdf`,
     `Other-Invoice-${invoiceId}.pdf`,
     'Failed to download other invoice PDF.',
   );
@@ -485,9 +491,24 @@ export async function deleteOpsDocument(comId, storedFiles) {
   return parseJson(response, 'Failed to delete document.');
 }
 
-export async function fetchAgencyLetterForm(comId) {
-  const response = await fetch(`${BASE}/ops/agency-letter${toQuery({ comId })}`);
+/** Letters are served for both Ops families; the profile picks the route family. */
+const AGENCY_LETTER_ROUTES = { spot: 'ops', tc: 'ops-tc' };
+
+export function agencyLetterPdfPath(profile, genAgencyId) {
+  return `${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter/${encodeURIComponent(genAgencyId)}/pdf`;
+}
+
+export async function fetchAgencyLetterForm(comId, profile = 'spot') {
+  const response = await fetch(`${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter${toQuery({ comId })}`);
   return parseJson(response, 'Failed to load port related letters.');
+}
+
+/** One port call for the letters page, built server-side like a loaded tab (TC "Add port call"). */
+export async function fetchAgencyLetterPort(profile, { comId, portId, agentCode }) {
+  const response = await fetch(
+    `${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter/port${toQuery({ comId, portId, agentCode })}`,
+  );
+  return parseJson(response, 'Failed to add port call.');
 }
 
 export async function fetchOpsPdaFda(comId) {
@@ -504,8 +525,8 @@ export async function reviewOpsPdaFda(payload) {
   return parseJson(response, 'Failed to update PDA/FDA review.');
 }
 
-export async function saveAgencyLetter(payload) {
-  const response = await fetch(`${BASE}/ops/agency-letter`, {
+export async function saveAgencyLetter(payload, profile = 'spot') {
+  const response = await fetch(`${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -513,10 +534,11 @@ export async function saveAgencyLetter(payload) {
   return parseJson(response, 'Failed to save agency letter.');
 }
 
-export async function deleteAgencyLetter(genAgencyId) {
-  const response = await fetch(`${BASE}/ops/agency-letter/${encodeURIComponent(genAgencyId)}`, {
-    method: 'DELETE',
-  });
+export async function deleteAgencyLetter(genAgencyId, profile = 'spot') {
+  const response = await fetch(
+    `${BASE}/${AGENCY_LETTER_ROUTES[profile]}/agency-letter/${encodeURIComponent(genAgencyId)}`,
+    { method: 'DELETE' },
+  );
   return parseJson(response, 'Failed to delete agency letter.');
 }
 

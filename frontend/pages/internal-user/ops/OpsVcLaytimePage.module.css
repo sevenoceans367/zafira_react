@@ -1645,21 +1645,15 @@
 
 .ltSumNegative { color: #c62e23; }
 
-.ltSumFinalRow {
+.ltSumFinalGrid {
   background: #e6eaf1;
   border: 1px solid #d3dae7;
   border-radius: 10px;
   padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
 }
 
 /* HTML .lt-sum-final-row .lt-sum-label → navy (not muted gray). */
-.ltSumFinalRow .ltSumLabelPanel { color: #274670; }
-
-.ltSumFinalVal { flex: 0 1 auto; min-width: 90px; text-align: right; overflow-wrap: anywhere; }
+.ltSumFinalGrid .ltSumLabelPanel { color: #274670; }
 
 .ltApprovalDivider {
   border: none;
@@ -1691,7 +1685,6 @@
 
 @container lt-summary (max-width: 260px) {
   .ltSumGrid { grid-template-columns: 1fr; }
-  .ltSumFinalRow { align-items: stretch; flex-direction: column; gap: 6px; }
   .ltSummaryBody { padding: 12px; }
   .ltSumComputed { min-width: 0; overflow-wrap: anywhere; }
   .ltActionBtns :global(button) { min-width: 0; white-space: normal; }

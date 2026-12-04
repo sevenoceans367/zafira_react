@@ -3,9 +3,12 @@ import { getPool } from '../db.js';
 import {
   formatDateDMY,
   formatDateTimeDMY,
+  groupOffHireBunkers,
+  isBlankOffHireRow,
   mapCalcRow,
   mapTcDetail,
   mapTcListRow,
+  offHireBunkerInserts,
   computeTcListStats,
   nullIfEmpty,
   normalizeContractType,
@@ -13,6 +16,10 @@ import {
   parsePeriodDate,
   toDbDate,
   calcTcTotals,
+  normalizeTcPeriodExtensions,
+  parseTcPeriodExtensions,
+  splitTcPeriodExtensions,
+  tcExtensionCalcInputs,
   isTcSentToOps,
   resolveActiveTcInHireage,
   computeVoyageExpenseTotal,
@@ -22,6 +29,7 @@ import {
   resolveTcInExpensesForWrite,
   shouldPreserveStoredDormantJson,
   mapOtherIncomeRow,
+  vendorCode,
   withCanonicalTcInFinalHireage,
 } from './tcEstimateMappers.js';
 import {
@@ -29,6 +37,7 @@ import {
   probeTcContractTypeColumn,
   requireTcContractTypeSchema,
 } from '../migrations/tcContractTypeMigration.js';
+import { TC_PERIOD_EXT_COLUMN } from '../migrations/tcPeriodExtensionsMigration.js';
 
 function isMissingTableError(error) {
   return error?.code === 'ER_NO_SUCH_TABLE'
@@ -154,6 +163,38 @@ function parseTcInRecapJson(raw) {
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+async function readStoredTcPeriodExtensions(connection, tcOutId) {
+  try {
+    const [[row]] = await connection.query(
+      `SELECT ${TC_PERIOD_EXT_COLUMN} AS ext FROM chartering_estimate_tc_master
+       WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+      [tcOutId, MODULE_ID, COMPANY_ID],
+    );
+    return parseTcPeriodExtensions(row?.ext);
+  } catch (error) {
+    if (isMissingColumnError(error)) return [];
+    throw error;
+  }
+}
+
+/** Add Period (Extension) terms and rows; NULL when the TC has none. Fails closed if the column is missing. */
+async function persistTcPeriodExtensions(connection, tcOutId, extensions) {
+  const json = extensions.length ? JSON.stringify({ version: 1, periods: extensions }) : null;
+  try {
+    await connection.query(
+      `UPDATE chartering_estimate_tc_master
+       SET ${TC_PERIOD_EXT_COLUMN} = ?
+       WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+      [json, tcOutId, MODULE_ID, COMPANY_ID],
+    );
+  } catch (error) {
+    if (!isMissingColumnError(error)) throw error;
+    if (json != null) {
+      throw new Error(`${TC_PERIOD_EXT_COLUMN} column unavailable — boot migration required to save Add Period (Extension).`);
+    }
   }
 }
 
@@ -501,18 +542,18 @@ async function loadCalcExtras(pool, slave1Id) {
     };
   }
   const [incomeRows] = await pool.query(
-    `SELECT DESCRIPTION, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT DESCRIPTION, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 1`,
     [slave1Id],
   );
   const [expenseRows] = await pool.query(
-    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT FROM chartering_estimate_tc_slave2
+    `SELECT EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR FROM chartering_estimate_tc_slave2
      WHERE TC_SLAVE1ID = ? AND STATUS = 2`,
     [slave1Id],
   );
   const [offHireRows] = await pool.query(
     `SELECT OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE
-     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ?`,
+     FROM chartering_estimate_tc_slave3 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE3ID`,
     [slave1Id],
   );
   const [bunkerRows] = await pool.query(
@@ -525,7 +566,7 @@ async function loadCalcExtras(pool, slave1Id) {
   try {
     const [periodRows] = await pool.query(
       `SELECT DEL_DATE, RE_DEL_DATE, HIRE_DAYS, HIRE_RATE, HIRE_AMT, RANDOMID
-       FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?`,
+       FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE8ID`,
       [slave1Id],
     );
     hirePeriods = periodRows.map((r) => ({
@@ -629,7 +670,7 @@ async function loadCalcExtras(pool, slave1Id) {
     if (hasOffHireTable) {
       const [rows] = await pool.query(
         `SELECT OFFHIRE_REASON, OFF_HIRE_FROM, OFF_HIRE_TO, OFF_HIRE_DAYS, OFF_HIRE_RATE, OF_HIRE_AMT, RANDOMID
-         FROM chartering_tc_estimate_slave4 WHERE TC_SLAVE1ID = ?`,
+         FROM chartering_tc_estimate_slave4 WHERE TC_SLAVE1ID = ? ORDER BY TC_SLAVE4ID`,
         [slave1Id],
       );
       tcInOffRows = rows;
@@ -648,16 +689,17 @@ async function loadCalcExtras(pool, slave1Id) {
           grossHireage: r.GROSS_HIERAGE != null ? String(r.GROSS_HIERAGE) : '',
           addCommPct: r.ADD_COMM != null ? String(r.ADD_COMM) : '',
           addCommAmt: r.ADD_COMM_AMT != null ? String(r.ADD_COMM_AMT) : '',
-          addCommVendor: r.ADD_COMM_VENDOR != null ? String(r.ADD_COMM_VENDOR) : '',
+          addCommVendor: vendorCode(r.ADD_COMM_VENDOR),
           brokerCommPct: r.BROKERAGE_COMM != null ? String(r.BROKERAGE_COMM) : '',
           brokerCommAmt: r.BROKERAGE_COMM_AMT != null ? String(r.BROKERAGE_COMM_AMT) : '',
-          brokerVendor: r.BRO_COMM_VENDOR != null ? String(r.BRO_COMM_VENDOR) : '',
+          brokerVendor: vendorCode(r.BRO_COMM_VENDOR),
           nettHireage: r.NET_HIERAGE != null ? String(r.NET_HIERAGE) : '',
           cveMonth: r.CVE_MONTH != null ? String(r.CVE_MONTH) : '',
           cveAmt: r.CVE_AMOUNT != null ? String(r.CVE_AMOUNT) : '',
         })),
         deliveryBunkers: tcInBunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
         redeliveryBunkers: tcInBunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
+        // Empty rows stored dated 1970 before TC-25 was fixed are not shown; the next save deletes them.
         offHires: tcInOffRows.map((r) => ({
           reason: r.OFFHIRE_REASON ?? '',
           from: formatDateTimeDMY(r.OFF_HIRE_FROM),
@@ -666,27 +708,12 @@ async function loadCalcExtras(pool, slave1Id) {
           hireRate: r.OFF_HIRE_RATE != null ? String(r.OFF_HIRE_RATE) : '',
           amount: r.OF_HIRE_AMT != null ? String(r.OF_HIRE_AMT) : '',
           randomId: r.RANDOMID != null ? String(r.RANDOMID) : '',
-        })),
+        })).filter((row) => !isBlankOffHireRow(row)),
       };
     }
   }
 
-  const offHireBunkerByIndex = new Map();
-  for (const row of bunkerRows) {
-    const identity = bunkerIdentity(row);
-    const match = identity.match(/^OFF(\d+)$/);
-    if (!match) continue;
-    const index = Number(match[1]);
-    if (!Number.isFinite(index)) continue;
-    const list = offHireBunkerByIndex.get(index) || [];
-    list.push({
-      bunkerId: row.BUNKERID != null ? String(row.BUNKERID) : '',
-      qty: row.QTY != null ? String(row.QTY) : '',
-      price: row.PRICE != null ? String(row.PRICE) : '',
-      amount: row.AMOUNT != null ? String(row.AMOUNT) : '',
-    });
-    offHireBunkerByIndex.set(index, list);
-  }
+  const offHireBunkerByIndex = groupOffHireBunkers(bunkerRows);
 
   return {
     otherIncome: incomeRows.map((r) => mapOtherIncomeRow(r)),
@@ -695,6 +722,7 @@ async function loadCalcExtras(pool, slave1Id) {
       description: r.DESCRIPTION ?? '',
       addToTotal: Number(r.CHK_ADDTTL || 0) === 1,
       amount: r.OTHER_AMT != null ? String(r.OTHER_AMT) : '',
+      vendor: vendorCode(r.OTHER_EXP_VENDOR),
     })),
     offHires: offHireRows.map((r, index) => ({
       reason: r.OFF_REASON ?? '',
@@ -704,7 +732,7 @@ async function loadCalcExtras(pool, slave1Id) {
       hireRate: r.HIRE_RATE != null ? String(r.HIRE_RATE) : '',
       amount: r.OFF_HIRE != null ? String(r.OFF_HIRE) : '',
       bunkers: offHireBunkerByIndex.get(index) || [],
-    })),
+    })).filter((row) => !isBlankOffHireRow(row)),
     calcBunkersDel: bunkerRows.filter((r) => bunkerIdentity(r) === 'DEL').map(mapBunkerRow),
     calcBunkersRedel: bunkerRows.filter((r) => bunkerIdentity(r) === 'REDEL').map(mapBunkerRow),
     hirePeriods,
@@ -1110,8 +1138,12 @@ export async function dbGetTcEstimate(tcOutId) {
   );
   const calc = mapCalcRow(calcRows[0] || null);
   const extras = await loadCalcExtras(pool, calcRows[0]?.TC_SLAVE1ID);
+  const split = splitTcPeriodExtensions(
+    { hirePeriods: extras.hirePeriods, offHires: extras.offHires },
+    rows[0][TC_PERIOD_EXT_COLUMN],
+  );
   // Fixture note always uses slave4. Calc page uses slave5 when present (PHP $num != 0), else slave4.
-  return mapTcDetail(rows[0], {
+  const detail = mapTcDetail(rows[0], {
     vesselName,
     deliveryBunkers: bunkers.deliveryBunkers,
     redeliveryBunkers: bunkers.redeliveryBunkers,
@@ -1126,41 +1158,52 @@ export async function dbGetTcEstimate(tcOutId) {
     },
     otherIncome: extras.otherIncome,
     otherExpenses: extras.otherExpenses,
-    offHires: extras.offHires,
-    hirePeriods: extras.hirePeriods,
+    offHires: split.offHires,
+    hirePeriods: split.hirePeriods,
     itinerary: extras.itinerary,
     itineraryExpenses: extras.itineraryExpenses,
-    tcInExpenses: (() => {
-      const fromJson = parseTcInRecapJson(rows[0].TC_IN_RECAP_JSON);
-      const fromSlaves = extras.tcInExpenses
-        ? {
-            ...extras.tcInExpenses,
-            cpDate: calc.tcCpDate || formatDateDMY(rows[0].CP_DATE1),
-            contractRef: calc.tcCpNumber || rows[0].TC_NO || '',
-            deliveryPort: calc.tcDeliveryPort || rows[0].DEL_RANGE_PORT || '',
-            redeliveryPort: calc.tcRedeliveryPort || rows[0].RE_DEL_RANGE || '',
-            offHireCveMonth: calc.tcOffHireCveMonth || '',
-            offHireCveAmt: calc.tcOffHireCveAmt || '',
-            bunkerOnOwner: calc.tcBunkerOnOwner || '',
-            lessOffHire: calc.tcLessOffHire || '',
-            ilohc: calc.tcIlohc || '',
-            awrpCost: calc.awrpCost || '',
-            finalHireage: calc.tcFinalHireage || '',
-            finalVendor: calc.tcFinalVendor || '',
-          }
-        : null;
-      if (fromJson) {
-        return {
-          ...(fromSlaves || {}),
-          ...fromJson,
-          // Prefer JSON hire/bunker/off-hire when present; keep calc scalars as fallback.
-          finalHireage: fromJson.finalHireage ?? fromSlaves?.finalHireage ?? calc.tcFinalHireage ?? '',
-          finalVendor: fromJson.finalVendor ?? fromSlaves?.finalVendor ?? calc.tcFinalVendor ?? '',
-        };
-      }
-      return fromSlaves;
-    })(),
+    tcInExpenses: storedTcInExpenses(rows[0], calc, extras.tcInExpenses),
   });
+  return { ...detail, tcPeriodExtensions: split.tcPeriodExtensions };
+}
+
+/** Stored Hire Recap: JSON snapshot first, else relational TC In slaves + slave1 TC_* scalars. */
+function storedTcInExpenses(master, calc, slaveTcIn) {
+  const fromJson = parseTcInRecapJson(master.TC_IN_RECAP_JSON);
+  const fromSlaves = slaveTcIn
+    ? {
+        ...slaveTcIn,
+        cpDate: calc.tcCpDate || formatDateDMY(master.CP_DATE1),
+        contractRef: calc.tcCpNumber || master.TC_NO || '',
+        deliveryPort: calc.tcDeliveryPort || master.DEL_RANGE_PORT || '',
+        redeliveryPort: calc.tcRedeliveryPort || master.RE_DEL_RANGE || '',
+        offHireCveMonth: calc.tcOffHireCveMonth || '',
+        offHireCveAmt: calc.tcOffHireCveAmt || '',
+        bunkerOnOwner: calc.tcBunkerOnOwner || '',
+        lessOffHire: calc.tcLessOffHire || '',
+        ilohc: calc.tcIlohc || '',
+        awrpCost: calc.awrpCost || '',
+        finalHireage: calc.tcFinalHireage || '',
+        finalVendor: calc.tcFinalVendor || '',
+      }
+    : null;
+  if (fromJson) {
+    return {
+      ...(fromSlaves || {}),
+      ...fromJson,
+      // Prefer JSON hire/bunker/off-hire when present; keep calc scalars as fallback.
+      finalHireage: fromJson.finalHireage ?? fromSlaves?.finalHireage ?? calc.tcFinalHireage ?? '',
+      finalVendor: fromJson.finalVendor ?? fromSlaves?.finalVendor ?? calc.tcFinalVendor ?? '',
+    };
+  }
+  return fromSlaves;
+}
+
+/** TC Cost Sheet GET: the TC-In section of a master + trip slave1, read as dbGetTcEstimate does. */
+export async function dbLoadTcInExpenses(pool, master, slave1Row = null) {
+  if (!master) return null;
+  const extras = await loadCalcExtras(pool, slave1Row?.TC_SLAVE1ID);
+  return storedTcInExpenses(master, mapCalcRow(slave1Row || null), extras.tcInExpenses);
 }
 
 export async function dbCreateTcEstimate(body = {}, upload = {}) {
@@ -1299,6 +1342,8 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
 }
 
 async function replaceCalcChildren(connection, slave1Id, body = {}) {
+  // Add Period (Extension) rows are saved after Period 1's rows, so Legacy screens and hire invoices see them.
+  const extensions = normalizeTcPeriodExtensions(body.tcPeriodExtensions);
   const replaceIncome = Object.prototype.hasOwnProperty.call(body, 'otherIncome');
   const replaceExpenses = Object.prototype.hasOwnProperty.call(body, 'otherExpenses');
   const replaceOffHires = Object.prototype.hasOwnProperty.call(body, 'offHires');
@@ -1331,7 +1376,13 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     || Object.prototype.hasOwnProperty.call(body, 'redeliveryBunkers')
     || Object.prototype.hasOwnProperty.call(body.calc || {}, 'redeliveryBunkers');
   if (replaceCalcBunkers) {
-    await connection.query('DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?', [slave1Id]);
+    // OFF<n> rows belong to the off-hire rows: keep them unless the off-hire rows are rewritten too.
+    await connection.query(
+      replaceOffHires
+        ? 'DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ?'
+        : "DELETE FROM chartering_estimate_tc_slave5 WHERE TC_SLAVE1ID = ? AND COALESCE(IDENTITY, '') NOT LIKE 'OFF%'",
+      [slave1Id],
+    );
   }
   // Optional itinerary/period tables — soft-skip only when table/column missing.
   if (hasHirePeriods) {
@@ -1389,9 +1440,12 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
       );
     }
   }
+  // OFF<n> bunker rows are numbered by the saved off-hire rows, which is how the loaders read them back.
+  // Extension off-hire rows follow Period 1's, from the same filtered list the extension JSON records.
+  const savedOffHires = [...(body.offHires || []), ...extensions.flatMap((p) => p.offHires)]
+    .filter((row) => !isBlankOffHireRow(row));
   if (replaceOffHires) {
-    for (const row of body.offHires || []) {
-      if (!row.reason && !row.amount && !row.from && !row.to) continue;
+    for (const row of savedOffHires) {
       await connection.query(
         `INSERT INTO chartering_estimate_tc_slave3
          (TC_SLAVE1ID, OFF_REASON, OFF_FROM, OFF_TO, OFF_DAYS, HIRE_RATE, OFF_HIRE)
@@ -1410,16 +1464,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
   }
 
   if (replaceCalcBunkers) {
-    const offHireBunkerRows = [];
-    (body.offHires || []).forEach((offRow, offIndex) => {
-      for (const bunker of offRow.bunkers || []) {
-        if (!bunker.bunkerId && !bunker.qty && !bunker.price) continue;
-        offHireBunkerRows.push({
-          ...bunker,
-          identity: `OFF${offIndex}`,
-        });
-      }
-    });
+    const offHireBunkerRows = replaceOffHires ? offHireBunkerInserts(savedOffHires) : [];
     const calcBunkers = [
       ...(body.calc?.deliveryBunkers || body.deliveryBunkers || []).map((r) => ({ ...r, identity: 'DEL' })),
       ...(body.calc?.redeliveryBunkers || body.redeliveryBunkers || []).map((r) => ({ ...r, identity: 'REDEL' })),
@@ -1448,7 +1493,10 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
   }
 
   if (hasHirePeriods) {
-    const hirePeriods = body.hirePeriods || body.calc?.hirePeriods || [];
+    const hirePeriods = [
+      ...(body.hirePeriods || body.calc?.hirePeriods || []),
+      ...extensions.flatMap((p) => p.hirePeriods),
+    ];
     let skipHirePeriods = false;
     for (const row of hirePeriods) {
       if (skipHirePeriods) break;
@@ -1468,7 +1516,13 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
           nullIfEmpty(row.randomId) || String(Math.floor(10000 + Math.random() * 90000)),
         ],
       );
-      if (inserted == null) skipHirePeriods = true;
+      if (inserted == null) {
+        // Without slave8 the extension rows would be counted and recorded in the JSON but not stored.
+        if (extensions.some((p) => p.hirePeriods.length)) {
+          throw new Error('chartering_estimate_tc_slave8 is unavailable; Add Period (Extension) trips cannot be saved.');
+        }
+        skipHirePeriods = true;
+      }
     }
   }
 
@@ -1518,8 +1572,10 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
 
   if (replaceTcIn) {
     const tcIn = body.tcInExpenses || {};
+    // Extension legs carry their period's terms (Legacy legs have their own AD Comm, brokerage, CVE, ballast).
+    const tcInExtensions = (tcIn.periods || []).slice(1);
     if (hasTcInHireTable) {
-      for (const row of tcIn.hires || []) {
+      for (const row of [...(tcIn.hires || []), ...tcInExtensions.flatMap((p) => p.hires || [])]) {
         if (!row.deliveryDate && !row.redeliveryDate && !row.dailyHire) continue;
         await connection.query(
           `INSERT INTO chartering_tc_estimate_slave2
@@ -1622,8 +1678,8 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     }
 
     if (hasTcInOffHireTable) {
-      for (const row of tcIn.offHires || []) {
-        if (!row.reason && !row.from && !row.to && !row.amount) continue;
+      for (const row of [...(tcIn.offHires || []), ...tcInExtensions.flatMap((p) => p.offHires || [])]) {
+        if (isBlankOffHireRow(row)) continue;
         await connection.query(
           `INSERT INTO chartering_tc_estimate_slave4
            (TC_SLAVE1ID, OFFHIRE_REASON, OFF_HIRE_FROM, OFF_HIRE_TO, OFF_HIRE_DAYS, OFF_HIRE_RATE, OF_HIRE_AMT, RANDOMID)
@@ -1641,6 +1697,148 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
         );
       }
     }
+  }
+}
+
+/** Relational-only Hire Recap: TC In slaves + the prior slave1 TC_* scalars. */
+async function loadRelationalTcIn(connection, slave1Id, priorSlave1) {
+  if (!slave1Id) return null;
+  const extras = await loadCalcExtras(connection, slave1Id);
+  if (!extras?.tcInExpenses) return null;
+  return {
+    ...extras.tcInExpenses,
+    finalHireage: extras.tcInExpenses.finalHireage
+      || (priorSlave1?.TC_FINAL_HIERAGE != null ? String(priorSlave1.TC_FINAL_HIERAGE) : ''),
+    finalVendor: extras.tcInExpenses.finalVendor
+      || (priorSlave1?.TC_FINAL_HIERAGE_VENDOR != null ? String(priorSlave1.TC_FINAL_HIERAGE_VENDOR) : ''),
+    offHireCveMonth: priorSlave1?.TC_CVE_MONTH_OFFHIRE != null ? String(priorSlave1.TC_CVE_MONTH_OFFHIRE) : '',
+    offHireCveAmt: priorSlave1?.TC_CVE_AMOUNT_OFFHIRE != null ? String(priorSlave1.TC_CVE_AMOUNT_OFFHIRE) : '',
+    bunkerOnOwner: priorSlave1?.TC_BUNKERS_ON_OWNER != null ? String(priorSlave1.TC_BUNKERS_ON_OWNER) : '',
+    lessOffHire: priorSlave1?.TC_OFF_HIRE != null ? String(priorSlave1.TC_OFF_HIRE) : '',
+    ilohc: priorSlave1?.TXT_ILOHC_TC != null ? String(priorSlave1.TXT_ILOHC_TC) : '',
+    awrpCost: priorSlave1?.AWRPCOST != null ? String(priorSlave1.AWRPCOST) : '',
+  };
+}
+
+/**
+ * TC Cost Sheet TC-In section (Legacy insertTCCostSheetDetails,
+ * functions_internal_user_dryout.inc.php:24891): same contract-type, Hire Recap and canonical
+ * hireage rules as dbSaveTcCalculation. Call inside the cost-sheet transaction before the trip
+ * slave1 write; returns the slave1 TC_* columns and the recap to persist afterwards.
+ */
+export async function resolveCostSheetTcIn(connection, {
+  tcOutId,
+  priorSlave1Id = null,
+  contractType,
+  hasTcInKey = false,
+  tcInExpenses,
+  calc = {},
+} = {}) {
+  const [masters] = await connection.query(
+    `SELECT CONTRACT_TYPE, TC_IN_RECAP_JSON
+     FROM chartering_estimate_tc_master
+     WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?
+     LIMIT 1
+     FOR UPDATE`,
+    [tcOutId, MODULE_ID, COMPANY_ID],
+  );
+  const master = masters[0] || {};
+  const mode = resolveContractTypeForWrite({ contractType }, master.CONTRACT_TYPE);
+  const isTcInOut = mode === 'tcinout';
+  await connection.query(
+    `UPDATE chartering_estimate_tc_master
+     SET CONTRACT_TYPE = ?
+     WHERE TCOUTID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+    [mode, tcOutId, MODULE_ID, COMPANY_ID],
+  );
+
+  const dormantJson = parseTcInRecapJson(master.TC_IN_RECAP_JSON);
+  const preserveDormant = shouldPreserveStoredDormantJson({
+    priorMode: normalizeContractType(master.CONTRACT_TYPE),
+    bodyHasTcInKey: hasTcInKey,
+    dormantJson,
+  });
+  let priorSlave1 = null;
+  if (priorSlave1Id) {
+    const [rows] = await connection.query(
+      `SELECT * FROM chartering_tc_estimate_slave1 WHERE TC_SLAVE1ID = ? AND TCOUTID = ? LIMIT 1`,
+      [priorSlave1Id, tcOutId],
+    );
+    priorSlave1 = rows[0] || null;
+  }
+  const relationalTcIn = await loadRelationalTcIn(connection, priorSlave1?.TC_SLAVE1ID, priorSlave1);
+  const snapshotSource = dormantJson || relationalTcIn;
+
+  const authoritativeEdit = isTcInOut && hasTcInKey && isAuthoritativeTcInEdit(tcInExpenses);
+  const resolved = isTcInOut
+    ? resolveTcInExpensesForWrite({
+      bodyTcIn: hasTcInKey ? tcInExpenses : undefined,
+      dormantJson: snapshotSource,
+    })
+    : null;
+  const ignoreBodyFinalHireage = hasTcInKey && (
+    tcInExpenses?.recapSource === 'synthetic'
+    || (!authoritativeEdit && isNonRetainedTcInRecap(tcInExpenses))
+  );
+  const retainedSnapshot = snapshotSource && !isNonRetainedTcInRecap(snapshotSource)
+    ? snapshotSource
+    : null;
+  const hireage = resolveActiveTcInHireage({
+    isTcInOut,
+    bodyFinalHireage: tcInExpenses?.finalHireage,
+    ignoreBodyFinalHireage,
+    calcFinalHireage: calc.tcFinalHireage,
+    jsonFinalHireage: retainedSnapshot?.finalHireage,
+    tcInExpenses: resolved,
+    authoritativeEdit,
+  });
+
+  let dormant = null;
+  if (!isTcInOut && !preserveDormant) {
+    const candidate = hasTcInKey && isAuthoritativeTcInEdit(tcInExpenses)
+      ? tcInExpenses
+      : resolveTcInExpensesForWrite({
+        bodyTcIn: hasTcInKey ? tcInExpenses : undefined,
+        dormantJson: snapshotSource,
+      });
+    if (candidate != null && !isNonRetainedTcInRecap(candidate)) {
+      dormant = withCanonicalTcInFinalHireage(candidate);
+    }
+  }
+
+  // Columns the Legacy cost-sheet slave1 INSERT writes (:24891); it has no AWRPCOST.
+  const pick = (calcKey, recapKey) => (isTcInOut ? nullIfEmpty(calc[calcKey] || resolved?.[recapKey]) : null);
+  return {
+    contractType: mode,
+    fields: {
+      TC_CP_DATE: toDbDate(calc.tcCpDate || resolved?.cpDate),
+      TC_PORT_DELIVERY: nullIfEmpty(calc.tcDeliveryPort),
+      TC_PORT_REDELIVERY: nullIfEmpty(calc.tcRedeliveryPort),
+      TC_CP_NUMBER: nullIfEmpty(calc.tcCpNumber),
+      TC_FINAL_HIERAGE: isTcInOut ? String(hireage) : '0',
+      TC_FINAL_HIERAGE_VENDOR: pick('tcFinalVendor', 'finalVendor'),
+      TC_CVE_MONTH_OFFHIRE: pick('tcOffHireCveMonth', 'offHireCveMonth'),
+      TC_CVE_AMOUNT_OFFHIRE: pick('tcOffHireCveAmt', 'offHireCveAmt'),
+      TC_BUNKERS_ON_OWNER: pick('tcBunkerOnOwner', 'bunkerOnOwner'),
+      TC_OFF_HIRE: pick('tcLessOffHire', 'lessOffHire'),
+      TXT_ILOHC_TC: pick('tcIlohc', 'ilohc'),
+    },
+    activeTcInExpenses: isTcInOut ? withCanonicalTcInFinalHireage(resolved, hireage) : null,
+    dormantTcInExpenses: dormant,
+  };
+}
+
+/** After the trip slave1 write: TC In child rows (:25035-25130) and the Hire Recap JSON. */
+export async function persistCostSheetTcIn(connection, tcOutId, slave1Id, resolved) {
+  if (resolved.dormantTcInExpenses != null) {
+    const ok = await persistTcInRecapJson(connection, tcOutId, resolved.dormantTcInExpenses);
+    if (!ok) throw new Error('Failed to persist dormant TC In Hire Recap JSON before deactivating.');
+  }
+  // TC Out passes null, which clears the TC In child rows as the estimate save does.
+  await replaceCalcChildren(connection, slave1Id, { tcInExpenses: resolved.activeTcInExpenses });
+  if (resolved.activeTcInExpenses != null) {
+    const ok = await persistTcInRecapJson(connection, tcOutId, resolved.activeTcInExpenses);
+    if (!ok) throw new Error('Failed to persist TC In Hire Recap JSON.');
   }
 }
 
@@ -1695,6 +1893,13 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
     if (!calcInput.offHires?.length && body.offHires?.length) {
       calcInput.offHires = body.offHires;
     }
+    // Only the TC Recap page edits extensions. Any other save (Calculate page, a stale tab) keeps the stored ones,
+    // and their rows are written back after the body's rows.
+    const bodyHasExtensions = Object.prototype.hasOwnProperty.call(body, 'tcPeriodExtensions');
+    const extensions = bodyHasExtensions
+      ? normalizeTcPeriodExtensions(body.tcPeriodExtensions)
+      : await readStoredTcPeriodExtensions(connection, tcOutId);
+    calcInput.extensionPeriods = tcExtensionCalcInputs(extensions);
     // Optimistic concurrency: reject stale Calculate saves that would flip a newer mode.
     if (
       body.baseContractType != null
@@ -1728,25 +1933,7 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
     const priorSlave1 = existing[0] || null;
 
     // Hydrate relational-only recap before any child replacement (active or deactivate).
-    let relationalTcIn = null;
-    if (slave1Id) {
-      const extras = await loadCalcExtras(connection, slave1Id);
-      if (extras?.tcInExpenses) {
-        relationalTcIn = {
-          ...extras.tcInExpenses,
-          finalHireage: extras.tcInExpenses.finalHireage
-            || (priorSlave1?.TC_FINAL_HIERAGE != null ? String(priorSlave1.TC_FINAL_HIERAGE) : ''),
-          finalVendor: extras.tcInExpenses.finalVendor
-            || (priorSlave1?.TC_FINAL_HIERAGE_VENDOR != null ? String(priorSlave1.TC_FINAL_HIERAGE_VENDOR) : ''),
-          offHireCveMonth: priorSlave1?.TC_CVE_MONTH_OFFHIRE != null ? String(priorSlave1.TC_CVE_MONTH_OFFHIRE) : '',
-          offHireCveAmt: priorSlave1?.TC_CVE_AMOUNT_OFFHIRE != null ? String(priorSlave1.TC_CVE_AMOUNT_OFFHIRE) : '',
-          bunkerOnOwner: priorSlave1?.TC_BUNKERS_ON_OWNER != null ? String(priorSlave1.TC_BUNKERS_ON_OWNER) : '',
-          lessOffHire: priorSlave1?.TC_OFF_HIRE != null ? String(priorSlave1.TC_OFF_HIRE) : '',
-          ilohc: priorSlave1?.TXT_ILOHC_TC != null ? String(priorSlave1.TXT_ILOHC_TC) : '',
-          awrpCost: priorSlave1?.AWRPCOST != null ? String(priorSlave1.AWRPCOST) : '',
-        };
-      }
-    }
+    const relationalTcIn = await loadRelationalTcIn(connection, slave1Id, priorSlave1);
     const snapshotSource = dormantJson || relationalTcIn;
 
     const authoritativeEdit = isTcInOut && bodyHasTcInKey && isAuthoritativeTcInEdit(body.tcInExpenses);
@@ -1844,7 +2031,8 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
       TC_PORT_REDELIVERY: nullIfEmpty(merged.tcRedeliveryPort),
       TC_CP_NUMBER: nullIfEmpty(merged.tcCpNumber),
       TC_CP_DATE: toDbDate(merged.tcCpDate || resolvedTcInExpenses?.cpDate),
-      BALLAST_BONUS_AMT: nullIfEmpty(merged.ballastBonus),
+      // Hire-currency input (Legacy txtBallastBonus); totals.ballastBonus is X-RATE converted.
+      BALLAST_BONUS_AMT: nullIfEmpty(calcInput.ballastBonus ?? calcInput.ballastBonusAmt),
       NET_HIRE_AMT: nullIfEmpty(merged.nettHireInvoice),
       TC_FINAL_HIERAGE: isTcInOut
         ? nullIfEmpty(merged.tcFinalHireage || resolvedTcInExpenses?.finalHireage)
@@ -1945,6 +2133,7 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
       : null;
     const childBody = {
       ...body,
+      tcPeriodExtensions: extensions,
       hirePeriods: body.hirePeriods || merged.hirePeriods,
       calc: {
         ...(body.calc || {}),
@@ -1960,6 +2149,9 @@ export async function dbSaveTcCalculation(tcOutId, body = {}) {
     // Always pass tcInExpenses key so replace knows to clear/rebuild (or clear under tcout).
     childBody.tcInExpenses = activeTcInExpenses;
     await replaceCalcChildren(connection, slave1Id, childBody);
+    if (bodyHasExtensions) {
+      await persistTcPeriodExtensions(connection, tcOutId, extensions);
+    }
     if (isTcInOut && activeTcInExpenses != null) {
       const ok = await persistTcInRecapJson(connection, tcOutId, activeTcInExpenses);
       if (!ok) throw new Error('Failed to persist TC In Hire Recap JSON.');

@@ -529,3 +529,33 @@
   text-decoration: none;
   border-radius: var(--border-radius-sm);
 }
+
+/* Phone: keep the breadcrumb inside the left side and the icons on screen. */
+@media (max-width: 768px) {
+  .header {
+    gap: 8px;
+    padding: 0 0.75rem;
+  }
+
+  .leftSide {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .headerBreadcrumbWrap {
+    flex: 1 1 auto;
+  }
+
+  .headerBreadcrumb {
+    max-width: 100%;
+  }
+
+  .navbarRight {
+    flex-shrink: 0;
+  }
+
+  .profileName {
+    display: none;
+  }
+}

@@ -21,3 +21,31 @@
   overflow-y: auto;
   background-color: var(--color-background);
 }
+
+/* Phone: navigation slides over the page instead of taking its width. */
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1150;
+  display: flex;
+  max-width: calc(100vw - 48px);
+  transform: translateX(-105%);
+  transition: transform 0.22s ease;
+  box-shadow: 8px 0 24px rgba(15, 23, 42, 0.18);
+}
+
+.drawerOpen {
+  transform: translateX(0);
+}
+
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1140;
+  border: 0;
+  padding: 0;
+  background: rgba(15, 23, 42, 0.4);
+  cursor: pointer;
+}

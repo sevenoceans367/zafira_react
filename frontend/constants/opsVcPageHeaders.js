@@ -84,7 +84,7 @@ export function resolveOpsVcHeader(pathname, search = '') {
   };
 
   // HTML mockup: SOC / Spot Ops / Contract Finance / New Hire Statement
-  if (pageId === 'hire-statement') {
+  if (pageId === 'hire-statement' || pageId === 'request-port-cost') {
     return header(label, [HOME, SOC, OPS_VC, paymentGridCrumb, { label }]);
   }
 

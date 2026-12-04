@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useFlashState } from '../../../../hooks/useTimedFlash.js';
 import { RowAddButton, RowDelButton, Button, LoadingOverlay, EditRecapIcon } from '@bainbridge/shared-ui';
 import {
@@ -11,6 +12,12 @@ import {
 import MastersHeaderActions from '../MastersHeaderActions.jsx';
 import { filterMasterRows } from '../filterMasterRows.js';
 import styles from './VendorPage.module.css';
+
+// Opened from Operational Costs Payment → "Create Banking Details" (?edit=<VENDORID>&from=payment).
+const PAYMENT_RETURN_FLASH = {
+  type: 'success',
+  text: 'Banking details saved. Switch back to the payment tab — its Banking Details list refreshes on its own.',
+};
 
 const FLASH_MESSAGES = {
   0: { type: 'success', text: 'Congratulations! Vendor added/updated successfully.' },
@@ -66,6 +73,11 @@ export default function VendorPage() {
   const [error, setError] = useState('');
   const [flash, setFlash] = useFlashState();
   const [searchInput, setSearchInput] = useState('');
+  const [searchParams] = useSearchParams();
+  const deepEditId = searchParams.get('edit') || '';
+  const fromPayment = searchParams.get('from') === 'payment';
+  const deepEditOpenedRef = useRef(false);
+  const bankSectionRef = useRef(null);
 
   const filteredRows = useMemo(
     () => filterMasterRows(rows, searchInput, [
@@ -161,6 +173,23 @@ export default function VendorPage() {
     }
   };
 
+  useEffect(() => {
+    if (!deepEditId || deepEditOpenedRef.current) return;
+    deepEditOpenedRef.current = true;
+    openEdit(deepEditId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepEditId]);
+
+  // Deep link lands on the bank rows: scroll there and focus the first empty beneficiary.
+  useEffect(() => {
+    if (!fromPayment || view !== 'form' || String(editId) !== deepEditId) return;
+    const section = bankSectionRef.current;
+    if (!section) return;
+    section.scrollIntoView({ block: 'center' });
+    const empty = [...section.querySelectorAll('tbody tr td:first-child input')].find((input) => !input.value);
+    empty?.focus({ preventScroll: true });
+  }, [fromPayment, view, editId, deepEditId]);
+
   const backToList = () => {
     setView('list');
     setEditId(null);
@@ -206,7 +235,8 @@ export default function VendorPage() {
       const result = editId
         ? await updateVendor(editId, payload)
         : await createVendor(payload);
-      setFlash(FLASH_MESSAGES[result.msg ?? 0]);
+      const ok = (result.msg ?? 0) === 0;
+      setFlash(ok && fromPayment && String(editId) === deepEditId ? PAYMENT_RETURN_FLASH : FLASH_MESSAGES[result.msg ?? 0]);
       setView('list');
       setEditId(null);
       setForm({ ...EMPTY_FORM, bankRows: [emptyBankRow()] });
@@ -390,7 +420,7 @@ export default function VendorPage() {
             />
           </label>
 
-          <div className={styles.field}>
+          <div className={styles.field} ref={bankSectionRef}>
             <span className={styles.label}>Bank Details</span>
             <div className={styles.tableWrap}>
               <table className={styles.bankTable}>

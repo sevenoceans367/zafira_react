@@ -44,6 +44,19 @@
   color: #e4483b;
 }
 
+.rowDel.outlined {
+  border-radius: 7px;
+  border-color: #dfe2e7;
+  background: #fff;
+}
+
+.rowDel.outlined:hover:not(:disabled),
+.rowDel.outlined:focus-visible {
+  background: #fdecea;
+  border-color: #e4483b;
+  color: #e4483b;
+}
+
 .rowAdd:disabled,
 .rowDel:disabled {
   opacity: 0.35;

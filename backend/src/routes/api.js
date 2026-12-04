@@ -54,7 +54,8 @@ const LINK_DOWNLOAD_PATH = /\/(pdf|export|excel|xlsx|csv|download)(\/|$)/i;
 router.use((req, res, next) => {
   const user = getRequestUser(req);
   if (user?.id) {
-    if (user.userType === 'agent' && req.path.startsWith('/internal-user')) {
+    // Case-insensitive like Express route matching: /Internal-User/... reaches the same routers.
+    if (user.userType === 'agent' && /^\/internal-user/i.test(req.path)) {
       res.status(403).json({ message: 'Internal users only.' });
       return;
     }

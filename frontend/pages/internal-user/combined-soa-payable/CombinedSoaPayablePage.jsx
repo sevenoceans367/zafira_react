@@ -1,232 +1,154 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import useTimedFlash from '../../../hooks/useTimedFlash.js';
-import { useSearchParams } from 'react-router-dom';
-import { LoadingOverlay, StatusBadge, EditRecapIcon } from '@bainbridge/shared-ui';
-import { getLegacyDryoutHref } from '@bainbridge/shared-routing';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Button, EditRecapIcon, LoadingOverlay, useConfirm } from '@bainbridge/shared-ui';
 import useDebouncedValue from '../../../hooks/useDebouncedValue.js';
+import useTimedFlash, { useFlashState } from '../../../hooks/useTimedFlash.js';
 import { groupPaymentsAddAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
 import {
-  fetchCombinedSoaPayableList,
-  fetchCombinedSoaPayableTcList,
+  fetchGroupPayments,
+  reopenGroupPayment,
 } from '../../../services/combinedSoaPayable.js';
-import { usePageHeaderHeading } from '../PageHeaderContext.jsx';
 import SopfPagination from '../sopf/SopfPagination.jsx';
 import ScrollableTable, { DEFAULT_PAGE_SIZE } from '../sopf/ScrollableTable.jsx';
 import CombinedSoaPayableHeaderActions from './CombinedSoaPayableHeaderActions.jsx';
+import GroupPaymentHeading, { GroupPaymentStatus } from './GroupPaymentHeading.jsx';
+import { yearOptions } from './groupPaymentForm.js';
 import styles from './CombinedSoaPayablePage.module.css';
 
-const FLASH = {
-  0: { type: 'success', text: 'Group payment added/updated successfully.' },
-  1: { type: 'error', text: 'Sorry! there was an error while adding/updating Group Payments.' },
-  2: { type: 'success', text: 'Group payment deleted successfully.' },
-};
+const CREATED = { type: 'success', text: 'Group payment added successfully.' };
 
-const GROUP_PAYMENTS_ICON = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="M3 10h18" />
-    <path d="M8 15h3" />
-  </svg>
-);
-
-function statusVariant(tone) {
-  if (tone === 'success') return 'success';
-  if (tone === 'warning') return 'warning';
-  return 'warning';
-}
-
-function parseContractType(value) {
-  if (value === 'spot' || value === 'tc') return value;
-  return 'all';
-}
-
-function yearFromSoaDate(soaDate) {
-  const parts = String(soaDate || '').split('-');
-  if (parts.length === 3 && parts[2]?.length === 4) return parts[2];
-  return '';
-}
-
-function defaultYearOptions() {
-  const current = new Date().getFullYear();
-  return [current, current - 1, current - 2].map((value) => ({
-    id: String(value),
-    name: String(value),
-  }));
-}
-
-function LegacyLink({ href, children, className, title }) {
-  if (!href) return '—';
-  return (
-    <a
-      className={className || styles.link}
-      href={getLegacyDryoutHref(href)}
-      target="_blank"
-      rel="noreferrer"
-      title={title}
-    >
-      {children}
-    </a>
-  );
-}
-
-function GroupPaymentsHeading() {
-  const setHeading = usePageHeaderHeading();
-  useLayoutEffect(() => {
-    setHeading({ title: 'Group Payments', icon: GROUP_PAYMENTS_ICON });
-  }, [setHeading]);
-  useEffect(() => () => setHeading(null), [setHeading]);
-  return null;
-}
-
-function tagRows(records, tradeType) {
-  return (records || []).map((row) => ({
-    ...row,
-    tradeType,
-    rowKey: `${tradeType}-${row.soaId}`,
-  }));
+function tradeFilter(value) {
+  return value === 'spot' || value === 'tc' ? value : 'all';
 }
 
 export default function CombinedSoaPayablePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const confirm = useConfirm();
+  const contractType = tradeFilter(searchParams.get('contractType'));
+  const year = searchParams.get('year') || 'all';
   const [searchInput, setSearchInput] = useState('');
-  const [contractType, setContractType] = useState(() => parseContractType(searchParams.get('contractType')));
-  const [year, setYear] = useState(() => searchParams.get('year') || 'all');
-  const [rows, setRows] = useState([]);
-  const [page, setPage] = useState(1);
+  const search = useDebouncedValue(searchInput, 300);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [total, setTotal] = useState(0);
-  const [canCreate, setCanCreate] = useState(false);
+  const filterKey = JSON.stringify([contractType, year, search, pageSize]);
+  const [pagination, setPagination] = useState({ filterKey, page: 1 });
+  const page = pagination.filterKey === filterKey ? pagination.page : 1;
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const debouncedSearch = useDebouncedValue(searchInput, 300);
-  const flashMsg = searchParams.get('msg');
-  const flash = useTimedFlash(flashMsg != null && flashMsg !== '' ? FLASH[Number(flashMsg)] : null);
-  const yearOptions = useMemo(() => defaultYearOptions(), []);
+  const [listError, setListError] = useState('');
+  const [notice, setNotice] = useFlashState();
+  const [reopening, setReopening] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const created = useTimedFlash(searchParams.get('msg') === '0' ? CREATED : null, {
+    onDismiss: () => updateQuery('msg', ''),
+  });
+  const flash = notice || created;
 
-  const updateQuery = (patch) => {
+  const updateQuery = (name, value) => {
     const next = new URLSearchParams(searchParams);
-    Object.entries(patch).forEach(([key, value]) => {
-      if (value == null || value === '' || value === 'all') next.delete(key);
-      else next.set(key, String(value));
-    });
+    if (!value || value === 'all') next.delete(name);
+    else next.set(name, value);
     setSearchParams(next, { replace: true });
   };
 
-  const handleContractTypeChange = (next) => {
-    const value = parseContractType(next);
-    setContractType(value);
-    updateQuery({ contractType: value === 'all' ? '' : value });
-  };
+  useEffect(() => {
+    setPagination((current) => current.filterKey === filterKey ? current : { filterKey, page: 1 });
+  }, [filterKey]);
 
-  const handleYearChange = (next) => {
-    const value = next || 'all';
-    setYear(value);
-    updateQuery({ year: value === 'all' ? '' : value });
-  };
-
-  const addPath = groupPaymentsAddAppPath({
-    contractType: contractType === 'all' ? 'spot' : contractType,
-    year: year === 'all' ? '' : year,
-  });
-
-  const load = useCallback(async () => {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    setError('');
+    setListError('');
+    fetchGroupPayments(contractType, {
+      search,
+      year: year === 'all' ? '' : year,
+      page,
+      pageSize,
+    }, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setResult(data);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setResult(null);
+        setListError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [contractType, search, year, page, pageSize, revision]);
+
+  const handleReopen = async (row) => {
+    const approved = await confirm({
+      title: 'Reopen group payment',
+      message: 'Reopen ' + row.soaNo + ' for editing?',
+      confirmLabel: 'Open',
+      cancelLabel: 'Cancel',
+    });
+    if (!approved) return;
+
+    setReopening(true);
+    updateQuery('msg', '');
     try {
-      const fetchAll = contractType === 'all';
-      const requests = [];
-      if (contractType === 'all' || contractType === 'spot') {
-        requests.push(
-          fetchCombinedSoaPayableList({
-            search: debouncedSearch,
-            page: fetchAll ? 1 : page,
-            pageSize: fetchAll ? 500 : pageSize,
-          }).then((data) => ({ ...data, tradeType: 'Spot' })),
-        );
-      }
-      if (contractType === 'all' || contractType === 'tc') {
-        requests.push(
-          fetchCombinedSoaPayableTcList({
-            search: debouncedSearch,
-            page: fetchAll ? 1 : page,
-            pageSize: fetchAll ? 500 : pageSize,
-          }).then((data) => ({ ...data, tradeType: 'TC' })),
-        );
-      }
-
-      const results = await Promise.all(requests);
-      let merged = results.flatMap((result) => tagRows(result.records, result.tradeType));
-      if (year !== 'all') {
-        merged = merged.filter((row) => yearFromSoaDate(row.soaDate) === String(year));
-      }
-
-      if (fetchAll || year !== 'all') {
-        const start = (page - 1) * pageSize;
-        setTotal(merged.length);
-        setRows(merged.slice(start, start + pageSize).map((row, index) => ({
-          ...row,
-          index: start + index + 1,
-        })));
-      } else {
-        const [only] = results;
-        setTotal(only?.recordsTotal || 0);
-        setRows(tagRows(only?.records || [], only?.tradeType).map((row, index) => ({
-          ...row,
-          index: ((page - 1) * pageSize) + index + 1,
-        })));
-      }
-
-      setCanCreate(results.some((result) => result.canCreate));
-    } catch (err) {
-      setError(err.message || 'Failed to load Group Payments.');
-      setRows([]);
-      setTotal(0);
+      await reopenGroupPayment(row.variant, row.soaId);
+      setNotice({ type: 'success', text: row.soaNo + ' reopened for editing.' });
+      setRevision((current) => current + 1);
+    } catch (error) {
+      setNotice({ type: 'error', text: error.message });
     } finally {
-      setLoading(false);
+      setReopening(false);
     }
-  }, [contractType, debouncedSearch, page, pageSize, year]);
+  };
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(1); }, [debouncedSearch, pageSize, contractType, year]);
+  const rows = result?.records || [];
+  const years = yearOptions(result?.years);
 
   return (
     <>
-      <GroupPaymentsHeading />
+      <GroupPaymentHeading title="Group Payments" />
       <CombinedSoaPayableHeaderActions
         search={searchInput}
         onSearchChange={setSearchInput}
         contractType={contractType}
-        onContractTypeChange={handleContractTypeChange}
+        onContractTypeChange={(value) => updateQuery('contractType', value)}
         year={year}
-        onYearChange={handleYearChange}
-        yearOptions={yearOptions}
-        canCreate={canCreate}
-        addPath={addPath}
+        onYearChange={(value) => updateQuery('year', value)}
+        yearOptions={years}
+        canCreate={result?.canCreate === true}
+        addPath={groupPaymentsAddAppPath({ contractType, year })}
       />
 
-      <div className={`zafira-page ${styles.page}`}>
-        {loading ? <LoadingOverlay active label="Loading Group Payments…" /> : null}
-
+      <div className={`zafira-page ${styles.page}`} aria-busy={loading || reopening}>
+        <LoadingOverlay active={loading || reopening} label={reopening ? 'Reopening payment…' : 'Loading Group Payments…'} />
         {flash ? (
-          <div className={flash.type === 'success' ? styles.flashSuccess : styles.flashError}>
-            {flash.type === 'success' ? 'Success! ' : 'Error! '}
+          <div className={flash.type === 'success' ? styles.flashSuccess : styles.flashError} role={flash.type === 'error' ? 'alert' : 'status'}>
             {flash.text}
             <button
               type="button"
               className={styles.flashClose}
-              aria-label="Close"
-              onClick={() => updateQuery({ msg: '' })}
+              aria-label="Dismiss message"
+              onClick={() => {
+                setNotice(null);
+                updateQuery('msg', '');
+              }}
             >
               ×
             </button>
           </div>
         ) : null}
-        {error ? <div className={styles.error}>{error}</div> : null}
+        {listError ? <div className={styles.error} role="alert">{listError}</div> : null}
 
         <ScrollableTable
           pageSize={pageSize}
           onPageSizeChange={setPageSize}
-          footer={<SopfPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />}
+          footer={(
+            <SopfPagination
+              page={page}
+              pageSize={pageSize}
+              total={result?.recordsTotal || 0}
+              onPageChange={(next) => setPagination({ filterKey, page: next })}
+            />
+          )}
         >
           <table className={styles.table}>
             <thead>
@@ -235,6 +157,7 @@ export default function CombinedSoaPayablePage() {
                 <th>SOA No.</th>
                 <th>Trade Type</th>
                 <th>Date</th>
+                <th>Voyage Numbers</th>
                 <th>Vendor</th>
                 <th>Amount</th>
                 <th>PIC</th>
@@ -243,34 +166,38 @@ export default function CombinedSoaPayablePage() {
               </tr>
             </thead>
             <tbody>
-              {!rows.length && !loading ? (
-                <tr>
-                  <td colSpan={9} className={styles.emptyCell}>
-                    No group payments for the selected filters.
-                  </td>
-                </tr>
-              ) : rows.map((row) => (
-                <tr key={row.rowKey || row.soaId}>
-                  <td>{row.index}</td>
+              {!rows.length && !loading && !listError ? (
+                <tr><td colSpan={10} className={styles.emptyCell}>No group payments for the selected filters.</td></tr>
+              ) : null}
+              {rows.map((row, index) => (
+                <tr key={row.variant + '-' + row.soaId}>
+                  <td>{(page - 1) * pageSize + index + 1}</td>
                   <td>{row.soaNo || '—'}</td>
                   <td>
-                    <span className={`${styles.tradeChip} ${row.tradeType === 'TC' ? styles.tradeTc : styles.tradeSpot}`}>
-                      {row.tradeType || '—'}
+                    <span className={`${styles.tradeChip} ${row.variant === 'tc' ? styles.tradeTc : styles.tradeSpot}`}>
+                      {row.variant === 'tc' ? 'TC' : 'Spot'}
                     </span>
                   </td>
                   <td>{row.soaDate || '—'}</td>
+                  <td className={styles.voyageCell}>{row.voyageNumbers || '—'}</td>
                   <td>{row.vendor || '—'}</td>
-                  <td className={styles.amountCell}>{row.soaAmount || '—'}</td>
+                  <td className={styles.amountCell}>{row.soaAmount || '0'}</td>
                   <td>{row.creator || '—'}</td>
+                  <td><GroupPaymentStatus status={row.statusCode ?? row.status} label={row.statusLabel} /></td>
                   <td>
-                    <StatusBadge variant={statusVariant(row.statusTone)}>
-                      {row.statusLabel || '—'}
-                    </StatusBadge>
-                  </td>
-                  <td className={styles.detailsCell}>
-                    <LegacyLink href={row.editHref} className={styles.editIcon} title="Edit Details">
-                      <EditRecapIcon size={13} />
-                    </LegacyLink>
+                    <div className={styles.detailsActions}>
+                      <Link
+                        to={row.detailPath}
+                        className={styles.editIcon}
+                        aria-label={'View or edit ' + row.soaNo}
+                        title="View or edit details"
+                      >
+                        <EditRecapIcon size={13} />
+                      </Link>
+                      {row.canReopen ? (
+                        <Button size="sm" variant="outline" label="Open" onClick={() => handleReopen(row)} disabled={reopening} />
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}

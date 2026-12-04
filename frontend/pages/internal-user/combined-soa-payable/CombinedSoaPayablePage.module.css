@@ -125,16 +125,6 @@
   color: #b42318;
 }
 
-.link {
-  color: var(--color-primary, #1b77a6);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
 .editIcon {
   display: inline-flex;
   align-items: center;
@@ -169,10 +159,6 @@
   font-weight: 600;
 }
 
-.detailsCell {
-  text-align: center;
-}
-
 .tradeChip {
   display: inline-flex;
   align-items: center;
@@ -190,4 +176,76 @@
 .tradeTc {
   background: #fdece4;
   color: #db4f1a;
+}
+
+.detailsActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table .voyageCell {
+  min-width: 100px;
+  max-width: 220px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.detailHeading {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.headingVendor {
+  color: #57626f;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.page .statusBadge,
+.detailHeading .statusBadge {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 11px;
+}
+
+.page .statusReview,
+.detailHeading .statusReview {
+  background: #fef3f2;
+  color: #b42318;
+  border-color: #fecdca;
+}
+
+.page .statusPending,
+.detailHeading .statusPending {
+  background: #fffaeb;
+  color: #93370d;
+  border-color: #fedf89;
+}
+
+.table .statusBadge {
+  white-space: nowrap;
+}
+
+h1:has(.detailHeading) {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  row-gap: 6px;
+  white-space: normal;
+}
+
+h1:has(.detailHeading) > span:has(.detailHeading) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  h1:has(.detailHeading) > span:has(.detailHeading) {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }

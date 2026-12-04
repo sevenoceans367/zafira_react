@@ -189,6 +189,57 @@ dialog.lb::backdrop { background: rgba(8, 12, 18, .82); }
 dialog.lb img { display: block; max-width: 96vw; max-height: 88vh; width: auto; height: auto; border-radius: 6px; }
 dialog.lb .lb-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #fff; font-size: 13px; padding: 0 2px 8px; }
 dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgba(255, 255, 255, .14); border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+
+/* Team input: votes, notes and +1s, saved with the published page */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.team { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 12px; }
+#team .team { border-top: 0; padding-top: 0; }
+.team-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.team-head h3 { font-size: 15px; }
+.team-state { font-size: 12px; color: var(--muted); }
+.team-state.warn { color: var(--orange); }
+.vote-q { margin: 0; font-weight: 600; font-size: 14px; }
+.vote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.vote { font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
+.vote:hover:not(:disabled) { border-color: var(--navy); }
+.vote:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.vote[aria-pressed="true"] { border-color: var(--navy); background: var(--navy-soft); }
+.vote:disabled { cursor: default; }
+.vote-name { font-weight: 600; font-size: 14px; }
+.vote-note { font-size: 12px; color: var(--muted); }
+.rec-chip { justify-self: start; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
+.vote-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-top: auto; padding-top: 6px; align-self: stretch; }
+.vote-count { font: 600 12px var(--font-mono); }
+.vote-mine { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--navy); }
+.faces { display: flex; }
+.faces img { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); margin-left: -6px; background: var(--surface-2); }
+.faces img:first-child { margin-left: 0; }
+.fb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fb { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.fb-body { display: grid; gap: 4px; min-width: 0; }
+.fb-text { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.fb-meta img { width: 18px; height: 18px; border-radius: 50%; }
+.kind { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink); }
+.kind.want { background: var(--info-soft); color: var(--info); }
+.kind.problem { background: var(--orange-soft); color: var(--orange); }
+.fb-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.agree { font: 600 12px var(--font-body); cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.agree[aria-pressed="true"] { background: var(--navy); color: var(--surface); border-color: var(--navy); }
+.agree:disabled { cursor: default; }
+.linkbtn { font: 600 12px var(--font-body); cursor: pointer; border: 0; background: none; color: var(--muted); padding: 2px 4px; text-decoration: underline; }
+.fb-form { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+@media (max-width: 640px) { .fb-form { grid-template-columns: minmax(0, 1fr); } }
+.fb-form select, .fb-form textarea { font: 400 14px/1.4 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.fb-form textarea { resize: vertical; min-height: 40px; }
+.fb-form button { font: 600 13px var(--font-body); color: var(--surface); background: var(--navy); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+.fb-form :disabled { opacity: .55; cursor: not-allowed; }
+.empty-note { margin: 0; font-size: 13px; color: var(--muted); }
+.cbtn { font: 600 11px var(--font-body); cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+.summary { display: grid; gap: 8px; }
+.summary p { margin: 0; }
+.top-notes { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+.top-notes a { font-size: 12px; }
 </style>
 
 <div class="page">
@@ -215,6 +266,7 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
     <div>
       <h2>Overview</h2>
       <ol>
+        <li><a href="#team"><span class="code">--</span>Team input<span></span></a></li>
         <li><a href="#where"><span class="code">--</span>Where these apply<span></span></a></li>
         <li><a href="#capture"><span class="code">--</span>Baseline capture<span></span></a></li>
       </ol>
@@ -249,6 +301,12 @@ dialog.lb button { font: 600 13px var(--font-body); color: #fff; background: rgb
   </nav>
 
   <main>
+    <section class="block" id="team">
+      <h2>Team input</h2>
+      <p>Pick the option you want built in any section that has options, and leave notes anywhere: a UI change, a feature you want, a problem or a question. Press +1 on notes you agree with. Everything here is saved with this page for everyone who has access, and Claude reads it before each design round.</p>
+      <div class="summary" id="team-summary"><p class="empty-note">Votes and notes appear here once people start adding them.</p></div>
+    </section>
+
     <section class="block" id="where">
       <h2>Where these apply</h2>
       <p>Eight screens draw a map, a route or a chart. The codes link to the sections that cover them.</p>
@@ -829,6 +887,7 @@ npm run dev    # then open /map-carto-raster.html, /map-maplibre.html, /map-ocea
           <tbody>
             <tr><td>Pick a section</td><td>We agree which code (M1–M5, C1–C5) to take next.</td><td>Section status turns <span class="status exploring">Exploring</span></td></tr>
             <tr><td>Options</td><td>Two or three designs, mocked or prototyped on this branch.</td><td>The section’s Designs slot, beside the baseline</td></tr>
+            <tr><td>Team input</td><td>Anyone with Contributor access votes for an option, leaves notes and presses +1 on others’ notes. Comments can also be pinned to a screenshot.</td><td>The Team input panel at the end of each section; totals under Team input at the top</td></tr>
             <tr><td>Decide</td><td>One option chosen, with the reason.</td><td><span class="status decided">Decided</span>, decision written in the section</td></tr>
             <tr><td>Build</td><td>Implemented on this branch or a child branch, opened as a PR.</td><td><span class="status built">Built</span>, after-shots retaken with the same script</td></tr>
           </tbody>
@@ -860,5 +919,303 @@ npm run dev    # then open /map-carto-raster.html, /map-maplibre.html, /map-ocea
   });
   document.getElementById('lb-close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+})();
+</script>
+
+<script>
+/* Team input. Each person's votes, notes and +1s live in one document, people/<their id>, in the
+   artifact's db: everyone with access reads all of them, each person writes only their own, and the
+   owner can remove any note. Opened as a local file there is no db, so the panels show read-only. */
+(() => {
+  const DECISIONS = {
+    m1: { question: 'Which basemap should we build?', options: [
+      { id: 'a', name: 'A · CARTO raster', note: 'Leaflet, as today' },
+      { id: 'b', name: 'B · CARTO vector', note: 'MapLibre, restyled from code', rec: true },
+      { id: 'c', name: 'C · Esri World Ocean', note: 'Depth shading, no dark style' },
+    ] },
+    c1: { question: 'Which chart foundation should we build?', options: [
+      { id: 'a', name: 'A · Recharts', note: '+135 KB, keyboard works' },
+      { id: 'b', name: 'B · ECharts', note: '+184 KB, no keyboard' },
+      { id: 'c', name: 'C · In-house SVG kit', note: '+5 KB, keyboard works', rec: true },
+    ] },
+  };
+  const TITLES = {
+    general: 'General', m1: 'M1 Basemap', m2: 'M2 Vessel markers', m3: 'M3 Route display', m4: 'M4 Distance tool',
+    m5: 'M5 Route APIs', c1: 'C1 Chart foundation', c2: 'C2 Colour & numbers', c3: 'C3 Commercial dashboard',
+    c4: 'C4 Report charts', c5: 'C5 Chart states',
+  };
+  const KINDS = { ui: 'UI change', want: 'Feature I want', problem: 'Problem', question: 'Question' };
+  const MAX_TEXT = 1000;
+  const STATUS = {
+    local: 'Voting and notes work on the published page in Claude.',
+    loading: 'Loading the team’s input…',
+    slow: 'Can’t reach the saved input yet. It will appear when the connection returns.',
+    signedout: 'Sign in to Claude with access to this page to see and add the team’s input.',
+    readonly: 'You can read the team’s input. To vote or post, ask the page owner for Contributor access.',
+    ready: 'Saved for everyone with access. Your name shows next to your votes and notes.',
+  };
+
+  const S = { status: 'local', db: null, user: null, me: null, isOwner: false, canWrite: false,
+    docs: new Map(), myDoc: { picks: {}, agrees: {}, items: {} }, pending: 0, error: '' };
+  const panels = new Map();
+  let chain = Promise.resolve();
+
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v == null) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  };
+  const clone = (o) => JSON.parse(JSON.stringify(o || {}));
+  const normalize = (d) => {
+    const o = clone(d);
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    return { picks: obj(o.picks), agrees: obj(o.agrees), items: obj(o.items) };
+  };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const when = (iso) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  };
+
+  function buildPanel(id, host) {
+    const stateEl = el('span', { class: 'team-state', role: 'status' });
+    const panel = el('div', { class: 'team', 'data-team': id },
+      el('div', { class: 'team-head' }, el('h3', { text: id === 'general' ? 'General notes' : 'Team input' }), stateEl));
+    const refs = { stateEl, votes: [], controls: [] };
+    const dec = DECISIONS[id];
+    if (dec) {
+      const grid = el('div', { class: 'vote-grid', role: 'group', 'aria-label': dec.question });
+      for (const opt of dec.options) {
+        const count = el('span', { class: 'vote-count', text: '0 votes' });
+        const mine = el('span', { class: 'vote-mine' });
+        const faces = el('span', { class: 'faces' });
+        const btn = el('button', { type: 'button', class: 'vote', 'aria-pressed': 'false', disabled: true, onclick: () => pick(id, opt.id) },
+          el('span', { class: 'vote-name', text: opt.name }), el('span', { class: 'vote-note', text: opt.note }),
+          opt.rec ? el('span', { class: 'rec-chip', text: 'Recommended' }) : null,
+          el('span', { class: 'vote-foot' }, el('span', {}, count, ' ', mine), faces));
+        refs.votes.push({ opt: opt.id, btn, count, mine, faces });
+        refs.controls.push(btn);
+        grid.append(btn);
+      }
+      panel.append(el('p', { class: 'vote-q', text: dec.question }), grid);
+    }
+    refs.list = el('ul', { class: 'fb-list' });
+    refs.empty = el('p', { class: 'empty-note', text: 'No notes yet.' });
+    const kind = el('select', { id: `fb-kind-${id}`, 'aria-label': 'Kind of note', disabled: true },
+      ...Object.entries(KINDS).map(([k, v]) => el('option', { value: k, text: v })));
+    const text = el('textarea', { id: `fb-text-${id}`, rows: 2, maxlength: MAX_TEXT, disabled: true,
+      placeholder: id === 'general' ? 'Anything about the maps and dashboards' : `A note on ${TITLES[id]}` });
+    const post = el('button', { type: 'submit', disabled: true, text: 'Post note' });
+    const form = el('form', { class: 'fb-form', onsubmit: (e) => {
+      e.preventDefault();
+      const t = text.value.trim();
+      if (!t) return;
+      addNote(id, kind.value, t.slice(0, MAX_TEXT));
+      text.value = '';
+    } }, el('label', { class: 'sr', for: `fb-text-${id}`, text: 'Your note' }), kind, text, post);
+    refs.controls.push(kind, text, post);
+    panel.append(refs.list, refs.empty, form);
+    host.append(panel);
+    panels.set(id, refs);
+  }
+
+  function setStatus(status, error = '') {
+    S.status = status;
+    S.error = error;
+    for (const refs of panels.values()) {
+      refs.stateEl.textContent = error || STATUS[status] || '';
+      refs.stateEl.classList.toggle('warn', Boolean(error) || status === 'slow' || status === 'signedout');
+      for (const c of refs.controls) c.disabled = !S.canWrite || status === 'local' || status === 'signedout';
+    }
+  }
+
+  function commit() {
+    if (!S.db || !S.me) return;
+    const body = clone(S.myDoc);
+    body.updatedAt = new Date().toISOString();
+    S.pending += 1;
+    chain = chain
+      .then(() => S.db.doc(`people/${S.me}`).set(body))
+      .then(() => { S.pending -= 1; if (S.error) setStatus(S.status); },
+        (e) => { S.pending -= 1; onWriteError(e); });
+    render();
+  }
+
+  function onWriteError(e) {
+    const code = e && e.code;
+    S.myDoc = normalize(S.docs.get(S.me));
+    if (code === 'invalid_argument') { S.canWrite = false; setStatus('readonly'); }
+    else if (code === 'quota_exceeded') setStatus(S.status, 'This page’s storage is full. Ask the owner to clear old notes.');
+    else if (code === 'revoked') { S.canWrite = false; setStatus('readonly'); }
+    else setStatus(S.status, 'That change was not saved. Try again in a moment.');
+    render();
+  }
+
+  function pick(dec, opt) {
+    if (!S.canWrite) return;
+    if (S.myDoc.picks[dec] === opt) delete S.myDoc.picks[dec];
+    else S.myDoc.picks[dec] = opt;
+    commit();
+  }
+  function addNote(section, kind, text) {
+    if (!S.canWrite) return;
+    S.myDoc.items[newId()] = { section, kind: KINDS[kind] ? kind : 'ui', text, createdAt: new Date().toISOString() };
+    commit();
+  }
+  function toggleAgree(itemId) {
+    if (!S.canWrite) return;
+    if (S.myDoc.agrees[itemId]) delete S.myDoc.agrees[itemId];
+    else S.myDoc.agrees[itemId] = true;
+    commit();
+  }
+  function removeNote(item) {
+    if (!S.canWrite) return;
+    if (item.uid === S.me) { delete S.myDoc.items[item.id]; commit(); return; }
+    if (!S.isOwner) return;
+    const theirs = normalize(S.docs.get(item.uid));
+    delete theirs.items[item.id];
+    theirs.updatedAt = new Date().toISOString();
+    chain = chain.then(() => S.db.doc(`people/${item.uid}`).set(theirs)).catch(onWriteError);
+  }
+
+  let token = 0;
+  async function render() {
+    const t = ++token;
+    const docs = new Map(S.docs);
+    if (S.me && (S.pending > 0 || docs.has(S.me))) docs.set(S.me, S.myDoc);
+    const votes = {};
+    const items = [];
+    for (const [uid, raw] of docs) {
+      const d = normalize(raw);
+      for (const [dec, opt] of Object.entries(d.picks)) {
+        if (typeof opt !== 'string' || !DECISIONS[dec]) continue;
+        ((votes[dec] ||= {})[opt] ||= []).push(uid);
+      }
+      for (const [id, it] of Object.entries(d.items)) {
+        if (!it || typeof it.text !== 'string' || !it.text.trim()) continue;
+        items.push({ uid, id, section: TITLES[it.section] ? it.section : 'general', kind: KINDS[it.kind] ? it.kind : 'ui',
+          text: it.text.slice(0, MAX_TEXT), createdAt: String(it.createdAt || ''), agrees: [] });
+      }
+    }
+    const byId = new Map(items.map((i) => [i.id, i]));
+    for (const [uid, raw] of docs) {
+      for (const [id, on] of Object.entries(normalize(raw).agrees)) if (on === true && byId.has(id)) byId.get(id).agrees.push(uid);
+    }
+    const ids = [...new Set([...items.flatMap((i) => [i.uid, ...i.agrees]), ...Object.values(votes).flatMap((o) => Object.values(o).flat())])];
+    const ps = S.user && ids.length ? await S.user.profiles(ids) : {};
+    if (t !== token) return;
+    const name = (uid) => (uid === S.me ? 'You' : (ps[uid] && ps[uid].name) || 'Someone');
+    const face = (uid) => el('img', { src: (ps[uid] && ps[uid].avatarUrl) || '', alt: '', title: name(uid) });
+
+    for (const [id, refs] of panels) {
+      for (const v of refs.votes) {
+        const who = (votes[id] && votes[id][v.opt]) || [];
+        const mine = S.myDoc.picks[id] === v.opt;
+        v.btn.setAttribute('aria-pressed', String(mine));
+        v.count.textContent = `${who.length} vote${who.length === 1 ? '' : 's'}`;
+        v.mine.textContent = mine ? 'Your pick' : '';
+        v.faces.replaceChildren(...who.slice(0, 6).map(face));
+      }
+      const mineList = items.filter((i) => i.section === id)
+        .sort((a, b) => b.agrees.length - a.agrees.length || b.createdAt.localeCompare(a.createdAt));
+      refs.empty.hidden = mineList.length > 0;
+      refs.list.replaceChildren(...mineList.map((item) => {
+        const agreed = item.agrees.includes(S.me);
+        const own = item.uid === S.me;
+        const agree = el('button', { type: 'button', class: 'agree', 'aria-pressed': String(agreed), disabled: !S.canWrite || own,
+          title: own ? 'Your own note' : 'Agree with this note', onclick: () => toggleAgree(item.id) }, `+1 · ${item.agrees.length}`);
+        const actions = el('div', { class: 'fb-actions' }, agree);
+        if (S.canWrite && (own || S.isOwner)) {
+          const rm = el('button', { type: 'button', class: 'linkbtn', text: 'Remove' });
+          rm.addEventListener('click', () => {
+            if (rm.dataset.armed) { removeNote(item); return; }
+            rm.dataset.armed = '1';
+            rm.textContent = 'Confirm remove';
+            setTimeout(() => { delete rm.dataset.armed; rm.textContent = 'Remove'; }, 4000);
+          });
+          actions.append(rm);
+        }
+        return el('li', { class: 'fb' },
+          el('div', { class: 'fb-body' },
+            el('div', { class: 'fb-meta' }, el('span', { class: `kind ${item.kind}`, text: KINDS[item.kind] }), face(item.uid),
+              el('span', { text: name(item.uid) }), el('span', { text: when(item.createdAt) })),
+            el('p', { class: 'fb-text', text: item.text })),
+          actions);
+      }));
+    }
+    renderSummary(votes, items, docs.size, name);
+  }
+
+  function renderSummary(votes, items, people, name) {
+    const box = document.getElementById('team-summary');
+    if (!box) return;
+    if (!people) {
+      box.replaceChildren(el('p', { class: 'empty-note', text: S.status === 'local' ? STATUS.local : 'No votes or notes yet. Be the first: pick an option in M1 or C1, or post a note below.' }));
+      return;
+    }
+    const tally = Object.entries(DECISIONS).map(([id, dec]) => {
+      const parts = dec.options.map((o) => `${o.id.toUpperCase()} ${((votes[id] || {})[o.id] || []).length}`);
+      return `${id.toUpperCase()}: ${parts.join(' · ')}`;
+    }).join('   ');
+    const top = [...items].sort((a, b) => b.agrees.length - a.agrees.length || b.createdAt.localeCompare(a.createdAt)).slice(0, 3);
+    box.replaceChildren(
+      el('p', { text: `${people} ${people === 1 ? 'person has' : 'people have'} added input · ${items.length} note${items.length === 1 ? '' : 's'}` }),
+      el('p', { class: 'note', text: `Votes so far: ${tally}` }),
+      top.length ? el('ol', { class: 'top-notes' }, ...top.map((i) => el('li', {},
+        `${i.text.length > 140 ? `${i.text.slice(0, 140)}…` : i.text} (+${i.agrees.length}, ${name(i.uid)}) `,
+        el('a', { href: `#${i.section === 'general' ? 'team' : i.section}`, text: TITLES[i.section] })))) : null);
+  }
+
+  function addCommentButtons(comments) {
+    document.querySelectorAll('figure.shot').forEach((fig) => {
+      const cap = fig.querySelector('figcaption');
+      if (!cap) return;
+      cap.append(el('button', { type: 'button', class: 'cbtn', text: 'Comment', title: 'Pin a comment to this screenshot',
+        onclick: () => { comments.openComposer({ element: fig }).catch(() => {}); } }));
+    });
+  }
+
+  // Build the panels: General under Team input, one at the end of each decision section.
+  buildPanel('general', document.getElementById('team'));
+  Object.keys(TITLES).filter((id) => id !== 'general').forEach((id) => {
+    const sec = document.getElementById(id);
+    if (sec) buildPanel(id, sec);
+  });
+  setStatus('local');
+
+  async function boot() {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    setStatus('loading');
+    const [db, user, comments] = await Promise.all([
+      window.claude.use('db'), window.claude.use('user'), window.claude.use('comments')]);
+    if (comments) addCommentButtons(comments);
+    if (!db) { setStatus('signedout'); return; }
+    S.db = db;
+    S.user = user;
+    S.me = user ? await user.id() : null;
+    S.isOwner = user ? await user.isOwner() : false;
+    const can = user ? await user.can('data.write') : null;
+    S.canWrite = Boolean(S.me) && can !== false;
+    const slow = setTimeout(() => setStatus('slow'), 10000);
+    db.collection('people').onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) clearTimeout(slow);
+      S.docs = new Map(snap.docs.filter((d) => d.exists).map((d) => [d.id, d.data()]));
+      if (S.me && S.pending === 0) S.myDoc = normalize(S.docs.get(S.me));
+      if (S.status !== 'ready' && S.status !== 'readonly') setStatus(S.canWrite ? 'ready' : 'readonly');
+      render();
+    }, (e) => {
+      clearTimeout(slow);
+      if (e && e.code === 'revoked') { S.canWrite = false; setStatus('signedout'); }
+      else setStatus(S.status, 'The team’s input stopped updating. Reload the page to reconnect.');
+    });
+  }
+  boot().catch(() => setStatus('local'));
 })();
 </script>

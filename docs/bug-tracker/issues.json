@@ -1717,12 +1717,14 @@
       "page": "tc-ops",
       "kind": "bug",
       "sev": "low",
-      "status": "open",
+      "status": "fixed",
       "title": "Worksheet save deletes revenue off-hire bunker rows (chartering_estimate_tc_slave5 IDENTITY OFF<n>) that the fixture page writes",
       "legacy": "off-hire bunkers kept in chartering_estimate_tc_slave7",
       "modern": "replaceTripChildren deletes all slave5 rows and re-inserts DEL/REDEL only",
       "where": "backend/src/services/tcCostSheetDb.js replaceTripChildren vs tcEstimateDb.js OFF<n> writer",
-      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing, on main · latent: 0 OFF rows in the clone, prod not counted"
+      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing, on main · latent: 0 OFF rows in the clone, prod not counted · 4 Dec: not latent on prod: Sedna 009 (TCOUTID 7, no worksheet yet) has 4 OFF rows, 40,000; its estimate Less Off Hire 110,000 counts them",
+      "pr": "#86",
+      "fixedIn": "PR #86 (839a729), main 8213ae7, deployed 4 Dec 2026. Backend tests 249/249; clone 13337 save test on the FUGA worksheet (empty rows dropped, OFF bunker kept); prod read-only load of TCOUTID 7/14/15/16 through the deployed code shows no 1970 rows and Sedna 009's bunkers on their rows. The 4 old empty prod rows (TC In slave4 15, 16; revenue slave3 24, 25) were deleted on naki's OK after a local backup. No browser pass."
     },
     {
       "id": "CR-01",
@@ -2466,12 +2468,14 @@
       "page": "sopf-tc",
       "kind": "bug",
       "sev": "low",
-      "status": "open",
-      "title": "Saving a TC Recap after Apply on the TC In Hire Recap popup stores an empty TC In off-hire row dated 01-01-1970",
-      "legacy": "AddNewTCOffHire rows with no dates are not saved",
+      "status": "fixed",
+      "title": "Empty off-hire rows are stored dated 01-01-1970 (TC In Hire Recap popup Apply, and revenue off-hire on the fixture page)",
+      "legacy": "Bainbridge Legacy saves no TC In or revenue off-hire row without a reason",
       "modern": "popup Apply spreads calcTcInFinalHireage output, so a blank off-hire row carries amount '0.00'; the server skips a row only when reason, from, to and amount are all empty, so it inserts it with 1970 dates",
       "where": "TcInHireRecapModal.jsx handleApply (...final); tcEstimateDb.js replaceCalcChildren TC In off-hire insert (skip check)",
-      "refs": "found 4 Dec while checking the TC Ops stack bugs · prod has 2 such rows (PVT260021 TCOUTID 14, GV260026 TCOUTID 16), amount 0, so no money impact · same mechanism as the 08c4119 worksheet regression, which was fixed before merge · a worksheet created from such an estimate copies the row"
+      "refs": "found 4 Dec while checking the TC Ops stack bugs · prod has 2 such rows (PVT260021 TCOUTID 14, GV260026 TCOUTID 16), amount 0, so no money impact · same mechanism as the 08c4119 worksheet regression, which was fixed before merge · a worksheet created from such an estimate copies the row · 4 Dec: prod also has 2 empty revenue off-hire rows (HA001 TCOUTID 15, GV260026 TCOUTID 16) from the same mechanism; the old loaders read them back as 01-01-1970 08:00, so a re-save wrote them again",
+      "pr": "#86",
+      "fixedIn": "PR #86 (839a729), main 8213ae7, deployed 4 Dec 2026. Backend tests 249/249; clone 13337 save test on the FUGA worksheet (empty rows dropped, OFF bunker kept); prod read-only load of TCOUTID 7/14/15/16 through the deployed code shows no 1970 rows and Sedna 009's bunkers on their rows. The 4 old empty prod rows (TC In slave4 15, 16; revenue slave3 24, 25) were deleted on naki's OK after a local backup. No browser pass."
     }
   ],
   "rejected": [

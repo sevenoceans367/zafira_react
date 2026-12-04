@@ -16,8 +16,27 @@ const PAGES = {
   'cost-sheet': 'TC Cost Sheet',
   'agency-letter': 'Letters',
   documents: 'Documents',
-  'payment-grid': 'Payment / Invoice Grid',
+  'payment-grid': 'Contract Finance',
+  'soa-report': 'Voyage Cashflow',
 };
+
+/** Forms opened from Contract Finance; their breadcrumb links back to it. */
+const CONTRACT_FINANCE_FORMS = {
+  'hire-statement': 'Hire Statement',
+  'hire-invoice': 'Hire Invoice',
+  'payment-advice': 'Payment Advice',
+  'other-invoice': 'Other Invoice',
+};
+
+function contractFinanceHref(search) {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const back = new URLSearchParams();
+  const comId = params.get('comid') || params.get('comId');
+  if (comId) back.set('comid', comId);
+  if (params.get('page')) back.set('page', params.get('page'));
+  const query = back.toString();
+  return appPath(`/internal-user/vc/ops-tc/payment-grid${query ? `?${query}` : ''}`);
+}
 
 const GLANCE_TAB_TITLES = {
   ops: 'TC Ops',
@@ -39,6 +58,7 @@ export function resolveOpsTcHeader(pathname, search = '') {
     || pageId === 'agency-letter'
     || pageId === 'documents'
     || pageId === 'payment-grid'
+    || pageId === 'soa-report'
   ) {
     return {
       title: label,
@@ -48,6 +68,20 @@ export function resolveOpsTcHeader(pathname, search = '') {
         SOC,
         OPS_TC,
         { label },
+      ],
+    };
+  }
+
+  const formLabel = CONTRACT_FINANCE_FORMS[pageId];
+  if (formLabel) {
+    return {
+      title: formLabel,
+      currentPage: formLabel,
+      breadcrumbs: [
+        HOME,
+        SOC,
+        OPS_TC,
+        { label: 'Contract Finance', href: contractFinanceHref(search) },
       ],
     };
   }

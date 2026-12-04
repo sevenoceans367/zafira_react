@@ -1,33 +1,36 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button, HeaderFilterControls } from '@bainbridge/shared-ui';
-import { getLegacyDryoutHref } from '@bainbridge/shared-routing';
 import PageHeaderActions from '../PageHeaderActions.jsx';
 import styles from './OpsVcSoaReportPage.module.css';
 
-/** PDF + Back + Go to Contract Finance (mirrors Contract Finance → Voyage Cashflow). */
+/**
+ * PDF + Back + Go to Contract Finance (mirrors Contract Finance → Voyage Cashflow).
+ * The PDF button opens pdfHref, or calls onPdf when the PDF is a download.
+ */
 export default function OpsVcSoaReportHeaderActions({
   backHref,
   financeHref,
   comId,
+  pdfHref = '',
+  onPdf,
+  pdfBusy = false,
   disabled = false,
 }) {
-  const pdfHref = comId
-    ? getLegacyDryoutHref(`allPdf.php?id=81&comid=${encodeURIComponent(comId)}`)
-    : '';
+  const pdfTarget = pdfHref
+    ? { href: pdfHref, target: '_blank', rel: 'noopener noreferrer' }
+    : { onClick: onPdf };
 
   return (
-    <PageHeaderActions deps={[backHref, financeHref, comId, disabled, pdfHref]}>
+    <PageHeaderActions deps={[backHref, financeHref, comId, disabled, pdfHref, pdfBusy]}>
       <HeaderFilterControls>
-        {pdfHref ? (
+        {pdfHref || onPdf ? (
           <Button
             variant="outline"
-            label="PDF"
+            label={pdfBusy ? 'Generating...' : 'PDF'}
             icon="download"
-            href={pdfHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            disabled={disabled}
+            {...pdfTarget}
+            disabled={disabled || pdfBusy}
             title="Download PDF"
             ariaLabel="Download PDF"
           />

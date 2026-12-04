@@ -61,7 +61,24 @@ function costSheetToDetail(data) {
   };
 }
 
-function formToCostSheetBody(payload, sheetMeta) {
+/**
+ * Legacy updatecost_sheet_tc.php validation: the final hire-age vendor is required on trip 1 (U:1816), and an
+ * expense row with a description and an amount needs its vendor (U:1748-1778).
+ */
+export function worksheetVendorErrors(payload) {
+  const errors = [];
+  // Legacy stores '0' for "no vendor", so it does not count as a selection.
+  const finalVendor = String(payload.tcInExpenses?.finalVendor ?? '').trim();
+  if (payload.contractType === 'tcinout' && payload.tcInExpenses && (!finalVendor || finalVendor === '0')) {
+    errors.push('Select the Final Hire-age Vendor.');
+  }
+  (payload.otherExpenses || []).forEach((row, index) => {
+    if (row.description && row.amount && !row.vendor) errors.push(`Select the vendor for TC expense row ${index + 1}.`);
+  });
+  return errors;
+}
+
+export function formToCostSheetBody(payload, sheetMeta) {
   const { form, totals, detail } = payload;
   const firstTrip = (sheetMeta.trips && sheetMeta.trips[0]) || {};
   const restTrips = (sheetMeta.trips || []).slice(1);
@@ -69,7 +86,8 @@ function formToCostSheetBody(payload, sheetMeta) {
   const tripPayload = {
     slave1Id: firstTrip.slave1Id || '',
     randomId: firstTrip.randomId || '',
-    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars.
+    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars
+    // (tcFinalHireage, tcFinalVendor, tcCpDate, …) and the worksheet vendors.
     ...payload.calc,
     delDate: form.hirePeriods?.[0]?.delDate || form.calc?.delDate || '',
     reDelDate: form.hirePeriods?.[0]?.reDelDate || form.calc?.reDelDate || '',
@@ -100,6 +118,7 @@ function formToCostSheetBody(payload, sheetMeta) {
     dailyGrossHire: form.calc?.dailyGrossHire || '',
     exchangeRate: form.calc?.exchangeRate || '1',
     exchangeCurrency: form.calc?.exchangeCurrency || 'USD',
+    nettHireInvoice: totals.nettHireInvoice || '',
   };
   // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
   if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
@@ -118,6 +137,7 @@ function formToCostSheetBody(payload, sheetMeta) {
       brokerComm: form.calc?.brokerCommPct || '',
       exchangeRate: form.calc?.exchangeRate || '1',
       cveMonth: form.calc?.cveMonth || '',
+      ilohcUsd: form.calc?.ilohcAmt ?? '',
     },
     trips: [tripPayload, ...restTrips],
     finalStatus: 0,
@@ -155,10 +175,12 @@ export default function OpsTcCostSheetPage() {
         setSheetMeta(sheet);
 
         let detail = costSheetToDetail(sheet);
-        // Prefer full estimate payload when a sheet TCOUTID already exists (edit/closed).
+        // Prefer the full estimate payload: the sheet's own TCOUTID (edit/closed), or on create the latest
+        // TCOUTID it copies. Legacy cost_sheet_tc.php renders a new sheet from that trip, TC In rows and vendors included.
         // Fail loudly: a silent fallback would show, then save, a sheet without the estimate's TC-In data.
-        if (sheet.tcOutId) {
-          const estimate = await fetchTcEstimate(sheet.tcOutId);
+        const loadFrom = sheet.tcOutId || sheet.sourceTcOutId;
+        if (loadFrom) {
+          const estimate = await fetchTcEstimate(loadFrom);
           if (cancelled) return;
           if (!estimate) throw new Error('TC estimate for this cost sheet was not found.');
           detail = {
@@ -167,6 +189,14 @@ export default function OpsTcCostSheetPage() {
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
             periodId: sheet.header?.periodId || estimate.periodId,
+          };
+          // Legacy shows the master's TRIP_TC / PERIOD / NO_OF_TRIP (txtTripTC, txtPeriod, txtNoOfTrips);
+          // slave1's *_EST copies hold '' / 0 because Legacy writes them from undefined variables.
+          detail.calc = {
+            ...(estimate.calc || {}),
+            tripTc: detail.tripTc || '',
+            period: detail.period || '',
+            noOfTrip: detail.noOfTrip || '',
           };
         }
         if (!cancelled) setInitialDetail(detail);
@@ -181,6 +211,8 @@ export default function OpsTcCostSheetPage() {
 
   const handleSave = useCallback(async (payload) => {
     if (!sheetMeta) return;
+    const errors = worksheetVendorErrors(payload);
+    if (errors.length) throw new Error(errors.join(' '));
     const body = formToCostSheetBody(payload, sheetMeta);
     await saveOpsTcCostSheet(comId, costSheetId, body);
     navigate(`${backHref}?msg=0`);
@@ -226,6 +258,8 @@ export default function OpsTcCostSheetPage() {
       hideEditFixture
       stickyFooter
       saveLabel="Submit"
+      worksheetVendors
+      vendorLocks={sheetMeta.vendorLocks || null}
     />
   );
 }

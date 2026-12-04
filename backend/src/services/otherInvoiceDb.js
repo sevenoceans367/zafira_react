@@ -3,33 +3,10 @@ import { getPool } from '../db.js';
 import { formatDateDMY } from './estimateListMappers.js';
 import { dbGetBankingDetail, dbGetVendorBanking } from './genericFinancesDb.js';
 import { dbLogRecentWork } from './userAlertsDb.js';
+import { getOtherInvoiceStore } from './otherInvoiceStores.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
-
-const APPROVAL_COLS = Object.freeze({
-  creator: 'INI_FREIGHT_CHK_CRETR',
-  app1: 'INI_FREIGHT_CHK_APP_1',
-  app2: 'INI_FREIGHT_CHK_APP_2',
-  acc: 'INI_FREIGHT_CHK_ACC',
-});
-
-const INV_TYPE_OPTIONS = [
-  { id: 'Interim', name: 'Interim' },
-  { id: 'Final', name: 'Final' },
-];
-
-const CURRENCY_OPTIONS = [
-  { id: 'EURO', name: 'EURO' },
-  { id: 'USD', name: 'USD' },
-  { id: 'AUD', name: 'AUD' },
-  { id: 'GBP', name: 'GBP' },
-  { id: 'INR', name: 'INR' },
-  { id: 'AED', name: 'AED' },
-  { id: 'JPY', name: 'JPY' },
-  { id: 'SGD', name: 'SGD' },
-  { id: 'ZAR', name: 'ZAR' },
-];
 
 export { dbGetBankingDetail };
 
@@ -57,6 +34,17 @@ function parseDmyToSqlDate(value) {
   }
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
   return null;
+}
+
+/** d-m-Y of a DB date, printing the 1970 empty-date sentinel as it is (Legacy date('d-m-Y')). */
+function legacyDmy(value) {
+  if (!value) return '';
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    return `${String(value.getDate()).padStart(2, '0')}-${String(value.getMonth() + 1).padStart(2, '0')}-${value.getFullYear()}`;
+  }
+  const m = String(value).match(/^(d{4})-(d{2})-(d{2})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
 
 function blankDate(value) {
@@ -134,18 +122,24 @@ function isDemurrageContext({ name = '', portType = '', pTypeHint = '' } = {}) {
   return /demurrage/i.test(name) || /demurrage/i.test(pTypeHint);
 }
 
-function normalizeInvType(invType) {
+function normalizeInvType(store, invType) {
   const raw = str(invType);
-  if (!raw) return 'Interim';
-  if (/^final$/i.test(raw)) return 'Final';
-  if (/^interim$/i.test(raw)) return 'Interim';
-  return raw;
+  // Spot falls back to Interim; TC requires a choice (the save then rejects the blank).
+  if (!raw) return store.required.includes('invType') ? '' : 'Interim';
+  const key = raw.toLowerCase();
+  const hit = store.invTypes.find((t) => t.id.toLowerCase() === key || t.name.toLowerCase() === key);
+  return hit ? hit.id : raw;
+}
+
+function invTypeLabel(store, value) {
+  const raw = str(value);
+  return store.invTypes.find((t) => t.id === raw)?.name || raw;
 }
 
 async function getVendorRow(pool, code) {
   if (!code) return null;
   const [[row]] = await pool.query(
-    `SELECT CODE, NAME, VENDORID, STREET_1, CITY, COUNTRY, CITY_POSTAL_CODE
+    `SELECT CODE, NAME, VENDORID, STREET_1, STREET_2, CITY, COUNTRY, CITY_POSTAL_CODE
      FROM vendor_master
      WHERE CODE = ?
      LIMIT 1`,
@@ -190,7 +184,9 @@ async function getPortNames(pool, fcaId) {
   };
 }
 
-async function getFixtureOptions(pool) {
+async function getFixtureOptions(pool, limits = { vc: 400, tc: 200 }) {
+  const vcLimit = limits?.vc ? ` LIMIT ${Number(limits.vc)}` : '';
+  const tcLimit = limits?.tc ? ` LIMIT ${Number(limits.tc)}` : '';
   const [vcRows] = await pool.query(
     `SELECT m.VOYAGE_NO AS fixtureNo, m.VESSEL_IMO_ID AS vesselId, vim.VESSEL_NAME AS vesselName
      FROM freight_cost_estimete_master m
@@ -198,8 +194,7 @@ async function getFixtureOptions(pool) {
      WHERE m.SHEET_NO IS NOT NULL
        AND m.VOYAGE_NO IS NOT NULL
        AND TRIM(m.VOYAGE_NO) != ''
-     ORDER BY m.FCAID DESC
-     LIMIT 400`,
+     ORDER BY m.FCAID DESC${vcLimit}`,
   ).catch(() => [[]]);
 
   const [tcRows] = await pool.query(
@@ -209,8 +204,7 @@ async function getFixtureOptions(pool) {
      WHERE m.SHEET_NO IS NOT NULL
        AND m.TC_NO IS NOT NULL
        AND TRIM(m.TC_NO) != ''
-     ORDER BY m.TCOUTID DESC
-     LIMIT 200`,
+     ORDER BY m.TCOUTID DESC${tcLimit}`,
   ).catch(() => [[]]);
 
   const seen = new Set();
@@ -267,8 +261,7 @@ async function getUsersWithAuthority(pool, col) {
   return (rows || []).map((row) => String(row.id));
 }
 
-async function getApproverContext(pool, userId) {
-  const cols = APPROVAL_COLS;
+async function getApproverContext(pool, userId, cols) {
 
   const [approverRows] = await pool.query(
     `SELECT am.LOGINID AS id, l.CONTACT_PERSON AS name
@@ -393,7 +386,7 @@ async function getContactPerson(pool, loginId) {
   return str(row?.CONTACT_PERSON);
 }
 
-async function fireOtherInvoiceAlerts(pool, {
+async function fireOtherInvoiceAlerts(pool, store, {
   invoiceId,
   status,
   pType,
@@ -404,10 +397,10 @@ async function fireOtherInvoiceAlerts(pool, {
   userId,
   redirectUrl,
 }) {
-  await inactiveUserAlerts(pool, 'OTHER INVOICE', invoiceId);
+  await inactiveUserAlerts(pool, store.alertIdentify, invoiceId);
   if (!(Number(status) >= 1) || !invoiceId) return;
 
-  const cols = APPROVAL_COLS;
+  const cols = store.approval;
   const currentUserName = (await getContactPerson(pool, userId)) || 'User';
   const label = `${pType || 'OTHER INVOICE'} (${vesselName || '-'} - ${invoiceNo || ''})`;
 
@@ -440,19 +433,20 @@ async function fireOtherInvoiceAlerts(pool, {
       sentBy: userId,
       sentTo: to,
       redirectTo: redirectUrl,
-      identify: 'OTHER INVOICE',
+      identify: store.alertIdentify,
       comments,
       identifyId: invoiceId,
     });
   }
 }
 
-async function loadSlaveLineRows(pool, invoiceId) {
+async function loadSlaveLineRows(pool, store, invoiceId) {
   if (!invoiceId) return { addRows: [], subRows: [] };
+  const { table, pk, cost } = store.lines;
   const [rows] = await pool.query(
-    `SELECT DESCRIPTION, AMOUNT, IDENTIFY
-     FROM other_invoice_slave
-     WHERE INVOICEID = ?`,
+    `SELECT DESCRIPTION, AMOUNT, IDENTIFY${cost ? ', ORC_ID' : ''}
+     FROM ${table}
+     WHERE INVOICEID = ?${pk ? ` ORDER BY ${pk}` : ''}`,
     [invoiceId],
   ).catch(() => [[]]);
   const addRows = [];
@@ -461,6 +455,7 @@ async function loadSlaveLineRows(pool, invoiceId) {
     const mapped = {
       description: str(row.DESCRIPTION),
       amount: money2(row.AMOUNT),
+      ...(cost ? { costType: str(row.ORC_ID) } : {}),
     };
     if (String(row.IDENTIFY).toUpperCase() === 'SUB') subRows.push(mapped);
     else addRows.push(mapped);
@@ -653,89 +648,147 @@ async function loadOtherIncomeClubRows(pool, {
   return out;
 }
 
-function mapDraftInvoice(row, lineRows) {
+const KEY_VALUE = {
+  VENDOR: 'vendorId',
+  P_TYPE: 'ident',
+  INV_IDENTITY: 'ident',
+  RANDOMID: 'randomId',
+  SHORT_DESC: 'shortDesc',
+};
+
+/** Draft / list key: column -> value, from the store's draftKey and the request context. */
+function draftKeyValues(store, ctx) {
+  return store.draftKey.map((col) => [col, str(ctx[KEY_VALUE[col]])]);
+}
+
+function tidyDecimal(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n !== 0 ? String(n) : '';
+}
+
+function mapDraftInvoice(store, row, lineRows, adjRows) {
+  const c = store.cols;
+  const noType = store.required.includes('invType');
   return {
     invoiceId: String(row.INVOICEID),
     status: Number(row.STATUS) || 0,
-    invType: str(row.I_TYPE) || 'Interim',
+    invType: str(row[c.invType]) || (noType ? '' : 'Interim'),
     shipOwner: str(row.SHIP_OWNER),
-    invoiceNo: str(row.MESSAGE),
-    invoiceDate: blankDate(row.DATE),
+    invoiceNo: str(row[c.invoiceNo]),
+    invoiceDate: blankDate(row[c.date]),
     dueDate: blankDate(row.DUE_DATE),
     exchangeDate: blankDate(row.EXCHANGE_DATE),
-    cpDate: blankDate(row.CPDATE),
+    ...(c.cpDate ? { cpDate: blankDate(row[c.cpDate]) } : {}),
     exchangeRate: str(row.EXCHANGE_RATE || ''),
     exchangeCurrency: str(row.EXCHANGE_CURRENCY || 'USD'),
     paymentTerms: str(row.PAYMENT_TERMS),
-    remarks: str(row.REMARKS),
+    remarks: str(row[c.remarks]),
     atten: str(row.ATTEN),
-    manualVendorName: str(row.MANUAL_VENDOR_NAME),
-    grossAmt: str(row.GROSS_AMT || ''),
+    ...(c.manualVendor ? { manualVendorName: str(row[c.manualVendor]) } : {}),
+    grossAmt: str(row[c.gross] || ''),
     taxApplicable: str(row.RDOTAXAPPLICABLE || '2'),
     gstVat: str(row.RDOVATGST || '1'),
     sgstPercent: str(row.SGST_PERCENT || ''),
     cgstPercent: str(row.CGST_PERCENT || ''),
     igstPercent: str(row.IGST_PERCENT || ''),
     vatPercent: str(row.VAT_PERCENT || ''),
-    paymentStatus: str(row.PAYMENT_STATUS || 'payment_payable'),
-    nob: str(row.NOB || ''),
+    ...(c.paymentStatus ? { paymentStatus: str(row[c.paymentStatus] || 'payment_payable') } : {}),
+    nob: str(row[c.bank] || ''),
     upload: str(row.UPLOAD || ''),
     uploadName: str(row.UPLOAD_NAME || ''),
     selApprovers: parseApprovers(row.APPROVERS),
     addRows: lineRows.addRows,
     subRows: lineRows.subRows,
-    netPayable: money2(row.NET_PAYABLE),
+    ...(store.adj ? { addAdjRows: adjRows.addAdjRows, lessAdjRows: adjRows.lessAdjRows } : {}),
+    netPayable: money2(row[c.net]),
     netPayableTax: money2(row.NET_PAYABLE_TAX),
   };
 }
 
-async function findDraftInvoice(pool, {
-  invoiceId,
-  comId,
-  vendorId,
-  pType,
-}) {
+async function loadAdjRows(pool, store, invoiceId) {
+  const out = { addAdjRows: [], lessAdjRows: [] };
+  if (!store.adj || !invoiceId) return out;
+  const [rows] = await pool.query(
+    `SELECT DESCRIPTION, AMOUNT, IDENTIFY, ORC_ID, FIXTURE_NO, VESSEL
+     FROM ${store.adj.table}
+     WHERE INVOICEID = ?
+     ORDER BY ${store.adj.pk}`,
+    [invoiceId],
+  ).catch(() => [[]]);
+  for (const row of rows || []) {
+    const mapped = {
+      costType: str(row.ORC_ID),
+      fixtureNo: str(row.FIXTURE_NO),
+      vessel: str(row.VESSEL),
+      description: str(row.DESCRIPTION),
+      amount: money2(row.AMOUNT),
+    };
+    if (String(row.IDENTIFY).toUpperCase() === 'SUB') out.lessAdjRows.push(mapped);
+    else out.addAdjRows.push(mapped);
+  }
+  return out;
+}
+
+async function findDraftInvoice(pool, store, { invoiceId, comId, key }) {
   if (invoiceId) {
     const [[row]] = await pool.query(
-      `SELECT * FROM other_invoice_master WHERE INVOICEID = ? LIMIT 1`,
+      `SELECT * FROM ${store.master} WHERE ${store.id} = ? LIMIT 1`,
       [invoiceId],
     ).catch(() => [[null]]);
     return row || null;
   }
 
+  const pairs = draftKeyValues(store, key);
   const [[row]] = await pool.query(
-    `SELECT * FROM other_invoice_master
+    `SELECT * FROM ${store.master}
      WHERE COMID = ?
        AND MODULEID = ?
        AND MCOMPANYID = ?
-       AND VENDOR = ?
-       AND P_TYPE = ?
+       ${pairs.map(([col]) => `AND ${col} = ?`).join('\n       ')}
        AND STATUS < 5
      LIMIT 1`,
-    [comId, MODULE_ID, COMPANY_ID, vendorId, pType],
+    [comId, MODULE_ID, COMPANY_ID, ...pairs.map(([, value]) => value)],
   ).catch(() => [[null]]);
   return row || null;
 }
 
-async function loadExistingInvoices(pool, {
+/** Per-family overrides of one row of the saved invoices list. */
+const LIST_ROW = {
+  spot: () => ({}),
+  tc: (store, row, { status }) => ({
+    invoiceType: invTypeLabel(store, row.INVOICE_TYPE),
+    shortDesc: str(row.SHORT_DESC),
+    amount: money2(row.FINAL_AMOUNT),
+    remarks: str(row.P_REMARKS),
+    attachments: str(row.ATTACHMENTS),
+    attachmentsName: str(row.ATTACHMENTS_NAME),
+    cancelled: status === 8,
+  }),
+};
+
+async function loadExistingInvoices(pool, store, {
   comId,
   voyageNo,
   vesselName,
   mgmt,
+  key,
 }) {
+  const pairs = store.listScope === 'draftKey' ? draftKeyValues(store, key) : [];
   const [rows] = await pool.query(
     `SELECT m.*,
             vm.NAME AS VENDOR_NAME
-     FROM other_invoice_master m
+     FROM ${store.master} m
      LEFT JOIN vendor_master vm ON vm.CODE = m.VENDOR
      WHERE m.COMID = ?
        AND m.MODULEID = ?
        AND m.MCOMPANYID = ?
+       ${pairs.map(([col]) => `AND m.${col} = ?`).join('\n       ')}
        AND m.STATUS >= 5
-     ORDER BY m.INVOICEID DESC`,
-    [comId, MODULE_ID, COMPANY_ID],
+     ORDER BY ${store.listOrder}`,
+    [comId, MODULE_ID, COMPANY_ID, ...pairs.map(([, value]) => value)],
   ).catch(() => [[]]);
 
+  const c = store.cols;
   return (rows || []).map((row) => {
     const status = Number(row.STATUS) || 0;
     const paid = parseAmount(row.P_AMT);
@@ -743,29 +796,46 @@ async function loadExistingInvoices(pool, {
       invoiceId: String(row.INVOICEID),
       voyageNo: voyageNo || '',
       vesselName: vesselName || '',
-      invoiceType: str(row.P_TYPE || row.I_TYPE),
-      invType: str(row.I_TYPE),
-      invoiceNo: str(row.MESSAGE),
+      invoiceType: str(row[c.ident] || row[c.invType]),
+      invType: str(row[c.invType]),
+      invoiceNo: str(row[c.invoiceNo]),
       chartererName: str(row.VENDOR_NAME || row.VENDOR),
-      amount: money2(row.NET_PAYABLE_TAX || row.NET_PAYABLE),
-      remarks: str(row.REMARKS),
+      amount: money2(row.NET_PAYABLE_TAX || row[c.net]),
+      remarks: str(row[c.remarks]),
       status,
       paymentStatus: str(row.PAYMENT_STATUS),
       pAmt: money2(row.P_AMT),
       pDate: blankDate(row.P_DATE),
-      canReceivePayment: status === 5 && paid <= 0,
+      canReceivePayment: status === 5 && (store.receipt.repeatable || paid <= 0),
       canCancel: Boolean(mgmt) && status === 5,
-      canReopen: Boolean(mgmt) && status >= 5 && status !== 8,
-      canDelete: Boolean(mgmt),
+      canReopen: Boolean(store.reopen) && Boolean(mgmt) && status >= 5 && status !== 8,
+      canDelete: Boolean(store.hardDelete) && Boolean(mgmt),
       canPdf: true,
+      ...LIST_ROW[store.profile](store, row, { paid, status }),
     };
   });
 }
 
+function approvalDefaults(approval, mgmtUser) {
+  return {
+    approvers: approval.approvers,
+    sendForApprovalStatus: approval.sendForApprovalStatus,
+    auth: {
+      creator: approval.creator,
+      approver1: approval.approver1,
+      approver2: approval.approver2,
+      isMgmtUser: Boolean(mgmtUser),
+      sendForApprovalStatus: approval.sendForApprovalStatus,
+      hasApp1: approval.hasApp1,
+      hasApp2: approval.hasApp2,
+    },
+  };
+}
+
 /**
- * PHP invoice_others.php form context — Demurrage LP/DP + Other Income.
+ * Spot context adapter: PHP invoice_others.php form context, Demurrage LP/DP + Other Income.
  */
-export async function dbGetOtherInvoiceForm({
+async function loadSpotContext(pool, store, {
   id,
   name,
   amountTitle,
@@ -777,7 +847,6 @@ export async function dbGetOtherInvoiceForm({
   userId = appContext.userId,
   mgmtUser = isMgmtUser(),
 } = {}) {
-  const pool = getPool();
   const parsed = parseOtherInvoiceId(id);
   const resolvedComId = str(parsed.comId);
   if (!resolvedComId) {
@@ -859,8 +928,8 @@ export async function dbGetOtherInvoiceForm({
     vendorBanking = await dbGetVendorBanking(vendor.VENDORID).catch(() => []);
   }
 
-  const { fixtures, vessels } = await getFixtureOptions(pool);
-  const approval = await getApproverContext(pool, userId);
+  const { fixtures, vessels } = await getFixtureOptions(pool, store.fixtureLimits);
+  const approval = await getApproverContext(pool, userId, store.approval);
 
   let currency = 'USD';
   const coaId = master?.COAID || compare.COAID;
@@ -879,11 +948,8 @@ export async function dbGetOtherInvoiceForm({
   const vesselName = str(compare.VESSEL_NAME);
   const cpDate = blankDate(compare.TRANS_DATE || master?.TRANS_DATE);
 
-  const draft = await findDraftInvoice(pool, {
-    comId: resolvedComId,
-    vendorId,
-    pType,
-  });
+  const key = { vendorId, ident: pType };
+  const draft = await findDraftInvoice(pool, store, { comId: resolvedComId, key });
   const draftId = draft?.INVOICEID || null;
 
   let demurrageClubRows = [];
@@ -910,15 +976,16 @@ export async function dbGetOtherInvoiceForm({
 
   let currentRequest = null;
   if (draft) {
-    const lineRows = await loadSlaveLineRows(pool, draft.INVOICEID);
-    currentRequest = mapDraftInvoice(draft, lineRows);
+    const lineRows = await loadSlaveLineRows(pool, store, draft.INVOICEID);
+    currentRequest = mapDraftInvoice(store, draft, lineRows, { addAdjRows: [], lessAdjRows: [] });
   }
 
-  const existingInvoices = await loadExistingInvoices(pool, {
+  const existingInvoices = await loadExistingInvoices(pool, store, {
     comId: resolvedComId,
     voyageNo: voyage,
     vesselName,
     mgmt: Boolean(mgmtUser),
+    key,
   });
 
   const defaults = {
@@ -949,6 +1016,7 @@ export async function dbGetOtherInvoiceForm({
     uploadName: currentRequest?.uploadName || '',
   };
 
+  const { approvers, sendForApprovalStatus, auth } = approvalDefaults(approval, mgmtUser);
   return {
     comId: resolvedComId,
     fcaId: String(fcaId || ''),
@@ -974,8 +1042,8 @@ export async function dbGetOtherInvoiceForm({
     dischargePorts: ports.dischargePorts,
     currency,
     outstandingAmount,
-    invTypes: INV_TYPE_OPTIONS,
-    currencies: CURRENCY_OPTIONS,
+    invTypes: store.invTypes,
+    currencies: store.currencies,
     owners: (owners || []).map((row) => ({ id: String(row.id), name: row.name })),
     orcOptions: (orcOptions || []).map((row) => ({
       id: String(row.id),
@@ -993,24 +1061,283 @@ export async function dbGetOtherInvoiceForm({
     existingInvoices,
     currentRequest,
     currentInvoice: currentRequest,
-    approvers: approval.approvers,
-    sendForApprovalStatus: approval.sendForApprovalStatus,
-    auth: {
-      creator: approval.creator,
-      approver1: approval.approver1,
-      approver2: approval.approver2,
-      isMgmtUser: Boolean(mgmtUser),
-      sendForApprovalStatus: approval.sendForApprovalStatus,
-      hasApp1: approval.hasApp1,
-      hasApp2: approval.hasApp2,
-    },
+    approvers,
+    sendForApprovalStatus,
+    auth,
     defaults,
   };
 }
 
-function parseLineRows(rows) {
+/**
+ * TC context adapter: PHP otherinvoicetc.php. The worksheet is the latest TC estimate of the
+ * nomination plus the trip row; the vendor, amount, description and invoice identity come from
+ * the Contract Finance link (Legacy trusts them as URL parameters).
+ */
+async function loadTcContext(pool, store, {
+  comId,
+  page = '1',
+  randomId,
+  vendorId,
+  amount,
+  desc,
+  invType,
+  userId = appContext.userId,
+  mgmtUser = isMgmtUser(),
+} = {}) {
+  const resolvedComId = str(comId);
+  if (!resolvedComId) {
+    throw Object.assign(new Error('COMID is required.'), { status: 400 });
+  }
+  const ident = str(invType).replace(/'/g, '');
+  const shortDesc = str(desc);
+  const trip = str(randomId);
+  const vendorCode = str(vendorId);
+
+  const [[master]] = await pool.query(
+    `SELECT m.TCOUTID, m.TC_NO, m.VESSEL_IMO_ID, m.CP_DATE1, m.DEL_RANGE_PORT, m.RE_DEL_RANGE,
+            vim.VESSEL_NAME
+     FROM chartering_estimate_tc_master m
+     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
+     WHERE m.COMID = ? AND m.MODULEID = ?
+     ORDER BY m.TCOUTID DESC
+     LIMIT 1`,
+    [resolvedComId, MODULE_ID],
+  );
+  if (!master?.TCOUTID) {
+    throw Object.assign(new Error('TC nomination not found.'), { status: 404 });
+  }
+
+  const [[tripRow]] = await pool.query(
+    `SELECT DEL_DATE_EST, REDEL_DATE_EST
+     FROM chartering_tc_estimate_slave1
+     WHERE TCOUTID = ? AND RANDOMID = ?
+     LIMIT 1`,
+    [master.TCOUTID, trip],
+  ).catch(() => [[null]]);
+
+  const vendor = await getVendorRow(pool, vendorCode);
+  const grossAmount = money2(amount);
+
+  const [owners] = await pool.query(
+    `SELECT CODE AS id, CONCAT(NAME, ' (', CODE, ')') AS name
+     FROM vendor_master
+     WHERE STATUS = 1 AND VENDOR_TYPEID = 11 AND MCOMPANYID = ?
+     ORDER BY NAME`,
+    [COMPANY_ID],
+  ).catch(() => [[]]);
+
+  // Cost types are stored by ledger code (LASER_CODE); the ones without a code cannot be saved.
+  const [orcOptions] = await pool.query(
+    `SELECT ${store.costOptionValue} AS id, NAME AS name
+     FROM owner_related_cost_master
+     WHERE STATUS = 1 AND ${store.costOptionValue} IS NOT NULL AND TRIM(${store.costOptionValue}) <> ''
+     ORDER BY NAME`,
+  ).catch(() => [[]]);
+
+  const [bankingDetails] = await pool.query(
+    `SELECT BD_ID AS id, CONCAT(NAME, ' - ', BANK) AS name
+     FROM banking_details
+     WHERE STATUS = 1
+     ORDER BY NAME`,
+  ).catch(() => [[]]);
+
+  const { fixtures, vessels } = await getFixtureOptions(pool, store.fixtureLimits);
+  const approval = await getApproverContext(pool, userId, store.approval);
+
+  const key = { vendorId: vendorCode, ident, randomId: trip, shortDesc };
+  const draft = await findDraftInvoice(pool, store, { comId: resolvedComId, key });
+
+  let currentRequest = null;
+  if (draft) {
+    const lineRows = await loadSlaveLineRows(pool, store, draft.INVOICEID);
+    const adjRows = await loadAdjRows(pool, store, draft.INVOICEID);
+    currentRequest = mapDraftInvoice(store, draft, lineRows, adjRows);
+    for (const field of ['exchangeRate', 'sgstPercent', 'cgstPercent', 'igstPercent', 'vatPercent']) {
+      currentRequest[field] = tidyDecimal(currentRequest[field]);
+    }
+    // The gross is always the one on the Contract Finance link (Legacy txtInvAmt).
+    if (grossAmount) currentRequest.grossAmt = grossAmount.toFixed(2);
+  }
+
+  const existingInvoices = await loadExistingInvoices(pool, store, {
+    comId: resolvedComId,
+    voyageNo: str(master.TC_NO),
+    vesselName: str(master.VESSEL_NAME),
+    mgmt: Boolean(mgmtUser),
+    key,
+  });
+
+  const defaults = {
+    shipOwner: currentRequest?.shipOwner || '',
+    invType: currentRequest?.invType || '',
+    atten: currentRequest?.atten || '',
+    invoiceNo: currentRequest?.invoiceNo || '',
+    invoiceDate: currentRequest?.invoiceDate || '',
+    dueDate: currentRequest?.dueDate || '',
+    exchangeCurrency: currentRequest?.exchangeCurrency || '',
+    exchangeRate: currentRequest?.exchangeRate || '',
+    exchangeDate: currentRequest?.exchangeDate || '',
+    paymentTerms: currentRequest?.paymentTerms || '',
+    remarks: currentRequest?.remarks || '',
+    grossAmt: grossAmount ? grossAmount.toFixed(2) : '',
+    // Legacy: a new invoice starts as GST applicable.
+    taxApplicable: currentRequest?.taxApplicable || '1',
+    gstVat: currentRequest?.gstVat || '1',
+    sgstPercent: currentRequest?.sgstPercent || '',
+    cgstPercent: currentRequest?.cgstPercent || '',
+    igstPercent: currentRequest?.igstPercent || '',
+    vatPercent: currentRequest?.vatPercent || '',
+    nob: currentRequest?.nob || '',
+    selApprovers: currentRequest?.selApprovers || [],
+    upload: currentRequest?.upload || '',
+    uploadName: currentRequest?.uploadName || '',
+  };
+
+  const vendorLines = [
+    str(vendor?.NAME),
+    str(vendor?.STREET_1),
+    str(vendor?.STREET_2),
+    [vendor?.CITY, vendor?.COUNTRY, vendor?.CITY_POSTAL_CODE].map(str).filter(Boolean).join(' '),
+  ].filter(Boolean);
+
+  const { approvers, sendForApprovalStatus, auth } = approvalDefaults(approval, mgmtUser);
+  return {
+    profile: store.profile,
+    comId: resolvedComId,
+    page: String(page || '1'),
+    randomId: trip,
+    pType: ident,
+    amountTitle: shortDesc,
+    shortDesc,
+    voyageNo: str(master.TC_NO),
+    tcNo: str(master.TC_NO),
+    vesselName: str(master.VESSEL_NAME),
+    vesselImoId: str(master.VESSEL_IMO_ID),
+    cpDate: legacyDmy(master.CP_DATE1),
+    delivery: str(master.DEL_RANGE_PORT),
+    redelivery: str(master.RE_DEL_RANGE),
+    // Legacy prints the 1970 empty-date sentinel as it is.
+    delDate: legacyDmy(tripRow?.DEL_DATE_EST),
+    reDelDate: legacyDmy(tripRow?.REDEL_DATE_EST),
+    vendorId: vendorCode,
+    vendorName: str(vendor?.NAME),
+    vendorAddress: vendorLines.slice(1).join(', '),
+    vendorAddressLines: vendorLines.slice(1),
+    currency: 'USD',
+    outstandingAmount: grossAmount,
+    invTypes: store.invTypes,
+    currencies: store.currencies,
+    owners: (owners || []).map((row) => ({ id: String(row.id), name: row.name })),
+    orcOptions: (orcOptions || []).map((row) => ({ id: String(row.id), name: row.name })),
+    fixtures,
+    vessels,
+    bankingDetails: (bankingDetails || []).map((row) => ({ id: String(row.id), name: row.name })),
+    existingInvoices,
+    currentRequest,
+    currentInvoice: currentRequest,
+    approvers,
+    sendForApprovalStatus,
+    auth,
+    defaults,
+  };
+}
+
+/**
+ * Per-family pieces of a save that depend on the worksheet: context validation, the vessel in
+ * alert texts, the alert redirect and the recent-work line.
+ */
+const SAVE_CONTEXT = {
+  spot: {
+    read: (payload, parsed) => ({
+      fcaId: str(payload.fcaId || parsed.fcaId),
+      vendorId: str(payload.vendorId || parsed.vendorId),
+      ident: str(payload.pType || payload.name) || str(parsed.pTypeHint) || 'Other Invoice',
+      randomId: '',
+      shortDesc: '',
+    }),
+    validate: (ctx) => {
+      if (!ctx.vendorId) throw Object.assign(new Error('Vendor is required.'), { status: 400 });
+      if (!ctx.fcaId) throw Object.assign(new Error('Cost sheet (FCAID) is required.'), { status: 400 });
+    },
+    vesselName: async (pool, comId) => {
+      const [[vesselRow]] = await pool.query(
+        `SELECT vim.VESSEL_NAME
+         FROM freight_cost_estimate_compare c
+         LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
+         LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
+         WHERE c.COMID = ? AND c.MODULEID = ?
+         LIMIT 1`,
+        [comId, MODULE_ID],
+      ).catch(() => [[null]]);
+      return str(vesselRow?.VESSEL_NAME);
+    },
+    redirectUrl: (store, payload, ctx) => {
+      const page = str(payload.page || '1') || '1';
+      return `./${store.redirect}?id=${encodeURIComponent(payload.id || payload.invoiceIdCsv || '')}&page=${encodeURIComponent(page)}&name=${encodeURIComponent(ctx.ident)}&amounttitle=${encodeURIComponent(str(payload.amountTitle || ''))}&randomid=${encodeURIComponent(str(payload.randomId || ''))}`;
+    },
+    recentWork: (v) => `Other Invoice (${v.invoiceNo || v.invoiceId}) saved successfully.`,
+  },
+  tc: {
+    read: (payload) => ({
+      fcaId: '',
+      vendorId: str(payload.vendorId || payload.vendor),
+      ident: str(payload.pType || payload.invtype).replace(/'/g, ''),
+      randomId: str(payload.randomId || payload.randomid),
+      shortDesc: str(payload.shortDesc || payload.desc),
+    }),
+    validate: (ctx) => {
+      if (!ctx.vendorId) throw Object.assign(new Error('Vendor is required.'), { status: 400 });
+      if (!ctx.randomId) throw Object.assign(new Error('Trip (RANDOMID) is required.'), { status: 400 });
+      if (!ctx.ident) throw Object.assign(new Error('Invoice identity is required.'), { status: 400 });
+    },
+    vesselName: async (pool, comId) => {
+      const [[row]] = await pool.query(
+        `SELECT vim.VESSEL_NAME
+         FROM chartering_estimate_tc_master m
+         LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
+         WHERE m.COMID = ? AND m.MODULEID = ?
+         ORDER BY m.TCOUTID DESC
+         LIMIT 1`,
+        [comId, MODULE_ID],
+      ).catch(() => [[null]]);
+      return str(row?.VESSEL_NAME);
+    },
+    redirectUrl: (store, payload, ctx) => {
+      const q = (v) => encodeURIComponent(str(v));
+      return `./${store.redirect}?comid=${q(payload.comId)}&page=${q(payload.page || '1')}&randomid=${q(ctx.randomId)}&vendor=${q(ctx.vendorId)}&amount=${q(payload.grossAmt)}&desc=${q(ctx.shortDesc)}&invtype=${q(ctx.ident)}`;
+    },
+    recentWork: (v, isNew, store) => `${invTypeLabel(store, v.invType)} ${v.ident} (${v.invoiceNo}) ${isNew ? 'Created' : 'Updated'} Successfully.`,
+  },
+};
+
+export async function dbGetOtherInvoiceForm(params = {}, profile = 'spot') {
+  const store = getOtherInvoiceStore(profile);
+  return CONTEXT[store.profile].load(getPool(), store, params);
+}
+
+const CONTEXT = {
+  spot: { load: loadSpotContext },
+  tc: { load: loadTcContext },
+};
+
+function parseLineRows(store, rows) {
+  const { cost, amountOnly } = store.lines;
   return parseJsonArray(rows)
     .map((row) => ({
+      description: str(row.description || row.DESCRIPTION || ''),
+      amount: parseAmount(row.amount ?? row.AMOUNT),
+      ...(cost ? { costType: str(row.costType || row.orcId || row.ORC_ID || '') } : {}),
+    }))
+    .filter((row) => (amountOnly ? row.amount !== 0 : (row.description || row.amount)));
+}
+
+/** Adjustment rows: a row with neither an amount nor a description is blank and is not saved. */
+function parseAdjRows(rows) {
+  return parseJsonArray(rows)
+    .map((row) => ({
+      costType: str(row.costType || row.orcId || row.ORC_ID || ''),
+      fixtureNo: str(row.fixtureNo || row.FIXTURE_NO || ''),
+      vessel: str(row.vessel || row.vesselId || row.VESSEL || ''),
       description: str(row.description || row.DESCRIPTION || ''),
       amount: parseAmount(row.amount ?? row.AMOUNT),
     }))
@@ -1043,84 +1370,152 @@ function parseOtherIncomeClubSaveRows(rows) {
     .filter((row) => row.vendorId && row.checked);
 }
 
-async function deleteInvoiceSlaves(conn, invoiceId) {
-  await conn.query(`DELETE FROM other_invoice_slave WHERE INVOICEID = ?`, [invoiceId]);
-  await conn.query(`DELETE FROM other_invoice_slave1 WHERE INVOICEID = ?`, [invoiceId]);
+async function deleteInvoiceSlaves(conn, store, invoiceId) {
+  await conn.query(`DELETE FROM ${store.lines.table} WHERE INVOICEID = ?`, [invoiceId]);
+  if (store.clubs) await conn.query(`DELETE FROM ${store.clubs.table} WHERE INVOICEID = ?`, [invoiceId]);
+  if (store.adj) await conn.query(`DELETE FROM ${store.adj.table} WHERE INVOICEID = ?`, [invoiceId]);
 }
 
-async function insertInvoiceSlaves(conn, invoiceId, {
+async function insertInvoiceSlaves(conn, store, invoiceId, {
   addRows,
   subRows,
   demClubRows,
   otherIncomeClubRows,
+  addAdjRows,
+  lessAdjRows,
 }) {
-  for (const row of addRows) {
-    await conn.query(
-      `INSERT INTO other_invoice_slave (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY)
-       VALUES (?, ?, ?, 'ADD')`,
-      [invoiceId, row.description, row.amount],
-    );
+  const { table, cost } = store.lines;
+  const lineSql = `INSERT INTO ${table} (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY${cost ? ', ORC_ID' : ''})
+       VALUES (?, ?, ?, ?${cost ? ', ?' : ''})`;
+  for (const [rows, identify] of [[addRows, 'ADD'], [subRows, 'SUB']]) {
+    for (const row of rows) {
+      await conn.query(lineSql, [
+        invoiceId, row.description, row.amount, identify, ...(cost ? [row.costType] : []),
+      ]);
+    }
   }
-  for (const row of subRows) {
-    await conn.query(
-      `INSERT INTO other_invoice_slave (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY)
-       VALUES (?, ?, ?, 'SUB')`,
-      [invoiceId, row.description, row.amount],
-    );
+  if (store.clubs) {
+    for (const row of demClubRows) {
+      await conn.query(
+        `INSERT INTO ${store.clubs.table} (INVOICEID, VENDORID, DEM_AMT, RANDOMID, PORT, PORTID)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [invoiceId, row.vendorId, row.amount, row.randomId, row.port, row.portId],
+      );
+    }
+    for (const row of otherIncomeClubRows) {
+      await conn.query(
+        `INSERT INTO ${store.clubs.table} (INVOICEID, VENDORID, DEM_AMT, RANDOMID)
+         VALUES (?, ?, ?, ?)`,
+        [invoiceId, row.vendorId, row.amount, row.randomId],
+      );
+    }
   }
-  for (const row of demClubRows) {
-    await conn.query(
-      `INSERT INTO other_invoice_slave1 (INVOICEID, VENDORID, DEM_AMT, RANDOMID, PORT, PORTID)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [invoiceId, row.vendorId, row.amount, row.randomId, row.port, row.portId],
-    );
-  }
-  for (const row of otherIncomeClubRows) {
-    await conn.query(
-      `INSERT INTO other_invoice_slave1 (INVOICEID, VENDORID, DEM_AMT, RANDOMID)
-       VALUES (?, ?, ?, ?)`,
-      [invoiceId, row.vendorId, row.amount, row.randomId],
-    );
+  if (store.adj) {
+    for (const [rows, identify] of [[addAdjRows, 'ADD'], [lessAdjRows, 'SUB']]) {
+      for (const row of rows) {
+        await conn.query(
+          `INSERT INTO ${store.adj.table}
+             (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY, ORC_ID, FIXTURE_NO, VESSEL)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [invoiceId, row.description, row.amount, identify, row.costType, row.fixtureNo, row.vessel],
+        );
+      }
+    }
   }
 }
 
+const REQUIRED_LABELS = {
+  shipOwner: 'Invoicing Company',
+  invoiceNo: 'Invoice Number',
+  invoiceDate: 'Invoice Date',
+  invType: 'Invoice Type',
+  atten: 'Attn',
+  exchangeRate: 'Exchange Rate',
+  exchangeDate: 'Exchange Date',
+  exchangeCurrency: 'Exchange To Currency',
+  paymentTerms: 'Payment Terms',
+  bank: 'Banking Details',
+};
+
+/** The header columns of one invoice, named from the store. Shared by insert and update. */
+function masterColumns(store, v) {
+  const c = store.cols;
+  return {
+    [c.date]: v.invoiceDate,
+    [c.invType]: v.invType,
+    [c.bank]: v.bank || null,
+    STATUS: v.status,
+    [c.invoiceNo]: v.invoiceNo,
+    VENDOR: v.vendorId,
+    [c.gross]: v.grossAmt,
+    [c.remarks]: v.remarks,
+    PAYMENT_TERMS: v.paymentTerms,
+    EXCHANGE_CURRENCY: v.exchangeCurrency,
+    EXCHANGE_RATE: v.exchangeRate,
+    [c.net]: v.netPayable,
+    [c.ident]: v.ident,
+    ATTEN: v.atten,
+    DUE_DATE: v.dueDate || '1970-01-01',
+    EXCHANGE_DATE: v.exchangeDate || '1970-01-01',
+    SHIP_OWNER: v.shipOwner,
+    RDOTAXAPPLICABLE: v.taxApplicable,
+    RDOVATGST: v.gstVat,
+    SGST_PERCENT: v.sgstPercent,
+    CGST_PERCENT: v.cgstPercent,
+    IGST_PERCENT: v.igstPercent,
+    VAT_PERCENT: v.vatPercent,
+    NET_PAYABLE_TAX: v.netPayableTax,
+    SGST_PERCENT_AMOUNT: v.sgstAmount,
+    CGST_PERCENT_AMOUNT: v.cgstAmount,
+    IGST_PERCENT_AMOUNT: v.igstAmount,
+    VAT_PERCENT_AMOUNT: v.vatAmount,
+    APPROVERS: v.approvers.join(','),
+    UPLOAD: v.upload,
+    UPLOAD_NAME: v.uploadName,
+    ...store.extraColumns(v),
+  };
+}
+
 /**
- * Upsert other_invoice_master + slaves — PHP insertOtherInvoiceDetails.
+ * Upsert the invoice header and its child rows (PHP insertOtherInvoiceDetails /
+ * insertTCInvoiceOthersDetails). `pool` needs query() and getConnection().
  */
-export async function dbSaveOtherInvoice(payload = {}, { userId = appContext.userId } = {}) {
-  const pool = getPool();
+export async function saveOtherInvoiceOn(pool, store, payload = {}, { userId = appContext.userId } = {}) {
   const parsed = parseOtherInvoiceId(payload.id || payload.invoiceIdCsv);
+  const adapter = SAVE_CONTEXT[store.profile];
   const comId = str(payload.comId || parsed.comId);
-  const fcaId = str(payload.fcaId || parsed.fcaId);
-  const vendorId = str(payload.vendorId || parsed.vendorId);
-  const invType = normalizeInvType(payload.invType || payload.iType || payload.selIType || 'Interim');
-  const pType = str(payload.pType || payload.name) || str(parsed.pTypeHint) || 'Other Invoice';
+  const invType = normalizeInvType(store, payload.invType || payload.iType || payload.selIType || 'Interim');
+  const ctx = adapter.read(payload, parsed);
+  const { vendorId, fcaId, ident } = ctx;
 
   if (!comId) throw Object.assign(new Error('COMID is required.'), { status: 400 });
-  if (!vendorId) throw Object.assign(new Error('Vendor is required.'), { status: 400 });
-  if (!fcaId) throw Object.assign(new Error('Cost sheet (FCAID) is required.'), { status: 400 });
+  adapter.validate(ctx);
 
   const shipOwner = str(payload.shipOwner || payload.selFromOwner);
-  const invoiceNo = str(payload.invoiceNo || payload.txtDNote);
+  const invoiceNo = str(payload.invoiceNo || payload.txtDNote || payload.txtInvNo);
   const invoiceDate = parseDmyToSqlDate(payload.invoiceDate || payload.txtDate);
   const dueDate = parseDmyToSqlDate(payload.dueDate || payload.txtDueDate);
   const exchangeDate = parseDmyToSqlDate(payload.exchangeDate || payload.txtExchangeDate);
   const cpDate = parseDmyToSqlDate(payload.cpDate || payload.txtCP_Date) || '1970-01-01';
   const grossAmt = parseAmount(payload.grossAmt || payload.txtInvAmount || parsed.amount);
 
-  const addRows = parseLineRows(payload.addRows);
-  const subRows = parseLineRows(payload.subRows);
-  const demClubRows = parseDemClubRows(payload.demurrageClubRows || payload.demurrageRows);
-  const otherIncomeClubRows = parseOtherIncomeClubSaveRows(
-    payload.otherIncomeClubRows || payload.otherIncomeRows,
-  );
+  const addRows = parseLineRows(store, payload.addRows);
+  const subRows = parseLineRows(store, payload.subRows);
+  const addAdjRows = store.adj ? parseAdjRows(payload.adjAddRows || payload.addAdjRows) : [];
+  const lessAdjRows = store.adj ? parseAdjRows(payload.adjSubRows || payload.lessAdjRows) : [];
+  const demClubRows = store.clubs ? parseDemClubRows(payload.demurrageClubRows || payload.demurrageRows) : [];
+  const otherIncomeClubRows = store.clubs
+    ? parseOtherIncomeClubSaveRows(payload.otherIncomeClubRows || payload.otherIncomeRows)
+    : [];
 
   const clubTotal = money2(
     demClubRows.reduce((sum, row) => sum + row.amount, 0)
     + otherIncomeClubRows.reduce((sum, row) => sum + row.amount, 0),
   );
-  const addTotal = addRows.reduce((sum, row) => sum + row.amount, 0);
-  const subTotal = subRows.reduce((sum, row) => sum + row.amount, 0);
+  // The adjustments fold into the add / less sums (Legacy getFullClaculation, otc:599-640).
+  const sum = (rows) => rows.reduce((total, row) => total + row.amount, 0);
+  const addTotal = store.adj ? money2(sum(addRows)) + money2(sum(addAdjRows)) : sum(addRows);
+  const subTotal = store.adj ? money2(sum(subRows)) + money2(sum(lessAdjRows)) : sum(subRows);
 
   const taxApplicable = Number(payload.taxApplicable || payload.rdoTaxApplicable || 2) || 2;
   const gstVat = Number(payload.gstVat || payload.rdoGSTVAT || 1) || 1;
@@ -1142,20 +1537,36 @@ export async function dbSaveOtherInvoice(payload = {}, { userId = appContext.use
     vatPercent,
   });
 
-  const netPayable = payload.netPayable != null && payload.netPayable !== ''
+  const trust = !store.serverTotals;
+  const netPayable = trust && payload.netPayable != null && payload.netPayable !== ''
     ? money2(payload.netPayable || payload.txtNetAmtPayable)
     : computed.netPayable;
-  const netPayableTax = payload.netPayableTax != null && payload.netPayableTax !== ''
+  const netPayableTax = trust && payload.netPayableTax != null && payload.netPayableTax !== ''
     ? money2(payload.netPayableTax || payload.txtAmtPayableWithTax)
     : computed.netPayableTax;
-  const sgstAmount = payload.sgstAmount != null ? money2(payload.sgstAmount) : computed.sgstAmount;
-  const cgstAmount = payload.cgstAmount != null ? money2(payload.cgstAmount) : computed.cgstAmount;
-  const igstAmount = payload.igstAmount != null ? money2(payload.igstAmount) : computed.igstAmount;
-  const vatAmount = payload.vatAmount != null ? money2(payload.vatAmount) : computed.vatAmount;
+  const posted = (value, own) => (trust && value != null ? money2(value) : own);
+  const sgstAmount = posted(payload.sgstAmount, computed.sgstAmount);
+  const cgstAmount = posted(payload.cgstAmount, computed.cgstAmount);
+  const igstAmount = posted(payload.igstAmount, computed.igstAmount);
+  const vatAmount = posted(payload.vatAmount, computed.vatAmount);
 
-  if (!shipOwner) throw Object.assign(new Error('Invoicing Company is required.'), { status: 400 });
-  if (!invoiceNo) throw Object.assign(new Error('Invoice Number is required.'), { status: 400 });
-  if (!invoiceDate) throw Object.assign(new Error('Invoice Date is required.'), { status: 400 });
+  const present = {
+    shipOwner,
+    invoiceNo,
+    invoiceDate,
+    invType,
+    atten: str(payload.atten || payload.txtAttenName),
+    exchangeRate: str(payload.exchangeRate ?? payload.txtExchangeRate),
+    exchangeDate,
+    exchangeCurrency: str(payload.exchangeCurrency || payload.selExchangeCurrency),
+    paymentTerms: str(payload.paymentTerms || payload.txtPaymentTerms),
+    bank: str(payload.nob || payload.selNOB || payload.bank),
+  };
+  for (const field of store.required) {
+    if (!present[field]) {
+      throw Object.assign(new Error(`${REQUIRED_LABELS[field]} is required.`), { status: 400 });
+    }
+  }
 
   const status = Number(payload.status ?? payload.txtStatus ?? 0);
   if (!Number.isFinite(status) || status < 0) {
@@ -1179,25 +1590,28 @@ export async function dbSaveOtherInvoice(payload = {}, { userId = appContext.use
   const exchangeRate = parseAmount(payload.exchangeRate || payload.txtExchangeRate || 1);
   const manualVendorName = str(payload.manualVendorName || payload.txtManualVendorName);
 
-  let existingRow = await findDraftInvoice(pool, {
+  let existingRow = await findDraftInvoice(pool, store, {
     invoiceId: str(payload.invoiceId || payload.txtInvoiceid),
     comId,
-    vendorId,
-    pType,
+    key: ctx,
   });
 
-  if (!existingRow) {
+  if (!existingRow && store.fallbackByInvoiceNo) {
     const draftKey = str(payload.draftInvoiceNo || payload.txtDNote1);
     if (draftKey) {
       const [[byMsg]] = await pool.query(
-        `SELECT * FROM other_invoice_master
+        `SELECT * FROM ${store.master}
          WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
-           AND VENDOR = ? AND MESSAGE = ? AND P_TYPE = ?
+           AND VENDOR = ? AND ${store.cols.invoiceNo} = ? AND ${store.cols.ident} = ?
          LIMIT 1`,
-        [comId, MODULE_ID, COMPANY_ID, vendorId, draftKey, pType],
+        [comId, MODULE_ID, COMPANY_ID, vendorId, draftKey, ident],
       ).catch(() => [[null]]);
       existingRow = byMsg || null;
     }
+  }
+
+  if (existingRow && store.lockApproved && Number(existingRow.STATUS) >= 5) {
+    throw Object.assign(new Error('This invoice is already approved and can no longer be edited.'), { status: 409 });
   }
 
   const connection = await pool.getConnection();
@@ -1208,170 +1622,84 @@ export async function dbSaveOtherInvoice(payload = {}, { userId = appContext.use
     let creatorLoginId = userId;
 
     if (!existingRow) {
+      const row = {
+        COMID: comId,
+        MODULEID: MODULE_ID,
+        MCOMPANYID: COMPANY_ID,
+        ...masterColumns(store, {
+          invoiceDate, invType, bank: nob, status, invoiceNo, vendorId, grossAmt, remarks, paymentTerms,
+          exchangeCurrency, exchangeRate, netPayable, ident, atten, dueDate, exchangeDate, shipOwner,
+          taxApplicable, gstVat, sgstPercent, cgstPercent, igstPercent, vatPercent, netPayableTax,
+          sgstAmount, cgstAmount, igstAmount, vatAmount, approvers, upload, uploadName,
+          cpDate, fcaId, paymentStatus, manualVendorName, shortDesc: ctx.shortDesc,
+        }),
+        CREATOR: userId,
+        ...store.insertColumns({ randomId: ctx.randomId }),
+      };
+      const names = Object.keys(row);
       const [result] = await connection.query(
-        `INSERT INTO other_invoice_master (
-           COMID, MODULEID, MCOMPANYID, DATE, I_TYPE, NOB, STATUS, MESSAGE, VENDOR,
-           GROSS_AMT, CPDATE, FCAID, REMARKS, PAYMENT_TERMS, EXCHANGE_CURRENCY, EXCHANGE_RATE,
-           NET_PAYABLE, P_TYPE, ATTEN, DUE_DATE, EXCHANGE_DATE, SHIP_OWNER,
-           RDOTAXAPPLICABLE, RDOVATGST,
-           SGST_PERCENT, CGST_PERCENT, IGST_PERCENT, VAT_PERCENT, NET_PAYABLE_TAX,
-           SGST_PERCENT_AMOUNT, CGST_PERCENT_AMOUNT, IGST_PERCENT_AMOUNT, VAT_PERCENT_AMOUNT,
-           APPROVERS, CREATOR, UPLOAD, UPLOAD_NAME, PAYMENT_STATUS, MANUAL_VENDOR_NAME
-         ) VALUES (
-           ?, ?, ?, ?, ?, ?, ?, ?, ?,
-           ?, ?, ?, ?, ?, ?, ?,
-           ?, ?, ?, ?, ?, ?,
-           ?, ?,
-           ?, ?, ?, ?, ?,
-           ?, ?, ?, ?,
-           ?, ?, ?, ?, ?, ?
-         )`,
-        [
-          comId,
-          MODULE_ID,
-          COMPANY_ID,
-          invoiceDate,
-          invType,
-          nob || null,
-          status,
-          invoiceNo,
-          vendorId,
-          grossAmt,
-          cpDate,
-          fcaId,
-          remarks,
-          paymentTerms,
-          exchangeCurrency,
-          exchangeRate,
-          netPayable,
-          pType,
-          atten,
-          dueDate || '1970-01-01',
-          exchangeDate || '1970-01-01',
-          shipOwner,
-          taxApplicable,
-          gstVat,
-          sgstPercent,
-          cgstPercent,
-          igstPercent,
-          vatPercent,
-          netPayableTax,
-          sgstAmount,
-          cgstAmount,
-          igstAmount,
-          vatAmount,
-          approvers.join(','),
-          userId,
-          upload,
-          uploadName,
-          paymentStatus,
-          manualVendorName,
-        ],
+        `INSERT INTO ${store.master} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+        names.map((name) => row[name]),
       );
       invoiceId = result.insertId;
     } else {
-      invoiceId = existingRow.INVOICEID;
+      invoiceId = existingRow[store.id];
       creatorLoginId = existingRow.CREATOR || userId;
       if (!(status === 0 || status === 1)) {
         approvers = parseApprovers(existingRow.APPROVERS);
       }
 
+      const row = masterColumns(store, {
+        invoiceDate, invType, bank: nob, status, invoiceNo, vendorId, grossAmt, remarks, paymentTerms,
+        exchangeCurrency, exchangeRate, netPayable, ident, atten, dueDate, exchangeDate, shipOwner,
+        taxApplicable, gstVat, sgstPercent, cgstPercent, igstPercent, vatPercent, netPayableTax,
+        sgstAmount, cgstAmount, igstAmount, vatAmount, approvers, upload, uploadName,
+        cpDate: cpDate || existingRow.CPDATE || '1970-01-01',
+        fcaId: fcaId || existingRow.FCAID,
+        paymentStatus, manualVendorName, shortDesc: ctx.shortDesc,
+      });
+      const names = Object.keys(row);
       await connection.query(
-        `UPDATE other_invoice_master SET
-           DATE = ?, I_TYPE = ?, NOB = ?, STATUS = ?, MESSAGE = ?, VENDOR = ?,
-           GROSS_AMT = ?, CPDATE = ?, FCAID = ?, REMARKS = ?, PAYMENT_TERMS = ?,
-           EXCHANGE_CURRENCY = ?, EXCHANGE_RATE = ?, NET_PAYABLE = ?, P_TYPE = ?,
-           ATTEN = ?, DUE_DATE = ?, EXCHANGE_DATE = ?, SHIP_OWNER = ?,
-           RDOTAXAPPLICABLE = ?, RDOVATGST = ?,
-           SGST_PERCENT = ?, CGST_PERCENT = ?, IGST_PERCENT = ?, VAT_PERCENT = ?,
-           NET_PAYABLE_TAX = ?,
-           SGST_PERCENT_AMOUNT = ?, CGST_PERCENT_AMOUNT = ?, IGST_PERCENT_AMOUNT = ?, VAT_PERCENT_AMOUNT = ?,
-           APPROVERS = ?, UPLOAD = ?, UPLOAD_NAME = ?, PAYMENT_STATUS = ?, MANUAL_VENDOR_NAME = ?
-         WHERE INVOICEID = ?`,
-        [
-          invoiceDate,
-          invType,
-          nob || null,
-          status,
-          invoiceNo,
-          vendorId,
-          grossAmt,
-          cpDate || existingRow.CPDATE || '1970-01-01',
-          fcaId || existingRow.FCAID,
-          remarks,
-          paymentTerms,
-          exchangeCurrency,
-          exchangeRate,
-          netPayable,
-          pType,
-          atten,
-          dueDate || '1970-01-01',
-          exchangeDate || '1970-01-01',
-          shipOwner,
-          taxApplicable,
-          gstVat,
-          sgstPercent,
-          cgstPercent,
-          igstPercent,
-          vatPercent,
-          netPayableTax,
-          sgstAmount,
-          cgstAmount,
-          igstAmount,
-          vatAmount,
-          approvers.join(','),
-          upload,
-          uploadName,
-          paymentStatus,
-          manualVendorName,
-          invoiceId,
-        ],
+        `UPDATE ${store.master} SET ${names.map((name) => `${name} = ?`).join(', ')} WHERE ${store.id} = ?`,
+        [...names.map((name) => row[name]), invoiceId],
       );
 
-      await deleteInvoiceSlaves(connection, invoiceId);
+      await deleteInvoiceSlaves(connection, store, invoiceId);
     }
 
-    await insertInvoiceSlaves(connection, invoiceId, {
+    await insertInvoiceSlaves(connection, store, invoiceId, {
       addRows,
       subRows,
       demClubRows,
       otherIncomeClubRows,
+      addAdjRows,
+      lessAdjRows,
     });
 
     await connection.commit();
 
-    const [[vesselRow]] = await pool.query(
-      `SELECT vim.VESSEL_NAME
-       FROM freight_cost_estimate_compare c
-       LEFT JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
-       LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
-       WHERE c.COMID = ? AND c.MODULEID = ?
-       LIMIT 1`,
-      [comId, MODULE_ID],
-    ).catch(() => [[null]]);
+    const vesselName = await adapter.vesselName(pool, comId);
+    const redirectUrl = adapter.redirectUrl(store, payload, ctx);
 
-    const page = str(payload.page || '1') || '1';
-    const redirectUrl = `./invoice_others.php?id=${encodeURIComponent(payload.id || payload.invoiceIdCsv || '')}&page=${encodeURIComponent(page)}&name=${encodeURIComponent(pType)}&amounttitle=${encodeURIComponent(str(payload.amountTitle || ''))}&randomid=${encodeURIComponent(str(payload.randomId || ''))}`;
-
-    await fireOtherInvoiceAlerts(pool, {
+    await fireOtherInvoiceAlerts(pool, store, {
       invoiceId,
       status,
-      pType,
+      pType: ident,
       invoiceNo,
-      vesselName: str(vesselRow?.VESSEL_NAME),
+      vesselName,
       creatorLoginId,
       approvers,
       userId,
       redirectUrl,
     });
-    await dbLogRecentWork(userId, `Other Invoice (${invoiceNo || invoiceId}) saved successfully.`);
+    await dbLogRecentWork(userId, adapter.recentWork({ invoiceNo, invoiceId, invType, ident }, !existingRow, store));
 
     return {
       msg: 0,
       invoiceId,
       comId,
       invType,
-      pType,
+      pType: ident,
       status,
       netPayable,
       netPayableTax,
@@ -1384,18 +1712,17 @@ export async function dbSaveOtherInvoice(payload = {}, { userId = appContext.use
   }
 }
 
-export async function dbReceiveOtherInvoicePayment(
-  invoiceId,
-  {
-    amount,
-    paymentDate,
-    remarks = '',
-    upload = '',
-    uploadName = '',
-  } = {},
-  userId = appContext.userId,
-) {
-  const pool = getPool();
+export async function dbSaveOtherInvoice(payload = {}, options = {}, profile = 'spot') {
+  return saveOtherInvoiceOn(getPool(), getOtherInvoiceStore(profile), payload, options);
+}
+
+export async function receiveOtherInvoicePaymentOn(pool, store, invoiceId, {
+  amount,
+  paymentDate,
+  remarks = '',
+  upload = '',
+  uploadName = '',
+} = {}, userId = appContext.userId) {
   const id = str(invoiceId);
   if (!id) throw Object.assign(new Error('Invoice id is required.'), { status: 400 });
 
@@ -1407,13 +1734,15 @@ export async function dbReceiveOtherInvoicePayment(
   if (!sqlDate) {
     throw Object.assign(new Error('Payment date is required.'), { status: 400 });
   }
+  if (store.receipt.remarksRequired && !str(remarks)) {
+    throw Object.assign(new Error('Payment remarks are required.'), { status: 400 });
+  }
 
   const [result] = await pool.query(
-    `UPDATE other_invoice_master
+    `UPDATE ${store.master}
      SET P_REMARKS = ?, P_AMT = ?, P_DATE = ?,
-         ATTACHMENTS = ?, ATTACHMENTS_NAME = ?, ACC_USER = ?,
-         PAYMENT_STATUS = 'payment_payable'
-     WHERE INVOICEID = ? AND MODULEID = ? AND MCOMPANYID = ? AND STATUS <> 8`,
+         ATTACHMENTS = ?, ATTACHMENTS_NAME = ?, ACC_USER = ?${store.receipt.setPaymentStatus ? ",\n         PAYMENT_STATUS = 'payment_payable'" : ''}
+     WHERE ${store.id} = ? AND MODULEID = ? AND MCOMPANYID = ? AND ${store.receipt.statusSql}`,
     [
       str(remarks),
       total,
@@ -1430,12 +1759,16 @@ export async function dbReceiveOtherInvoicePayment(
     throw Object.assign(new Error('Invoice not found or cancelled.'), { status: 404 });
   }
 
-  await inactiveUserAlerts(pool, 'OTHER INVOICE', id);
+  await inactiveUserAlerts(pool, store.alertIdentify, id);
   return { msg: 3, invoiceId: id, amount: total };
 }
 
-export async function dbCancelOtherInvoice(invoiceId, userId = appContext.userId) {
-  const pool = getPool();
+export async function dbReceiveOtherInvoicePayment(invoiceId, body = {}, userId = appContext.userId, profile = 'spot') {
+  return receiveOtherInvoicePaymentOn(getPool(), getOtherInvoiceStore(profile), invoiceId, body, userId);
+}
+
+/** Cancel: STATUS 8 on the original and a STATUS 8 Credit copy of it (deleteOtherTCInvoiceRecords). */
+export async function cancelOtherInvoiceOn(pool, store, invoiceId, userId = appContext.userId) {
   const id = str(invoiceId);
   if (!id) throw Object.assign(new Error('Invoice id is required.'), { status: 400 });
 
@@ -1443,7 +1776,7 @@ export async function dbCancelOtherInvoice(invoiceId, userId = appContext.userId
   try {
     await connection.beginTransaction();
     const [[row]] = await connection.query(
-      `SELECT * FROM other_invoice_master WHERE INVOICEID = ? LIMIT 1`,
+      `SELECT * FROM ${store.master} WHERE ${store.id} = ? LIMIT 1`,
       [id],
     );
     if (!row) {
@@ -1452,58 +1785,53 @@ export async function dbCancelOtherInvoice(invoiceId, userId = appContext.userId
     if (Number(row.STATUS) === 8) {
       throw Object.assign(new Error('Invoice already cancelled.'), { status: 400 });
     }
+    if (store.cancel.requireStatus != null && Number(row.STATUS) !== store.cancel.requireStatus) {
+      throw Object.assign(new Error('Only approved invoices can be cancelled.'), { status: 400 });
+    }
 
+    const copy = { ...Object.fromEntries(store.cancel.copyColumns.map((col) => [col, row[col]])),
+      [store.cols.invType]: 'Credit',
+      STATUS: 8 };
+    const names = Object.keys(copy);
     const [insertResult] = await connection.query(
-      `INSERT INTO other_invoice_master (
-         COMID, MODULEID, MCOMPANYID, DATE, I_TYPE, PAYMENT_NO, P_TYPE, NOB, STATUS,
-         P_REMARKS, P_AMT, P_DATE, MESSAGE, MESSAGE_NO, VENDOR, GROSS_AMT, BROKERAGE,
-         CPDATE, FCAID, REMARKS, EXCHANGE_RATE, PAYMENT_TERMS, NET_PAYABLE,
-         ATTACHMENTS, ATTACHMENTS_NAME, ATTEN, DUE_DATE, EXCHANGE_DATE, EXCHANGE_CURRENCY,
-         SHIP_OWNER, RDOTAXAPPLICABLE, RDOVATGST,
-         SGST_PERCENT, CGST_PERCENT, IGST_PERCENT, VAT_PERCENT, NET_PAYABLE_TAX,
-         SGST_PERCENT_AMOUNT, CGST_PERCENT_AMOUNT, IGST_PERCENT_AMOUNT, VAT_PERCENT_AMOUNT,
-         APPROVERS, CREATOR, UPLOAD, UPLOAD_NAME
-       ) VALUES (
-         ?, ?, ?, ?, 'Credit', ?, ?, ?, 8,
-         ?, ?, ?, ?, ?, ?, ?, ?,
-         ?, ?, ?, ?, ?, ?,
-         ?, ?, ?, ?, ?, ?,
-         ?, ?, ?,
-         ?, ?, ?, ?, ?,
-         ?, ?, ?, ?,
-         ?, ?, ?, ?
-       )`,
-      [
-        row.COMID, row.MODULEID, row.MCOMPANYID, row.DATE, row.PAYMENT_NO, row.P_TYPE, row.NOB,
-        row.P_REMARKS, row.P_AMT, row.P_DATE, row.MESSAGE, row.MESSAGE_NO, row.VENDOR,
-        row.GROSS_AMT, row.BROKERAGE, row.CPDATE, row.FCAID, row.REMARKS, row.EXCHANGE_RATE,
-        row.PAYMENT_TERMS, row.NET_PAYABLE, row.ATTACHMENTS, row.ATTACHMENTS_NAME, row.ATTEN,
-        row.DUE_DATE, row.EXCHANGE_DATE, row.EXCHANGE_CURRENCY, row.SHIP_OWNER,
-        row.RDOTAXAPPLICABLE, row.RDOVATGST, row.SGST_PERCENT, row.CGST_PERCENT, row.IGST_PERCENT,
-        row.VAT_PERCENT, row.NET_PAYABLE_TAX, row.SGST_PERCENT_AMOUNT, row.CGST_PERCENT_AMOUNT,
-        row.IGST_PERCENT_AMOUNT, row.VAT_PERCENT_AMOUNT, row.APPROVERS, row.CREATOR,
-        row.UPLOAD, row.UPLOAD_NAME,
-      ],
+      `INSERT INTO ${store.master} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+      names.map((name) => copy[name]),
     );
 
     const creditId = insertResult.insertId;
+    const { table, cost } = store.lines;
     const [slaves] = await connection.query(
-      `SELECT DESCRIPTION, AMOUNT, IDENTIFY FROM other_invoice_slave WHERE INVOICEID = ?`,
+      `SELECT DESCRIPTION, AMOUNT, IDENTIFY${cost ? ', ORC_ID' : ''} FROM ${table} WHERE INVOICEID = ?`,
       [id],
     );
     for (const slave of slaves || []) {
       await connection.query(
-        `INSERT INTO other_invoice_slave (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY)
-         VALUES (?, ?, ?, ?)`,
-        [creditId, slave.DESCRIPTION, slave.AMOUNT, slave.IDENTIFY],
+        `INSERT INTO ${table} (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY${cost ? ', ORC_ID' : ''})
+         VALUES (?, ?, ?, ?${cost ? ', ?' : ''})`,
+        [creditId, slave.DESCRIPTION, slave.AMOUNT, slave.IDENTIFY, ...(cost ? [slave.ORC_ID] : [])],
       );
+    }
+    if (store.adj && store.cancel.copyAdj) {
+      const [adjRows] = await connection.query(
+        `SELECT DESCRIPTION, AMOUNT, IDENTIFY, ORC_ID, FIXTURE_NO, VESSEL
+         FROM ${store.adj.table} WHERE INVOICEID = ? ORDER BY ${store.adj.pk}`,
+        [id],
+      );
+      for (const adj of adjRows || []) {
+        await connection.query(
+          `INSERT INTO ${store.adj.table}
+             (INVOICEID, DESCRIPTION, AMOUNT, IDENTIFY, ORC_ID, FIXTURE_NO, VESSEL)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [creditId, adj.DESCRIPTION, adj.AMOUNT, adj.IDENTIFY, adj.ORC_ID, adj.FIXTURE_NO, adj.VESSEL],
+        );
+      }
     }
 
     await connection.query(
-      `UPDATE other_invoice_master SET STATUS = 8 WHERE INVOICEID = ?`,
+      `UPDATE ${store.master} SET STATUS = 8 WHERE ${store.id} = ?`,
       [id],
     );
-    await inactiveUserAlerts(connection, 'OTHER INVOICE', id);
+    await inactiveUserAlerts(connection, store.alertIdentify, id);
     await connection.commit();
     return { msg: 2, invoiceId: id, creditInvoiceId: creditId, comId: row.COMID, userId };
   } catch (error) {
@@ -1514,25 +1842,39 @@ export async function dbCancelOtherInvoice(invoiceId, userId = appContext.userId
   }
 }
 
-export async function dbReopenOtherInvoice(invoiceId) {
+export async function dbCancelOtherInvoice(invoiceId, userId = appContext.userId, profile = 'spot') {
+  return cancelOtherInvoiceOn(getPool(), getOtherInvoiceStore(profile), invoiceId, userId);
+}
+
+function requireOperation(store, enabled, what) {
+  if (!enabled) {
+    throw Object.assign(new Error(`${what} is not available for ${store.profile} other invoices.`), { status: 404 });
+  }
+}
+
+export async function dbReopenOtherInvoice(invoiceId, profile = 'spot') {
+  const store = getOtherInvoiceStore(profile);
+  requireOperation(store, store.reopen, 'Reopen');
   const pool = getPool();
   const id = str(invoiceId);
   if (!id) throw Object.assign(new Error('Invoice id is required.'), { status: 400 });
 
   const [result] = await pool.query(
-    `UPDATE other_invoice_master
+    `UPDATE ${store.master}
      SET STATUS = 0, PAYMENT_STATUS = ''
-     WHERE INVOICEID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+     WHERE ${store.id} = ? AND MODULEID = ? AND MCOMPANYID = ?`,
     [id, MODULE_ID, COMPANY_ID],
   );
   if (!result.affectedRows) {
     throw Object.assign(new Error('Invoice not found.'), { status: 404 });
   }
-  await inactiveUserAlerts(pool, 'OTHER INVOICE', id);
+  await inactiveUserAlerts(pool, store.alertIdentify, id);
   return { msg: 0, invoiceId: id };
 }
 
-export async function dbDeleteOtherInvoice(invoiceId) {
+export async function dbDeleteOtherInvoice(invoiceId, profile = 'spot') {
+  const store = getOtherInvoiceStore(profile);
+  requireOperation(store, store.hardDelete, 'Delete');
   const pool = getPool();
   const id = str(invoiceId);
   if (!id) throw Object.assign(new Error('Invoice id is required.'), { status: 400 });
@@ -1541,17 +1883,17 @@ export async function dbDeleteOtherInvoice(invoiceId) {
   try {
     await connection.beginTransaction();
     const [result] = await connection.query(
-      `DELETE FROM other_invoice_master WHERE INVOICEID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+      `DELETE FROM ${store.master} WHERE ${store.id} = ? AND MODULEID = ? AND MCOMPANYID = ?`,
       [id, MODULE_ID, COMPANY_ID],
     );
     if (!result.affectedRows) {
       throw Object.assign(new Error('Invoice not found.'), { status: 404 });
     }
-    await connection.query(`DELETE FROM other_invoice_slave WHERE INVOICEID = ?`, [id]);
-    await connection.query(`DELETE FROM other_invoice_slave1 WHERE INVOICEID = ?`, [id]);
+    await connection.query(`DELETE FROM ${store.lines.table} WHERE INVOICEID = ?`, [id]);
+    await connection.query(`DELETE FROM ${store.clubs.table} WHERE INVOICEID = ?`, [id]);
     await connection.query(
-      `DELETE FROM alert_master WHERE IDENTIFYID = ? AND IDENTIFY = 'OTHER INVOICE'`,
-      [id],
+      `DELETE FROM alert_master WHERE IDENTIFYID = ? AND IDENTIFY = ?`,
+      [id, store.alertIdentify],
     ).catch(() => undefined);
     await connection.commit();
     return { msg: 2, invoiceId: id };
@@ -1563,11 +1905,7 @@ export async function dbDeleteOtherInvoice(invoiceId) {
   }
 }
 
-export async function dbGetOtherInvoiceForPdf(invoiceId) {
-  const pool = getPool();
-  const id = str(invoiceId);
-  if (!id) throw Object.assign(new Error('Invoice id is required.'), { status: 400 });
-
+async function dbGetSpotOtherInvoiceForPdf(pool, store, id) {
   const [[row]] = await pool.query(
     `SELECT m.*,
             vm.NAME AS VENDOR_NAME,
@@ -1638,3 +1976,103 @@ export async function dbGetOtherInvoiceForPdf(invoiceId) {
     })),
   };
 }
+
+const PDF_VENDOR_COLUMNS = 'NAME, CODE, STREET_1, STREET_2, CITY, COUNTRY, CITY_POSTAL_CODE, VAT_NUMBER, PHONE, EMAILID, VENDOR_LOGO';
+
+/** Everything PDF 68 (create_tc_other_invoice_pdf) prints. */
+async function dbGetTcOtherInvoiceForPdf(pool, store, id) {
+  const [[row]] = await pool.query(
+    `SELECT * FROM ${store.master} WHERE ${store.id} = ? LIMIT 1`,
+    [id],
+  );
+  if (!row) {
+    throw Object.assign(new Error('Invoice not found.'), { status: 404 });
+  }
+
+  const [[tcMaster]] = await pool.query(
+    `SELECT m.TC_NO, m.CP_DATE1, vim.VESSEL_NAME
+     FROM chartering_estimate_tc_master m
+     LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
+     WHERE m.COMID = ? AND m.MODULEID = ?
+     ORDER BY m.TCOUTID DESC
+     LIMIT 1`,
+    [row.COMID, MODULE_ID],
+  ).catch(() => [[null]]);
+  const [[vendor]] = await pool.query(
+    `SELECT ${PDF_VENDOR_COLUMNS} FROM vendor_master WHERE CODE = ? LIMIT 1`,
+    [row.VENDOR],
+  ).catch(() => [[null]]);
+  const [[owner]] = await pool.query(
+    `SELECT ${PDF_VENDOR_COLUMNS} FROM vendor_master WHERE CODE = ? LIMIT 1`,
+    [row.SHIP_OWNER],
+  ).catch(() => [[null]]);
+  const [[bank]] = await pool.query(
+    `SELECT NAME, BANK, B_ADDRESS, AC_NO, BANK_SWIFT_CODE, IBAN_NO, IFSC FROM banking_details WHERE BD_ID = ? LIMIT 1`,
+    [row.BANKINGID],
+  ).catch(() => [[null]]);
+
+  const vesselNameOf = async (imoId) => {
+    if (!imoId) return '';
+    const [[v]] = await pool.query(
+      `SELECT VESSEL_NAME FROM vessel_imo_master WHERE VESSEL_IMO_ID = ? LIMIT 1`,
+      [imoId],
+    ).catch(() => [[null]]);
+    return str(v?.VESSEL_NAME);
+  };
+
+  const lines = await loadSlaveLineRows(pool, store, id);
+  const adj = await loadAdjRows(pool, store, id);
+  const withVessel = async (rows) => Promise.all(rows.map(async (r) => ({
+    ...r,
+    vesselName: await vesselNameOf(r.vessel),
+  })));
+
+  return {
+    invoiceId: String(row.INVOICEID),
+    invoiceNo: str(row.INVOICE_NO),
+    invoiceType: str(row.INVOICE_TYPE),
+    identity: str(row.INV_IDENTITY),
+    shortDesc: str(row.SHORT_DESC),
+    description: str(row.DESCRIPTION),
+    tcNo: str(tcMaster?.TC_NO),
+    cpDate: tcMaster?.CP_DATE1 ? formatDateDMY(tcMaster.CP_DATE1) : '',
+    vesselName: str(tcMaster?.VESSEL_NAME),
+    invoiceDate: formatDateDMY(row.INVOICE_DATE),
+    dueDate: formatDateDMY(row.DUE_DATE),
+    paymentTerms: str(row.PAYMENT_TERMS),
+    amount: money2(row.AMOUNT),
+    finalAmount: money2(row.FINAL_AMOUNT),
+    netPayableTax: money2(row.NET_PAYABLE_TAX),
+    exchangeRate: Number(row.EXCHANGE_RATE) || 0,
+    exchangeCurrency: str(row.EXCHANGE_CURRENCY),
+    taxApplicable: Number(row.RDOTAXAPPLICABLE),
+    gstVat: Number(row.RDOVATGST),
+    sgstPercent: parseAmount(row.SGST_PERCENT),
+    cgstPercent: parseAmount(row.CGST_PERCENT),
+    igstPercent: parseAmount(row.IGST_PERCENT),
+    vatPercent: parseAmount(row.VAT_PERCENT),
+    sgstAmount: money2(row.SGST_PERCENT_AMOUNT),
+    cgstAmount: money2(row.CGST_PERCENT_AMOUNT),
+    igstAmount: money2(row.IGST_PERCENT_AMOUNT),
+    vatAmount: money2(row.VAT_PERCENT_AMOUNT),
+    vendor: vendor || {},
+    owner: owner || {},
+    bank: bank || {},
+    addRows: lines.addRows,
+    subRows: lines.subRows,
+    addAdjRows: await withVessel(adj.addAdjRows),
+    lessAdjRows: await withVessel(adj.lessAdjRows),
+  };
+}
+
+export async function dbGetOtherInvoiceForPdf(invoiceId, profile = 'spot') {
+  const store = getOtherInvoiceStore(profile);
+  const pool = getPool();
+  const id = str(invoiceId);
+  if (!id) throw Object.assign(new Error('Invoice id is required.'), { status: 400 });
+  return store.pdf === 'tc'
+    ? dbGetTcOtherInvoiceForPdf(pool, store, id)
+    : dbGetSpotOtherInvoiceForPdf(pool, store, id);
+}
+
+export { computePayable };

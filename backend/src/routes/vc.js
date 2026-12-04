@@ -34,6 +34,7 @@ import {
 import {
   deleteAgencyLetter,
   getAgencyLetterForm,
+  getAgencyLetterPort,
   saveAgencyLetter,
 } from '../services/agencyLetterService.js';
 import { getOpsPdaFda, reviewOpsPdaFda } from '../services/opsPdaFdaService.js';
@@ -44,12 +45,9 @@ import {
   getOpsDocuments,
 } from '../services/opsDocumentsService.js';
 import { mapUploadedFiles, ticketUpload } from '../utils/ticketAttachments.js';
-import {
-  deleteAgencyLetterTc,
-  getAgencyLetterTcForm,
-  saveAgencyLetterTc,
-} from '../services/agencyLetterTcService.js';
 import { getPaymentGridTc } from '../services/paymentGridTcService.js';
+import { getTcSoaReport } from '../services/tcSoaReportService.js';
+import { generateTcSoaReportPdf } from '../services/tcSoaReportPdfService.js';
 import { getPaymentGridVc } from '../services/paymentGridVcService.js';
 import { getVoyageStatus } from '../services/voyageStatusService.js';
 import {
@@ -127,8 +125,15 @@ import {
 import { getTcChecklist, saveTcChecklist } from '../services/tcChecklistService.js';
 import { getTcCostSheet, saveTcCostSheet } from '../services/tcCostSheetService.js';
 import { mergeVesselAttachments, vesselUpload } from '../utils/vesselAttachments.js';
+import tcHireStatementRoutes from './tcHireStatement.js';
+import tcHireInvoiceRoutes from './tcHireInvoice.js';
+import tcPaymentAdviceRoutes from './tcPaymentAdvice.js';
 
 const router = Router();
+
+router.use(tcHireStatementRoutes);
+router.use(tcHireInvoiceRoutes);
+router.use(tcPaymentAdviceRoutes);
 
 function parseBodyJsonField(body, key) {
   const value = body?.[key];
@@ -629,102 +634,127 @@ router.get('/ops/request-port-cost/:reqId/pdf', asyncHandler(async (req, res) =>
   res.send(buffer);
 }));
 
-router.get('/ops/other-invoice', asyncHandler(async (req, res) => {
-  const user = getRequestUser(req);
-  res.json(await getOtherInvoiceForm({
-    id: req.query.id,
-    name: req.query.name,
-    amountTitle: req.query.amountTitle || req.query.amounttitle,
-    page: req.query.page || '1',
-    portType: req.query.portType || req.query.porttype,
-    randomId: req.query.randomId || req.query.randomid,
-    portId: req.query.portId || req.query.portid,
-    voyageNo: req.query.voyageNo || req.query.voyage_no || '',
-    userId: user?.id,
-    mgmtUser: resolveRequestIsMgmtUser(req),
+/** Other Invoice routes for both Ops families; the profile picks the invoice store. */
+for (const [prefix, profile] of [['/ops', 'spot'], ['/ops-tc', 'tc']]) {
+  router.get(`${prefix}/other-invoice`, asyncHandler(async (req, res) => {
+    const user = getRequestUser(req);
+    const q = req.query;
+    res.json(await getOtherInvoiceForm({
+      // Spot context: one comma id plus the cost-sheet leg.
+      id: q.id,
+      name: q.name,
+      amountTitle: q.amountTitle || q.amounttitle,
+      portType: q.portType || q.porttype,
+      portId: q.portId || q.portid,
+      voyageNo: q.voyageNo || q.voyage_no || '',
+      // TC context: the Contract Finance link keys.
+      comId: q.comId || q.comid,
+      vendorId: q.vendor,
+      amount: q.amount,
+      desc: q.desc,
+      invType: q.invtype || q.invType,
+      page: q.page || '1',
+      randomId: q.randomId || q.randomid,
+      userId: user?.id,
+      mgmtUser: resolveRequestIsMgmtUser(req),
+    }, profile));
   }));
-}));
 
-router.get('/ops/other-invoice/banking/:bdId', asyncHandler(async (req, res) => {
-  getRequestUser(req);
-  const detail = await getOtherInvoiceBanking(req.params.bdId);
-  if (!detail) {
-    res.status(404).json({ message: 'Banking details not found.' });
-    return;
-  }
-  res.json(detail);
-}));
+  router.get(`${prefix}/other-invoice/banking/:bdId`, asyncHandler(async (req, res) => {
+    getRequestUser(req);
+    const detail = await getOtherInvoiceBanking(req.params.bdId);
+    if (!detail) {
+      res.status(404).json({ message: 'Banking details not found.' });
+      return;
+    }
+    res.json(detail);
+  }));
 
-router.post('/ops/other-invoice', vesselUpload, asyncHandler(async (req, res) => {
-  const user = getRequestUser(req);
-  const body = parseOtherInvoiceBody(req.body || {});
-  const existingUpload = String(body.existingUpload || body.upload || body.txtCRMFILE || '')
-    .split(',').map((s) => s.trim()).filter(Boolean);
-  const existingUploadName = String(body.existingUploadName || body.uploadName || body.txtCRMNAME || '')
-    .split(',').map((s) => s.trim()).filter(Boolean);
-  const { attachment, attachmentName } = mergeVesselAttachments(
-    existingUpload,
-    existingUploadName,
-    req.files || [],
-  );
-  res.status(201).json(await saveOtherInvoice({ ...body, upload: attachment, uploadName: attachmentName }, { userId: user?.id }));
-}));
+  router.post(`${prefix}/other-invoice`, vesselUpload, asyncHandler(async (req, res) => {
+    const user = getRequestUser(req);
+    const body = parseOtherInvoiceBody(req.body || {});
+    const existingUpload = String(body.existingUpload || body.upload || body.txtCRMFILE || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const existingUploadName = String(body.existingUploadName || body.uploadName || body.txtCRMNAME || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const { attachment, attachmentName } = mergeVesselAttachments(
+      existingUpload,
+      existingUploadName,
+      req.files || [],
+    );
+    res.status(201).json(await saveOtherInvoice(
+      { ...body, upload: attachment, uploadName: attachmentName },
+      { userId: user?.id },
+      profile,
+    ));
+  }));
 
-router.post('/ops/other-invoice/:invoiceId/payment', (req, res, next) => {
-  const ct = String(req.headers['content-type'] || '');
-  if (!ct.includes('multipart/form-data')) {
-    next();
-    return;
-  }
-  ticketUpload(req, res, (err) => {
-    if (err) next(err);
-    else next();
-  });
-}, asyncHandler(async (req, res) => {
-  const user = getRequestUser(req);
-  const body = parseOtherInvoiceBody(req.body || {});
-  res.json(await receiveOtherInvoicePayment(req.params.invoiceId, {
-    amount: body.amount || body.txtP_PR,
-    paymentDate: body.paymentDate || body.txtP_Date || body.date,
-    remarks: body.remarks || body.txtP_Remarks || '',
-    paymentRows: body.paymentRows,
-    upload: body.upload,
-    uploadName: body.uploadName,
-  }, { userId: user?.id }));
-}));
+  router.post(`${prefix}/other-invoice/:invoiceId/payment`, (req, res, next) => {
+    const ct = String(req.headers['content-type'] || '');
+    if (!ct.includes('multipart/form-data')) {
+      next();
+      return;
+    }
+    ticketUpload(req, res, (err) => {
+      if (err) next(err);
+      else next();
+    });
+  }, asyncHandler(async (req, res) => {
+    const user = getRequestUser(req);
+    const body = parseOtherInvoiceBody(req.body || {});
+    const existingUpload = String(body.existingUpload || body.upload || body.txtCRMFILE1 || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const existingUploadName = String(body.existingUploadName || body.uploadName || body.txtCRMNAME1 || '')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const { attachment, attachmentName } = mergeVesselAttachments(
+      existingUpload,
+      existingUploadName,
+      req.files || [],
+    );
+    res.json(await receiveOtherInvoicePayment(req.params.invoiceId, {
+      amount: body.amount || body.txtP_PR,
+      paymentDate: body.paymentDate || body.txtP_Date || body.date,
+      remarks: body.remarks || body.txtP_Remarks || '',
+      paymentRows: body.paymentRows,
+      upload: attachment,
+      uploadName: attachmentName,
+    }, { userId: user?.id }, profile));
+  }));
 
-router.post('/ops/other-invoice/:invoiceId/cancel', asyncHandler(async (req, res) => {
-  if (!resolveRequestIsMgmtUser(req)) {
-    res.status(403).json({ message: 'Only management users can cancel invoices.' });
-    return;
-  }
-  const user = getRequestUser(req);
-  res.json(await cancelOtherInvoice(req.params.invoiceId, { userId: user?.id }));
-}));
+  router.post(`${prefix}/other-invoice/:invoiceId/cancel`, asyncHandler(async (req, res) => {
+    if (!resolveRequestIsMgmtUser(req)) {
+      res.status(403).json({ message: 'Only management users can cancel invoices.' });
+      return;
+    }
+    const user = getRequestUser(req);
+    res.json(await cancelOtherInvoice(req.params.invoiceId, { userId: user?.id }, profile));
+  }));
 
-router.post('/ops/other-invoice/:invoiceId/reopen', asyncHandler(async (req, res) => {
-  if (!resolveRequestIsMgmtUser(req)) {
-    res.status(403).json({ message: 'Only management users can reopen invoices.' });
-    return;
-  }
-  res.json(await reopenOtherInvoice(req.params.invoiceId));
-}));
+  // Reopen and permanent delete exist for Spot only; the TC store answers 404.
+  router.post(`${prefix}/other-invoice/:invoiceId/reopen`, asyncHandler(async (req, res) => {
+    if (!resolveRequestIsMgmtUser(req)) {
+      res.status(403).json({ message: 'Only management users can reopen invoices.' });
+      return;
+    }
+    res.json(await reopenOtherInvoice(req.params.invoiceId, profile));
+  }));
 
-router.delete('/ops/other-invoice/:invoiceId', asyncHandler(async (req, res) => {
-  if (!resolveRequestIsMgmtUser(req)) {
-    res.status(403).json({ message: 'Only management users can delete invoices.' });
-    return;
-  }
-  res.json(await deleteOtherInvoice(req.params.invoiceId));
-}));
+  router.delete(`${prefix}/other-invoice/:invoiceId`, asyncHandler(async (req, res) => {
+    if (!resolveRequestIsMgmtUser(req)) {
+      res.status(403).json({ message: 'Only management users can delete invoices.' });
+      return;
+    }
+    res.json(await deleteOtherInvoice(req.params.invoiceId, profile));
+  }));
 
-router.get('/ops/other-invoice/:invoiceId/pdf', asyncHandler(async (req, res) => {
-  getRequestUser(req);
-  const { buffer, filename } = await generateOtherInvoicePdf(req.params.invoiceId);
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(buffer);
-}));
+  router.get(`${prefix}/other-invoice/:invoiceId/pdf`, asyncHandler(async (req, res) => {
+    getRequestUser(req);
+    const { buffer, filename } = await generateOtherInvoicePdf(req.params.invoiceId, profile);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }));
+}
 
 router.get('/ops/hire-statement', asyncHandler(async (req, res) => {
   const user = getRequestUser(req);
@@ -989,11 +1019,6 @@ router.delete('/ops-tc/documents', asyncHandler(async (req, res) => {
   res.json(await deleteOpsDocument(comId, fileName));
 }));
 
-router.get('/ops/agency-letter', asyncHandler(async (req, res) => {
-  const comId = req.query.comId || req.query.comid;
-  res.json(await getAgencyLetterForm(comId));
-}));
-
 router.get('/ops/pda-fda', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
   res.json(await getOpsPdaFda(comId));
@@ -1003,28 +1028,44 @@ router.post('/ops/pda-fda/review', asyncHandler(async (req, res) => {
   res.json(await reviewOpsPdaFda(req.body || {}));
 }));
 
-router.post('/ops/agency-letter', asyncHandler(async (req, res) => {
-  const result = await saveAgencyLetter(req.body || {});
-  res.json(result);
-}));
+/** Letter routes for both Ops families; the profile picks the letter store. */
+for (const [prefix, profile] of [['/ops', 'spot'], ['/ops-tc', 'tc']]) {
+  router.get(`${prefix}/agency-letter`, asyncHandler(async (req, res) => {
+    const comId = req.query.comId || req.query.comid;
+    res.json(await getAgencyLetterForm(comId, profile));
+  }));
 
-router.delete('/ops/agency-letter/:genAgencyId', asyncHandler(async (req, res) => {
-  res.json(await deleteAgencyLetter(req.params.genAgencyId));
-}));
+  router.get(`${prefix}/agency-letter/port`, asyncHandler(async (req, res) => {
+    res.json(await getAgencyLetterPort(profile, {
+      comId: req.query.comId || req.query.comid,
+      portId: req.query.portId,
+      agentCode: req.query.agentCode,
+    }));
+  }));
 
-router.get('/ops/agency-letter/:genAgencyId/pdf', asyncHandler(async (req, res) => {
-  const { buffer, filename } = await generateAgencyLetterPdf(req.params.genAgencyId, {
-    type: req.query.type || 'pda',
-    portType: req.query.portType || req.query.port_type || '',
-    comId: req.query.comId || req.query.comid || '',
-    portId: req.query.portId || req.query.port_name || '',
-    agentCode: req.query.agentCode || req.query.agent_code || '',
-    randomId: req.query.randomId || req.query.randomno || '',
-  });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(buffer);
-}));
+  router.post(`${prefix}/agency-letter`, asyncHandler(async (req, res) => {
+    res.json(await saveAgencyLetter(req.body || {}, profile));
+  }));
+
+  router.delete(`${prefix}/agency-letter/:genAgencyId`, asyncHandler(async (req, res) => {
+    res.json(await deleteAgencyLetter(req.params.genAgencyId, profile));
+  }));
+
+  router.get(`${prefix}/agency-letter/:genAgencyId/pdf`, asyncHandler(async (req, res) => {
+    const { buffer, filename } = await generateAgencyLetterPdf(req.params.genAgencyId, {
+      profile,
+      type: req.query.type || 'pda',
+      portType: req.query.portType || req.query.port_type || '',
+      comId: req.query.comId || req.query.comid || '',
+      portId: req.query.portId || req.query.port_name || '',
+      agentCode: req.query.agentCode || req.query.agent_code || '',
+      randomId: req.query.randomId || req.query.randomno || '',
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  }));
+}
 
 router.get('/ops/compare-sheets', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
@@ -1190,28 +1231,22 @@ router.post('/ops-tc/checklist', asyncHandler(async (req, res) => {
   res.json(await saveTcChecklist(comId, req.body || {}));
 }));
 
-router.get('/ops-tc/agency-letter', asyncHandler(async (req, res) => {
-  const comId = req.query.comId || req.query.comid;
-  res.json(await getAgencyLetterTcForm(comId));
-}));
-
-router.post('/ops-tc/agency-letter', asyncHandler(async (req, res) => {
-  res.json(await saveAgencyLetterTc(req.body || {}));
-}));
-
-router.delete('/ops-tc/agency-letter/:genAgencyTcId', asyncHandler(async (req, res) => {
-  res.json(await deleteAgencyLetterTc(req.params.genAgencyTcId));
-}));
-
-router.get('/ops-tc/agency-letter/:genAgencyTcId/pdf', asyncHandler(async (_req, res) => {
-  res.status(501).json({
-    message: 'TC Agency letter PDF generation is not migrated yet (legacy allPdf.php?id=66).',
-  });
-}));
-
 router.get('/ops-tc/payment-grid', asyncHandler(async (req, res) => {
   const comId = req.query.comId || req.query.comid;
-  res.json(await getPaymentGridTc(comId));
+  res.json(await getPaymentGridTc(comId, { page: req.query.page || '1', userId: getRequestUser(req)?.id }));
+}));
+
+router.get('/ops-tc/soa-report', asyncHandler(async (req, res) => {
+  const comId = req.query.comId || req.query.comid;
+  res.json(await getTcSoaReport(comId));
+}));
+
+router.get('/ops-tc/soa-report/pdf', asyncHandler(async (req, res) => {
+  const comId = req.query.comId || req.query.comid;
+  const { buffer, filename } = await generateTcSoaReportPdf(comId);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(buffer);
 }));
 
 router.get('/ops-tc/compare-sheets', asyncHandler(async (req, res) => {

@@ -13,16 +13,7 @@ import {
 } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { notifyRecentWorkUpdated } from '../../../services/recentWork.js';
-import {
-  cancelOtherInvoice,
-  deleteOtherInvoice,
-  downloadOtherInvoicePdf,
-  fetchOtherInvoiceBanking,
-  fetchOtherInvoiceForm,
-  receiveOtherInvoicePayment,
-  reopenOtherInvoice,
-  saveOtherInvoice,
-} from '../../../services/opsVc.js';
+import { OTHER_INVOICE_PROFILES } from './otherInvoiceProfiles.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import styles from './OpsVcOtherInvoicePage.module.css';
 
@@ -30,7 +21,22 @@ const EMPTY_LINE = () => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
   description: '',
   amount: '',
+  costType: '',
 });
+
+const EMPTY_ADJ = () => ({
+  id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+  costType: '',
+  fixtureNo: '',
+  vessel: '',
+  description: '',
+  amount: '',
+});
+
+function todayDmy() {
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+}
 
 function parseAmount(value) {
   const n = Number(String(value ?? '').replace(/,/g, '').trim());
@@ -53,8 +59,28 @@ function withClientIds(rows, factory) {
     ...row,
     id: row.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     description: strOrEmpty(row.description),
-    amount: row.amount == null || row.amount === '' ? '' : String(row.amount),
+    // Legacy-saved blank rows (amount 0, no text) render as empty rows.
+    amount: row.amount == null || row.amount === '' || (Number(row.amount) === 0 && !row.description) ? '' : String(row.amount),
+    costType: strOrEmpty(row.costType),
+    fixtureNo: strOrEmpty(row.fixtureNo),
+    vessel: strOrEmpty(row.vessel),
   }));
+}
+
+function NativeSelect({ value, options, onChange, label }) {
+  return (
+    <select
+      className={styles.input}
+      aria-label={label}
+      value={value || ''}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">----Select From List----</option>
+      {options.map((option, index) => (
+        <option key={`${index}-${option.value}`} value={option.value}>{option.label}</option>
+      ))}
+    </select>
+  );
 }
 
 function FormSelect({ id, label, value, options, onChange, required = false }) {
@@ -151,10 +177,12 @@ function ChecklistSection({ title, rows, onToggle }) {
   );
 }
 
-function PaymentModal({ invoice, onClose, onSubmit }) {
-  const [amount, setAmount] = useState(invoice?.amount || '');
-  const [paymentDate, setPaymentDate] = useState('');
-  const [remarks, setRemarks] = useState('');
+function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
+  // Receipt mode (TC): Amount is the invoice total, "Payment Received" is the running total
+  // received so far and can be entered again; date and remarks are required.
+  const [amount, setAmount] = useState(receipt ? (invoice?.pAmt || '') : (invoice?.amount || ''));
+  const [paymentDate, setPaymentDate] = useState(receipt ? (invoice?.pDate || todayDmy()) : '');
+  const [remarks, setRemarks] = useState(receipt ? (invoice?.remarks || '') : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -184,8 +212,14 @@ function PaymentModal({ invoice, onClose, onSubmit }) {
         </h4>
         {error ? <div className={styles.modalError}>{error}</div> : null}
         <form onSubmit={handleSubmit}>
+          {receipt ? (
+            <div className={styles.modalField}>
+              <label htmlFor="oiInvoiceAmount">Amount</label>
+              <input id="oiInvoiceAmount" value={money2(invoice?.amount).toFixed(2)} readOnly />
+            </div>
+          ) : null}
           <div className={styles.modalField}>
-            <label htmlFor="oiPaymentAmount">Amount</label>
+            <label htmlFor="oiPaymentAmount">{receipt ? 'Payment Received' : 'Amount'}</label>
             <input
               id="oiPaymentAmount"
               value={amount}
@@ -210,6 +244,7 @@ function PaymentModal({ invoice, onClose, onSubmit }) {
               rows={3}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
+              required={receipt}
             />
           </div>
           <div className={styles.modalActions}>
@@ -222,7 +257,7 @@ function PaymentModal({ invoice, onClose, onSubmit }) {
   );
 }
 
-function LineSection({ title, rows, onAdd, onRemove, onUpdate }) {
+function LineSection({ title, rows, onAdd, onRemove, onUpdate, costOptions = null }) {
   return (
     <div className={styles.section}>
       <h3 className={styles.sectionTitle}>{title}</h3>
@@ -231,6 +266,7 @@ function LineSection({ title, rows, onAdd, onRemove, onUpdate }) {
           <thead>
             <tr>
               <th style={{ width: 36 }} />
+              {costOptions ? <th style={{ width: '24%' }}>Cost type</th> : null}
               <th>Description</th>
               <th style={{ width: '18%' }}>Amount</th>
             </tr>
@@ -242,6 +278,96 @@ function LineSection({ title, rows, onAdd, onRemove, onUpdate }) {
                   <RowDelButton
                     onClick={() => onRemove(row.id)}
                     aria-label={`Remove ${title} row`}
+                  />
+                </td>
+                {costOptions ? (
+                  <td>
+                    <NativeSelect
+                      label={`${title} cost type`}
+                      value={row.costType}
+                      options={costOptions}
+                      onChange={(value) => onUpdate(row.id, { costType: value })}
+                    />
+                  </td>
+                ) : null}
+                <td>
+                  <textarea
+                    className={styles.textarea}
+                    rows={2}
+                    value={row.description}
+                    onChange={(event) => onUpdate(row.id, { description: event.target.value })}
+                    placeholder="Description..."
+                  />
+                </td>
+                <td>
+                  <input
+                    className={styles.input}
+                    value={row.amount}
+                    onChange={(event) => onUpdate(row.id, { amount: event.target.value })}
+                    placeholder="Amount"
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className={styles.lineActions}>
+          <RowAddButton label="Add row" onClick={onAdd} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdjSection({
+  title, rows, costOptions, fixtureOptions, vesselOptions, onAdd, onRemove, onUpdate,
+}) {
+  return (
+    <div className={styles.section}>
+      <h3 className={styles.sectionTitle}>{title}</h3>
+      <div className={styles.sectionBody}>
+        <table className={styles.linesTable}>
+          <thead>
+            <tr>
+              <th style={{ width: 36 }} />
+              <th>Cost type</th>
+              <th>Fixture no</th>
+              <th>Vessel</th>
+              <th style={{ width: '16%' }}>Description</th>
+              <th style={{ width: '16%' }}>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <RowDelButton onClick={() => onRemove(row.id)} aria-label={`Remove ${title} row`} />
+                </td>
+                <td>
+                  <NativeSelect
+                    label={`${title} cost type`}
+                    value={row.costType}
+                    options={costOptions}
+                    onChange={(value) => onUpdate(row.id, { costType: value })}
+                  />
+                </td>
+                <td>
+                  <NativeSelect
+                    label={`${title} fixture no`}
+                    value={row.fixtureNo}
+                    options={fixtureOptions}
+                    onChange={(value) => onUpdate(row.id, {
+                      fixtureNo: value,
+                      vessel: fixtureOptions.find((o) => o.value === value)?.vesselId || '',
+                    })}
+                  />
+                </td>
+                <td>
+                  <NativeSelect
+                    label={`${title} vessel`}
+                    value={row.vessel}
+                    options={vesselOptions}
+                    onChange={(value) => onUpdate(row.id, { vessel: value })}
                   />
                 </td>
                 <td>
@@ -276,19 +402,17 @@ function LineSection({ title, rows, onAdd, onRemove, onUpdate }) {
 /**
  * React port of PHP invoice_others.php (Demurrage Invoice/Payment + Other Income Invoice).
  */
-export default function OpsVcOtherInvoicePage() {
+export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
   const alert = useAlert();
   const confirm = useConfirm();
   const [searchParams] = useSearchParams();
 
-  const id = searchParams.get('id') || '';
-  const name = searchParams.get('name') || '';
-  const amountTitle = searchParams.get('amountTitle') || searchParams.get('amounttitle') || '';
-  const page = searchParams.get('page') || '1';
-  const portType = searchParams.get('portType') || searchParams.get('porttype') || '';
-  const randomId = searchParams.get('randomId') || searchParams.get('randomid') || '';
-  const portId = searchParams.get('portId') || searchParams.get('portid') || '';
-  const voyageNo = searchParams.get('voyageNo') || searchParams.get('voyage_no') || '';
+  const cfg = OTHER_INVOICE_PROFILES[profile] || OTHER_INVOICE_PROFILES.spot;
+  const sec = cfg.sections;
+  const urlContext = useMemo(() => cfg.readContext(searchParams), [cfg, searchParams]);
+  const {
+    id = '', name = '', amountTitle = '', page = '1', portType = '', randomId = '', portId = '',
+  } = urlContext;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -299,6 +423,8 @@ export default function OpsVcOtherInvoicePage() {
   const [invoiceStatus, setInvoiceStatus] = useState(null);
   const [addRows, setAddRows] = useState([EMPTY_LINE()]);
   const [subRows, setSubRows] = useState([EMPTY_LINE()]);
+  const [addAdjRows, setAddAdjRows] = useState([EMPTY_ADJ()]);
+  const [lessAdjRows, setLessAdjRows] = useState([EMPTY_ADJ()]);
   const [demRows, setDemRows] = useState([]);
   const [otherIncomeRows, setOtherIncomeRows] = useState([]);
   const [attachFiles, setAttachFiles] = useState([]);
@@ -309,12 +435,23 @@ export default function OpsVcOtherInvoicePage() {
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [reloadToken, setReloadToken] = useState(0);
 
-  const backHref = useMemo(() => {
-    const comId = context?.comId || id.split(',')[0] || '';
-    return appPath(
-      `/internal-user/vc/ops/payment-grid?comid=${encodeURIComponent(comId)}&page=${encodeURIComponent(page)}`,
-    );
-  }, [context?.comId, id, page]);
+  const backHref = useMemo(
+    () => appPath(cfg.backHref(context, urlContext)),
+    [cfg, context, urlContext],
+  );
+
+  const costOptions = useMemo(
+    () => (context?.orcOptions || []).map((row) => ({ value: row.id, label: row.name })),
+    [context?.orcOptions],
+  );
+  const fixtureOptions = useMemo(
+    () => (context?.fixtures || []).map((row) => ({ value: row.id, label: row.name, vesselId: row.vesselId })),
+    [context?.fixtures],
+  );
+  const vesselOptions = useMemo(
+    () => (context?.vessels || []).map((row) => ({ value: row.id, label: row.name })),
+    [context?.vessels],
+  );
 
   const ownerOptions = useMemo(
     () => (context?.owners || []).map((row) => ({ value: row.id, label: row.name })),
@@ -337,13 +474,12 @@ export default function OpsVcOtherInvoicePage() {
     const club = [...demRows, ...otherIncomeRows]
       .filter((row) => row.checked)
       .reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const addTotal = addRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const subTotal = subRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    return money2(gross + club + addTotal - subTotal);
-  }, [form.grossAmt, demRows, otherIncomeRows, addRows, subRows]);
+    const sum = (rows) => rows.reduce((total, row) => total + parseAmount(row.amount), 0);
+    return money2(gross + club + sum(addRows) + sum(addAdjRows) - sum(subRows) - sum(lessAdjRows));
+  }, [form.grossAmt, demRows, otherIncomeRows, addRows, subRows, addAdjRows, lessAdjRows]);
 
   const bankingOptions = useMemo(() => {
-    const useVendor = netForBanking < 0 && (context?.vendorBanking || []).length;
+    const useVendor = sec.vendorBank && netForBanking < 0 && (context?.vendorBanking || []).length;
     const source = useVendor ? (context?.vendorBanking || []) : (context?.bankingDetails || []);
     return [
       { value: '', label: '----Select From List----' },
@@ -352,7 +488,7 @@ export default function OpsVcOtherInvoicePage() {
         label: row.name || String(row.id),
       })),
     ];
-  }, [context?.bankingDetails, context?.vendorBanking, netForBanking]);
+  }, [context?.bankingDetails, context?.vendorBanking, netForBanking, sec.vendorBank]);
 
   const auth = useMemo(() => {
     const fromCtx = context?.auth || {};
@@ -376,8 +512,11 @@ export default function OpsVcOtherInvoicePage() {
     const clubTotal = [...demRows, ...otherIncomeRows]
       .filter((row) => row.checked)
       .reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const addTotal = addRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
-    const subTotal = subRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
+    const sum = (rows) => rows.reduce((total, row) => total + parseAmount(row.amount), 0);
+    // TC (otherinvoicetc.php getFullClaculation) rounds each subtotal; Spot rounds once, at the net.
+    const subtotal = cfg.roundSubtotals ? money2 : (value) => value;
+    const addTotal = subtotal(sum(addRows)) + subtotal(sum(addAdjRows));
+    const subTotal = subtotal(sum(subRows)) + subtotal(sum(lessAdjRows));
     const netPayable = money2(gross + clubTotal + addTotal - subTotal);
 
     const sgstAmount = money2((netPayable * parseAmount(form.sgstPercent)) / 100);
@@ -408,6 +547,7 @@ export default function OpsVcOtherInvoicePage() {
       exchanged,
     };
   }, [
+    cfg.roundSubtotals,
     form.grossAmt,
     form.taxApplicable,
     form.gstVat,
@@ -418,6 +558,8 @@ export default function OpsVcOtherInvoicePage() {
     form.exchangeRate,
     addRows,
     subRows,
+    addAdjRows,
+    lessAdjRows,
     demRows,
     otherIncomeRows,
   ]);
@@ -438,14 +580,14 @@ export default function OpsVcOtherInvoicePage() {
 
     setForm({
       shipOwner: strOrEmpty(prefill.shipOwner),
-      invType: strOrEmpty(prefill.invType || 'Interim'),
+      invType: strOrEmpty(prefill.invType),
       manualVendorName: strOrEmpty(prefill.manualVendorName),
       invoiceNo: strOrEmpty(prefill.invoiceNo),
       invoiceDate: strOrEmpty(prefill.invoiceDate),
       dueDate: strOrEmpty(prefill.dueDate),
       cpDate: strOrEmpty(prefill.cpDate),
-      exchangeCurrency: strOrEmpty(prefill.exchangeCurrency || data.currency || 'USD'),
-      exchangeRate: strOrEmpty(prefill.exchangeRate || '1'),
+      exchangeCurrency: strOrEmpty(prefill.exchangeCurrency),
+      exchangeRate: strOrEmpty(prefill.exchangeRate),
       exchangeDate: strOrEmpty(prefill.exchangeDate),
       paymentTerms: strOrEmpty(prefill.paymentTerms),
       remarks: strOrEmpty(prefill.remarks),
@@ -474,6 +616,8 @@ export default function OpsVcOtherInvoicePage() {
 
     setAddRows(withClientIds(current?.addRows, EMPTY_LINE));
     setSubRows(withClientIds(current?.subRows, EMPTY_LINE));
+    setAddAdjRows(withClientIds(current?.addAdjRows, EMPTY_ADJ));
+    setLessAdjRows(withClientIds(current?.lessAdjRows, EMPTY_ADJ));
 
     setDemRows((data.demurrageClubRows || []).map((row, index) => ({
       ...row,
@@ -490,8 +634,8 @@ export default function OpsVcOtherInvoicePage() {
   }, []);
 
   useEffect(() => {
-    if (!id) {
-      setError('Invoice context id is required.');
+    if (!cfg.isReady(urlContext)) {
+      setError(cfg.missingMessage);
       setLoading(false);
       return;
     }
@@ -500,20 +644,7 @@ export default function OpsVcOtherInvoicePage() {
       setLoading(true);
       setError('');
       try {
-        const data = await fetchOtherInvoiceForm({
-          id,
-          name,
-          amountTitle,
-          amounttitle: amountTitle,
-          page,
-          portType,
-          porttype: portType,
-          randomId,
-          randomid: randomId,
-          portId,
-          portid: portId,
-          voyageNo,
-        });
+        const data = await cfg.fetchForm(cfg.formParams(urlContext));
         if (cancelled) return;
         applyContext(data);
       } catch (err) {
@@ -526,7 +657,7 @@ export default function OpsVcOtherInvoicePage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [id, name, amountTitle, page, portType, randomId, portId, voyageNo, reloadToken, applyContext]);
+  }, [cfg, urlContext, reloadToken, applyContext]);
 
   useEffect(() => {
     const bdId = form.nob;
@@ -535,21 +666,21 @@ export default function OpsVcOtherInvoicePage() {
       return;
     }
     const vendorHit = (context?.vendorBanking || []).find((row) => String(row.id) === String(bdId));
-    if (vendorHit && netForBanking < 0) {
+    if (sec.vendorBank && vendorHit && netForBanking < 0) {
       setBankingDetail(vendorHit);
       return;
     }
     let cancelled = false;
     (async () => {
       try {
-        const detail = await fetchOtherInvoiceBanking(bdId);
+        const detail = await cfg.banking(bdId);
         if (!cancelled) setBankingDetail(detail);
       } catch {
         if (!cancelled) setBankingDetail(null);
       }
     })();
     return () => { cancelled = true; };
-  }, [form.nob, context?.vendorBanking, netForBanking]);
+  }, [cfg, sec.vendorBank, form.nob, context?.vendorBanking, netForBanking]);
 
   const updateField = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -593,6 +724,13 @@ export default function OpsVcOtherInvoicePage() {
     .map((row) => ({
       description: row.description,
       amount: row.amount,
+      costType: row.costType,
+    }));
+
+  const filterAdjRows = (rows) => rows
+    .filter((row) => String(row.description || '').trim() || String(row.amount || '').trim())
+    .map(({ costType, fixtureNo, vessel, description, amount }) => ({
+      costType, fixtureNo, vessel, description, amount,
     }));
 
   const buildFormData = (status) => {
@@ -613,6 +751,7 @@ export default function OpsVcOtherInvoicePage() {
     append('page', page);
     append('portType', context.portType || portType);
     append('randomId', context.randomId || randomId);
+    append('shortDesc', context.shortDesc);
     append('portId', context.portId || portId);
     append('cpDate', form.cpDate || context.cpDate);
     append('status', status);
@@ -647,6 +786,10 @@ export default function OpsVcOtherInvoicePage() {
     fd.append('selApprovers', JSON.stringify(form.selApprovers || []));
     fd.append('addRows', JSON.stringify(filterLineRows(addRows)));
     fd.append('subRows', JSON.stringify(filterLineRows(subRows)));
+    if (sec.adjustments) {
+      fd.append('adjAddRows', JSON.stringify(filterAdjRows(addAdjRows)));
+      fd.append('adjSubRows', JSON.stringify(filterAdjRows(lessAdjRows)));
+    }
     fd.append('demurrageClubRows', JSON.stringify(
       demRows.filter((row) => row.checked).map((row) => ({
         id: row.id,
@@ -686,7 +829,12 @@ export default function OpsVcOtherInvoicePage() {
       [form.exchangeRate, 'Exchange Rate'],
       [form.exchangeCurrency, 'Exchange Currency'],
       [form.paymentTerms, 'Payment Terms'],
-      [form.paymentStatus, 'Invoice Hold / Payable'],
+      ...(sec.holdPayable ? [[form.paymentStatus, 'Invoice Hold / Payable']] : []),
+      ...(sec.hireDetails ? [
+        [form.atten, 'Attn'],
+        [form.exchangeDate, 'Exchange Date'],
+        [form.nob, 'Banking Details'],
+      ] : []),
     ].find(([value]) => !String(value || '').trim());
 
     if (missing) {
@@ -696,6 +844,25 @@ export default function OpsVcOtherInvoicePage() {
         confirmLabel: 'OK',
       });
       return false;
+    }
+
+    if (sec.adjustments) {
+      const filled = (row) => String(row.description || '').trim() || String(row.amount || '').trim()
+        || row.costType || row.fixtureNo;
+      const bad = [...addAdjRows, ...lessAdjRows].find((row) => filled(row)
+        && !(row.costType && row.fixtureNo && row.vessel && String(row.amount || '').trim()));
+      if (bad) {
+        await alert({ title: 'Missing Information', message: 'Please select all the fields in Adjustment', confirmLabel: 'OK' });
+        return false;
+      }
+    }
+    if (sec.costType) {
+      const bad = [...addRows, ...subRows].find((row) => (String(row.description || '').trim()
+        || String(row.amount || '').trim()) && !row.costType);
+      if (bad) {
+        await alert({ title: 'Missing Information', message: 'Please Select Cost Type', confirmLabel: 'OK' });
+        return false;
+      }
     }
 
     if (Number(status) === 1 && !(form.selApprovers || []).length) {
@@ -726,7 +893,7 @@ export default function OpsVcOtherInvoicePage() {
     setSaving(true);
     setError('');
     try {
-      await saveOtherInvoice(buildFormData(status));
+      await cfg.save(buildFormData(status));
       notifyRecentWorkUpdated();
       await alert({
         title: 'Saved',
@@ -744,7 +911,7 @@ export default function OpsVcOtherInvoicePage() {
   };
 
   const handlePaymentSubmit = async (payload) => {
-    await receiveOtherInvoicePayment(paymentInvoice.invoiceId, payload);
+    await cfg.pay(paymentInvoice.invoiceId, payload);
     setPaymentInvoice(null);
     await alert({
       title: 'Saved',
@@ -757,7 +924,7 @@ export default function OpsVcOtherInvoicePage() {
   const handleInvoiceAction = async (action, invoice) => {
     try {
       if (action === 'pdf') {
-        await downloadOtherInvoicePdf(invoice.invoiceId);
+        await cfg.pdf(invoice.invoiceId);
         return;
       }
       if (action === 'payment') {
@@ -779,9 +946,9 @@ export default function OpsVcOtherInvoicePage() {
       if (!confirmed) return;
 
       setSaving(true);
-      if (action === 'cancel') await cancelOtherInvoice(invoice.invoiceId);
-      if (action === 'reopen') await reopenOtherInvoice(invoice.invoiceId);
-      if (action === 'delete') await deleteOtherInvoice(invoice.invoiceId);
+      if (action === 'cancel') await cfg.cancel(invoice.invoiceId);
+      if (action === 'reopen') await cfg.reopen(invoice.invoiceId);
+      if (action === 'delete') await cfg.remove(invoice.invoiceId);
       await alert({
         title: 'Done',
         message: 'Action completed successfully.',
@@ -798,7 +965,7 @@ export default function OpsVcOtherInvoicePage() {
   const handleGeneratePdf = async () => {
     if (!invoiceId) return;
     try {
-      await downloadOtherInvoicePdf(invoiceId);
+      await cfg.pdf(invoiceId);
     } catch (err) {
       setError(err.message || 'Failed to generate PDF.');
     }
@@ -818,9 +985,10 @@ export default function OpsVcOtherInvoicePage() {
   const reviewStatusApp2 = auth.hasApp1 ? 4 : 2;
 
   const existingInvoices = context?.existingInvoices || [];
-  const pageTitle = (context?.pType || name || 'Other Invoice').toUpperCase();
+  const pageTitle = cfg.pageTitle(context, urlContext);
   const amountLabel = context?.amountTitle || amountTitle || 'Amount';
   const currencyLabel = context?.currency || form.exchangeCurrency || 'USD';
+  const netLabel = sec.hireDetails ? 'Final Amount (USD) to invoice' : 'Amount Payable';
 
   return (
     <div className={`zafira-page ${styles.page}`}>
@@ -892,6 +1060,14 @@ export default function OpsVcOtherInvoicePage() {
         {pageTitle}
         {hasDraft ? ` (Status ${status})` : ''}
       </h2>
+      {sec.hireDetails && context ? (
+        <p className={styles.muted}>
+          <Link to={appPath(`/internal-user/vc/ops-tc/cost-sheet?comid=${encodeURIComponent(context.comId)}`)}>
+            {context.tcNo || '—'}
+          </Link>
+          {' · '}{context.vesselName || '—'}{' · '}{context.vendorName || '—'}
+        </p>
+      ) : null}
 
       {error ? <div className={styles.error}>{error}</div> : null}
 
@@ -912,29 +1088,47 @@ export default function OpsVcOtherInvoicePage() {
             <div className={styles.panel}>
               <p className={styles.panelLabel}>To</p>
               <p className={styles.metaLine}><strong>{context.vendorName || '—'}</strong></p>
-              <p className={styles.metaLine}>{context.vendorAddress || '—'}</p>
+              {sec.hireDetails
+                ? (context.vendorAddressLines || []).map((line) => (
+                  <p key={line} className={styles.metaLine}>{line}</p>
+                ))
+                : <p className={styles.metaLine}>{context.vendorAddress || '—'}</p>}
             </div>
-            <div className={styles.panel}>
-              <p className={styles.panelLabel}>Freight Details</p>
-              <p className={styles.metaLine}>Fixture Ref.: {context.voyageNo || '—'}</p>
-              <p className={styles.metaLine}>Vessel: {context.vesselName || '—'}</p>
-              <p className={styles.metaLine}>CP Date: {context.cpDate || '—'}</p>
-              <p className={styles.metaLine}>Port of Loading: {context.loadPorts || '—'}</p>
-              <p className={styles.metaLine}>Port of Discharging: {context.dischargePorts || '—'}</p>
-            </div>
+            {sec.freightDetails ? (
+              <div className={styles.panel}>
+                <p className={styles.panelLabel}>Freight Details</p>
+                <p className={styles.metaLine}>Fixture Ref.: {context.voyageNo || '—'}</p>
+                <p className={styles.metaLine}>Vessel: {context.vesselName || '—'}</p>
+                <p className={styles.metaLine}>CP Date: {context.cpDate || '—'}</p>
+                <p className={styles.metaLine}>Port of Loading: {context.loadPorts || '—'}</p>
+                <p className={styles.metaLine}>Port of Discharging: {context.dischargePorts || '—'}</p>
+              </div>
+            ) : null}
+            {sec.hireDetails ? (
+              <div className={styles.panel}>
+                <p className={styles.panelLabel}>Hire Details</p>
+                <p className={styles.metaLine}>TC NO :- {context.tcNo || '—'}</p>
+                <p className={styles.metaLine}>Vessel :- {context.vesselName || '—'}</p>
+                <p className={styles.metaLine}>CP Date :- {context.cpDate || '—'}</p>
+                <p className={styles.metaLine}>DEL :- {context.delivery || '—'}</p>
+                <p className={styles.metaLine}>RE DEL :- {context.redelivery || '—'}</p>
+              </div>
+            ) : null}
           </div>
 
           <div className={styles.formGrid}>
-            <div className={styles.span2}>
-              <Field id="manualVendorName" label="Vendor (Manual)">
-                <textarea
-                  id="manualVendorName"
-                  className={styles.textarea}
-                  value={form.manualVendorName || ''}
-                  onChange={(event) => updateField('manualVendorName', event.target.value)}
-                />
-              </Field>
-            </div>
+            {sec.vendorManual ? (
+              <div className={styles.span2}>
+                <Field id="manualVendorName" label="Vendor (Manual)">
+                  <textarea
+                    id="manualVendorName"
+                    className={styles.textarea}
+                    value={form.manualVendorName || ''}
+                    onChange={(event) => updateField('manualVendorName', event.target.value)}
+                  />
+                </Field>
+              </div>
+            ) : null}
 
             <FormSelect
               id="invType"
@@ -944,7 +1138,7 @@ export default function OpsVcOtherInvoicePage() {
               options={invTypeOptions}
               onChange={(value) => updateField('invType', value)}
             />
-            <Field id="atten" label="Attn">
+            <Field id="atten" label={sec.hireDetails ? 'Attn *' : 'Attn'}>
               <input
                 id="atten"
                 className={styles.input}
@@ -982,13 +1176,23 @@ export default function OpsVcOtherInvoicePage() {
                 onChange={(event) => updateField('exchangeRate', event.target.value)}
               />
             </Field>
-            <Field id="exchangeDate" label="Exchange Date">
+            <Field id="exchangeDate" label={sec.hireDetails ? 'Exchange Date *' : 'Exchange Date'}>
               <DmyDateInput
                 id="exchangeDate"
                 value={form.exchangeDate || ''}
                 onChange={(value) => updateField('exchangeDate', value)}
               />
             </Field>
+            {sec.hireDetails ? (
+              <>
+                <Field id="delDate" label="Delivery Date">
+                  <input id="delDate" className={styles.input} readOnly value={context.delDate || ''} />
+                </Field>
+                <Field id="reDelDate" label="Re Delivery Date">
+                  <input id="reDelDate" className={styles.input} readOnly value={context.reDelDate || ''} />
+                </Field>
+              </>
+            ) : null}
             <FormSelect
               id="exchangeCurrency"
               label="Exchange To Currency"
@@ -1063,29 +1267,61 @@ export default function OpsVcOtherInvoicePage() {
             </div>
           </div>
 
-          <ChecklistSection
-            title="Club Demurrage / Dispatch"
-            rows={demRows}
-            onToggle={toggleChecklist(setDemRows)}
-          />
+          {sec.clubs ? (
+            <>
+              <ChecklistSection
+                title="Club Demurrage / Dispatch"
+                rows={demRows}
+                onToggle={toggleChecklist(setDemRows)}
+              />
 
-          <ChecklistSection
-            title="Club Other Income"
-            rows={otherIncomeRows}
-            onToggle={toggleChecklist(setOtherIncomeRows)}
-          />
+              <ChecklistSection
+                title="Club Other Income"
+                rows={otherIncomeRows}
+                onToggle={toggleChecklist(setOtherIncomeRows)}
+              />
+            </>
+          ) : null}
+
+          {sec.adjustments ? (
+            <AdjSection
+              title="Add Adjustment"
+              rows={addAdjRows}
+              costOptions={costOptions}
+              fixtureOptions={fixtureOptions}
+              vesselOptions={vesselOptions}
+              onAdd={() => addLine(addAdjRows, setAddAdjRows, EMPTY_ADJ)}
+              onRemove={(lineId) => removeLine(addAdjRows, setAddAdjRows, lineId, EMPTY_ADJ)}
+              onUpdate={(lineId, patch) => updateLine(addAdjRows, setAddAdjRows, lineId, patch)}
+            />
+          ) : null}
 
           <LineSection
             title="Other Add"
             rows={addRows}
+            costOptions={sec.costType ? costOptions : null}
             onAdd={() => addLine(addRows, setAddRows)}
             onRemove={(lineId) => removeLine(addRows, setAddRows, lineId)}
             onUpdate={(lineId, patch) => updateLine(addRows, setAddRows, lineId, patch)}
           />
 
+          {sec.adjustments ? (
+            <AdjSection
+              title="Less Adjustment"
+              rows={lessAdjRows}
+              costOptions={costOptions}
+              fixtureOptions={fixtureOptions}
+              vesselOptions={vesselOptions}
+              onAdd={() => addLine(lessAdjRows, setLessAdjRows, EMPTY_ADJ)}
+              onRemove={(lineId) => removeLine(lessAdjRows, setLessAdjRows, lineId, EMPTY_ADJ)}
+              onUpdate={(lineId, patch) => updateLine(lessAdjRows, setLessAdjRows, lineId, patch)}
+            />
+          ) : null}
+
           <LineSection
             title="Other Less"
             rows={subRows}
+            costOptions={sec.costType ? costOptions : null}
             onAdd={() => addLine(subRows, setSubRows)}
             onRemove={(lineId) => removeLine(subRows, setSubRows, lineId)}
             onUpdate={(lineId, patch) => updateLine(subRows, setSubRows, lineId, patch)}
@@ -1195,7 +1431,7 @@ export default function OpsVcOtherInvoicePage() {
               ) : null}
 
               <div className={styles.totals}>
-                <div>Amount Payable</div>
+                <div>{netLabel}</div>
                 <input className={styles.input} readOnly value={totals.netPayable.toFixed(2)} />
                 <div>Amount Payable (After Tax)</div>
                 <input className={styles.input} readOnly value={totals.netPayableTax.toFixed(2)} />
@@ -1212,26 +1448,28 @@ export default function OpsVcOtherInvoicePage() {
           <div className={styles.section}>
             <h3 className={styles.sectionTitle}>Invoice</h3>
             <div className={styles.sectionBody}>
-              <div className={styles.paymentStatus}>
-                <label>
-                  <input
-                    type="radio"
-                    name="payment_status"
-                    checked={form.paymentStatus === 'payment_hold'}
-                    onChange={() => updateField('paymentStatus', 'payment_hold')}
-                  />
-                  Invoice Hold
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="payment_status"
-                    checked={form.paymentStatus === 'payment_payable'}
-                    onChange={() => updateField('paymentStatus', 'payment_payable')}
-                  />
-                  Invoice Payable
-                </label>
-              </div>
+              {sec.holdPayable ? (
+                <div className={styles.paymentStatus}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="payment_status"
+                      checked={form.paymentStatus === 'payment_hold'}
+                      onChange={() => updateField('paymentStatus', 'payment_hold')}
+                    />
+                    Invoice Hold
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="payment_status"
+                      checked={form.paymentStatus === 'payment_payable'}
+                      onChange={() => updateField('paymentStatus', 'payment_payable')}
+                    />
+                    Invoice Payable
+                  </label>
+                </div>
+              ) : null}
 
               <div className={styles.approverRow}>
                 <div>Level 1 Approver</div>
@@ -1251,6 +1489,50 @@ export default function OpsVcOtherInvoicePage() {
               <h3 className={styles.sectionTitle}>Existing Invoices</h3>
               <div className={styles.sectionBody}>
                 <div className={styles.tableWrap}>
+                  {sec.hireDetails ? (
+                  <table className={styles.existingTable}>
+                    <thead>
+                      <tr>
+                        <th>TC No.</th>
+                        <th>Invoice Type</th>
+                        <th>Vessel</th>
+                        <th>Invoice Desc</th>
+                        <th>Invoice No.</th>
+                        <th>Vendor</th>
+                        <th>Amount</th>
+                        <th>PDF</th>
+                        <th>Cancel</th>
+                        <th>Payment Received</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {existingInvoices.map((row) => (
+                        <tr key={row.invoiceId}>
+                          <td>{row.voyageNo || '—'}</td>
+                          <td>{row.invoiceType || '—'}</td>
+                          <td>{row.vesselName || '—'}</td>
+                          <td>{row.shortDesc || '—'}</td>
+                          <td>{row.invoiceNo || '—'}</td>
+                          <td>{row.chartererName || '—'}</td>
+                          <td>{money2(row.amount).toFixed(2)}</td>
+                          <td>
+                            <Button size="sm" variant="outline" label="Generate PDF" onClick={() => handleInvoiceAction('pdf', row)} />
+                          </td>
+                          <td>
+                            {row.canCancel ? (
+                              <Button size="sm" variant="danger" label="Cancel" onClick={() => handleInvoiceAction('cancel', row)} />
+                            ) : (row.status === 8 ? <span className={styles.error}>Cancelled</span> : null)}
+                          </td>
+                          <td>
+                            {row.canReceivePayment ? (
+                              <Button size="sm" variant="primary" label="Payment Received" onClick={() => handleInvoiceAction('payment', row)} />
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  ) : (
                   <table className={styles.existingTable}>
                     <thead>
                       <tr>
@@ -1322,6 +1604,7 @@ export default function OpsVcOtherInvoicePage() {
                       ))}
                     </tbody>
                   </table>
+                  )}
                 </div>
               </div>
             </div>
@@ -1341,6 +1624,7 @@ export default function OpsVcOtherInvoicePage() {
           invoice={paymentInvoice}
           onClose={() => setPaymentInvoice(null)}
           onSubmit={handlePaymentSubmit}
+          receipt={sec.hireDetails}
         />
       ) : null}
     </div>

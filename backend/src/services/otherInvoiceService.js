@@ -18,14 +18,14 @@ function requireDb() {
   }
 }
 
-export async function getOtherInvoiceForm(params = {}) {
+export async function getOtherInvoiceForm(params = {}, profile = 'spot') {
   requireDb();
-  return dbGetOtherInvoiceForm(params);
+  return dbGetOtherInvoiceForm(params, profile);
 }
 
-export async function saveOtherInvoice(payload = {}, options = {}) {
+export async function saveOtherInvoice(payload = {}, options = {}, profile = 'spot') {
   requireDb();
-  return dbSaveOtherInvoice(payload, options);
+  return dbSaveOtherInvoice(payload, options, profile);
 }
 
 export async function getOtherInvoiceBanking(bdId) {
@@ -33,27 +33,27 @@ export async function getOtherInvoiceBanking(bdId) {
   return dbGetBankingDetail(bdId);
 }
 
-export async function receiveOtherInvoicePayment(invoiceId, body = {}, options = {}) {
+export async function receiveOtherInvoicePayment(invoiceId, body = {}, options = {}, profile = 'spot') {
   requireDb();
-  return dbReceiveOtherInvoicePayment(invoiceId, body, options.userId);
+  return dbReceiveOtherInvoicePayment(invoiceId, body, options.userId, profile);
 }
 
-export async function cancelOtherInvoice(invoiceId, options = {}) {
+export async function cancelOtherInvoice(invoiceId, options = {}, profile = 'spot') {
   requireDb();
-  return dbCancelOtherInvoice(invoiceId, options.userId);
+  return dbCancelOtherInvoice(invoiceId, options.userId, profile);
 }
 
-export async function reopenOtherInvoice(invoiceId) {
+export async function reopenOtherInvoice(invoiceId, profile = 'spot') {
   requireDb();
-  return dbReopenOtherInvoice(invoiceId);
+  return dbReopenOtherInvoice(invoiceId, profile);
 }
 
-export async function deleteOtherInvoice(invoiceId) {
+export async function deleteOtherInvoice(invoiceId, profile = 'spot') {
   requireDb();
-  return dbDeleteOtherInvoice(invoiceId);
+  return dbDeleteOtherInvoice(invoiceId, profile);
 }
 
-export async function generateOtherInvoicePdf(invoiceId) {
+export async function generateOtherInvoicePdf(invoiceId, profile = 'spot') {
   requireDb();
-  return buildOtherInvoicePdf(invoiceId);
+  return buildOtherInvoicePdf(invoiceId, profile);
 }

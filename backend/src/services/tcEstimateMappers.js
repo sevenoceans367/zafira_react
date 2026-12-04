@@ -15,6 +15,13 @@ export function nullIfEmpty(value) {
   return str === '' ? null : str;
 }
 
+/** A stored vendor CODE for a picker. Legacy writes '0' for an empty picker (getCheckNullValue). */
+export function vendorCode(value) {
+  if (value == null) return '';
+  const str = String(value).trim();
+  return str === '0' ? '' : str;
+}
+
 export function toDbDate(value, withTime = false) {
   if (!value) return withTime ? '1970-01-01 08:00:00' : '1970-01-01';
   const str = String(value).trim();
@@ -389,6 +396,7 @@ export function mapOtherIncomeRow(row = {}) {
     amount: row.OTHER_AMT != null
       ? String(row.OTHER_AMT)
       : (row.amount != null ? String(row.amount) : ''),
+    vendor: vendorCode(row.OTHER_EXP_VENDOR ?? row.vendor),
   };
 }
 
@@ -415,7 +423,8 @@ export function computeTcInFinalHireage(tcIn = {}) {
   for (const row of tcIn.offHires || []) {
     let days = num(row.days);
     if (hasDateValue(row.from) && hasDateValue(row.to)) {
-      days = daysBetween(row.to, row.from);
+      // Same 5-decimal days as the page (tcInRecapCalcs resolveTcInOffHire, Legacy getTimeDiff).
+      days = Number(daysBetween(row.to, row.from).toFixed(5));
     }
     const amount = days * num(row.hireRate) * xrate;
     // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
@@ -722,6 +731,9 @@ export function mapCalcRow(row) {
       ilohcAmt: '',
       nettHireInvoice: '',
       hireIncome: '',
+      addCommVendor: '',
+      brokerCommVendor: '',
+      ttlRevVendor: '',
       tcCpDate: '',
       tcFinalHireage: '',
       tcFinalVendor: '',
@@ -780,6 +792,10 @@ export function mapCalcRow(row) {
     tcCpNumber: row.TC_CP_NUMBER ?? '',
     ballastBonus: row.BALLAST_BONUS_AMT != null ? String(row.BALLAST_BONUS_AMT) : '',
     nettHireInvoice: row.NET_HIRE_AMT != null ? String(row.NET_HIRE_AMT) : '',
+    // Worksheet vendor pickers (updatecost_sheet_tc.php selAddCommVendor / selBroCommVendor / selESTtcVendor).
+    addCommVendor: vendorCode(row.ADD_COMM_VENDOR),
+    brokerCommVendor: vendorCode(row.BROKER_COMM_VENDOR),
+    ttlRevVendor: vendorCode(row.TTL_REV_VENDOR),
     tcCpDate: formatDateDMY(row.TC_CP_DATE),
     tcFinalHireage: row.TC_FINAL_HIERAGE != null ? String(row.TC_FINAL_HIERAGE) : '',
     tcFinalVendor: row.TC_FINAL_HIERAGE_VENDOR != null ? String(row.TC_FINAL_HIERAGE_VENDOR) : '',
@@ -856,10 +872,12 @@ export function calcTcTotals(input = {}) {
     const hasDel = hasDateValue(period.delDate);
     const hasReDel = hasDateValue(period.reDelDate);
     if (hasDel && hasReDel) {
-      days = daysBetween(period.reDelDate, period.delDate);
+      // Legacy getTimeDiff rounds days to 5 decimals (updatecost_sheet_tc.php:1993).
+      days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
-    const amount = hireRate * days * xrate;
+    // Each txtHireAmt is rounded to cents, and gross hire is their sum (updatecost_sheet_tc.php:2044, :2097).
+    const amount = Number((hireRate * days * xrate).toFixed(2));
     hireIncome += amount;
     tcDays += days;
     return {
@@ -911,9 +929,10 @@ export function calcTcTotals(input = {}) {
       let days = num(row.days);
       const hasFrom = hasDateValue(row.from);
       const hasTo = hasDateValue(row.to);
-      // PHP getTimeDiff requires both dates; amount can still use manual days×rate.
+      // PHP getTimeDiff requires both dates and rounds to 5 decimals (updatecost_sheet_tc.php:2135);
+      // amount can still use manual days×rate.
       if (hasFrom && hasTo) {
-        days = daysBetween(row.to, row.from);
+        days = Number(daysBetween(row.to, row.from).toFixed(5));
       }
       // Utilisation off-hire days only when From is filled and timediff is computed (both dates).
       if (hasFrom && hasTo) {
@@ -922,7 +941,8 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      lessOffHire += (days * num(row.hireRate) * xrate) + bunkerAmt;
+      // Each txtOffHireAmt is rounded to cents before Less Off Hire sums them (updatecost_sheet_tc.php:2145, :2201).
+      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -941,7 +961,10 @@ export function calcTcTotals(input = {}) {
   const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
   const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
-  const nettHireInvoice = nettRev - lessOffHire + cve + bunkerDiffAmt + ilohcAmt;
+  // Legacy reads CVE, less off-hire and bunker difference back from their 2-decimal fields; Net Rev stays
+  // the unrounded JS value (updatecost_sheet_tc.php:2228-2253).
+  const cents = (value) => Number(Number(value).toFixed(2));
+  const nettHireInvoice = nettRev - cents(lessOffHire) + cents(cve) + cents(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
   const voyageEarn = totalRev - totalExp;

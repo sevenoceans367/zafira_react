@@ -12,16 +12,10 @@
  *
  * Standalone Dry VCIN (fixture type 4) uses groupPaymentGridSectionsVcIn /
  * buildWaterfallSegmentsVcIn — expense-only Freight & Demurrage + Others.
+ *
+ * TC Ops uses the `tc` grouping (see GROUPINGS): hire income + other income,
+ * commissions + ops costs, and hireage rows that keep Owners side brokerage.
  */
-
-const INCOME_SECTION_ORDER = ['freight', 'demurrage', 'other-income'];
-/** Hire is prepended in groupPaymentGridSections; VC-in first among SOC expenses. */
-const EXPENSE_SECTION_ORDER = ['vc-in-expense', 'port-costs', 'ops-costs', 'bunkers'];
-const HIRE_SECTION_ORDER = ['hireage'];
-
-const INCOME_KEYS = new Set(INCOME_SECTION_ORDER);
-const EXPENSE_KEYS = new Set(EXPENSE_SECTION_ORDER);
-const HIRE_KEYS = new Set(HIRE_SECTION_ORDER);
 
 export function parseMoney(value) {
   if (value == null || value === '') return null;
@@ -129,7 +123,7 @@ export function deriveStatus(row, kind = 'expense') {
 }
 
 /** Soft-rewrite action labels toward Create / Edit / Completed (Round 6). */
-export function restyleActionLabel(label, kind) {
+function restyleSpotActionLabel(label, kind) {
   const raw = String(label || '').trim();
   const lower = raw.toLowerCase();
   if (!raw) return raw;
@@ -153,6 +147,23 @@ export function restyleActionLabel(label, kind) {
     return 'Create';
   }
   return raw;
+}
+
+/** TC rows can carry Invoice and Payment Advice side by side, so keep them apart. */
+const TC_ACTION_LABELS = [
+  ['statement', 'Statement'],
+  ['payment', 'Payment'],
+  ['invoice', 'Invoice'],
+];
+
+function restyleTcActionLabel(label) {
+  const raw = String(label || '').trim();
+  const lower = raw.toLowerCase();
+  return TC_ACTION_LABELS.find(([word]) => lower.includes(word))?.[1] ?? raw;
+}
+
+export function restyleActionLabel(label, kind, grouping = 'spot') {
+  return GROUPINGS[grouping].actionLabel(label, kind);
 }
 
 /** Hue + completed classes per mockup Round 4–6 body action buttons (all fixture types). */
@@ -294,6 +305,22 @@ function ensureIncomeDefaults(lines) {
   return [...freight, ...demurrage, ...other];
 }
 
+function ensureHireIncomeDefault(lines) {
+  if (lines.some((row) => row.sectionKey === 'hire-income')) return lines;
+  return [
+    {
+      key: 'hire-income-placeholder',
+      name: 'Hire Income',
+      sectionKey: 'hire-income',
+      amountValue: null,
+      actions: [],
+      displayActions: [],
+      isPlaceholder: true,
+    },
+    ...lines,
+  ];
+}
+
 function sortExpenseRows(rows) {
   return [...rows].sort((a, b) => {
     const d = expenseRowRank(a) - expenseRowRank(b);
@@ -302,30 +329,54 @@ function sortExpenseRows(rows) {
   });
 }
 
-function flattenLines(sections, keySet, sectionOrder) {
+/**
+ * Contract Finance grouping per contract family. groupPaymentGridSections puts
+ * hire rows ahead of expense rows; `orderExpenses` then orders that merged list.
+ */
+const GROUPINGS = {
+  spot: {
+    incomeOrder: ['freight', 'demurrage', 'other-income'],
+    /** VC-in first among SOC expenses. */
+    expenseOrder: ['vc-in-expense', 'port-costs', 'ops-costs', 'bunkers'],
+    hireOrder: ['hireage'],
+    /** Round 6: Owners Side brokerage is an empty placeholder on Spot. */
+    keepOwnersSideBrokerage: false,
+    incomeDefaults: ensureIncomeDefaults,
+    orderExpenses: sortExpenseRows,
+    actionLabel: restyleSpotActionLabel,
+  },
+  tc: {
+    incomeOrder: ['hire-income', 'other-income'],
+    expenseOrder: ['commissions', 'ops-costs'],
+    hireOrder: ['hireage'],
+    /** TC Owners side brokerage carries the worksheet BROKERAGE_COMM_AMT. */
+    keepOwnersSideBrokerage: true,
+    incomeDefaults: ensureHireIncomeDefault,
+    /** Keep Legacy payment_grid_tc.php order: hire, commissions, ops costs. */
+    orderExpenses: (rows) => rows,
+    actionLabel: restyleTcActionLabel,
+  },
+};
+
+function flattenLines(sections, sectionOrder, { keepOwnersSideBrokerage = false } = {}) {
   const buckets = new Map();
   for (const key of sectionOrder) buckets.set(key, []);
 
   for (const section of sections || []) {
     const sectionKey = String(section.key || '');
-    if (!keySet.has(sectionKey)) continue;
-    const list = buckets.get(sectionKey) || [];
+    if (!buckets.has(sectionKey)) continue;
+    const list = buckets.get(sectionKey);
     for (const row of section.lines || []) {
-      if (isOwnersSideBrokerage(row)) continue;
+      if (!keepOwnersSideBrokerage && isOwnersSideBrokerage(row)) continue;
       list.push({
         ...row,
         sectionKey,
         amountValue: rowAmount(row),
       });
     }
-    buckets.set(sectionKey, list);
   }
 
-  const out = [];
-  for (const key of sectionOrder) {
-    out.push(...(buckets.get(key) || []));
-  }
-  return out;
+  return sectionOrder.flatMap((key) => buckets.get(key));
 }
 
 function withDisplayActions(lines, kind) {
@@ -379,16 +430,17 @@ function summarize(lines, kind) {
   };
 }
 
-export function groupPaymentGridSections(sections = [], { totalDays = null } = {}) {
-  const incomeRaw = flattenLines(sections, INCOME_KEYS, INCOME_SECTION_ORDER);
-  const income = summarize(ensureIncomeDefaults(incomeRaw), 'income');
+export function groupPaymentGridSections(sections = [], { totalDays = null, grouping = 'spot' } = {}) {
+  const profile = GROUPINGS[grouping];
+  const incomeRaw = flattenLines(sections, profile.incomeOrder, profile);
+  const income = summarize(profile.incomeDefaults(incomeRaw), 'income');
 
   const hireage = summarize(
-    flattenLines(sections, HIRE_KEYS, HIRE_SECTION_ORDER),
+    flattenLines(sections, profile.hireOrder, profile),
     'hire',
   );
 
-  const expenseRaw = flattenLines(sections, EXPENSE_KEYS, EXPENSE_SECTION_ORDER);
+  const expenseRaw = flattenLines(sections, profile.expenseOrder, profile);
   // VC-In Expense at top of the expense list, then Hire → LP/DP → brokerage → bunkers
   const expenseCombined = [
     ...hireage.dataRows.map((r) => ({ ...r, sectionKey: 'hireage', lineKind: 'hire' })),
@@ -397,7 +449,7 @@ export function groupPaymentGridSections(sections = [], { totalDays = null } = {
       lineKind: 'expense',
     })),
   ];
-  const expenseSorted = sortExpenseRows(expenseCombined);
+  const expenseSorted = profile.orderExpenses(expenseCombined);
   const expensesOnly = summarize(expenseSorted, 'expense');
   // Re-apply hire action filtering (kind hire) for hire rows in the merged table
   const expenseTableLines = expensesOnly.lines.map((row) => {
@@ -467,7 +519,8 @@ export function buildWaterfallSegments(model) {
       status: deriveStatus(r, 'income').label,
     }));
 
-  const orderedExpenseRows = sortExpenseRows(model.expenses.table.dataRows);
+  // Expenses table rows are already in the grouping order.
+  const orderedExpenseRows = model.expenses.table.dataRows;
   const hireSegs = orderedExpenseRows
     .filter((r) => (r.sectionKey === 'hireage' || r.lineKind === 'hire')
       && r.amountValue != null && r.amountValue > 0)
@@ -533,7 +586,7 @@ export function isVcInFixtureTypeId(fixtureTypeId) {
  * port/ops/bunkers → Others. No hire / income KPIs.
  */
 export function groupPaymentGridSectionsVcIn(sections = [], { totalDays = null } = {}) {
-  const freightDemRaw = flattenLines(sections, INCOME_KEYS, INCOME_SECTION_ORDER)
+  const freightDemRaw = flattenLines(sections, GROUPINGS.spot.incomeOrder)
     .filter((r) => r.sectionKey === 'freight' || r.sectionKey === 'demurrage');
   // Treat as expenses for status (Paid) while keeping freight naming helpers
   const freightNamed = ensureIncomeDefaults(freightDemRaw).map((row) => {
@@ -546,7 +599,7 @@ export function groupPaymentGridSectionsVcIn(sections = [], { totalDays = null }
   });
   const freightDem = summarize(freightNamed, 'expense');
 
-  const othersRaw = flattenLines(sections, EXPENSE_KEYS, EXPENSE_SECTION_ORDER)
+  const othersRaw = flattenLines(sections, GROUPINGS.spot.expenseOrder)
     .filter((r) => !r.isGroupHeader)
     .map((r) => ({ ...r, lineKind: 'expense' }));
   const others = summarize(sortExpenseRows(othersRaw), 'expense');

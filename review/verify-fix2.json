@@ -1,0 +1,74 @@
+{
+  "fixtures": {
+    "spotVendor": "QGPC01",
+    "spotLines": 2,
+    "tcVendor": "CH0001",
+    "tcType": "2",
+    "tcLines": 1
+  },
+  "N2-create-bracket-field": {
+    "soaNo": "SOA-TC-0004-2026",
+    "stored": true,
+    "onDisk": true
+  },
+  "N2-put-bracket-field": {
+    "status": 200,
+    "files": 2,
+    "allOnDisk": true
+  },
+  "N6-duplicate-reqid": {
+    "status": 400,
+    "message": "Line 2 repeats cost line 30.",
+    "newFiles": 0
+  },
+  "N5-null-keep": {
+    "status": 400,
+    "lineFilesAfter": 2
+  },
+  "N5-blank-header-keep": {
+    "status": 400
+  },
+  "N4-historical-currency": {
+    "optionShown": true,
+    "keepEur": 200,
+    "unknownCode": 400
+  },
+  "H1-replay": {
+    "statuses": [
+      201,
+      201
+    ],
+    "sameSoa": true,
+    "changedInput": 409,
+    "message": "This form was already saved as SOA-TC-0005-2026. Open the list to see it."
+  },
+  "H1-no-key-legacy": {
+    "statuses": [
+      201,
+      201
+    ],
+    "distinct": true
+  },
+  "N3-burst": {
+    "statuses": {
+      "201": 15
+    },
+    "listStatus": 200,
+    "listMsDuringBurst": 40,
+    "slowestCreateMs": 811
+  },
+  "N3-idle-connections-after": 10,
+  "N3-lock-free-after": true,
+  "N9-long-name": {
+    "status": 201,
+    "storedLen": 121,
+    "displayKept": true,
+    "onDisk": true,
+    "leaksPath": false
+  },
+  "cleanup-tc": {
+    "soas": 20,
+    "files": 21
+  },
+  "cleanup-files-removed": 21
+}

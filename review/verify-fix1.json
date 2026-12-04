@@ -1,0 +1,66 @@
+{
+  "out": [
+    [
+      "pdf-no-token",
+      401
+    ],
+    [
+      "pdf-token",
+      "200 attachment; filename=\"Combined_SOA_Payable_SOA-0001-2026.pdf\""
+    ],
+    [
+      "pdf-tc",
+      "200 attachment; filename=\"Combined_SOA_Payable_SOA-TC-0001-2026.pdf\""
+    ],
+    [
+      "available",
+      {
+        "vendor": "QGPC01",
+        "lines": 1,
+        "banks": 1
+      }
+    ],
+    [
+      "create-no-rights",
+      "403 files+0"
+    ],
+    [
+      "create-malformed",
+      "400 {\"message\":\"Lines must be a JSON array.\"} files+0"
+    ],
+    [
+      "create-null-line",
+      "400 {\"message\":\"Line 1 is malformed.\"}"
+    ],
+    [
+      "concurrent",
+      [
+        201,
+        409,
+        "SOA-0007-2026",
+        "Line 1 (QGPC-COST Brokerage Commission) is no longer available for this vendor; reload the cost lines."
+      ]
+    ],
+    [
+      "stored-line-attachments",
+      [
+        "fix1  line.txt"
+      ]
+    ],
+    [
+      "put-omit-keep",
+      "200 lineFiles=1"
+    ],
+    [
+      "put-bad-keep",
+      "400 {\"message\":\"approvers, lines and keepAttachments must be JSON arrays.\"}"
+    ],
+    [
+      "put-bad-currency",
+      "400 {\"message\":\"Exchange Currency is not in the list.\"}"
+    ]
+  ],
+  "created": [
+    1681
+  ]
+}

@@ -343,6 +343,34 @@ textarea:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
 .empty-note { font-size: var(--text-sm); color: var(--color-ink-2); }
 .cbtn { font: 600 var(--text-xs) var(--font-body); cursor: pointer; border: 1px solid var(--color-rule-strong); background: var(--color-surface); color: var(--color-ink-2); border-radius: var(--radius-pill); padding: 2px 10px; margin-top: var(--space-3xs); }
 .cbtn:hover { color: var(--color-ink); border-color: var(--color-brand); }
+
+/* Screen index */
+table.where { min-width: 860px; }
+table.where tbody th { font-weight: 600; }
+.sub { display: block; margin-top: 2px; font-size: var(--text-xs); font-weight: 400; color: var(--color-ink-2); }
+.tag { display: inline-block; font: 500 var(--text-xs)/1.5 var(--font-mono); padding: 0 6px; margin: 0 4px 4px 0; border-radius: 5px; background: var(--color-brand-soft); color: var(--color-brand); text-decoration: none; }
+.tag:hover { background: var(--color-brand); color: var(--color-on-fill); }
+
+/* Attachments */
+.att { display: grid; gap: var(--space-2xs); }
+.att-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
+.att-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.att-hint { font-size: var(--text-xs); color: var(--color-ink-2); }
+.att-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.att-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px 4px 10px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-pill); background: var(--color-surface); font-size: var(--text-xs); }
+.att-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.att-chip button { border: 0; background: var(--color-surface-2); color: var(--color-ink-2); width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font: 600 12px/1 var(--font-body); }
+.att-chip button:hover { color: var(--color-ink); }
+.att-err { font-size: var(--text-xs); color: var(--color-accent); font-weight: 600; }
+.fb-files { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-3xs); }
+.fb-thumb { all: unset; cursor: zoom-in; display: block; width: 120px; height: 80px; border: 1px solid var(--color-rule); border-radius: 8px; overflow: hidden; background: var(--color-surface-2); }
+.fb-thumb:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.fb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fb-file { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-pill); font-size: var(--text-xs); text-decoration: none; color: var(--color-ink); max-width: 100%; }
+.fb-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.fb-file:hover { border-color: var(--color-brand); }
+.fb-missing { display: grid; place-items: center; width: 120px; height: 80px; padding: 4px; text-align: center; border: 1px dashed var(--color-rule-strong); border-radius: 8px; font-size: var(--text-xs); color: var(--color-ink-2); }
+.fb-form .att { grid-column: 1 / -1; }
 </style>
 
 <header class="bar" id="top">
@@ -359,6 +387,7 @@ textarea:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
       <ol>
         <li><a href="#overview">Open votes</a></li>
         <li><a href="#decisions">All decisions</a></li>
+        <li><a href="#where">Where these apply</a></li>
         <li><a href="#team">Team notes</a></li>
       </ol>
     </div>
@@ -398,7 +427,7 @@ textarea:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
     <section class="sec" id="decisions">
       <div class="sec-head">
         <h2>All decisions</h2>
-        <p>Ten choices, each with screenshots of how Zafira looks today. Designs are added to a decision in rounds.</p>
+        <p>Each decision shows Zafira today, then the designs we tried, round by round.</p>
       </div>
       <div class="index">
         <div>
@@ -424,10 +453,80 @@ textarea:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
       </div>
     </section>
 
+    <section class="sec" id="where">
+      <div class="sec-head">
+        <h2>Where these apply</h2>
+        <p>Eight screens draw a map, a route or a chart. The codes link to their decisions.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="where">
+          <thead><tr><th scope="col">Screen</th><th scope="col">Where</th><th scope="col">Drawn with</th><th scope="col">Data today</th><th scope="col">Decisions</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row">Vessels on Water<span class="sub">SOC menu</span></th>
+              <td><code>/internal-user/live-vessels</code><span class="sub"><code>live-vessel-map/LiveVesselMapPage.jsx</code></span></td>
+              <td>Leaflet 1.9, CARTO raster tiles</td>
+              <td>Fleet from DB; positions from NavAPI AIS; routes from SeaMetrix <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#m1">M1</a><a class="tag" href="#m2">M2</a><a class="tag" href="#m3">M3</a><a class="tag" href="#m5">M5</a></td>
+            </tr>
+            <tr>
+              <th scope="row">Open Vessels<span class="sub">SOPF menu</span></th>
+              <td><code>/internal-user/sopf/vessel_position</code><span class="sub"><code>sopf/VesselPositionPage.jsx</code></span></td>
+              <td>Leaflet, CARTO Voyager</td>
+              <td>NavAPI vessels within range of a clicked point <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#m1">M1</a><a class="tag" href="#m2">M2</a><a class="tag" href="#m5">M5</a></td>
+            </tr>
+            <tr>
+              <th scope="row">Route popup<span class="sub">“Sync” on a port leg</span></th>
+              <td>Spot Estimate add and edit, voyage cost sheet<span class="sub"><code>sopf/DistanceFetchModal.jsx</code></span></td>
+              <td>Leaflet, CARTO Voyager, one orange line</td>
+              <td>SeaMetrix routes via <code>POST /api/sopf/port-distance</code> <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#m1">M1</a><a class="tag" href="#m3">M3</a><a class="tag" href="#m4">M4</a><a class="tag" href="#m5">M5</a></td>
+            </tr>
+            <tr>
+              <th scope="row">Voyage Status<span class="sub">Port rotation track</span></th>
+              <td>Spot and TC Ops lists, Voyage Status button<span class="sub"><code>ops/OpsVoyageStatusModal.jsx</code></span></td>
+              <td>CSS track with a ship marker</td>
+              <td>Worksheet ports; noon report position not wired <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#m3">M3</a></td>
+            </tr>
+            <tr>
+              <th scope="row">Commercial Performance<span class="sub">Spot, TC, COAs, Periods, All Contracts</span></th>
+              <td><code>/internal-user/vc?tab=…</code><span class="sub"><code>vc/VcDashboardPage.jsx</code>, <code>vc/DashboardDemoCharts.jsx</code></span></td>
+              <td>Hand-written CSS and SVG</td>
+              <td>Most cards read <code>vc/dashboardDemoData.js</code> <span class="flag">Sample</span></td>
+              <td><a class="tag" href="#c1">C1</a><a class="tag" href="#c2">C2</a><a class="tag" href="#c3">C3</a><a class="tag" href="#c5">C5</a></td>
+            </tr>
+            <tr>
+              <th scope="row">P&amp;L - Spot &amp; TC<span class="sub">Management Reports</span></th>
+              <td><code>/internal-user/vc/reports/management/pl-at-a-glance</code><span class="sub"><code>reports/PlAtAGlancePage.jsx</code></span></td>
+              <td>Number tiles, CSS split bar</td>
+              <td>Report query <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#c2">C2</a><a class="tag" href="#c4">C4</a></td>
+            </tr>
+            <tr>
+              <th scope="row">Sensitivity Analysis<span class="sub">Estimate list, 2 to 5 rows selected</span></th>
+              <td>Spot Estimate list toolbar<span class="sub"><code>sopf/SensitivityAnalysisModal.jsx</code></span></td>
+              <td>Hand-written SVG line chart</td>
+              <td>Worked out from the estimates <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#c1">C1</a><a class="tag" href="#c4">C4</a><a class="tag" href="#c5">C5</a></td>
+            </tr>
+            <tr>
+              <th scope="row">Vessel Yearly Performance<span class="sub">Graphical Reports</span></th>
+              <td><code>/internal-user/vc/reports/graphical/vessel-yearly-performance</code><span class="sub"><code>reports/VesselYearlyPerformancePage.jsx</code></span></td>
+              <td>Table only, no chart</td>
+              <td>Report query <span class="flag live">Live</span></td>
+              <td><a class="tag" href="#c4">C4</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="sec" id="team">
       <div class="sec-head">
         <h2>Team notes</h2>
-        <p>Votes and notes are saved for everyone who can open this page, with your name beside them. Claude reads them before each design round.</p>
+        <p>Vote totals and the most agreed notes. We read everything here before each design round.</p>
       </div>
       <div class="summary" id="team-summary"><p class="empty-note">Votes and notes show here once people add them.</p></div>
     </section>
@@ -473,7 +572,7 @@ textarea:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
       <details class="round" open>
         <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, three options, voting open</span></summary>
         <div class="round-body">
-          <p>All three options show the same vessels and the Mumbai to Aqaba route (2,925 NM) at the same zoom. Vessel icons and route lines are placeholders here; they get their own decisions. Vessel positions are approximate on our test system.</p>
+          <p>Each option shows the same vessels and the same Mumbai to Aqaba route (2,925 NM) at the same zoom. Vessel icons and route lines are placeholders; M2 and M3 decide those.</p>
           <div class="options">
             <article class="option">
               <div class="option-shots">
@@ -573,11 +672,6 @@ textarea:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
                 </table>
               </div>
               <p class="muted">One headless Chromium run on a laptop with an empty cache at 1440 × 900. Read the numbers as relative. Our monthly tile count is not known yet.</p>
-              <h5>Run the prototypes</h5>
-              <p class="muted">Map tiles cannot load inside this page, so run them locally:</p>
-              <div class="cmd">cd docs/design/maps-charts/prototypes
-npm install
-npm run dev    # open /map-carto-raster.html, /map-maplibre.html, /map-ocean.html (add ?style=dark)</div>
             </div>
           </details>
         </div>
@@ -1130,96 +1224,42 @@ npm run dev    # open /map-carto-raster.html, /map-maplibre.html, /map-ocean.htm
     <!-- About -->
     <section class="sec" id="about">
       <div class="sec-head">
-        <h2>About this doc</h2>
-        <p>Background for anyone who wants it. None of this is needed to vote.</p>
+        <h2>Reference</h2>
       </div>
       <div class="about">
-        <details>
-          <summary>Screens covered</summary>
-          <div class="inner">
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th scope="col">Screen</th><th scope="col">Where in Zafira</th><th scope="col">Data today</th><th scope="col">Decisions</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">Vessels on Water</th><td>SOC menu</td><td>Live fleet, positions and routes <span class="flag live">Live</span></td><td><a href="#m1">M1</a>, <a href="#m2">M2</a>, <a href="#m3">M3</a>, <a href="#m5">M5</a></td></tr>
-                  <tr><th scope="row">Open Vessels</th><td>SOPF menu</td><td>Vessels near a clicked point <span class="flag live">Live</span></td><td><a href="#m1">M1</a>, <a href="#m2">M2</a>, <a href="#m5">M5</a></td></tr>
-                  <tr><th scope="row">Route popup</th><td>Sync on a port leg in estimates and cost sheets</td><td>Live routes <span class="flag live">Live</span></td><td><a href="#m1">M1</a>, <a href="#m3">M3</a>, <a href="#m4">M4</a>, <a href="#m5">M5</a></td></tr>
-                  <tr><th scope="row">Voyage Status</th><td>Spot and TC Ops lists</td><td>Worksheet ports; noon report position not wired <span class="flag live">Live</span></td><td><a href="#m3">M3</a></td></tr>
-                  <tr><th scope="row">Commercial Performance</th><td>Spot, TC, COAs, Periods, All Contracts tabs</td><td>Mostly sample numbers <span class="flag">Sample</span></td><td><a href="#c1">C1</a>, <a href="#c2">C2</a>, <a href="#c3">C3</a>, <a href="#c5">C5</a></td></tr>
-                  <tr><th scope="row">P&amp;L - Spot &amp; TC</th><td>Management Reports</td><td>Report query <span class="flag live">Live</span></td><td><a href="#c2">C2</a>, <a href="#c4">C4</a></td></tr>
-                  <tr><th scope="row">Sensitivity Analysis</th><td>Spot Estimate list, 2 to 5 rows selected</td><td>Worked out from the estimates <span class="flag live">Live</span></td><td><a href="#c1">C1</a>, <a href="#c4">C4</a>, <a href="#c5">C5</a></td></tr>
-                  <tr><th scope="row">Vessel Yearly Performance</th><td>Graphical Reports</td><td>Report query <span class="flag live">Live</span></td><td><a href="#c4">C4</a></td></tr>
-                </tbody>
-              </table>
-            </div>
-            <details class="tech">
-              <summary>Routes and files</summary>
-              <div class="tech-body"><ul>
-                <li>Vessels on Water: <code>/internal-user/live-vessels</code>, <code>live-vessel-map/LiveVesselMapPage.jsx</code>. Leaflet 1.9, CARTO raster; fleet from DB, positions from NavAPI AIS, routes from SeaMetrix.</li>
-                <li>Open Vessels: <code>/internal-user/sopf/vessel_position</code>, <code>sopf/VesselPositionPage.jsx</code>. Leaflet, CARTO Voyager; NavAPI within range.</li>
-                <li>Route popup: <code>sopf/DistanceFetchModal.jsx</code>. SeaMetrix GetRoutes via <code>POST /api/sopf/port-distance</code>.</li>
-                <li>Voyage Status: <code>ops/OpsVoyageStatusModal.jsx</code>. CSS track with a ship marker.</li>
-                <li>Commercial Performance: <code>/internal-user/vc?tab=…</code>, <code>vc/VcDashboardPage.jsx</code>, <code>vc/DashboardDemoCharts.jsx</code>; most cards read <code>vc/dashboardDemoData.js</code>.</li>
-                <li>P&amp;L: <code>/internal-user/vc/reports/management/pl-at-a-glance</code>, <code>reports/PlAtAGlancePage.jsx</code>.</li>
-                <li>Sensitivity: <code>sopf/SensitivityAnalysisModal.jsx</code>, hand-written SVG line chart.</li>
-                <li>Vessel Yearly Performance: <code>/internal-user/vc/reports/graphical/vessel-yearly-performance</code>, <code>reports/VesselYearlyPerformancePage.jsx</code>.</li>
-              </ul></div>
-            </details>
-          </div>
-        </details>
         <details>
           <summary>How a decision moves along</summary>
           <div class="inner">
             <ol class="steps">
-              <li><b>Pick a decision.</b> We agree which one to take next.</li>
-              <li><b>Design a round.</b> Two or three options, prototyped and added as a new round inside the decision.</li>
-              <li><b>Vote and comment.</b> Anyone with Contributor access votes, picks “None of these” with a reason, leaves notes, or +1s others’ notes. Comments can also be pinned to a screenshot.</li>
-              <li><b>Decide.</b> One option is chosen and the reason is written into the decision.</li>
-              <li><b>Build.</b> It is built and opened as a pull request, with new screenshots taken the same way as today’s.</li>
+              <li><b>Pick.</b> We agree which decision to take next.</li>
+              <li><b>Design.</b> Two or three options are prototyped and added as a new round inside the decision.</li>
+              <li><b>Vote.</b> The team votes, or picks “None of these” and says why. Notes, files and +1s go under each decision.</li>
+              <li><b>Decide.</b> One option is chosen. The reason is written into the decision.</li>
+              <li><b>Build.</b> It is built, reviewed as a pull request, and new screenshots are taken the same way.</li>
             </ol>
           </div>
         </details>
         <details>
-          <summary>How the screenshots were taken</summary>
+          <summary>About the screenshots</summary>
           <div class="inner">
             <dl class="facts">
-              <div><dt>When</dt><dd>3 Dec 2026, 21:47 IST. 21 of 21 shots passed.</dd></div>
-              <div><dt>Code</dt><dd><code>main</code> at <code>e2736c1</code>. This branch adds only this folder.</dd></div>
-              <div><dt>System</dt><dd>Local test system on a copy of the database, read-only use.</dd></div>
-              <div><dt>Browser</dt><dd>Chromium at 1440 × 900. Tall pages captured to full height.</dd></div>
-              <div><dt>Positions</dt><dd>No live tracking feed on the test system, so vessel positions are approximate. Route lookups are real.</dd></div>
-              <div><dt>Not captured</dt><dd>Agent portal dashboard, TC decision charts, phone widths, Bainbridge Legacy screens. Zafira has no dark theme, so every shot is light.</dd></div>
+              <div><dt>Taken</dt><dd>3 Dec 2026, on a test copy of Zafira at 1440 × 900.</dd></div>
+              <div><dt>Data</dt><dd>A copy of our database. Route lookups are real.</dd></div>
+              <div><dt>Positions</dt><dd>Approximate. The test copy has no live tracking feed.</dd></div>
+              <div><dt>Not covered</dt><dd>Agent portal dashboard, TC decision charts, phone screens, Bainbridge Legacy.</dd></div>
             </dl>
-            <details class="tech">
-              <summary>Re-run commands</summary>
-              <div class="tech-body">
-                <div class="cmd">node docs/design/maps-charts/capture-baselines.mjs --ui &lt;url&gt; --login &lt;file&gt;
-cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node scripts/capture.mjs</div>
-                <p class="muted">Baseline stack: UI <code>127.0.0.1:5301</code>, API <code>:3101</code>, clone DB <code>127.0.0.1:13337</code> schema <code>zafira</code>, Playwright 1.64. Prototype map data from <code>scripts/snapshot-data.mjs</code> (13337 copy plus SeaMetrix, 4 Dec).</p>
-              </div>
-            </details>
           </div>
         </details>
         <details>
           <summary>Other screens nearby</summary>
           <div class="inner">
-            <p>These sit next to the maps and charts but need no decision yet. Both Daily Positions views use placeholder names and figures.</p>
+            <p>Next to the maps and charts, but no decision needed yet. Both Daily Positions views show placeholder data.</p>
             <div class="shots">
               <figure class="shot"><button class="shot-open" type="button" data-full="baseline/live-map-daily-positions.png" aria-label="Open full size: Daily Positions popup"><img src="baseline/live-map-daily-positions.png" alt="Daily Positions popup over the map" width="1440" height="900" loading="lazy"></button><figcaption><b>Daily Positions popup</b>From Vessels on Water <span class="flag">Placeholder</span></figcaption></figure>
               <figure class="shot"><button class="shot-open" type="button" data-full="baseline/report-daily-positions.png" aria-label="Open full size: Daily Positions report"><img src="baseline/report-daily-positions.png" alt="Daily Positions report grouped by voyage stage" width="1440" height="900" loading="lazy"></button><figcaption><b>Daily Positions report</b><span class="flag">Placeholder</span></figcaption></figure>
               <figure class="shot"><button class="shot-open" type="button" data-full="baseline/master-bdi.png" aria-label="Open full size: Baltic Dry Index master"><img src="baseline/master-bdi.png" alt="Baltic Dry Index master listing five route codes" width="1440" height="900" loading="lazy"></button><figcaption><b>Baltic Dry Index master</b>Route codes only, no index values</figcaption></figure>
               <figure class="shot"><button class="shot-open" type="button" data-full="baseline/master-coa-route.png" aria-label="Open full size: COA Route master"><img src="baseline/master-coa-route.png" alt="COA Route master list" width="1440" height="900" loading="lazy"></button><figcaption><b>COA Route master</b></figcaption></figure>
             </div>
-          </div>
-        </details>
-        <details>
-          <summary>Where the files live</summary>
-          <div class="inner">
-            <dl class="facts">
-              <div><dt>Branch</dt><dd><code>t3/distance-maps-dashboard-design</code></dd></div>
-              <div><dt>Doc</dt><dd><code>docs/design/maps-charts/index.html</code></dd></div>
-              <div><dt>Worktree</dt><dd><code>D:\Codeit\Worktrees\zafira_react\t3-94531426-e25beed58816625a</code></dd></div>
-            </dl>
           </div>
         </details>
       </div>
@@ -1294,21 +1334,28 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
   const KINDS = { ...NOTE_KINDS, instead: 'Wants something else' };
   const MAX_TEXT = 1000;
   const STATUS = {
-    local: 'Voting and notes work on the published page in Claude.',
-    loading: 'Loading the team’s input…',
-    slow: 'Cannot reach the saved input yet. It will appear when the connection returns.',
-    signedout: 'Sign in to Claude with access to this page to see and add input.',
-    readonly: 'You can read the team’s input. To vote or post, ask the page owner for Contributor access.',
-    ready: 'Saved for everyone with access, with your name.',
+    local: 'Open this page in Claude to vote and add notes.',
+    loading: 'Loading votes and notes…',
+    slow: 'Votes and notes are taking a while to load.',
+    signedout: 'Sign in to Claude with your work account to vote and add notes.',
+    readonly: 'Only members of our Claude workspace can vote. You can still read everything.',
+    ready: 'Your votes and notes show with your name.',
   };
+  // Attachments: the types the artifact store accepts, by file extension.
+  const ATT_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+    mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', csv: 'text/csv', md: 'text/markdown', json: 'application/json', txt: 'text/plain' };
+  const ATT_OK = new Set(Object.values(ATT_TYPES));
+  const MAX_FILES = 5;
+  const MB = 1048576;
 
-  const S = { status: 'local', db: null, user: null, me: null, isOwner: false, canWrite: false,
+  const S = { status: 'local', db: null, user: null, assets: null, me: null, isOwner: false, canWrite: false,
     docs: new Map(), myDoc: { picks: {}, agrees: {}, items: {} }, pending: 0, error: '' };
   const votePanels = new Map();
   const notePanels = new Map();
   const ctaCounts = new Map();
   const stateEls = [];
   const controls = [];
+  const pickers = [];
   let chain = Promise.resolve();
 
   const el = (tag, attrs = {}, ...kids) => {
@@ -1335,7 +1382,103 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   };
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const stateLine = () => { const s = el('span', { class: 'team-state', role: 'status' }); stateEls.push(s); return s; };
+  const stateLine = (quiet = false) => { const s = el('span', { class: 'team-state', role: 'status' }); stateEls.push({ s, quiet }); return s; };
+  const fmtSize = (n) => (n >= MB ? `${(n / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const fileType = (f) => (ATT_OK.has(f.type) ? f.type : ATT_TYPES[(f.name.split('.').pop() || '').toLowerCase()] || '');
+  const cleanFiles = (list) => (Array.isArray(list) ? list : []).filter((f) => f && typeof f.id === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(f.id))
+    .slice(0, MAX_FILES).map((f) => ({ id: f.id, name: String(f.name || 'file').slice(0, 120), type: String(f.type || ''), size: Number(f.size) || 0 }));
+
+  function openLightbox(src, label) {
+    const dlg = document.getElementById('lb');
+    const img = document.getElementById('lb-img');
+    img.src = src;
+    img.alt = label;
+    document.getElementById('lb-title').textContent = label;
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+  }
+
+  // A file picker for a note form: pick, drop or paste files; they upload when the note is posted.
+  function attachPicker(id, textarea) {
+    const files = [];
+    const input = el('input', { type: 'file', multiple: true, class: 'att-input', id: `att-${id}`, tabindex: '-1', 'aria-hidden': 'true',
+      accept: Object.keys(ATT_TYPES).map((e) => `.${e}`).join(',') });
+    const btn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Attach files', onclick: () => input.click() });
+    const chips = el('ul', { class: 'att-chips' });
+    const err = el('p', { class: 'att-err', role: 'alert', hidden: true });
+    const wrap = el('div', { class: 'att', hidden: true },
+      el('div', { class: 'att-row' }, btn, input, el('span', { class: 'att-hint', text: 'Images, video, PDF or text, 20 MB each. You can paste a screenshot into the box.' })),
+      chips, err);
+    const showErr = (m) => { err.textContent = m || ''; err.hidden = !m; };
+    const draw = () => chips.replaceChildren(...files.map((f, i) => el('li', { class: 'att-chip' },
+      el('span', { text: `${f.name} (${fmtSize(f.size)})`, title: f.name }),
+      el('button', { type: 'button', 'aria-label': `Remove ${f.name}`, text: '×', onclick: () => { files.splice(i, 1); draw(); showErr(''); } }))));
+    const add = (list) => {
+      showErr('');
+      for (const f of list) {
+        const type = fileType(f);
+        if (!type) { showErr(`${f.name} is not a supported file type.`); continue; }
+        if (f.size > (type === 'image/svg+xml' ? 2 : 20) * MB) { showErr(`${f.name} is over ${type === 'image/svg+xml' ? 2 : 20} MB.`); continue; }
+        if (files.length >= MAX_FILES) { showErr(`Up to ${MAX_FILES} files per note.`); break; }
+        files.push(f);
+      }
+      draw();
+    };
+    input.addEventListener('change', () => { add([...input.files]); input.value = ''; });
+    textarea.addEventListener('paste', (e) => {
+      const pasted = [...((e.clipboardData && e.clipboardData.files) || [])];
+      if (!pasted.length || wrap.hidden) return;
+      e.preventDefault();
+      add(pasted);
+    });
+    textarea.addEventListener('dragover', (e) => { if (!wrap.hidden) e.preventDefault(); });
+    textarea.addEventListener('drop', (e) => {
+      const dropped = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+      if (!dropped.length || wrap.hidden) return;
+      e.preventDefault();
+      add(dropped);
+    });
+    const p = { wrap, btn, files, showErr, clear: () => { files.length = 0; draw(); showErr(''); } };
+    pickers.push(p);
+    return p;
+  }
+
+  const uploadMessage = (e, f) => ({
+    too_large: `${f.name} is too large.`,
+    unsupported_type: `${f.name} is not a supported file type.`,
+    quota_or_state: 'File storage for this page is full.',
+    rate_limited: 'Too many uploads at once. Wait a moment and try again.',
+    upstream_auth: 'Your sign-in expired. Reload the page and try again.',
+  }[e && e.code] || `${f.name} did not upload. Try again.`);
+
+  // Uploads every picked file; on any failure removes the ones already uploaded and throws a readable message.
+  async function uploadPicked(picker, onProgress) {
+    if (!picker.files.length) return [];
+    if (!S.assets) throw new Error('Attachments are not available to you here.');
+    const done = [];
+    for (let i = 0; i < picker.files.length; i += 1) {
+      const f = picker.files[i];
+      onProgress(`Uploading ${i + 1} of ${picker.files.length}…`);
+      try {
+        const r = await S.assets.upload(f, { type: fileType(f) });
+        done.push({ id: r.id, name: f.name.slice(0, 120), type: r.contentType, size: r.sizeBytes });
+      } catch (e) {
+        for (const d of done) S.assets.delete(d.id).catch(() => {});
+        throw new Error(uploadMessage(e, f));
+      }
+    }
+    return done;
+  }
+
+  function fileLink(f) {
+    const src = `/_blob/${f.id}`;
+    if (f.type.startsWith('image/')) {
+      const img = el('img', { src, alt: f.name, loading: 'lazy' });
+      const b = el('button', { type: 'button', class: 'fb-thumb', title: f.name, 'aria-label': `Open ${f.name}`, onclick: () => openLightbox(src, f.name) }, img);
+      img.addEventListener('error', () => b.replaceWith(el('span', { class: 'fb-missing', text: 'Only visible to our workspace' })));
+      return b;
+    }
+    return el('a', { class: 'fb-file', href: src, target: '_blank', rel: 'noopener', download: f.name }, el('span', { text: `${f.name} (${fmtSize(f.size)})` }));
+  }
 
   // Calls to action: the hero cards and the top-bar buttons jump to each open vote.
   function buildCtas() {
@@ -1346,7 +1489,7 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
       const barN = el('span', { class: 'n' });
       ctaCounts.set(id, { count, barN });
       cards.append(el('article', { class: 'vcard' },
-        el('div', { class: 'd-tags' }, el('span', { class: 'chip voting', text: 'Voting open' }), el('span', { class: 'code-tag', text: dec.round })),
+        el('div', { class: 'd-tags' }, el('span', { class: 'chip voting', text: 'Voting open' }), el('span', { class: 'round-meta', text: dec.round })),
         el('h2', { text: dec.title }), el('p', { text: dec.blurb }),
         el('div', { class: 'vcard-foot' }, count, el('a', { class: 'btn btn-vote', href: `#${id}-vote`, text: 'Vote now' }))));
       bar.append(el('a', { class: 'btn btn-vote btn-sm', href: `#${id}-vote`, title: `Go to the ${dec.title} vote` }, dec.short, barN));
@@ -1375,7 +1518,9 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
     const whyId = `why-${id}`;
     const why = el('textarea', { id: whyId, rows: 3, maxlength: MAX_TEXT, 'aria-describedby': `${whyId}-help` });
     const err = el('p', { class: 'field-err', id: `${whyId}-err`, hidden: true, text: 'Add a sentence on what you would want instead.' });
-    const form = el('form', { class: 'none-form', id: `${whyId}-form`, hidden: true, onsubmit: (e) => {
+    const picker = attachPicker(`why-${id}`, why);
+    const save = el('button', { type: 'submit', class: 'btn btn-primary', text: 'Save my vote' });
+    const form = el('form', { class: 'none-form', id: `${whyId}-form`, hidden: true, onsubmit: async (e) => {
       e.preventDefault();
       const t = why.value.trim();
       if (t.length < 3) {
@@ -1383,20 +1528,30 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
         return;
       }
       err.hidden = true; why.removeAttribute('aria-invalid'); why.setAttribute('aria-describedby', `${whyId}-help`);
-      voteNone(id, t.slice(0, MAX_TEXT));
-      why.value = '';
-      closeNone(refs, false);
+      save.disabled = true;
+      try {
+        const files = await uploadPicked(picker, (m) => { save.textContent = m; });
+        voteNone(id, t.slice(0, MAX_TEXT), files);
+        why.value = '';
+        picker.clear();
+        closeNone(refs, false);
+      } catch (x) {
+        picker.showErr(x.message);
+      } finally {
+        save.disabled = false;
+        save.textContent = 'Save my vote';
+      }
     } },
       el('label', { for: whyId, text: 'What would you want instead?' }),
-      el('p', { class: 'field-help', id: `${whyId}-help`, text: 'Your vote counts once you save a reason. The reason is posted as a note on this section, with your name.' }),
-      why, err,
+      el('p', { class: 'field-help', id: `${whyId}-help`, text: 'Your vote counts once you save a reason. The reason is posted as a note on this decision.' }),
+      why, err, picker.wrap,
       el('div', { class: 'none-actions' },
-        el('button', { type: 'submit', class: 'btn btn-primary', text: 'Save my vote' }),
+        save,
         el('button', { type: 'button', class: 'btn btn-quiet', text: 'Cancel', onclick: () => closeNone(refs, true) })));
     refs.noneBtn.setAttribute('aria-controls', form.id);
     refs.noneBtn.setAttribute('aria-expanded', 'false');
-    Object.assign(refs, { form, why, err });
-    controls.push(why);
+    Object.assign(refs, { form, why, err, picker });
+    controls.push(why, picker.btn);
     host.append(el('div', { class: 'vote-block' },
       el('div', { class: 'vote-head' }, el('h4', { text: dec.question }), stateLine()), grid, form));
     votePanels.set(id, refs);
@@ -1409,19 +1564,30 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
     const kind = el('select', { id: `fb-kind-${id}`, disabled: true }, ...Object.entries(NOTE_KINDS).map(([k, v]) => el('option', { value: k, text: v })));
     const text = el('textarea', { id: `fb-text-${id}`, rows: 2, maxlength: MAX_TEXT, disabled: true });
     const post = el('button', { type: 'submit', class: 'btn btn-primary', disabled: true, text: 'Post note' });
-    const form = el('form', { class: 'fb-form', onsubmit: (e) => {
+    const picker = attachPicker(`fb-${id}`, text);
+    const form = el('form', { class: 'fb-form', onsubmit: async (e) => {
       e.preventDefault();
       const t = text.value.trim();
       if (!t) { text.focus(); return; }
-      addNote(id, kind.value, t.slice(0, MAX_TEXT));
-      text.value = '';
+      post.disabled = true;
+      try {
+        const files = await uploadPicked(picker, (m) => { post.textContent = m; });
+        addNote(id, kind.value, t.slice(0, MAX_TEXT), files);
+        text.value = '';
+        picker.clear();
+      } catch (x) {
+        picker.showErr(x.message);
+      } finally {
+        post.disabled = !S.canWrite;
+        post.textContent = 'Post note';
+      }
     } },
       el('div', { class: 'field' }, el('label', { for: kind.id, text: 'Type' }), kind),
-      el('div', { class: 'field' }, el('label', { for: text.id, text: id === 'general' ? 'Your note on the maps and dashboards' : `Your note on ${TITLES[id]}` }), text),
-      post);
-    controls.push(kind, text, post);
+      el('div', { class: 'field' }, el('label', { for: text.id, text: id === 'general' ? 'Your note on the maps and charts' : `Your note on ${TITLES[id]}` }), text),
+      post, picker.wrap);
+    controls.push(kind, text, post, picker.btn);
     host.append(el('div', { class: 'notes' },
-      el('div', { class: 'notes-head' }, el('h3', { text: id === 'general' ? 'General notes' : 'Notes' }), stateLine()),
+      el('div', { class: 'notes-head' }, el('h3', { text: id === 'general' ? 'General notes' : 'Notes' }), stateLine(id !== 'general')),
       refs.list, refs.empty, form));
     notePanels.set(id, refs);
   }
@@ -1429,12 +1595,13 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
   function setStatus(status, error = '') {
     S.status = status;
     S.error = error;
-    for (const s of stateEls) {
-      s.textContent = error || STATUS[status] || '';
+    for (const { s, quiet } of stateEls) {
+      s.textContent = quiet && status === 'ready' && !error ? '' : error || STATUS[status] || '';
       s.classList.toggle('warn', Boolean(error) || status === 'slow' || status === 'signedout');
     }
     const off = !S.canWrite || status === 'local' || status === 'signedout';
     for (const c of controls) c.disabled = off;
+    for (const p of pickers) p.wrap.hidden = off || !S.assets;
     if (off) for (const refs of votePanels.values()) closeNone(refs, false);
   }
 
@@ -1478,10 +1645,10 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
     if (S.myDoc.picks[dec] === 'none') { delete S.myDoc.picks[dec]; commit(); return; }
     if (refs.form.hidden) openNone(refs); else closeNone(refs, true);
   }
-  function voteNone(dec, text) {
+  function voteNone(dec, text, files) {
     if (!S.canWrite) return;
     S.myDoc.picks[dec] = 'none';
-    S.myDoc.items[newId()] = { section: dec, kind: 'instead', text, createdAt: new Date().toISOString() };
+    S.myDoc.items[newId()] = { section: dec, kind: 'instead', text, files: cleanFiles(files), createdAt: new Date().toISOString() };
     commit();
   }
   function pick(dec, opt) {
@@ -1491,9 +1658,9 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
     else S.myDoc.picks[dec] = opt;
     commit();
   }
-  function addNote(section, kind, text) {
+  function addNote(section, kind, text, files) {
     if (!S.canWrite) return;
-    S.myDoc.items[newId()] = { section, kind: NOTE_KINDS[kind] ? kind : 'ui', text, createdAt: new Date().toISOString() };
+    S.myDoc.items[newId()] = { section, kind: NOTE_KINDS[kind] ? kind : 'ui', text, files: cleanFiles(files), createdAt: new Date().toISOString() };
     commit();
   }
   function toggleAgree(itemId) {
@@ -1502,14 +1669,17 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
     else S.myDoc.agrees[itemId] = true;
     commit();
   }
+  function dropFiles(files) {
+    if (S.assets) for (const f of files) S.assets.delete(f.id).catch(() => {});
+  }
   function removeNote(item) {
     if (!S.canWrite) return;
-    if (item.uid === S.me) { delete S.myDoc.items[item.id]; commit(); return; }
+    if (item.uid === S.me) { delete S.myDoc.items[item.id]; commit(); dropFiles(item.files); return; }
     if (!S.isOwner) return;
     const theirs = normalize(S.docs.get(item.uid));
     delete theirs.items[item.id];
     theirs.updatedAt = new Date().toISOString();
-    chain = chain.then(() => S.db.doc(`people/${item.uid}`).set(theirs)).catch(onWriteError);
+    chain = chain.then(() => S.db.doc(`people/${item.uid}`).set(theirs)).then(() => dropFiles(item.files), onWriteError);
   }
 
   let token = 0;
@@ -1529,7 +1699,7 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
       for (const [id, it] of Object.entries(d.items)) {
         if (!it || typeof it.text !== 'string' || !it.text.trim()) continue;
         items.push({ uid, id, section: TITLES[it.section] ? it.section : 'general', kind: KINDS[it.kind] ? it.kind : 'ui',
-          text: it.text.slice(0, MAX_TEXT), createdAt: String(it.createdAt || ''), agrees: [] });
+          text: it.text.slice(0, MAX_TEXT), files: cleanFiles(it.files), createdAt: String(it.createdAt || ''), agrees: [] });
       }
     }
     const byId = new Map(items.map((i) => [i.id, i]));
@@ -1589,7 +1759,8 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
           el('div', { class: 'fb-body' },
             el('div', { class: 'fb-meta' }, el('span', { class: `kind ${item.kind}`, text: KINDS[item.kind] }), face(item.uid),
               el('span', { text: name(item.uid) }), el('span', { text: when(item.createdAt) })),
-            el('p', { class: 'fb-text', text: item.text })),
+            el('p', { class: 'fb-text', text: item.text }),
+            item.files.length ? el('div', { class: 'fb-files' }, ...item.files.map(fileLink)) : null),
           actions);
       }));
     }
@@ -1642,8 +1813,9 @@ cd docs/design/maps-charts/prototypes &amp;&amp; npm run build &amp;&amp; node s
   async function boot() {
     if (!window.claude || typeof window.claude.use !== 'function') return;
     setStatus('loading');
-    const [db, user, comments] = await Promise.all([
-      window.claude.use('db'), window.claude.use('user'), window.claude.use('comments')]);
+    const [db, user, comments, assets] = await Promise.all([
+      window.claude.use('db'), window.claude.use('user'), window.claude.use('comments'), window.claude.use('assets')]);
+    S.assets = assets;
     if (comments) addCommentButtons(comments);
     if (!db) { setStatus('signedout'); return; }
     S.db = db;

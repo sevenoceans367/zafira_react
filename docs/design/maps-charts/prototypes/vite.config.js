@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // The CARTO raster key is read from the app at build time, so it is not copied into another source file.
@@ -8,7 +8,8 @@ import { resolve } from 'node:path';
 const appConstants = resolve(import.meta.dirname, '../../../../frontend/pages/internal-user/live-vessel-map/liveVesselMap.constants.js');
 const cartoKey = (readFileSync(appConstants, 'utf8').match(/CARTO_MAP_KEY = '([^']+)'/) || [])[1] || '';
 
-const pages = ['charts-recharts', 'charts-echarts', 'charts-svgkit', 'map-carto-raster', 'map-maplibre', 'map-ocean'];
+// Every .html page in this folder is an entry, so new prototypes only need their own page file.
+const pages = readdirSync(import.meta.dirname).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
 
 export default defineConfig({
   base: './',

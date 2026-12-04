@@ -2456,13 +2456,14 @@
       "id": "TC-24",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "title": "Add Period (Extension) rows are not counted or saved",
       "legacy": "one sheet, every trip and off-hire row summed (txtTCHOSTID loop); no per-period terms",
       "modern": "extension periods were UI-only: trips, off-hire and terms reached no total and the save dropped them. PR #88: each extension prices its rows with its own TC Terms, totals add the periods, rows save after Period 1 in slave8/slave3 (TC In legs in chartering_tc_estimate_slave2/4), terms in new TC_PERIOD_EXT_JSON; reload restores the periods",
       "where": "TcFixtureFormPage.jsx tcPeriodExtensions (deleted from payload); TcInHireRecapModal.jsx periods[1..]",
       "refs": "TC recap audit F6 · owner, 4 Dec 2026: keep the UI as it is and wire it; schema change (TC_PERIOD_EXT_JSON) approved · browser-checked on clone 13347 against Legacy per period (Nett Rev 629,096.91, TC In Final Hireage 642,059.43) and save → reload",
-      "pr": "#88"
+      "pr": "#88",
+      "fixedIn": "PR #88 (92d5ecb), main 367b78c, deployed 5 Dec 2026. Backend 260/260, frontend 239/239. Browser on clone 13347: Legacy-equal totals per period and save → reload. Prod: migration tc_period_extensions v1 ready (/healthz), column LONGTEXT NULL, 16 of 16 TCs load read-only through the deployed code with no trip rows lost. No prod browser pass; Ops worksheet unit-tested only."
     },
     {
       "id": "TC-25",
@@ -2483,26 +2484,28 @@
       "page": "sopf-tc",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "pr": "#82",
       "title": "TC Recap totals differ from Legacy by cents (rounding)",
       "legacy": "getTimeDiff days.toFixed(5); every trip, off-hire and bunker row held at 2 decimals; Nett Hire to invoice and P&L read 2-decimal boxes. 6,500/day, 04-12-2026 07:07 → 31-12-2026 00:00: Total Rev 166,229.09",
       "modern": "unrounded days and rows: 166,229.11; across uneven inputs 14 of 45 SOPF-sheet values and 22 of 32 Ops-worksheet values differed by 0.01–0.05",
       "where": "tcEstimates.js / tcEstimateMappers.js calcTcTotals; tcInRecapCalcs.js resolveHireRow, resolveTcInOffHire; updatetcestimatecal.php 1622, 1737-1741, 1782-1789, 1921-1930",
-      "refs": "found by owner side-by-side 4 Dec · PR #82: 45/45 SOPF sheet and 32/32 Ops worksheet values equal Legacy to the cent (browser, clone)"
+      "refs": "found by owner side-by-side 4 Dec · PR #82: 45/45 SOPF sheet and 32/32 Ops worksheet values equal Legacy to the cent (browser, clone)",
+      "fixedIn": "PR #82 (41d8fb4), main 4ec94b9, deployed 5 Dec 2026 with 367b78c. Backend 260/260, frontend 239/239. No prod browser pass."
     },
     {
       "id": "TC-27",
       "page": "sopf-tc",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "fixed",
       "pr": "#88",
       "title": "Saved trip and off-hire row amounts use the row index as the X-RATE",
       "legacy": "txtHireAmt_1_n / txtOffHireAmt_1_n saved as shown (3 trips: 92,884.01 / 116,762.59 / 118,441.32)",
       "modern": ".map(resolveHirePeriod) passes (row, index): saved HIRE_AMT 0.00 / 116,762.59 / 236,882.64 and the first OFF_HIRE 0.00; screen totals were right",
       "where": "TcFixtureFormPage.jsx save, patchHirePeriod, patchOffHire, mergeOffHiresForCalc",
-      "refs": "found 4 Dec in clone save → reload (TCOUTID 2) · fixed in PR #88"
+      "refs": "found 4 Dec in clone save → reload (TCOUTID 2) · fixed in PR #88",
+      "fixedIn": "PR #88 (92d5ecb), main 367b78c, deployed 5 Dec 2026. Clone save → reload of TCOUTID 2 stores 92,884.01 / 116,762.59 / 118,441.32. No prod browser pass."
     },
     {
       "id": "TC-28",

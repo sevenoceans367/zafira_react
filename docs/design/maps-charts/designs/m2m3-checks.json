@@ -1,0 +1,271 @@
+{
+  "capturedAt": "2026-12-04T01:15:05.503Z",
+  "pages": {
+    "name-pins": {
+      "normal": {
+        "url": "map-markers-name-pins.html?style=light",
+        "readyMs": 2732,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [
+          "[.WebGL-0xe8400420e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "[.WebGL-0xe8400420e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "[.WebGL-0xe8400420e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "[.WebGL-0xe8400420e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+        ],
+        "failed": []
+      },
+      "selected": {
+        "url": "map-markers-name-pins.html?style=light&state=selected",
+        "readyMs": 9389,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkNormal": {
+        "url": "map-markers-name-pins.html?style=dark",
+        "readyMs": 2681,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkSelected": {
+        "url": "map-markers-name-pins.html?style=dark&state=selected",
+        "readyMs": 2701,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "heading-arrows": {
+      "normal": {
+        "url": "map-markers-heading-arrows.html?style=light",
+        "readyMs": 2856,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "selected": {
+        "url": "map-markers-heading-arrows.html?style=light&state=selected",
+        "readyMs": 12427,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkNormal": {
+        "url": "map-markers-heading-arrows.html?style=dark",
+        "readyMs": 3013,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkSelected": {
+        "url": "map-markers-heading-arrows.html?style=dark&state=selected",
+        "readyMs": 9346,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "closeup": {
+        "url": "map-markers-heading-arrows.html?style=light",
+        "readyMs": 3210,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "dot-clusters": {
+      "normal": {
+        "url": "map-markers-dot-clusters.html?style=light",
+        "readyMs": 10394,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "selected": {
+        "url": "map-markers-dot-clusters.html?style=light&state=selected",
+        "readyMs": 4093,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkNormal": {
+        "url": "map-markers-dot-clusters.html?style=dark",
+        "readyMs": 11517,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkSelected": {
+        "url": "map-markers-dot-clusters.html?style=dark&state=selected",
+        "readyMs": 3931,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "closeup": {
+        "url": "map-markers-dot-clusters.html?style=light",
+        "readyMs": 5322,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "status-chips": {
+      "normal": {
+        "url": "map-markers-status-chips.html?style=light",
+        "readyMs": 2784,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "selected": {
+        "url": "map-markers-status-chips.html?style=light&state=selected",
+        "readyMs": 10290,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkNormal": {
+        "url": "map-markers-status-chips.html?style=dark",
+        "readyMs": 2444,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "darkSelected": {
+        "url": "map-markers-status-chips.html?style=dark&state=selected",
+        "readyMs": 2890,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "port-ends": {
+      "light": {
+        "url": "map-routes-port-ends.html?style=light",
+        "readyMs": 9983,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "dark": {
+        "url": "map-routes-port-ends.html?style=dark",
+        "readyMs": 2313,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "sailed-remaining": {
+      "light": {
+        "url": "map-routes-sailed-remaining.html?style=light",
+        "readyMs": 3578,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "dark": {
+        "url": "map-routes-sailed-remaining.html?style=dark",
+        "readyMs": 9692,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "passages": {
+      "light": {
+        "url": "map-routes-passages.html?style=light",
+        "readyMs": 2591,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [
+          "[.WebGL-0x698400424a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "[.WebGL-0x698400424a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "[.WebGL-0x698400424a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "[.WebGL-0x698400424a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+        ],
+        "failed": []
+      },
+      "dark": {
+        "url": "map-routes-passages.html?style=dark",
+        "readyMs": 10836,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    },
+    "stops-strip": {
+      "light": {
+        "url": "map-routes-stops-strip.html?style=light",
+        "readyMs": 2404,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      },
+      "dark": {
+        "url": "map-routes-stops-strip.html?style=dark",
+        "readyMs": 2119,
+        "ready": true,
+        "tilesLoaded": true,
+        "errors": [],
+        "warnings": [],
+        "failed": []
+      }
+    }
+  },
+  "water": {
+    "samplePositions": 126,
+    "checked": 126,
+    "onWater": 126,
+    "offWater": []
+  }
+}

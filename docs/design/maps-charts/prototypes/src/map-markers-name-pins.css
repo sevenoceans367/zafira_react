@@ -1,0 +1,8 @@
+/* M2 option A: card anchored above the pin, as today, but compact and without wrapping. */
+.pa-popup .maplibregl-popup-content {
+  padding: 12px 14px 14px; border-radius: var(--r-card); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.pa-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--surface); }
+.pa-card { width: 252px; display: grid; gap: 10px; }
+.pa-card .vc-head { margin-bottom: -8px; }

@@ -1,0 +1,12 @@
+/* M2 option B: side panel docked on the right. */
+.pb-panel {
+  top: var(--sp-4); right: var(--sp-4); width: 360px; max-height: calc(100% - 32px); overflow: auto;
+  padding: 14px var(--sp-4) var(--sp-4); display: grid; gap: 14px;
+}
+.pb-panel[hidden] { display: none; }
+.pb-now { display: grid; gap: var(--sp-3); padding: var(--sp-3); border-radius: 8px; background: var(--surface-2); }
+.pb-status { display: flex; align-items: center; gap: 10px; }
+.pb-status b { font: 600 15px/1.2 var(--font-head); }
+.pb-status span:not(.sample) { display: block; color: var(--muted); font-size: 12px; }
+.pb-voyage { display: grid; gap: 10px; }
+.pb-voyage h2 { margin: 0; font: 600 13px/1.3 var(--font-head); }

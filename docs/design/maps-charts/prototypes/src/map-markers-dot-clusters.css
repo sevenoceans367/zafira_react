@@ -1,0 +1,18 @@
+/* M2 option C: strip along the bottom of the map, so no card covers the dots. */
+.pc-strip {
+  left: var(--sp-4); right: 64px; bottom: var(--sp-4); padding: 14px var(--sp-4);
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 20px; align-items: start;
+}
+.pc-strip[hidden] { display: none; }
+.pc-col { min-width: 0; }
+.pc-col + .pc-col { border-left: 1px solid var(--line); padding-left: 20px; }
+.pc-route { display: grid; gap: 10px; }
+.pc-prog { display: grid; gap: 4px; color: var(--muted); font-size: 11.5px; }
+.pc-near { color: var(--muted); font-size: 12px; }
+.pc-near b { display: inline; color: var(--ink); font: 600 14px/1.3 var(--font-head); }
+.pc-near span:not(.sample) { display: block; margin-top: 4px; }
+.pc-actions { display: flex; align-items: center; gap: 6px; }
+.pc-actions .vc-btn { width: auto; white-space: nowrap; }
+/* The strip takes the bottom edge, so the legend moves up while a vessel is selected. */
+body:has(.pc-strip:not([hidden])) .kit-legend { bottom: 176px; }

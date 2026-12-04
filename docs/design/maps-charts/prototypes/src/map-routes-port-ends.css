@@ -1,0 +1,7 @@
+/* M3 option A: distance label sitting on the middle of the line. */
+.ra-dist {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 99px; white-space: nowrap;
+  background: var(--surface); border: 2px solid var(--c); box-shadow: 0 2px 8px rgba(20, 32, 52, .18); font-size: 11.5px;
+}
+.ra-dist b { font: 600 13px/1.2 var(--font-head); font-variant-numeric: tabular-nums; }
+.ra-dist span { color: var(--muted); }

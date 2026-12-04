@@ -1,0 +1,38 @@
+/* M2 option D: chips on the map, tied to the vessel position by a stem. A chip opens into a card in place.
+   data-side picks the corner the chip sits in: ne (up-right), nw, se, sw. */
+.pd-anchor { position: relative; width: 0; height: 0; }
+.pd-pos { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; display: grid; place-items: center; }
+.pd-pos svg { filter: drop-shadow(0 1px 1.5px rgba(10, 20, 35, .35)); }
+.pd-stem { position: absolute; left: 0; top: 0; width: 13px; border-top: 1.5px solid var(--ink); opacity: .55; transform-origin: 0 0; transform: rotate(-45deg) translateX(9px); }
+.pd-anchor[data-side='nw'] .pd-stem { transform: rotate(-135deg) translateX(9px); }
+.pd-anchor[data-side='se'] .pd-stem { transform: rotate(45deg) translateX(9px); }
+.pd-anchor[data-side='sw'] .pd-stem { transform: rotate(135deg) translateX(9px); }
+.pd-chip {
+  position: absolute; left: 16px; bottom: 16px; box-sizing: border-box; display: flex; align-items: center; gap: 7px;
+  padding: 5px 9px 5px 10px; white-space: nowrap; cursor: pointer; font-size: 12px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--navy); border-radius: var(--r-chip);
+  box-shadow: 0 3px 10px rgba(20, 32, 52, .16);
+}
+[data-map-style='dark'] .pd-chip { box-shadow: 0 3px 10px rgba(0, 0, 0, .45); }
+.pd-anchor[data-side='nw'] .pd-chip { left: auto; right: 16px; }
+.pd-anchor[data-side='se'] .pd-chip { bottom: auto; top: 16px; }
+.pd-anchor[data-side='sw'] .pd-chip { left: auto; right: 16px; bottom: auto; top: 16px; }
+.pd-chip:hover { border-color: color-mix(in srgb, var(--navy) 45%, var(--line)); border-left-color: var(--navy); }
+.pd-chip .sample { margin-left: 0; }
+.pd-name { font: 600 12.5px/1 var(--font-head); letter-spacing: .01em; }
+.pd-sep { width: 1px; align-self: stretch; background: var(--line); }
+.pd-status { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.pd-eta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pd-anchor.open .pd-chip {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 280px; padding: 12px 14px 14px;
+  white-space: normal; cursor: default; box-shadow: var(--shadow);
+}
+.pd-leg { display: grid; gap: 5px; min-width: 0; }
+.pd-ends { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 12px; min-width: 0; }
+.pd-ends span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-ends span:last-child { text-align: right; flex: none; max-width: 50%; }
+.pd-ends span:first-child { flex: 1 1 auto; }
+.pd-muted { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.pd-muted span:last-child { max-width: none; }
+.pd-legend-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border: 1px solid var(--line); border-left: 3px solid var(--navy); border-radius: 6px; font-size: 10.5px; }
+.pd-legend-chip span { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }

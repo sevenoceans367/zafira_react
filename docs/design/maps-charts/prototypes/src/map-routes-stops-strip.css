@@ -1,0 +1,58 @@
+/* M3 option D: map above, stops strip below. --c is the route colour. */
+#map.rd-with-strip { bottom: 300px; }
+.rd-strip {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 300px; box-sizing: border-box; padding: 12px 28px 10px 20px;
+  background: var(--surface); border-top: 1px solid var(--line); display: grid; grid-template-rows: auto 1fr 1fr auto; gap: 2px;
+}
+.rd-head { display: flex; align-items: baseline; gap: 12px; }
+.rd-head h2 { margin: 0; font: 600 14px/1.3 var(--font-head); }
+.rd-head span { color: var(--muted); font-size: 12px; }
+.rd-lane, .rd-scale { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; }
+.rd-lane { border-radius: 8px; }
+.rd-lane:hover { background: var(--surface-2); }
+.rd-id { display: grid; align-content: center; gap: 2px; padding-left: 12px; border-left: 4px solid var(--c); }
+.rd-scale .rd-id { border: 0; }
+.rd-id b { font: 600 13px/1.3 var(--font-head); }
+.rd-id span { color: var(--muted); font-size: 12px; }
+.rd-track { position: relative; margin-right: 8px; }
+.rd-rail, .rd-done { position: absolute; left: 0; top: 50px; height: 4px; border-radius: 2px; }
+.rd-rail { background: color-mix(in srgb, var(--c) 38%, var(--surface)); }
+.rd-done { background: var(--c); }
+.rd-stop { position: absolute; top: 52px; outline: none; }
+.rd-stop i {
+  position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%;
+  display: grid; place-items: center; font: 700 11.5px/1 var(--font); font-style: normal; color: var(--surface);
+  background: var(--c); border: 2px solid var(--surface); box-shadow: 0 1px 3px rgba(10, 20, 35, .3); transition: transform .15s;
+}
+.rd-stop.hot i, .rd-stop:focus-visible i { transform: scale(1.25); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); }
+.rd-stop-label { position: absolute; bottom: 16px; display: grid; gap: 1px; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
+.rd-first .rd-stop-label { left: -12px; }
+.rd-last .rd-stop-label { right: -12px; text-align: right; }
+.rd-stop-label b { color: var(--ink); font: 600 13px/1.25 var(--font-head); }
+.rd-pass { position: absolute; top: 52px; }
+.rd-pass i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; box-sizing: border-box; transform: rotate(45deg); background: var(--surface); border: 2px solid var(--c); }
+.rd-pass > span { position: absolute; top: 12px; left: -5px; white-space: nowrap; color: var(--muted); font-size: 11px; }
+.rd-pass > span b { color: var(--ink); font-weight: 600; }
+.rd-pass.rd-row2 > span { top: 27px; }
+.rd-pass.rd-right > span { left: auto; right: -5px; }
+.rd-now { position: absolute; top: 52px; }
+.rd-now svg { position: absolute; left: -13px; top: -13px; filter: drop-shadow(0 1px 2px rgba(10, 20, 35, .4)); }
+.rd-now > span { position: absolute; bottom: 16px; left: -12px; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
+.rd-ticks { position: relative; height: 18px; margin-right: 8px; border-top: 1px solid var(--line); }
+.rd-ticks span { position: absolute; top: 3px; transform: translateX(-50%); color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rd-ticks span:first-child { transform: none; }
+.rd-ticks span:last-child { transform: translateX(-100%); }
+
+/* Map side of the link. */
+.rd-mapstop { position: relative; width: 0; height: 0; cursor: default; }
+.rd-mapstop i {
+  position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%;
+  display: grid; place-items: center; font: 700 11px/1 var(--font); font-style: normal; color: var(--surface);
+  background: var(--c); border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(10, 20, 35, .35); transition: transform .15s;
+}
+.rd-mapstop.hot i { transform: scale(1.35); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent); }
+.rd-port { position: absolute; top: 0; transform: translateY(-50%); white-space: nowrap; font-weight: 600; font-size: 12px; color: var(--ink);
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface); }
+.rd-port.rd-e { left: 16px; }
+.rd-port.rd-w { right: 16px; }
+.rd-mapvessel svg { display: block; filter: drop-shadow(0 1px 2px rgba(10, 20, 35, .4)); }

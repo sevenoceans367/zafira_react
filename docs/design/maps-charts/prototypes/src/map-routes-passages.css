@@ -1,0 +1,30 @@
+/* M3 option C: passage callouts. A diamond on the route, a leader line, and a label on the given side. */
+.rc-pass { position: relative; width: 0; height: 0; }
+.rc-diamond {
+  position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; box-sizing: border-box; transform: rotate(45deg);
+  background: var(--surface); border: 2.5px solid var(--c); box-shadow: 0 1px 3px rgba(10, 20, 35, .35); z-index: 1;
+}
+.rc-lead { position: absolute; left: 0; top: 0; width: 20px; border-top: 1.5px solid var(--ink); opacity: .6; transform-origin: 0 0; }
+.rc-e .rc-lead { transform: rotate(0deg) translateX(8px); }
+.rc-se .rc-lead { transform: rotate(45deg) translateX(8px); }
+.rc-s .rc-lead { transform: rotate(90deg) translateX(8px); }
+.rc-sw .rc-lead { transform: rotate(135deg) translateX(8px); }
+.rc-w .rc-lead { transform: rotate(180deg) translateX(8px); }
+.rc-nw .rc-lead { transform: rotate(-135deg) translateX(8px); }
+.rc-n .rc-lead { transform: rotate(-90deg) translateX(8px); }
+.rc-ne .rc-lead { transform: rotate(-45deg) translateX(8px); }
+.rc-label {
+  position: absolute; display: grid; gap: 1px; padding: 5px 9px 6px; white-space: nowrap; border-radius: 7px; font-size: 11.5px;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-left: 3px solid var(--c);
+  box-shadow: 0 3px 10px rgba(20, 32, 52, .16);
+}
+[data-map-style='dark'] .rc-label { box-shadow: 0 3px 10px rgba(0, 0, 0, .45); }
+.rc-label b { color: var(--ink); font: 600 13px/1.25 var(--font-head); }
+.rc-e .rc-label { left: 28px; top: 0; transform: translateY(-50%); }
+.rc-w .rc-label { right: 28px; top: 0; transform: translateY(-50%); }
+.rc-n .rc-label { bottom: 28px; left: 0; transform: translateX(-50%); }
+.rc-s .rc-label { top: 28px; left: 0; transform: translateX(-50%); }
+.rc-ne .rc-label { left: 20px; bottom: 20px; }
+.rc-nw .rc-label { right: 20px; bottom: 20px; }
+.rc-se .rc-label { left: 20px; top: 20px; }
+.rc-sw .rc-label { right: 20px; top: 20px; }

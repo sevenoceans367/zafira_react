@@ -806,6 +806,22 @@ describe('syncRedeliveryFromDelivery', () => {
 });
 
 describe('dated trip days', () => {
+  it('prices the leg on days rounded to 5 decimals and a 2-decimal hireage, like Legacy', () => {
+    // updatetcestimatecal.php: getTimeDiff → 26.70347; hireage_amt = (6500 × 26.70347).toFixed(2).
+    const row = resolveHireRow({
+      deliveryDate: '04-12-2026 07:07',
+      redeliveryDate: '31-12-2026 00:00',
+      dailyHire: '6500',
+      addCommPct: '3.75',
+      brokerCommPct: '1.25',
+    });
+    assert.equal(row.voyageDays, '26.7035');
+    assert.equal(row.hireage, '173572.55');
+    assert.equal(row.addCommAmt, '6508.97');
+    assert.equal(row.brokerCommAmt, '2169.66');
+    assert.equal(row.nettHireage, '164893.92');
+  });
+
   it('uses the date span for hire and the sidebar when a different day count is stored', () => {
     const row = resolveHireRow({
       deliveryDate: '01-11-2026 00:00',

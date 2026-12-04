@@ -23,9 +23,11 @@ import {
   toDbDate,
   mapCalcRow,
   withCanonicalTcInFinalHireage,
+  daysBetween,
 } from './tcEstimateMappers.js';
 import {
   calcTcTotals as feCalcTcTotals,
+  daysBetween as feDaysBetween,
   mergeTcCalcForSave,
 } from '../../../frontend/services/tcEstimates.js';
 import { calcTcInFinalHireage as feCalcTcInFinalHireage } from '../../../frontend/pages/internal-user/tc/tcInRecapCalcs.js';
@@ -149,6 +151,33 @@ describe('tcEstimateMappers', () => {
     assert.equal(totals.bunkerDiffAmt, '500.00');
     assert.equal(totals.cve, '1000.00');
     assert.equal(totals.totalRev, '103700.00');
+  });
+
+  it('rounds TC days to 5 decimals before pricing, like Legacy getTimeDiff', () => {
+    // updatetcestimatecal.php getTimeDiff returns days.toFixed(5): 26.7034722… → 26.70347.
+    assert.equal(daysBetween('31-12-2026 00:00', '04-12-2026 07:07'), 26.70347);
+    assert.equal(feDaysBetween('31-12-2026 00:00', '04-12-2026 07:07'), 26.70347);
+    const input = {
+      hirePeriods: [{ delDate: '04-12-2026 07:07', reDelDate: '31-12-2026 00:00', hireRate: '6500' }],
+      exchangeRate: 1,
+      addCommPct: 3.75,
+      brokerCommPct: 1.25,
+      ballastBonus: '',
+      cveMonth: 1500,
+      ilohcAmt: 0,
+      otherIncome: 0,
+      totalExp: 0,
+      offHires: [],
+    };
+    // Legacy SOPF Edit TC Estimate shows these values for the same inputs.
+    for (const totals of [calcTcTotals(input), feCalcTcTotals(input)]) {
+      assert.equal(totals.hireIncome, '173572.55');
+      assert.equal(totals.addCommAmt, '6508.97');
+      assert.equal(totals.brokerCommAmt, '2169.66');
+      assert.equal(totals.nettRev, '164893.92');
+      assert.equal(totals.cve, '1335.17');
+      assert.equal(totals.totalRev, '166229.09');
+    }
   });
 
   it('prefers date-derived hire days over stale stored days (PHP getFinalCalculation)', () => {

@@ -89,7 +89,8 @@ export function daysBetween(endValue, startValue) {
   const end = parseDateTime(endValue);
   const start = parseDateTime(startValue);
   if (!end || !start) return 0;
-  return (end.getTime() - start.getTime()) / 86400000;
+  // Legacy getTimeDiff returns days.toFixed(5); hire and off-hire amounts multiply that rounded value.
+  return Number(((end.getTime() - start.getTime()) / 86400000).toFixed(5));
 }
 
 export function formatNumber(value, decimals = 2) {
@@ -420,7 +421,8 @@ export function computeTcInFinalHireage(tcIn = {}) {
     const amount = days * num(row.hireRate) * xrate;
     // OffhireDays = txtTCOffHireDays_*.sum() (updatetcestimatecal.php:1894): typed days count too.
     offHireDays += days;
-    offHireAmt += amount;
+    // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
+    offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {
       hasBunkerRows = true;
       for (const bunker of row.bunkers) {
@@ -860,7 +862,8 @@ export function calcTcTotals(input = {}) {
     }
     const hireRate = num(period.hireRate);
     const amount = hireRate * days * xrate;
-    hireIncome += amount;
+    // PHP sums the txtHireAmt fields, which hold each row's amount rounded to 2 decimals.
+    hireIncome += Number(amount.toFixed(2));
     tcDays += days;
     return {
       ...period,
@@ -922,7 +925,8 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      lessOffHire += (days * num(row.hireRate) * xrate) + bunkerAmt;
+      // PHP sums txtOffHireAmt, the row's days × rate rounded to 2 decimals.
+      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -941,7 +945,9 @@ export function calcTcTotals(input = {}) {
   const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
   const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
-  const nettHireInvoice = nettRev - lessOffHire + cve + bunkerDiffAmt + ilohcAmt;
+  // PHP reads Less Off hire, CVE and Bunker Difference back from their 2-decimal fields.
+  const round2 = (v) => Number(v.toFixed(2));
+  const nettHireInvoice = nettRev - round2(lessOffHire) + round2(cve) + round2(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
   const voyageEarn = totalRev - totalExp;

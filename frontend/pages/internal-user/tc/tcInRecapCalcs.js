@@ -245,7 +245,8 @@ export function resolveHireRow(row = {}, _opts = {}) {
     voyageDays = daysBetween(row.redeliveryDate, row.deliveryDate);
   }
   const dailyHire = num(row.dailyHire);
-  const hireage = dailyHire * voyageDays;
+  // PHP hireage_amt = (daily hire × tcdays).toFixed(2); gross, AD Comm and brokerage use that rounded value.
+  const hireage = Number((dailyHire * voyageDays).toFixed(2));
   const ballastBonus = num(row.ballastBonus);
   const grossHireage = hireage + ballastBonus;
   const addCommPct = num(row.addCommPct);
@@ -376,7 +377,8 @@ export function resolveTcInOffHire(tcIn = {}, offHireRows = tcIn.offHires || [],
     const amount = days * num(row.hireRate) * xrate;
     // OffhireDays = txtTCOffHireDays_*.sum(): typed days count without dates too.
     offHireDays += days;
-    offHireAmt += amount;
+    // PHP sums txtTCOffHireAmt, each row rounded to 2 decimals.
+    offHireAmt += Number(amount.toFixed(2));
     if (Array.isArray(row.bunkers) && row.bunkers.length) {
       hasBunkerRows = true;
       for (const bunker of row.bunkers) {

@@ -193,7 +193,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
 
 const body = `<div class="wrap">
 <h1>${esc(data.meta.title)}</h1>
-<p class="lede">Every confirmed difference between Zafira v5 and the canonical Bainbridge Legacy app, grouped by page and then by calculations, wiring, routes and bugs. Compared <code>${esc(data.meta.modern)}</code> with <code>${esc(data.meta.legacy)}</code>. Updated ${esc(data.meta.updated)}.</p>
+<p class="lede">Parity findings, source-only observations and owner decisions, grouped by page. Baseline <code>${esc(data.meta.modern)}</code>. Canonical source <code>${esc(data.meta.legacy)}</code>. Updated ${esc(data.meta.updated)}.</p>
 <p class="lede">${esc(data.meta.method)} Entries marked “filed” keep their step-by-step reproductions in the <a href="${FILED_LOG}">original bug log</a>.</p>
 ${data.meta.merged ? `<p class="prs">Merged on main: ${data.meta.merged.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}
 ${data.meta.prs ? `<p class="prs">Open fix PRs: ${data.meta.prs.map((p) => `<a href="${REPO}/pull/${p.n}">#${p.n}</a> ${esc(p.label)}`).join(' · ')}</p>` : ''}

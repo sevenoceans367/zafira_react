@@ -4,27 +4,51 @@
     "modern": "zafira_react origin/main 367b78c",
     "legacy": "Bainbridge Legacy PHP d4dd2d5 (canonical)",
     "updated": "2026-12-05",
-    "method": "11 Haiku module auditors + Fable independent P&L audit, every finding re-verified by Fable against both codebases. Source-level evidence only: no browser, DB or live save was run unless stated. 5 Dec: source and GitHub PR-state reconciliation at 367b78c. PRs #56, #58, #59 and #60 held for integration checks. Earlier runtime evidence retains its original date.",
+    "method": "Earlier audits compared main with canonical Bainbridge Legacy PHP. The 5 Dec follow-up records owner decisions Q-03 through Q-20, Justice’s source review and Fable’s 16 source-only observations. Delivery QA compared the stacked PRs with Zafira Legacy on clone 13347 at f75cdd8; only SOA was rechecked at 7af5ebc. Q-13 parks value-changing formulas and allows approved rounding, precision, save, export and missing-data fixes. The original parity PRs #56, #58, #59 and #60 remain open and held. Evidence and exceptions appear on each affected issue.",
     "prs": [
       {
         "n": 56,
-        "label": "spot estimate, worksheet, sensitivity"
+        "label": "spot estimate, worksheet, sensitivity (parked)"
       },
       {
         "n": 58,
-        "label": "SOC invoices, bunker, SOA"
+        "label": "SOC invoices, bunker, SOA (parked)"
       },
       {
         "n": 59,
-        "label": "TC ops, COA, period"
+        "label": "TC ops, COA, period (parked)"
       },
       {
         "n": 60,
-        "label": "reports"
+        "label": "reports (parked)"
       },
       {
         "n": 85,
         "label": "Group Payments"
+      },
+      {
+        "n": 89,
+        "label": "To-Do Laytime"
+      },
+      {
+        "n": 90,
+        "label": "Agent List"
+      },
+      {
+        "n": 91,
+        "label": "report header exports"
+      },
+      {
+        "n": 92,
+        "label": "report data and exports"
+      },
+      {
+        "n": 93,
+        "label": "Spot SOA and bunker rounding"
+      },
+      {
+        "n": 94,
+        "label": "relet, period and TC rounding"
       }
     ],
     "merged": [
@@ -181,6 +205,20 @@
       "path": "Masters › Port Data",
       "modern": "backend/src/services/portDataDb.js",
       "legacy": "Application integrity checks"
+    },
+    {
+      "key": "cross-cutting",
+      "name": "Shared services and controls",
+      "path": "Internal User › Multiple modules",
+      "modern": "backend/src/services, frontend shared controls",
+      "legacy": "See the comparison on each issue."
+    },
+    {
+      "key": "laytime",
+      "name": "Tanker Laytime",
+      "path": "SOC › Tanker Laytime",
+      "modern": "backend/src/services/laytimeCalculations.js",
+      "legacy": "Tanker Laytime activity and settlement"
     }
   ],
   "issues": [
@@ -189,222 +227,239 @@
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Tanker Worldscale freight drops the distance ratio",
       "legacy": "qty × flat × WS/100 × leg/total distance → 100,000.00",
       "modern": "qty × flat × WS/100 → 200,000.00",
       "where": "estimateCalculations.js min amount; addestimate.php ~5414",
-      "refs": "filed 1 Dec",
-      "pr": "#56"
+      "refs": "filed 1 Dec · ZAF-025",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-02",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "Blank Other Income add-comm keeps the whole amount",
       "legacy": "blank % → NaN → net 0.00",
       "modern": "blank % = 0% → net 25,000",
       "where": "other-income map; addestimate.php ~5808",
-      "refs": "filed 1 Dec",
-      "pr": "#56"
+      "refs": "filed 1 Dec · ZAF-026",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-03",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Voyage Earnings includes demurrage",
       "legacy": "revenue − expenses − hireage CVE → 0.00",
       "modern": "adds demurrage → 48,750",
       "where": "voyageEarnings; addestimate.php ~6021/6033",
-      "refs": "filed 1 Dec",
-      "pr": "#56"
+      "refs": "filed 1 Dec · ZAF-027",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-04",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Blank demurrage commission % is filled from address commission",
       "legacy": "no demurrage commission in operational cost",
       "modern": "2.5% / 1,250 added to operational expenses",
       "where": "demurrageBrokerPercent; addestimate.php ~6011",
-      "refs": "filed 1 Dec · see SOPF-14",
-      "pr": "#56"
+      "refs": "filed 1 Dec · see SOPF-14 · ZAF-028",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-05",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Demurrage net ignores ADD comm",
       "legacy": "50,000 − 3.75% → 48,125.00",
       "modern": "net = actual → 50,000.00",
       "where": "ddcLpNett; addestimate.php ~6525",
-      "refs": "filed 1 Dec",
-      "pr": "#56"
+      "refs": "filed 1 Dec · ZAF-029",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-06",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "Laytime working days rounded to 2 dp",
       "legacy": "toFixed(3) → 0.139",
       "modern": "0.14",
       "where": "calcLaytimeWorkingDays; addestimate.php ~5290",
-      "refs": "filed 1 Dec",
-      "pr": "#56"
+      "refs": "filed 1 Dec · ZAF-030",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-07",
       "page": "sopf-spot",
       "kind": "bug",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Off-hire, delivery and redelivery bunker amounts freeze after the first calculation",
       "legacy": "amount rewritten every calc: 200 MT × $500 → 100,000",
       "modern": "num(row.amount) || qty×price keeps 50,000 after qty edit; carried into Net Hireage and TCE",
       "where": "computeEstimateTotals ~1205-1232; addestimate.php 7068-7110, 5950",
-      "refs": "A3-01 · Fable CONFIRMED",
-      "pr": "#56"
+      "refs": "A3-01 · Fable CONFIRMED · ZAF-031",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-08",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "ILOHC cancels out of P&L; Final Hireage omits it",
       "legacy": "Final Hireage includes ILOHC; P&L reduced by ILOHC once (5,000 → −5,000)",
       "modern": "netHireage omits ILOHC, add-back cancels the ORC row → P&L unchanged, TCE +250/day on 20 days",
       "where": "computeEstimateTotals netHireage ~1505; addestimate.php 6003/6022, cost_sheet_tci.php 6947/6980",
-      "refs": "F-2, A3-02, A6-01 · Zafira Legacy agrees with modern",
-      "pr": "#56"
+      "refs": "F-2, A3-02, A6-01 · Zafira Legacy agrees with modern · ZAF-032",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-09",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Off-hire days are not derived from From/To",
       "legacy": "01-Jan 00:00 → 04-Jan 12:00 at $10,000 → 35,000 automatically",
       "modern": "0 unless days are typed",
       "where": "offHires map; addestimate.php 5934-5940",
-      "refs": "A3-04",
-      "pr": "#56"
+      "refs": "A3-04 · ZAF-033",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-10",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Estimate hire rows ≥2 use the date span instead of typed days",
       "legacy": "estimate pages use typed days (derivation commented out) → 10 d × 5,000 = 50,000",
       "modern": "From/To span overrides → 25,000. Worksheet override is correct (cost_sheet_tci.php 6810)",
       "where": "hiresSynced ~1398; addestimate.php 5845-5851",
-      "refs": "A3-05 (PARTIAL)",
-      "pr": "#56"
+      "refs": "A3-05 (PARTIAL) · ZAF-034",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-11",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Clearing an Other Income amount keeps the old net",
       "legacy": "blank amount → 0",
       "modern": "stale net 5,000 stays in revenue",
       "where": "otherIncomes map ~1140; addestimate.php 5803-5817",
-      "refs": "A3-08",
-      "pr": "#56"
+      "refs": "A3-08 · ZAF-035",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-12",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Blank Off-Hire CVE falls back to the main CVE",
       "legacy": "blank → 0",
       "modern": "CVE 1,500, 4 off-hire days → 197.26 deducted",
       "where": "computeEstimateTotals ~1456; addestimate.php 5977-5981",
-      "refs": "F-9, A3-06",
-      "pr": "#56"
+      "refs": "F-9, A3-06 · ZAF-036",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-13",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Revenue (Final Net Freight) deducts freight brokerage",
       "legacy": "gross − address comm + other income → 975,000.00",
       "modern": "also − brokerage → 962,500.00 (stored REVENUES_FREIGHT too)",
       "where": "revenue ~1890; addestimate.php 5797-5822",
-      "refs": "F-10 · Zafira Legacy agrees with modern",
-      "pr": "#56"
+      "refs": "F-10 · Zafira Legacy agrees with modern · ZAF-037",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-14",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Demurrage broker commission is deducted from P&L at all",
       "legacy": "no demurrage commission term in totalexpenses",
       "modern": "demurrageBrokerAmt in operational expenses (375 on 10,000 at 3.75%)",
       "where": "operationalExpenses ~1866; addestimate.php 6011, cost_sheet_tci.php 6960",
-      "refs": "A6-05 · supersedes SOPF-04 default question",
-      "pr": "#56"
+      "refs": "A6-05 · supersedes SOPF-04 default question · ZAF-038",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-15",
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Typing Min Flat Rate overwrites Overage Flat Rate with half of it",
       "legacy": "overage flat is a free input",
       "modern": "oveFlatRate = min / 2 (20 → overage 10)",
       "where": "TankerFreightModeSection.jsx handleTankerWsFieldChange; addestimate.php 1356",
-      "refs": "A3-12 · same behaviour as SA-02 on the main page",
-      "pr": "#56"
+      "refs": "A3-12 · same behaviour as SA-02 on the main page · ZAF-039",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-17",
       "page": "sopf-spot",
       "kind": "wiring",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Save never writes the hireage result columns other screens read",
       "legacy": "writes HIERAGE_CVE, FINAL_HIERAGE_AMOUNT, TC_HIRE_DAYS, TOTAL_ORC_EXP_AMT, NET_DAILY_PROFIT …",
       "modern": "NULL on new estimates → Hire Statement CVE 0, Compare Sheets hireage/ORC/net daily 0, TC earning days 0",
       "where": "estimateDetailDb.js updateMasterEstimateFields; functions_internal_user_dryout.inc.php 19236/20017",
-      "refs": "F-1, A6-06",
+      "refs": "F-1, A6-06 · Q-19, 2026-12-05. The v5 worksheet save omits FINAL_HIERAGE_AMOUNT and HIREAGE_PER_AMT. The save fix is in held PR #56. · ZAF-040",
       "pr": "#56",
-      "partial": "NET_DAILY_EARNING deliberately not written (Legacy writes 0 and would wipe the sensitivity value)"
+      "partial": "NET_DAILY_EARNING deliberately not written (Legacy writes 0 and would wipe the sensitivity value)",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-18",
       "page": "sopf-spot",
       "kind": "wiring",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "Dry Freight $/MT vs Lumpsum choice is not saved",
       "legacy": "saved to RDO_MARKER",
       "modern": "inferred on reopen; freight invoice reads an unwritten DRY_MARKET",
       "where": "estimateDetailDb.js, freightInvoiceDb.js ~1718; functions_internal_user_sopf.inc.php 16026/16777",
-      "refs": "A4-04",
-      "pr": "#56, #58"
+      "refs": "A4-04 · ZAF-041",
+      "pr": "#56, #58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 and PR #58 open and held. The owner held the entire PR."
     },
     {
       "id": "SOPF-19",
@@ -528,13 +583,14 @@
       "page": "sopf-spot",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Off-hire bunkers are counted by default; Legacy owner's-account tick starts unchecked",
       "legacy": "ChkOFFHireBunker unchecked → only ticked bunkers deducted (addestimate.php:7563)",
       "modern": "new off-hire bunker rows counted",
       "where": "estimateDetail.constants.js, computeEstimateTotals",
-      "refs": "A3 follow-up, confirmed against Legacy in the fix wave",
-      "pr": "#56"
+      "refs": "A3 follow-up, confirmed against Legacy in the fix wave · ZAF-050",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "EL-01",
@@ -554,52 +610,56 @@
       "page": "sopf-sa",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Sensitivity freight drops the distance ratio",
       "legacy": "100,000",
       "modern": "200,000",
       "where": "calculateFreightAdjustmentAmount",
-      "refs": "filed 2 Dec",
-      "pr": "#56"
+      "refs": "filed 2 Dec · ZAF-052",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SA-02",
       "page": "sopf-sa",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Editing min flat rate rewrites overage flat rate",
       "legacy": "overage stays 50 → 100,000",
       "modern": "becomes 30 → 60,000",
       "where": "handleMinFlatRateChange",
-      "refs": "filed 2 Dec",
-      "pr": "#56"
+      "refs": "filed 2 Dec · ZAF-053",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SA-03",
       "page": "sopf-sa",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Editing min WS copies it onto overage WS",
       "legacy": "overage WS 120 → 90,000",
       "modern": "90 → 67,500",
       "where": "handleMinWSRateChange",
-      "refs": "filed 2 Dec",
-      "pr": "#56"
+      "refs": "filed 2 Dec · ZAF-054",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "SA-04",
       "page": "sopf-sa",
       "kind": "calc",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "Zero voyage days makes daily profit zero",
       "legacy": "divide by 1 → 50,000",
       "modern": "0",
       "where": "nettDailyProfit",
-      "refs": "filed 2 Dec",
-      "pr": "#56"
+      "refs": "filed 2 Dec · ZAF-055",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "TC-01",
@@ -857,53 +917,57 @@
       "page": "soc-ws",
       "kind": "wiring",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Actual demurrage/despatch never comes from the finalised laytime",
       "legacy": "actual = submitted laytime (read-only): 46,500",
       "modern": "actual = estimate 20,000 → P&L understated 26,500; payment grid uses estimate, freight invoice uses laytime",
       "where": "estimateCalculations.js 1469-1471; cost_sheet_tci.php 2070-2110, 7486",
-      "refs": "F-4, A5-5",
-      "pr": "#56"
+      "refs": "F-4, A5-5 · ZAF-073",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "WS-02",
       "page": "soc-ws",
       "kind": "wiring",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Hire invoices are not listed and a Final invoice doesn't replace Final Hire-age",
       "legacy": "Provisional 150,000 + Final 172,400 → P&L uses 322,400",
       "modern": "310,000 estimate, no invoice rows",
       "where": "computeEstimateTotals, HireDetailsModal.jsx; cost_sheet_tci.php 3531, 3717, 6953",
-      "refs": "F-5, A6-02",
-      "pr": "#56"
+      "refs": "F-5, A6-02 · ZAF-074",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "WS-03",
       "page": "soc-ws",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Worksheet Voyage Earnings subtracts only hireage CVE",
       "legacy": "revenue − expenses − Final Hire-age → 265,000.00",
       "modern": "593,520.55",
       "where": "voyageEarnings ~1897; cost_sheet_tci.php 6970",
-      "refs": "F-6, A6-04",
-      "pr": "#56"
+      "refs": "F-6, A6-04 · ZAF-075",
+      "pr": "#56",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "WS-04",
       "page": "soc-ws",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Bunker supply rows don't drive Bunker Expenses",
       "legacy": "Σ supply/consumed > 0 replaces estimate: 305,000",
       "modern": "stays 400 × 550 = 220,000",
       "where": "estimateCalculations.js 1877-1888; cost_sheet_tci.php 5157-5175, 5274",
-      "refs": "F-7",
+      "refs": "F-7 · ZAF-076",
       "pr": "#56",
-      "partial": "SECA/non-SECA price zeroing for supplied grades not ported"
+      "partial": "SECA/non-SECA price zeroing for supplied grades not ported",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR."
     },
     {
       "id": "WS-05",
@@ -935,51 +999,56 @@
       "page": "soc-ws",
       "kind": "wiring",
       "sev": "med",
-      "status": "open",
+      "status": "parked",
       "title": "VC Compare Sheets reads stored freight revenue as Final Net Freight",
-      "legacy": "not yet checked",
+      "legacy": "Gross less address commission plus other income (Q-12 comparison).",
       "modern": "REVENUES_FREIGHT changes meaning with SOPF-13 (now gross − address comm + other income)",
       "where": "compareSheetsVcDb.js",
-      "refs": "fix-wave note (#56), not Fable-verified · check before merging #56"
+      "refs": "Owner decision Q-13, 2026-12-05. PR #56 open and held. The owner held the entire PR. · ZAF-079",
+      "pr": "#56",
+      "decision": "Owner decision Q-12, 2026-12-05. Hold PR #56. Changing REVENUES_FREIGHT from gross less address commission and brokerage to gross less address commission plus other income changes 2 of 22 sheets on 3306. DO260022, FCAID 142/143: 711,360 versus 720,720."
     },
     {
       "id": "SOC-01",
       "page": "soc-freight",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Checked demurrage is outside brokerage, add comm and GST on brokerage",
       "legacy": "payable 105,380.00",
       "modern": "105,800.00",
       "where": "totals ~853; invoice.php ~1317",
-      "refs": "filed 1 Dec",
-      "pr": "#58"
+      "refs": "filed 1 Dec · ZAF-080",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "SOC-02",
       "page": "soc-freight",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "PA0001 adjustment rows change Amount Payable",
       "legacy": "100,000.00 (shown as previous adjustment)",
       "modern": "105,000.00",
       "where": "adjAddTotal ~850; invoice.php ~1260",
-      "refs": "filed 1 Dec",
-      "pr": "#58"
+      "refs": "filed 1 Dec · ZAF-081",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "SOC-03",
       "page": "soc-freight",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Earlier approved invoice amounts stay inside the after-tax total",
       "legacy": "78,000.00",
       "modern": "118,000.00",
       "where": "netPayableTax ~878; invoice.php ~1399",
-      "refs": "filed 1 Dec",
-      "pr": "#58"
+      "refs": "filed 1 Dec · ZAF-082",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "SOC-04",
@@ -1011,78 +1080,84 @@
       "page": "soc-hire",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "One off-hire is taken off every hire period with the same rate",
-      "legacy": "60,000",
-      "modern": "80,000",
+      "legacy": "Two equal-rate periods and one off-hire: the rate-only loop double-deducts, leaving 16,000.",
+      "modern": "On main the single deduction leaves 18,000. The held PR requires the local correction to preserve this behavior.",
       "where": "final amount ~866; invoice_hire.php ~668",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split. · ZAF-084",
+      "pr": "#58",
+      "decision": "Owner decision Q-09, 2026-12-05. Deduct each off-hire once. Legacy double-deducts (16,000 versus 18,000). Deliberate deviation. Local ad0c6ee on integrate/pr58 is unpushed; PR #58 remains parked."
     },
     {
       "id": "HS-02",
       "page": "soc-hire",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "CVE is charged on days before off-hire",
       "legacy": "80,960",
       "modern": "81,200",
       "where": "cveAmt ~842; invoice_hire.php ~742",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-085",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "HS-03",
       "page": "soc-hire",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Commissions use hire before off-hire",
       "legacy": "76,000",
       "modern": "75,000",
       "where": "~845; invoice_hire.php ~752",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-086",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "HS-04",
       "page": "soc-hire",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Off-hire at a different daily rate still reduces payable",
       "legacy": "100,000",
       "modern": "84,000",
       "where": "~868; invoice_hire.php ~823",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-087",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "HS-05",
       "page": "soc-hire",
       "kind": "wiring",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Off-hire bunker cost is not taken off the hire payable",
       "legacy": "93,500",
       "modern": "100,000",
       "where": "~866; invoice_hire.php ~625/823",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-088",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "HS-06",
       "page": "soc-hire",
       "kind": "calc",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "Blank off-hire percent is treated as 100%",
       "legacy": "0",
       "modern": "20,000",
       "where": "~828; invoice_hire.php ~609",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-089",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "HS-07",
@@ -1114,26 +1189,28 @@
       "page": "soc-other",
       "kind": "bug",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "A new other invoice starts with tax switched off",
       "legacy": "Yes by default → 118,000",
       "modern": "100,000",
       "where": "default ~454; invoice_others.php ~1084",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-091",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "OI-02",
       "page": "soc-other",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "SGST, CGST and IGST can all be charged together",
       "legacy": "118,000",
       "modern": "136,000",
       "where": "tax sum ~383; invoice_others.php ~239",
-      "refs": "filed 2 Dec",
-      "pr": "#58"
+      "refs": "filed 2 Dec · ZAF-092",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "OI-03",
@@ -1145,33 +1222,35 @@
       "legacy": "VAT",
       "modern": "GST",
       "where": "OpsVcOtherInvoicePage.jsx",
-      "refs": "fix-wave note (#58), not Fable-verified"
+      "refs": "fix-wave note (#58), not Fable-verified · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. No blank tax mode among 682 Bainbridge invoices; v5 does not save a blank mode. · ZAF-093"
     },
     {
       "id": "BK-01",
       "page": "soc-bunker",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "SOSP and consumed value are not valued from ROB (FIFO)",
       "legacy": "prev 250 MT/$125,000, stem 50 @ 482, ROB 180 → SOSP 89,100, consumed 60,000",
       "modern": "SOSP 24,100, consumed 125,000",
       "where": "bunkerCalculations.js rebuildSide; bunker_calculation.php 765-867",
-      "refs": "A5-1",
-      "pr": "#58"
+      "refs": "A5-1 · ZAF-094",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "BK-02",
       "page": "soc-bunker",
       "kind": "calc",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Owner consumed quantity isn't chained through ROB",
       "legacy": "DO prev 40, owner stem 10, ROB 35 → owner 15 / charterer 0",
       "modern": "owner 10 / charterer 5",
       "where": "bunkerCalculations.js rebuildSide",
-      "refs": "A5-3",
-      "pr": "#58"
+      "refs": "A5-3 · ZAF-095",
+      "pr": "#58",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #58 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "BK-03",
@@ -1183,8 +1262,8 @@
       "legacy": "100.000",
       "modern": "99.990",
       "where": "bunkerCalculations.js recomputeRow",
-      "refs": "A5-8",
-      "pr": "#58"
+      "refs": "A5-8 · Fix in PR #93 (open, not merged). Delivery QA check 8, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS, save-reload. Qty 3, supply 30, cost 10: stored 100 and displayed 100.000 after reload. Compared with Zafira Legacy bunker_calculation.php:743-746 evaluated in Node. · ZAF-096",
+      "pr": "#93"
     },
     {
       "id": "SOF-01",
@@ -1232,10 +1311,11 @@
       "status": "pr",
       "title": "SOA 'Total Hire' ignores stored final hireage",
       "legacy": "FINAL_HIERAGE_AMOUNT 92,000",
-      "modern": "gross − address comm 97,500 (NET_HIREAGE branch is dead)",
+      "modern": "Main ignores the stored final hire. PR #93 reads FINAL_HIERAGE_AMOUNT and falls back to hire less address commission when blank.",
       "where": "soaReportDb.js 664-674; soa_report.php getFun236",
-      "refs": "A7-01",
-      "pr": "#58"
+      "refs": "A7-01 · Fix in PR #93 (open, not merged). Delivery QA check 9, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS against Q-20 at 7af5ebc, superseding the earlier blank fallback at f75cdd8. DRY001 892,001.61 and OC260020 96,279.30 match Legacy; DO260022 differs by owner decision. · ZAF-099",
+      "pr": "#93",
+      "decision": "Owner decision Q-20, 2026-12-05. Use saved FINAL_HIERAGE_AMOUNT when present, else hire less address commission. DO260022: Zafira Legacy blank Total Hire and 61,000.00 TOTAL; v5 378,480.00 and 439,480.00. This supersedes the earlier blank fallback."
     },
     {
       "id": "RPC-01",
@@ -1331,12 +1411,13 @@
       "page": "soc-pay",
       "kind": "calc",
       "sev": "med",
-      "status": "open",
+      "status": "pr",
       "title": "SOA Daily Hire uses HIRE_RATE",
       "legacy": "DAILY_VESSEL_OPERATION_EXP",
-      "modern": "HIRE_RATE",
+      "modern": "On main, HIRE_RATE does not exist on this table and the cell is blank. PR #93 reads DAILY_VESSEL_OPERATION_EXP.",
       "where": "soaReportDb.js; soa_report.php",
-      "refs": "fix-wave note (#58), not Fable-verified"
+      "refs": "Fix in PR #93 (open, not merged). Delivery QA check 9, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. DO260022 Daily Hire 12,000.00, Days 25.380, Estimated 378,480.00 matched. Rechecked at 7af5ebc. On main, HIRE_RATE is absent, so Daily Hire was blank. · ZAF-107",
+      "pr": "#93"
     },
     {
       "id": "TCO-01",
@@ -1374,54 +1455,58 @@
       "page": "tc-ops",
       "kind": "route",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Push to Post Ops has no mandatory-field gate",
       "legacy": "validatePostOpsForTc: 8 checks, blocks",
       "modern": "moves any TC",
       "where": "opsTcDb.js dbMoveOpsTcToPostOps; options.php 12744",
-      "refs": "A8-02",
-      "pr": "#59"
+      "refs": "A8-02 · ZAF-110",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "TCO-05",
       "page": "tc-ops",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Compare Sheets actual columns use estimate commissions",
       "legacy": "Add/Broker comm from latest invoice_tchire_master",
       "modern": "slave1 estimates for every sheet (1,900 vs 1,875)",
       "where": "compareSheetsTcDb.js 205-207; options.php 25325/25408/25518",
-      "refs": "A8-04",
+      "refs": "A8-04 · ZAF-111",
       "pr": "#59",
-      "partial": "backend only; dialog and PDF do not render the invoice values yet"
+      "partial": "backend only; dialog and PDF do not render the invoice values yet",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "TCO-06",
       "page": "tc-ops",
       "kind": "route",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Compare Sheets misses five rows and Progressive values",
       "legacy": "Other Income, Nett Hire to invoice, Total Revenue, Total Received, Outstanding + progressive sums",
       "modern": "missing; progressive 'N/A' everywhere",
       "where": "compareSheetsTcDb.js buildRow; options.php 25659-25957",
-      "refs": "A8-05",
+      "refs": "A8-05 · ZAF-112",
       "pr": "#59",
-      "partial": "backend only; dialog and PDF do not render the new rows or N/A yet"
+      "partial": "backend only; dialog and PDF do not render the new rows or N/A yet",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "TCO-07",
       "page": "tc-ops",
       "kind": "route",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "In Ops rows lack Check List and Fixture Note links",
       "legacy": "in_ops_tc.php 276, 328",
       "modern": "only on Post Ops / History",
       "where": "OpsTcInOpsGlancePage.jsx",
-      "refs": "A8-06",
-      "pr": "#59"
+      "refs": "A8-06 · ZAF-113",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "TCO-08",
@@ -1456,13 +1541,14 @@
       "page": "tc-ops",
       "kind": "route",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "'Add TC Sheet' guard never applies",
       "legacy": "blocked until last sheet is Submit to Close",
       "modern": "canAddCostSheet hard-coded true",
       "where": "opsTcDb.js 484, dbCreateOpsTcCostSheet",
-      "refs": "A8-09",
-      "pr": "#59"
+      "refs": "A8-09 · ZAF-116",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "TCO-11",
@@ -1474,8 +1560,8 @@
       "legacy": "0",
       "modern": "blank",
       "where": "paymentGridTcDb.js 412",
-      "refs": "A8-12",
-      "pr": "#59"
+      "refs": "A8-12 · Fix in PR #94 (open, not merged). Delivery QA check 10d, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. An Other Expense with a vendor and no payments showed totalPaid 0 and Paid $0; the Legacy row also showed zero. · ZAF-117",
+      "pr": "#94"
     },
     {
       "id": "TCO-12",
@@ -1495,14 +1581,15 @@
       "page": "tc-ops",
       "kind": "bug",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "One trip block instead of one per period row",
       "legacy": "block per slave8 row, none when empty",
       "modern": "one per trip",
       "where": "paymentGridTcDb.js 170-180",
-      "refs": "A8-14 (PARTIAL)",
+      "refs": "A8-14 (PARTIAL) · ZAF-119",
       "pr": "#59",
-      "partial": "backend only; payment grid page does not render per-period headers yet"
+      "partial": "backend only; payment grid page does not render per-period headers yet",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "TCO-14",
@@ -1539,7 +1626,7 @@
       "legacy": "first period row only",
       "modern": "sum of all rows",
       "where": "compareSheetsTcDb.js",
-      "refs": "fix-wave note (#59), not Fable-verified"
+      "refs": "fix-wave note (#59), not Fable-verified · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. Multiple slave1 rows on 0 of 602 Bainbridge and 0 of 3 Zafira estimates; the estimate writer upserts one. · ZAF-122"
     },
     {
       "id": "TCO-17",
@@ -1771,7 +1858,7 @@
       "legacy": "getVendorListNewUpdate: no limit",
       "modern": "LIMIT 1000 (prod has 35; Bainbridge 3104)",
       "where": "tcEstimateDb.js lookups charterers query",
-      "refs": "found in the 3 Dec hand-read · pre-existing",
+      "refs": "found in the 3 Dec hand-read · pre-existing · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. The 1,000-vendor cap did not bind on 28 Zafira vendors on 3306. · ZAF-230",
       "auditSource": "backend/src/services/tcEstimateDb.js:763"
     },
     {
@@ -1779,13 +1866,14 @@
       "page": "tc-ops",
       "kind": "calc",
       "sev": "med",
-      "status": "open",
+      "status": "kept",
       "title": "TC In hire row broker commission is computed on hire-age; Legacy computes it on gross hire-age (hire-age + ballast bonus)",
       "legacy": "updatecost_sheet_tc.php:2321 and updatetcestimatecal.php:2290 use txtGrossHireargeAmt",
       "modern": "brokerCommAmt = hireage x brokerCommPct / 100",
       "where": "frontend/pages/internal-user/tc/tcInRecapCalcs.js resolveHireRow (line 260)",
-      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy",
-      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226"
+      "refs": "found while writing docs/legacy-map/tc-ops.md (PR #73), 3 Dec · pre-existing since cba588f (11 Nov), on main · 2 Bainbridge TC In rows have ballast + broker %, 0 in the prod copy · ZAF-234",
+      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226",
+      "decision": "Owner decision Q-07, 2026-12-05. SOC TC In brokerage stays hire only. Bainbridge dryout deliberately uses hire plus ballast; Zafira Legacy and Bainbridge SOPF use hire only."
     },
     {
       "id": "TCO-36",
@@ -1811,48 +1899,51 @@
       "legacy": "0.99",
       "modern": "0.98",
       "where": "cargoReletTotals.js ~65; viewcoacargorelet.php ~1330",
-      "refs": "filed 2 Dec",
-      "pr": "#59"
+      "refs": "filed 2 Dec · Fix in PR #94 (open, not merged). Delivery QA check 10a, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS on screen. Qty 3 at 0.335, two 1% commissions: 1.01 less 0.01 twice gives 0.99 on IN and OUT, matching the Zafira Legacy page calculation. No COA fixture for save-reload. · ZAF-124",
+      "pr": "#94"
     },
     {
       "id": "CR-02",
       "page": "coa",
       "kind": "wiring",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Cargo relet quantity is typed; Legacy intake calc never runs",
       "legacy": "SDWT − draft×TPC − ROB − constants → 45,300 MT → $906,000",
       "modern": "typed CP qty 50,000 → $1,000,000",
       "where": "CargoReletFormPage.jsx (calcCargoIntake unused); addcoacargorelet.php 1270-1297",
-      "refs": "A9-01",
+      "refs": "A9-01 · Local correction 7031a9b remains unpushed. PR #59 is parked. · ZAF-125",
       "pr": "#59",
-      "partial": "no cargo-planning search, so Cargo Qty stays typeable when Allowed Draft is blank"
+      "partial": "no cargo-planning search, so Cargo Qty stays typeable when Allowed Draft is blank",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "CR-03",
       "page": "coa",
       "kind": "bug",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Cargo relet intake and stowage fields are dropped on save",
       "legacy": "ALLOWED_DRAFT_M, BUNKER_ROB_MT, CARGO_INTAKE_MT, SF_CBM_MT … saved",
       "modern": "sent, never written",
       "where": "coaDb.js reletMasterValues",
-      "refs": "A9-02",
-      "pr": "#59"
+      "refs": "A9-02 · ZAF-126",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "COA-01",
       "page": "coa",
       "kind": "route",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Post Ops → Push to History is missing",
       "legacy": "completeVoyageEntry: compare STATUS=4, agency letter STATUS=3",
       "modern": "no button, no route",
       "where": "CoaOpsListPage.jsx, routes/coa.js; dryout.inc.php 21174",
-      "refs": "A9-03, A11-08",
-      "pr": "#59"
+      "refs": "A9-03, A11-08 · ZAF-127",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "COA-02",
@@ -1902,34 +1993,36 @@
       "legacy": "3 / 6",
       "modern": "2 / 5",
       "where": "calculatePeriodSpan",
-      "refs": "filed 1 Dec",
-      "pr": "#59"
+      "refs": "filed 1 Dec · Fix in PR #94 (open, not merged). Delivery QA check 10b and 11, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS, save-reload. Starting 01-01-2024, 30-03 gives two months, 31-03 three and 30-04 four. Saved Edit showed 3 / 4 in both apps. · ZAF-131",
+      "pr": "#94"
     },
     {
       "id": "PC-02",
       "page": "period",
       "kind": "calc",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "Off-hire dates without a time become full days",
       "legacy": "0.00 days",
       "modern": "4.0000 days, $40,000",
       "where": "diffDays",
-      "refs": "filed 1 Dec",
-      "pr": "#59"
+      "refs": "filed 1 Dec · ZAF-132",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "PC-03",
       "page": "period",
       "kind": "wiring",
       "sev": "med",
-      "status": "pr",
+      "status": "parked",
       "title": "Period length doesn't fill the redelivery dates",
       "legacy": "31-03-2024 / 30-06-2024",
       "modern": "blank, then period overwritten",
       "where": "AddPeriodContractPage.jsx; options.php case 86",
-      "refs": "filed 1 Dec",
-      "pr": "#59"
+      "refs": "filed 1 Dec · ZAF-133",
+      "pr": "#59",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #59 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "PC-04",
@@ -1941,8 +2034,8 @@
       "legacy": "1.23456 × 1000 = 1234.56",
       "modern": "1234.60",
       "where": "periodContractCalculations.js diffDays",
-      "refs": "A9-06",
-      "pr": "#59"
+      "refs": "A9-06 · Fix in PR #94 (open, not merged). Delivery QA check 10c, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS on screen. 01-03 00:00 to 02-03 05:37 at 1,000 gives 1,234.03 using five-decimal days. The saved fixture had no off-hire row. · ZAF-134",
+      "pr": "#94"
     },
     {
       "id": "PC-05",
@@ -1979,7 +2072,7 @@
       "legacy": "0",
       "modern": "stored value",
       "where": "periodContractCalculations.js",
-      "refs": "fix-wave note (#59), not Fable-verified"
+      "refs": "fix-wave note (#59), not Fable-verified · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Both Legacy pages clear hire days when a date is cleared. v5 preserves the stored days. No incomplete records among 11 Bainbridge rows; Zafira table empty. Legacy recalculation on page load unverified. · ZAF-137"
     },
     {
       "id": "RPT-01",
@@ -1991,8 +2084,8 @@
       "legacy": "live query (options.php id=23)",
       "modern": "AR_ROWS_RAW / AP_ROWS_RAW arrays; backend never called",
       "where": "AgingReportPage.jsx 68/87/272",
-      "refs": "A10-01, A11-04",
-      "pr": "#60"
+      "refs": "A10-01, A11-04 · Fix in PR #92 (open, not merged). Delivery QA check 4, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PARTIAL. Payables: nine rows in both apps, totals 523,570.25 / 10,720.00 / 512,850.25. Receivables empty in both. No receivable amounts or delays verified. · ZAF-138",
+      "pr": "#92"
     },
     {
       "id": "RPT-02",
@@ -2004,8 +2097,8 @@
       "legacy": "PDF id=36, Excel id=17",
       "modern": "'illustrative only in this mockup'",
       "where": "handleExport in both pages",
-      "refs": "A10-02",
-      "pr": "#60"
+      "refs": "A10-02 · Fix in PR #92 (open, not merged). Delivery QA check 5, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. XLS and PDF contain nine Aging rows and four Daily Positions rows. EML and XLS attachments built; no email sent. Export files inspected in v5. · ZAF-139",
+      "pr": "#92"
     },
     {
       "id": "RPT-03",
@@ -2017,21 +2110,22 @@
       "legacy": "daily_position_report.php live",
       "modern": "dailyPositionsMock.js (14 fake vessels); backend handler unused",
       "where": "DailyPositionReportPage.jsx, DailyPositionsModal.jsx",
-      "refs": "A10-03, A11-06",
-      "pr": "#60"
+      "refs": "A10-03, A11-06 · Fable B10, source only at 367b78c, frontend/pages/internal-user/reports/DailyPositionReportPage.jsx:147. DailyPositionReportPage renders sample vessels. User impact unconfirmed by the architecture audit. medium; may be an agreed mockup stage. · Fix in PR #92 (open, not merged). Delivery QA check 6, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. Four seeded stage positions on both pages; the v5 map modal lists the same four. An empty laycan is blank in v5 and shows epoch dates in Zafira Legacy. · ZAF-140",
+      "pr": "#92"
     },
     {
       "id": "RPT-04",
       "page": "reports",
       "kind": "calc",
       "sev": "high",
-      "status": "pr",
+      "status": "parked",
       "title": "Profitability COA/Spot omits demurrage, ORC and hire nett",
       "legacy": "earnings 105,000, expense 42,000, net 63,000",
       "modern": "100,000 / 40,000 / 60,000 (or stored ACTUAL_PL)",
       "where": "reportsAccountsDb.js 455-457; options.php 31188-31288",
-      "refs": "A10-05",
-      "pr": "#60"
+      "refs": "A10-05 · ZAF-141",
+      "pr": "#60",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #60 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "RPT-05",
@@ -2043,8 +2137,8 @@
       "legacy": "request_master + invoice_hire_master; delay to P_DATE (10 days)",
       "modern": "request_master only; 59 days",
       "where": "reportsAccountsDb.js dbAgingPayableReport; options.php 30494",
-      "refs": "A10-06 (PARTIAL)",
-      "pr": "#60"
+      "refs": "A10-06 (PARTIAL) · Fix in PR #92 (open, not merged). Delivery QA check 4, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PARTIAL overall. Payables PASS: two seeded hire invoices, paid delay 13 days and unpaid delay 30 days matched Zafira Legacy in Asia/Kolkata. Receivables had no rows. · ZAF-142",
+      "pr": "#92"
     },
     {
       "id": "RPT-06",
@@ -2056,8 +2150,8 @@
       "legacy": "SOSP first/last port, consumed charterer/owner from compare_slave2-5",
       "modern": "estimate slave8 text column",
       "where": "reportsOperationsDb.js; options.php 22120",
-      "refs": "A5-4",
-      "pr": "#60"
+      "refs": "A5-4 · Fix in PR #92 (open, not merged). Delivery QA check 7, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. Saved DO260022 matched Zafira Legacy in all four columns, including 200 MT initially, 150 MT finally and 53 MT consumed by charterer. One grade, empty owner column; multi-grade ordering untested. · ZAF-143",
+      "pr": "#92"
     },
     {
       "id": "RPT-07",
@@ -2082,7 +2176,7 @@
       "legacy": "master.COAID",
       "modern": "c.COAAID",
       "where": "reportsAccountsDb.js coaSpotClause",
-      "refs": "fix-wave note (#60), not Fable-verified"
+      "refs": "fix-wave note (#60), not Fable-verified · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Both Legacy Aging queries use master.COAID; v5 checks compare.COAAID in a shared helper with five callers. Membership differed on 0 of 1,874 fixed Bainbridge voyages and 0 of 9 Zafira voyages. Source difference, same sampled output. · ZAF-145"
     },
     {
       "id": "RPT-09",
@@ -2094,7 +2188,7 @@
       "legacy": "getVendorListNewUpdate (STATUS=1, company)",
       "modern": "LIMIT 500, unfiltered",
       "where": "reportsOperationsDb.js",
-      "refs": "fix-wave note (#60), not Fable-verified"
+      "refs": "fix-wave note (#60), not Fable-verified · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. The 500-row cap did not bind on 28 active Zafira vendors, all in one company. Changing the filter changes the dropdown. · ZAF-146"
     },
     {
       "id": "GP-01",
@@ -2351,13 +2445,14 @@
       "page": "app",
       "kind": "route",
       "sev": "low",
-      "status": "pr",
+      "status": "parked",
       "title": "'Year Updation-VC/COA' hidden from the VC Ops sidebar",
       "legacy": "visible",
       "modern": "hidden: true (route exists)",
       "where": "OpsVcSidebarTree.jsx 12",
-      "refs": "A11-21",
-      "pr": "#60"
+      "refs": "A11-21 · ZAF-150",
+      "pr": "#60",
+      "decision": "Owner decision Q-13, 2026-12-05. PR #60 open and held. The owner listed this item in the parked part of the split."
     },
     {
       "id": "APP-04",
@@ -2640,8 +2735,8 @@
       "legacy": "chartering_estimate_tc_slave4 QTY and PRICE are decimal(12,2); the page recalculates from them on load, so 415.176 × 975.005 reloads as 415.18 × 975.01",
       "modern": "same columns, same behaviour: 158,641.77 before save, 158,650.80 after reload",
       "where": "tcEstimateDb.js replaceMasterBunkers / loadMasterBunkers",
-      "refs": "found 4 Dec in clone save → reload · schema shared with Legacy · needs migration if increased precision is approved.",
-      "decision": "matches Legacy; a fix needs a schema change in both apps",
+      "refs": "found 4 Dec in clone save → reload · schema shared with Legacy · needs migration if increased precision is approved. · ZAF-262",
+      "decision": "Owner decision Q-03, 2026-12-05. Keep two-decimal bunker quantity and price storage. No migration.",
       "auditSource": "backend/src/services/tcEstimateDb.js:438"
     },
     {
@@ -2654,8 +2749,9 @@
       "legacy": "dryout/updatetcestimatecal.php: TC In brokerage on gross hireage (hire + ballast); SOPF charges hire only",
       "modern": "one shared calc (tcInRecapCalcs.js resolveHireRow) charges hire only for both SOPF and SOC",
       "where": "tcInRecapCalcs.js resolveHireRow brokerCommAmt",
-      "refs": "TC recap audit F7 · owner, 4 Dec 2026: everything as per Legacy (SOPF already matches; SOC follow-up not started) · Duplicate of TCO-35 for SOC; SOPF uses the other brokerage base.",
-      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226"
+      "refs": "TC recap audit F7. Duplicate of TCO-35 (ZAF-234); registry alias ZAF-263.",
+      "auditSource": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:226",
+      "decision": "Owner decision Q-07, 2026-12-05. SOC TC In brokerage stays hire only. Bainbridge dryout deliberately uses hire plus ballast; Zafira Legacy and Bainbridge SOPF use hire only. Duplicate of TCO-35."
     },
     {
       "id": "MST-01",
@@ -2667,7 +2763,7 @@
       "where": "backend/src/services/portDataDb.js:225",
       "legacy": "Application consistency requirement. A rejected record deletion must preserve its files.",
       "modern": "Two attachments were unlinked before the simulated SQL rejection. The row still referred to both. DB-free unit probe with a fake filesystem. No actual files deleted.",
-      "refs": "ZAF-273 · 367b78c · DB-free unit · Product behaviour changes on failure. No UI layout change."
+      "refs": "ZAF-273 · 367b78c · DB-free unit · Product behaviour changes on failure. No UI layout change. · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. Bainbridge also deletes files before the database row. No Port Data rows in either local schema and no FK or trigger. Previous DB-free simulated delete failure remains valid."
     },
     {
       "id": "MST-02",
@@ -2691,7 +2787,324 @@
       "where": "backend/src/services/reportsOperationsDb.js:309",
       "legacy": "Performance finding. Measured query count only.",
       "modern": "The report issued 1, 2, 11 and 101 query calls for 0, 1, 10 and 100 voyages respectively. The voyage query has no result limit. All counts measured with the real report service and a query stub.",
-      "refs": "ZAF-275 · 367b78c · DB-free unit · Performance only. Preserve report rows, values and UI."
+      "refs": "ZAF-275 · 367b78c · DB-free unit · Performance only. Preserve report rows, values and UI. · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Main uses 1 + N queries: 7 eligible Zafira voyages on 3306 imply 8 calls, none with slave8 rows. The DB-free probe measured 101 for 100 synthetic voyages. PR #60 replaces the function; production N unknown."
+    },
+    {
+      "id": "B1",
+      "page": "cross-cutting",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "An interrupted vendor edit can lose bank details",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Editing a vendor deletes its bank rows, then reinserts them on the pool with no transaction. A failure in between leaves the vendor with no or partial bank details.",
+      "where": "backend/src/services/vendorDb.js:149",
+      "refs": "Fable B1, source only at 367b78c, backend/src/services/vendorDb.js:149. User impact unconfirmed by the architecture audit. high on the ordering. · Related to ZAF-188 (bank row identifiers change after a successful save). This finding covers loss of rows if replacement fails. · ZAF-296"
+    },
+    {
+      "id": "B2",
+      "page": "cross-cutting",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "Port Information can lose company scope during an update",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "When a company-scoped UPDATE touches zero rows, the code retries by id alone, without company and module in the WHERE clause.",
+      "where": "backend/src/services/portInformationDb.js:289",
+      "refs": "Fable B2, source only at 367b78c, backend/src/services/portInformationDb.js:289. User impact unconfirmed by the architecture audit. high on the predicate; cross-company effect needs shared rows. · ZAF-297"
+    },
+    {
+      "id": "B3",
+      "page": "soc-pay",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "A failed payment lookup can leave an alert changed",
+      "legacy": "Bainbridge updates the alert actor before checking the payment row (dryout/options.php:20136-20148).",
+      "modern": "The alert actor can change before the payment lookup fails. SHOW_STATUS is untouched.",
+      "where": "backend/src/services/todoListDb.js:611",
+      "refs": "Fable B3, source only at 367b78c, backend/src/services/todoListDb.js:611. User impact unconfirmed by the architecture audit. high on the ordering. · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. Bainbridge uses the same update order. Only ALTERED_BY changes on an orphan alert; SHOW_STATUS is untouched. Orphan alerts are omitted from the list. The race was not reproduced. · ZAF-298"
+    },
+    {
+      "id": "B4",
+      "page": "soc-pay",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "Failed removal can leave old request adjustments in place",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "A failure deleting adjustment rows is swallowed, so old adjustment rows can sit beside the newly saved ones.",
+      "where": "backend/src/services/requestPortCostDb.js:759",
+      "refs": "Fable B4, source only at 367b78c, backend/src/services/requestPortCostDb.js:759. User impact unconfirmed by the architecture audit. high on the catch; outcome depends on the error. · Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). The adjustment delete error is swallowed; Legacy stops. All 12 inspected schemas have the table, with no FK or trigger. The master is locked first. The concurrent failure is inferred, not reproduced. · ZAF-299"
+    },
+    {
+      "id": "B5",
+      "page": "cross-cutting",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "A ticket save can commit before its messages are saved",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "On a database without the message table, the save runs DDL after BEGIN. MariaDB commits implicitly, so a later failure cannot roll back the ticket row.",
+      "where": "backend/src/services/supportTicketDb.js:206",
+      "refs": "Fable B5, source only at 367b78c, backend/src/services/supportTicketDb.js:206. User impact unconfirmed by the architecture audit. high on the statement order; schema state NOT CHECKED. · ZAF-300"
+    },
+    {
+      "id": "B6",
+      "page": "cross-cutting",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "Recent Work can be attributed to the configured user",
+      "legacy": "Bainbridge uses the session user for estimate creation (functions_internal_user_sopf.inc.php:23196).",
+      "modern": "Recent Work rows are written with the env user id at 64 of 65 SQL sites, while the Recent Work list reads by the signed-in user. Traced: a Bunker Grade status change logs as the env user; Freight Invoice logs as the signed-in user. Spot estimate create also stamps ADDED_BY and L_UPDATED_BY with the env user (estimateDetailDb.js:2584).",
+      "where": "backend/src/services/coaDb.js:560 and 63 more sites",
+      "refs": "Fable B6, source only at 367b78c, backend/src/services/coaDb.js:560 and 63 more sites. User impact unconfirmed by the architecture audit. medium to high; confirmed by the challenge pass on three traced journeys, not run. · Architecture finding F01 extends the Cargo Relet attribution already registered as ZAF-285. The 64/65 count is SQL sites, not user saves. Evidence outside the original relet scope is source-only."
+    },
+    {
+      "id": "B7",
+      "page": "tc-ops",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "TC Calculate can save stale off-hire totals",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Saving from TC Calculate or the Ops TC cost sheet writes off-hire CVE and less-off-hire from stored TC-In values; commit d2bfa17 made TC Recap use the live calculation. Stale TC_CVE_AMOUNT_OFFHIRE / TC_OFF_HIRE can be saved when the user edits and saves without applying the Hire Recap; Apply refreshes the values.",
+      "where": "frontend/pages/internal-user/tc/TcCalculatePage.jsx:588",
+      "refs": "Fable B7, source only at 367b78c, frontend/pages/internal-user/tc/TcCalculatePage.jsx:588. User impact unconfirmed by the architecture audit. medium; needs that sequence. · Distinct from TC-21: that fix covered the TC Recap save. Fable traced TC Calculate and the Ops cost sheet. · ZAF-301"
+    },
+    {
+      "id": "B8",
+      "page": "reports",
+      "kind": "route",
+      "sev": "med",
+      "status": "pr",
+      "title": "Report exports can use the previous search or miss a cell edit",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "On main, the report header retains an earlier export callback. A second search or table edit can leave Excel and PDF using stale rows.",
+      "where": "frontend/pages/internal-user/PageHeaderActions.jsx:28",
+      "refs": "Fable B8, source only at 367b78c, frontend/pages/internal-user/PageHeaderActions.jsx:28. User impact unconfirmed by the architecture audit. high on the mechanism. · Fix in PR #91 (open, not merged). Delivery QA check 3, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. Spot Fixtures returned three rows then two; both exports contain the second two. The edited FFI Tracker cell was in Excel and survived reload. Legacy uses server-side exports; this check inspected the v5 files. · ZAF-302",
+      "pr": "#91"
+    },
+    {
+      "id": "B9",
+      "page": "reports",
+      "kind": "route",
+      "sev": "med",
+      "status": "pr",
+      "title": "Internal users reach a login loop opening Agent List",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "On main, internal Agent List selects the wrong session and loops between the report and /login.",
+      "where": "frontend/packages/shared-auth/src/session.js:35",
+      "refs": "Fable B9, source only at 367b78c, frontend/packages/shared-auth/src/session.js:35. User impact unconfirmed by the architecture audit. high on the mechanism. · Fix in PR #90 (open, not merged). Delivery QA check 2, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. Agent List stays on its internal URL with nine voyages; Zafira Legacy has 27 port rows over the same nine. Agent login page opened; agent-role negative cases were not run. · ZAF-303",
+      "pr": "#90"
+    },
+    {
+      "id": "B11",
+      "page": "sopf-spot",
+      "kind": "wiring",
+      "sev": "low",
+      "status": "open",
+      "title": "Estimate errors hide the reason returned by the server",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Estimate screens show a fixed error text and drop the reason the backend sent.",
+      "where": "frontend/services/estimateDetail.js:16 and 13 more paths",
+      "refs": "Fable B11, source only at 367b78c, frontend/services/estimateDetail.js:16 and 13 more paths. User impact unconfirmed by the architecture audit. high. · ZAF-304"
+    },
+    {
+      "id": "B12",
+      "page": "sopf-tc",
+      "kind": "calc",
+      "sev": "low",
+      "status": "open",
+      "title": "TC In recap can read comma-formatted numbers as zero",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "num('1,234') returns 0 in this copy, where other copies strip the comma. A comma-formatted value in TC-In recap math would count as zero.",
+      "where": "frontend/pages/internal-user/tc/tcInRecapCalcs.js:206",
+      "refs": "Fable B12, source only at 367b78c, frontend/pages/internal-user/tc/tcInRecapCalcs.js:206. User impact unconfirmed by the architecture audit. low; inputs may never carry commas. · ZAF-305"
+    },
+    {
+      "id": "B13",
+      "page": "app",
+      "kind": "route",
+      "sev": "low",
+      "status": "open",
+      "title": "In Ops and Post Ops apply different operator-edit permissions",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "In Ops lets every user edit the operator; Post Ops (OpsVcPostOpsPage.jsx:121) allows mgmt or a server flag only. One of them is likely wrong.",
+      "where": "frontend/pages/internal-user/ops/OpsVcInOpsGlancePage.jsx:144",
+      "refs": "Fable B13, source only at 367b78c, frontend/pages/internal-user/ops/OpsVcInOpsGlancePage.jsx:144. User impact unconfirmed by the architecture audit. low; not checked against Legacy. · ZAF-306"
+    },
+    {
+      "id": "B14",
+      "page": "app",
+      "kind": "route",
+      "sev": "low",
+      "status": "open",
+      "title": "E-Library date entry uses browser locale",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "E-Library uses a native date input (browser locale format) where every other date is dd-mm-yyyy.",
+      "where": "frontend/pages/internal-user/elibrary/ElibraryFormPage.jsx:209",
+      "refs": "Fable B14, source only at 367b78c, frontend/pages/internal-user/elibrary/ElibraryFormPage.jsx:209. User impact unconfirmed by the architecture audit. low. · ZAF-307"
+    },
+    {
+      "id": "B15",
+      "page": "sopf-spot",
+      "kind": "wiring",
+      "sev": "low",
+      "status": "open",
+      "title": "A pooled connection can retain a changed SQL mode",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "SET SESSION sql_mode = '' runs on one pooled connection and is never restored; a later request that gets that connection runs with a different SQL mode.",
+      "where": "backend/src/services/estimateDetailDb.js:120",
+      "refs": "Fable B15, source only at 367b78c, backend/src/services/estimateDetailDb.js:120. User impact unconfirmed by the architecture audit. medium; only on the cold schema-sync path. · ZAF-308"
+    },
+    {
+      "id": "B16",
+      "page": "tc-ops",
+      "kind": "wiring",
+      "sev": "low",
+      "status": "open",
+      "title": "TC checklist handles blank dates differently from Spot",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "TC checklist formats dates with local Date getters and writes a 1970 sentinel for empty input; the Spot checklist (opsChecklistDb.js:13) rejects sentinels. A displayed or stored date can differ by server timezone.",
+      "where": "backend/src/services/tcChecklistDb.js:15",
+      "refs": "Fable B16, source only at 367b78c, backend/src/services/tcChecklistDb.js:15. User impact unconfirmed by the architecture audit. medium; not run. · ZAF-309"
+    },
+    {
+      "id": "ZAF-161",
+      "page": "soc-pay",
+      "kind": "bug",
+      "sev": "high",
+      "status": "pr",
+      "title": "Visible Laytime alerts can prevent To-Do from opening",
+      "legacy": "Both Legacy apps use SUBMITID and port data.",
+      "modern": "Reader selects two missing columns. The source scan found 45 local alerts, all hidden.",
+      "where": "backend/src/services/todoListDb.js:442",
+      "pr": "#89",
+      "refs": "Fix in PR #89 (open, not merged). Delivery QA check 1, browser-clone 13347 at f75cdd8, Zafira Legacy on the same data except where noted. PASS. Visible Payable Laytime rows return HTTP 200 with SUBMITID labels. Hold has zero rows; the label difference is tracked separately as QA-LABEL. · ZAF-161"
+    },
+    {
+      "id": "ZAF-169",
+      "page": "laytime",
+      "kind": "bug",
+      "sev": "med",
+      "status": "kept",
+      "title": "Tanker activity row and settlement show different remaining allowances",
+      "legacy": "Both Legacy apps show 66 h on the row and 18 h in the summary.",
+      "modern": "96 h allowed, 48 h incoming, 30 h used here. The row shows 66 h and the summary 18 h.",
+      "where": "backend/src/services/laytimeCalculations.js:222",
+      "decision": "Owner decision Q-04, 2026-12-05. Keep both Legacy displays: row 66 h, summary 18 h. Closed as not a bug.",
+      "refs": "ZAF-169"
+    },
+    {
+      "id": "ZAF-197",
+      "page": "cross-cutting",
+      "kind": "bug",
+      "sev": "med",
+      "status": "open",
+      "title": "Inherited database settings can select an unintended database",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Database availability is inferred from host, database and user.",
+      "where": "backend/src/config.js:39-40",
+      "refs": "Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Development setup risk. Changing isDbConfigured affects every caller. No user-facing bug was established. · ZAF-197"
+    },
+    {
+      "id": "ZAF-236",
+      "page": "cross-cutting",
+      "kind": "bug",
+      "sev": "med",
+      "status": "open",
+      "title": "Route services rely on a shared credential fallback",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Local configurations can depend on the fallback. Production configuration was not inspected.",
+      "where": "backend/src/services/portDistanceService.js:5-11 and liveVesselMapRouteService.js:6-12",
+      "refs": "Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Removing the fallback alone does not revoke the credential. Rotate it with the provider and check Port Distance and Live Vessel Map configuration before removing it. Production configuration was not verified. · ZAF-236"
+    },
+    {
+      "id": "ZAF-238",
+      "page": "reports",
+      "kind": "bug",
+      "sev": "low",
+      "status": "open",
+      "title": "Live vessel map route requests also position vessel pins",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Routes load with their overlay hidden. Route data is used to position pins and display route information.",
+      "where": "LiveVesselMapPage.jsx:472",
+      "refs": "Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). Excluded from quick wins only. Route data is used for pin snapping and route information even with the overlay hidden; removing fetches would change the map. · ZAF-238"
+    },
+    {
+      "id": "J-1",
+      "page": "cross-cutting",
+      "kind": "bug",
+      "sev": "med",
+      "status": "open",
+      "title": "Internal error responses can expose backend details",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Justice counted 122 raw error.message responses across ten internal route files.",
+      "where": "backend/src/routes/todoList.js:30 and nine other route files",
+      "refs": "Justice, 2026-12-05 (367b78c; source review and local 3306 counts where stated). 122 raw error.message responses in 10 route files, visible to signed-in internal users. The reviewed To-Do trigger is ZAF-161. Handle internal errors consistently across routes. Source count; no exposure test run. · ZAF-311"
+    },
+    {
+      "id": "SOA-03",
+      "page": "soc-pay",
+      "kind": "calc",
+      "sev": "med",
+      "status": "parked",
+      "title": "Spot SOA Add Comm differs from the saved worksheet amount",
+      "legacy": "Delivery QA compared Zafira Legacy on clone 13347. It displayed stored 4,173.75.",
+      "modern": "DRY001 shows 35,210.59, computed from 938,949.06 at 3.75%.",
+      "where": "soaReportDb.js and estimateDetailDb.js, worksheet save",
+      "decision": "Owner decision Q-19, 2026-12-05. Park the Add Comm difference and keep the v5 calculation. DRY001 v5 35,210.59 versus Zafira Legacy stored 4,173.75. The v5 worksheet save omits FINAL_HIERAGE_AMOUNT and HIREAGE_PER_AMT. The save fix is in held PR #56.",
+      "refs": "Delivery QA check 9, browser-clone 13347. FAIL against stored Zafira Legacy Add Comm; total 922,003.61 matches. Recheck at 7af5ebc confirms the approved v5 value. · ZAF-310"
+    },
+    {
+      "id": "QA-LABEL",
+      "page": "soc-pay",
+      "kind": "wiring",
+      "sev": "low",
+      "status": "open",
+      "title": "To-Do Laytime displays the full port name",
+      "legacy": "Zafira Legacy truncates at the slash and appends the country, giving DP - Navlakhi (IND).",
+      "modern": "Shows DP - Navlakhi / Surbari, following the FDA branch.",
+      "where": "todoListDb.js, Laytime branch; Zafira Legacy functions_internal_user_dryout.inc.php:3967-3978",
+      "refs": "Delivery QA check 1, browser-clone 13347 at f75cdd8, same-data Zafira Legacy. PARTIAL for label parity; visible branch passed. · ZAF-312"
+    },
+    {
+      "id": "QA-AGING",
+      "page": "reports",
+      "kind": "bug",
+      "sev": "low",
+      "status": "kept",
+      "title": "Legacy Aging row 4 repeats the preceding cost type",
+      "legacy": "Zafira Legacy on clone 13347 displayed the prior cost type, Operational Costs (Others) - Brokerage Commission (%).",
+      "modern": "Shows Operational Costs.",
+      "where": "options.php, Aging Payable; reportsAccountsDb.js",
+      "refs": "Delivery QA check 4, browser-clone 13347 at f75cdd8, same-data Zafira Legacy. Row 4 stale label is a Legacy defect, not ported. · ZAF-313"
+    },
+    {
+      "id": "QA-HEADERS",
+      "page": "cross-cutting",
+      "kind": "route",
+      "sev": "low",
+      "status": "open",
+      "title": "Other header callbacks may retain earlier data",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "Shared callback pattern. Stale exports outside the B8 report header are unconfirmed.",
+      "where": "PageHeaderActions.jsx:28-39 and 20 sibling *HeaderActions components",
+      "refs": "Justice round 2 B8 sibling scan: 20 other header components share the pattern. Source-only; stale exports not checked. · ZAF-314"
+    },
+    {
+      "id": "QA-DDL",
+      "page": "cross-cutting",
+      "kind": "wiring",
+      "sev": "med",
+      "status": "open",
+      "title": "Page requests can change the database schema",
+      "legacy": "Comparison with Bainbridge Legacy not established.",
+      "modern": "15 ALTER/CREATE sites in eight services. Older schemas may run DDL when a page calls one of these services.",
+      "where": "coaDb.js:29-70, estimateDetailDb.js:120-145, tcEstimateDb.js:94-116, sofDb.js:21, opsVcDb.js:37, supportTicketDb.js:66-88, periodContractExtraFields.js:66-83, reportsOperationsDb.js:654",
+      "refs": "Q-05/Q-17, 2026-12-05: SELECT-only inventory found 12 of 29 missing on 3306 zafira and all compared clones before QA: cargo_relet_estimate_masster.CARGO; period_contract_master.{CHARTERER, CHARTERING_PIC, CHARTERING_PIC_1, CHARTERING_PIC_2, RECAP_STATUS, CP_TYPE, LAW_ARBIT, CHARTERERS_ADDRESS}; period_contract_master_slave2.VENDOR; brokerage_tracker_master and support_ticket_message. Approved QA preparation on clone 13347 alone brought missing items to zero. Request-triggered DDL is inferred. ZAF-290 records the Cargo Relet case."
     }
   ],
   "rejected": [

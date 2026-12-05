@@ -24,27 +24,79 @@ function coaSpotClause(selCOASpot, masterAlias = 'm', compareAlias = 'c') {
   return '';
 }
 
-function agingDateRange(selDateType) {
+/** sopf/options.php getAgingPayableReport l.30503-30529: invoice-date windows in server-local dates. */
+export function agingDateRange(selDateType, now = new Date()) {
   const type = String(selDateType || '1');
-  const today = new Date();
-  const iso = (d) => d.toISOString().slice(0, 10);
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const daysAgo = (n) => {
-    const d = new Date(today);
+    const d = new Date(now);
     d.setDate(d.getDate() - n);
     return d;
   };
-  if (type === '2') return { mode: 'between', from: iso(daysAgo(30)), to: iso(today) };
-  if (type === '3') return { mode: 'between', from: iso(daysAgo(60)), to: iso(daysAgo(30)) };
-  if (type === '4') return { mode: 'between', from: iso(daysAgo(90)), to: iso(daysAgo(60)) };
-  if (type === '5') return { mode: 'before', from: iso(daysAgo(90)) };
+  if (type === '2') return { mode: 'between', from: ymd(daysAgo(30)), to: ymd(now) };
+  if (type === '3') return { mode: 'between', from: ymd(daysAgo(60)), to: ymd(daysAgo(30)) };
+  if (type === '4') return { mode: 'between', from: ymd(daysAgo(90)), to: ymd(daysAgo(60)) };
+  if (type === '5') return { mode: 'before', from: ymd(daysAgo(90)) };
   return { mode: 'all' };
 }
 
-function delayDays(invoiceDate) {
-  if (!invoiceDate) return '';
-  const t = new Date(invoiceDate).getTime();
-  if (Number.isNaN(t)) return '';
-  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+function agingDateSql(range, column) {
+  if (range.mode === 'between') return { sql: ` AND ${column} BETWEEN ? AND ?`, params: [range.from, range.to] };
+  if (range.mode === 'before') return { sql: ` AND ${column} < ?`, params: [range.from] };
+  return { sql: '', params: [] };
+}
+
+/** PHP strtotime of a DATE/DATETIME value (Date or 'Y-m-d[ H:i:s]' / 'd-m-Y'); null for blank/zero/1970. */
+export function legacyTimestamp(value) {
+  if (value == null || value === '') return null;
+  let date = null;
+  if (value instanceof Date) {
+    date = value;
+  } else {
+    const str = String(value).trim();
+    const ymd = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    const dmy = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (ymd) date = new Date(+ymd[1], +ymd[2] - 1, +ymd[3], +(ymd[4] || 0), +(ymd[5] || 0), +(ymd[6] || 0));
+    else if (dmy) date = new Date(+dmy[3], +dmy[2] - 1, +dmy[1], +(dmy[4] || 0), +(dmy[5] || 0), +(dmy[6] || 0));
+  }
+  if (!date || Number.isNaN(date.getTime()) || date.getFullYear() < 1971) return null;
+  return date.getTime();
+}
+
+/** sopf/options.php l.30616-30625: ceil(|(P_DATE or today) − INVOICE_DATE| / 86400). */
+export function agingDelayDays(invoiceDate, paidDate, now = new Date()) {
+  const start = legacyTimestamp(invoiceDate);
+  if (start == null) return '';
+  const paid = legacyTimestamp(paidDate);
+  const endDay = paid != null ? new Date(paid) : now;
+  const end = new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate()).getTime();
+  return Math.ceil(Math.abs(end - start) / 86400000);
+}
+
+/** sopf/options.php aging receivables: STATUS 0 Open, 1 Closed, otherwise Cancelled. */
+function agingStatusLabel(status) {
+  if (Number(status) === 0) return 'Open';
+  if (Number(status) === 1) return 'Closed';
+  return 'Cancelled';
+}
+
+function agingAmounts(invoiced, paid) {
+  const inv = Number(invoiced) || 0;
+  const amt = Number(paid) || 0;
+  return { invoiced: inv.toFixed(2), paid: amt.toFixed(2), difference: (inv - amt).toFixed(2) };
+}
+
+/** sopf/options.php getProfitabilityReport l.31261-31269 (latest cost sheet values). */
+export function profitabilityAmounts(sheet = {}, ddc = {}) {
+  const earnings = (Number(sheet.REVENUES_FREIGHT) || 0)
+    + (Number(ddc.DDCDP_NETCOST) || 0)
+    + (Number(ddc.DDCLP_NETCOST) || 0);
+  const expense = (Number(sheet.TOTAL_ORC_EXP_AMT) || 0)
+    + (Number(sheet.PORT_EXPENSES) || 0)
+    + (Number(sheet.BUNKER_EXPENSES) || 0)
+    + (Number(sheet.HIREAGE_NETT_AMT) || 0);
+  return { earnings, expense, net: earnings - expense };
 }
 
 async function vendorName(pool, code) {
@@ -62,6 +114,84 @@ async function companyName(pool) {
     [COMPANY_ID],
   );
   return row?.COMPANY_NAME || '';
+}
+
+async function vesselName(pool, vesselImoId) {
+  if (!vesselImoId) return '';
+  const [[row]] = await pool.query(
+    'SELECT VESSEL_NAME FROM vessel_imo_master WHERE VESSEL_IMO_ID = ? LIMIT 1',
+    [vesselImoId],
+  );
+  return row?.VESSEL_NAME || '';
+}
+
+/** PHP getLatestCostSheetID + viewFreightCostEstimationTempleteRecordsNew (highest FCAID for the COMID). */
+async function latestCostSheet(pool, comId) {
+  const [[row]] = await pool.query(
+    `SELECT FCAID, TRANS_DATE, CP_DATE, VOYAGE_NO, VESSEL_IMO_ID, COAID, DTCVENDORID,
+            ESTIMATE_TYPE, QTY_TYPE_RADIO, QUANTITY, GAS_QUANTITY, TANK_QUANTITY,
+            REVENUES_FREIGHT, TOTAL_ORC_EXP_AMT, PORT_EXPENSES, BUNKER_EXPENSES, HIREAGE_NETT_AMT
+     FROM freight_cost_estimete_master
+     WHERE COMID = ? AND MODULEID = ?
+     ORDER BY FCAID DESC
+     LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  return row || null;
+}
+
+/** PHP getLatestCostSheetIDTC + viewTCEstimationTempleteRecordsNew (highest TCOUTID for the COMID). */
+async function latestTcCostSheet(pool, comId) {
+  const [[row]] = await pool.query(
+    `SELECT TCOUTID, VESSEL_IMO_ID, TC_NO, CP_DATE1
+     FROM chartering_estimate_tc_master
+     WHERE COMID = ? AND MODULEID = ?
+     ORDER BY TCOUTID DESC
+     LIMIT 1`,
+    [comId, MODULE_ID],
+  );
+  return row || null;
+}
+
+/** PHP getPortNameBasedOnID: "PortName (COUNTRY_KEY)". */
+async function portLabel(pool, portId) {
+  if (!portId) return '';
+  const [[row]] = await pool.query(
+    `SELECT SUBSTRING_INDEX(PortName, '/', 1) AS PortName, COUNTRY_KEY
+     FROM port_master WHERE PortId = ? LIMIT 1`,
+    [portId],
+  );
+  return `${String(row?.PortName || '').trim()} (${row?.COUNTRY_KEY || ''})`;
+}
+
+/** sopf/options.php getAgingPayableReport l.30582-30610: request NAME plus grade / ORC / port suffix. */
+async function payableCostType(pool, req, fcaId) {
+  const name = req.NAME || '';
+  const nameId = Number(req.NAME_ID);
+  if (nameId === 2) {
+    const [[grade]] = await pool.query(
+      `SELECT NAME FROM bunker_grade_master
+       WHERE BUNKERGRADEID = ? AND MODULEID = ? AND MCOMPANYID = ? LIMIT 1`,
+      [req.GRADEID, MODULE_ID, COMPANY_ID],
+    );
+    return `${name} - ${grade?.NAME || ''}`;
+  }
+  if (nameId === 3) {
+    if (!Number(req.GRADEID)) return `${name} - Brokerage Commission (%)`;
+    const [orcRows] = await pool.query(
+      `SELECT IDENTY_ID FROM freight_cost_estimete_slave3 WHERE FCAID = ? AND IDENTIFY = 'ORC'`,
+      [fcaId],
+    );
+    const orc = orcRows[Number(req.GRADEID) - 1];
+    if (!orc) return name;
+    const [[cost]] = await pool.query(
+      'SELECT NAME FROM owner_related_cost_master WHERE OWNER_RCOSTID = ? AND MODULEID = ? LIMIT 1',
+      [orc.IDENTY_ID, MODULE_ID],
+    );
+    return `${name} - ${cost?.NAME || ''}`;
+  }
+  if (nameId === 5) return `${name} - ${await portLabel(pool, req.GRADEID)}`;
+  return name;
 }
 
 /** BL dates live on sof_slave_1 (not freight_cost_estimete_master). */
@@ -88,7 +218,7 @@ async function blDateForComid(pool, comId) {
   }
 }
 
-async function listVcVoyages(pool, { selBType, selCOASpot } = {}) {
+async function listVcVoyages(pool, { selBType, selCOASpot, ascending = false } = {}) {
   const typeFilter = estimateTypeFilter(selBType);
   const [rows] = await pool.query(
     `SELECT c.COMID, c.MESSAGE, c.COAAID, c.STATUS,
@@ -108,7 +238,7 @@ async function listVcVoyages(pool, { selBType, selCOASpot } = {}) {
        ${typeFilter.sql}
        ${coaSpotClause(selCOASpot)}
      GROUP BY c.COMID
-     ORDER BY c.COMID DESC`,
+     ORDER BY c.COMID ${ascending ? 'ASC' : 'DESC'}`,
     [MODULE_ID, COMPANY_ID, ...typeFilter.params],
   );
   return rows;
@@ -116,12 +246,13 @@ async function listVcVoyages(pool, { selBType, selCOASpot } = {}) {
 
 export async function dbAccountsFilterExtras() {
   return {
+    // PHP getDaysSection labels
     daySelections: [
       { id: '1', name: 'All' },
-      { id: '2', name: '0 - 30 Days' },
-      { id: '3', name: '30 - 60 Days' },
-      { id: '4', name: '60 - 90 Days' },
-      { id: '5', name: '> 90 Days' },
+      { id: '2', name: 'less than 30 days' },
+      { id: '3', name: '31-60 days' },
+      { id: '4', name: '61-90 days' },
+      { id: '5', name: 'above 90 days' },
     ],
     spotCoaTcOptions: [
       { id: '1', name: 'Spot' },
@@ -139,169 +270,271 @@ export async function dbAccountsFilterExtras() {
   };
 }
 
-export async function dbAgingPayableReport(filters = {}) {
+export async function dbAgingPayableReport(filters = {}, now = new Date()) {
   const pool = getPool();
+  // sopf/options.php getAgingPayableReport: GROUP BY COMID without ORDER BY (ascending COMID)
   const voyages = await listVcVoyages(pool, {
     selBType: filters.selBType,
     selCOASpot: filters.selCOASpot || '1',
+    ascending: true,
   });
-  const range = agingDateRange(filters.selDateType);
+  const range = agingDateRange(filters.selDateType, now);
   const vendor = String(filters.selVendor || '').trim();
   const coaLabel = String(filters.selCOASpot) === '2' ? 'COA' : 'Spot';
   const records = [];
-  let srNo = 0;
 
   for (const voy of voyages) {
-    const params = [voy.COMID];
-    let sql = `SELECT REQ_ID, VENDOR, NAME, PAYMENT_NO, INVOICE_DATE, P_DATE, NET_AMT, P_AMT, NAME_ID
-               FROM request_master WHERE COMID = ?`;
-    if (vendor) {
-      sql += ' AND VENDOR = ?';
-      params.push(vendor);
-    }
-    if (range.mode === 'between') {
-      sql += ' AND INVOICE_DATE BETWEEN ? AND ?';
-      params.push(range.from, range.to);
-    } else if (range.mode === 'before') {
-      sql += ' AND INVOICE_DATE < ?';
-      params.push(range.from);
-    }
-    const [reqs] = await pool.query(sql, params);
-    for (const req of reqs) {
-      const invoiced = Number(req.NET_AMT) || 0;
-      const paid = Number(req.P_AMT) || 0;
-      srNo += 1;
+    const sheet = (await latestCostSheet(pool, voy.COMID)) || voy;
+    const base = {
+      coaSpot: coaLabel,
+      nomId: `${voy.MESSAGE || ''}/${sheet.VOYAGE_NO || ''}`,
+      vesselName: await vesselName(pool, sheet.VESSEL_IMO_ID),
+      cpDate: safeDate(sheet.TRANS_DATE),
+    };
+    const pushRow = (id, row) => {
+      const amounts = agingAmounts(row.invoiced, row.paid);
       records.push({
-        id: `${voy.COMID}-${req.REQ_ID}`,
-        srNo,
+        id,
+        ...base,
+        vendor: row.vendor,
+        costType: row.costType,
+        paymentNo: row.paymentNo || '',
+        invoiceDate: safeDate(row.invoiceDate),
+        paymentDate: safeDate(row.paidDate),
+        amountInvoiced: amounts.invoiced,
+        amountPaid: amounts.paid,
+        difference: amounts.difference,
+        delayDays: agingDelayDays(row.invoiceDate, row.paidDate, now),
+      });
+    };
+
+    const reqParams = [voy.COMID];
+    let reqSql = `SELECT REQ_ID, VENDOR, NAME, NAME_ID, GRADEID, PAYMENT_NO, INVOICE_DATE, P_DATE, NET_AMT, P_AMT
+                  FROM request_master WHERE COMID = ?`;
+    if (vendor) {
+      reqSql += ' AND VENDOR = ?';
+      reqParams.push(vendor);
+    }
+    const reqDate = agingDateSql(range, 'INVOICE_DATE');
+    const [reqs] = await pool.query(reqSql + reqDate.sql, [...reqParams, ...reqDate.params]);
+    for (const req of reqs) {
+      if (!req.VENDOR) continue; // l.30627: rows without a vendor are not listed
+      pushRow(`${voy.COMID}-${req.REQ_ID}`, {
         vendor: await vendorName(pool, req.VENDOR),
-        coaSpot: coaLabel,
-        nomId: `${voy.MESSAGE || ''}/${voy.VOYAGE_NO || ''}`,
-        vesselName: voy.VESSEL_NAME || '',
-        cpDate: safeDate(voy.TRANS_DATE || voy.CP_DATE),
-        costType: req.NAME || '',
-        paymentNo: req.PAYMENT_NO || '',
-        invoiceDate: safeDate(req.INVOICE_DATE),
-        paymentDate: safeDate(req.P_DATE),
-        amountInvoiced: invoiced ? invoiced.toFixed(2) : '',
-        amountPaid: paid ? paid.toFixed(2) : '',
-        difference: (invoiced - paid).toFixed(2),
-        delayDays: delayDays(req.INVOICE_DATE),
+        costType: await payableCostType(pool, req, sheet.FCAID),
+        paymentNo: req.PAYMENT_NO,
+        invoiceDate: req.INVOICE_DATE,
+        paidDate: req.P_DATE,
+        invoiced: req.NET_AMT,
+        paid: req.P_AMT,
+      });
+    }
+
+    // l.30651-30703: Daily Time Charter hire statements, vendor = latest sheet DTCVENDORID
+    const dtcVendor = String(sheet.DTCVENDORID ?? '').trim();
+    if (!dtcVendor || (vendor && vendor !== dtcVendor)) continue;
+    const hireDate = agingDateSql(range, 'INVOICE_DATE');
+    const [hires] = await pool.query(
+      `SELECT INVOICEID, INVOICE_NO, INVOICE_DATE, P_DATE, FINAL_AMT, P_AMT
+       FROM invoice_hire_master WHERE COMID = ?${hireDate.sql}`,
+      [voy.COMID, ...hireDate.params],
+    );
+    const dtcName = hires.length ? await vendorName(pool, dtcVendor) : '';
+    for (const hire of hires) {
+      pushRow(`${voy.COMID}-hire-${hire.INVOICEID}`, {
+        vendor: dtcName,
+        costType: 'Daily Time Charter',
+        paymentNo: hire.INVOICE_NO,
+        invoiceDate: hire.INVOICE_DATE,
+        paidDate: hire.P_DATE,
+        invoiced: hire.FINAL_AMT,
+        paid: hire.P_AMT,
       });
     }
   }
 
+  records.forEach((row, index) => { row.srNo = index + 1; });
   return { records, recordsTotal: records.length, isMgmtUser: isMgmtUser() };
 }
 
-export async function dbAgingReceivablesReport(filters = {}) {
+/** sopf/options.php getAgingReceivablesReport (id=24) l.30111-30492. */
+export async function dbAgingReceivablesReport(filters = {}, now = new Date()) {
   const pool = getPool();
   const spotCoa = String(filters.selSpotCOA || filters.selCOASpot || '1');
-  const range = agingDateRange(filters.selDateType);
+  const range = agingDateRange(filters.selDateType, now);
   const vendor = String(filters.selVendor || '').trim();
+  const selBType = String(filters.selBType || '').trim();
   const records = [];
-  let srNo = 0;
+  const pushRow = (id, base, row) => {
+    const amounts = agingAmounts(row.invoiced, row.paid);
+    records.push({
+      id,
+      ...base,
+      client: row.vendor,
+      invoiceType: row.invoiceType || '',
+      invoiceNo: row.invoiceNo || '',
+      invoiceDate: safeDate(row.invoiceDate),
+      amountInvoiced: amounts.invoiced,
+      amountReceived: amounts.paid,
+      difference: amounts.difference,
+      delayDays: agingDelayDays(row.invoiceDate, row.paidDate, now),
+      openClosed: agingStatusLabel(row.status),
+      ...(row.currency ? { currency: row.currency } : {}),
+    });
+  };
+  const vendorSql = vendor ? ' AND VENDOR = ?' : '';
+  const vendorParams = vendor ? [vendor] : [];
 
   if (spotCoa === '3') {
-    const [rows] = await pool.query(
-      `SELECT c.COMID, c.MESSAGE, m.TC_NO, m.CP_DATE1, v.VESSEL_NAME
+    const typeFilter = estimateTypeFilter(selBType);
+    const [voyages] = await pool.query(
+      `SELECT c.COMID, c.MESSAGE
        FROM chartering_estimate_tc_compare c
        INNER JOIN chartering_estimate_tc_master m ON m.TCOUTID = c.TCOUTID
-       LEFT JOIN vessel_imo_master v ON v.VESSEL_IMO_ID = m.VESSEL_IMO_ID
        WHERE c.MODULEID = ? AND c.MCOMPANYID = ?
          AND c.FINAL_ID IS NOT NULL AND c.FINAL_ID != ''
          AND m.FIXED = 1 AND c.STATUS IN (1, 2)
+         ${typeFilter.sql}
        GROUP BY c.COMID
        ORDER BY c.COMID DESC`,
-      [MODULE_ID, COMPANY_ID],
+      [MODULE_ID, COMPANY_ID, ...typeFilter.params],
     );
-    for (const voy of rows) {
-      const params = [voy.COMID];
-      let sql = `SELECT INVOICEID, INVOICE_NO, INVOICE_DATE, NET_PAYABLE_TAX, P_AMT, STATUS
-                 FROM invoice_tchire_master WHERE COMID = ?`;
-      if (range.mode === 'between') {
-        sql += ' AND INVOICE_DATE BETWEEN ? AND ?';
-        params.push(range.from, range.to);
-      } else if (range.mode === 'before') {
-        sql += ' AND INVOICE_DATE < ?';
-        params.push(range.from);
-      }
-      try {
-        const [invoices] = await pool.query(sql, params);
-        for (const inv of invoices) {
-          const invoiced = Number(inv.NET_PAYABLE_TAX) || 0;
-          const received = Number(inv.P_AMT) || 0;
-          const diff = invoiced - received;
-          srNo += 1;
-          records.push({
-            id: `tc-${voy.COMID}-${inv.INVOICEID}`,
-            srNo,
-            client: '',
-            spotCoaTc: 'TC',
-            nomId: `${voy.MESSAGE || ''}/${voy.TC_NO || ''}`,
-            vesselName: voy.VESSEL_NAME || '',
-            cpDate: safeDate(voy.CP_DATE1),
-            invoiceType: 'TC Hire',
-            invoiceNo: inv.INVOICE_NO || '',
-            invoiceDate: safeDate(inv.INVOICE_DATE),
-            amountInvoiced: invoiced ? invoiced.toFixed(2) : '',
-            amountReceived: received ? received.toFixed(2) : '',
-            difference: diff.toFixed(2),
-            delayDays: delayDays(inv.INVOICE_DATE),
-            openClosed: Math.abs(diff) < 1 ? 'Closed' : 'Open',
+    for (const voy of voyages) {
+      const sheet = await latestTcCostSheet(pool, voy.COMID);
+      if (!sheet) continue;
+      const base = {
+        spotCoaTc: 'TC',
+        nomId: `${voy.MESSAGE || ''}/${sheet.TC_NO || ''}`,
+        vesselName: await vesselName(pool, sheet.VESSEL_IMO_ID),
+        cpDate: safeDate(sheet.CP_DATE1),
+      };
+      const [trips] = await pool.query(
+        'SELECT RANDOMID, TTL_REV_VENDOR FROM chartering_tc_estimate_slave1 WHERE TCOUTID = ?',
+        [sheet.TCOUTID],
+      );
+      for (const trip of trips) {
+        const revVendor = String(trip.TTL_REV_VENDOR ?? '').trim();
+        // l.30202-30254: hire invoices belong to the trip's revenue vendor
+        if (revVendor && (!vendor || vendor === revVendor)) {
+          const hireDate = agingDateSql(range, 'INVOICE_DATE');
+          const [hires] = await pool.query(
+            `SELECT INVOICEID, INVOICE_NO, INVOICE_DATE, P_DATE, FINAL_AMOUNT, P_AMT, STATUS
+             FROM invoice_tchire_master WHERE COMID = ? AND RANDOMID = ?${hireDate.sql}`,
+            [voy.COMID, trip.RANDOMID, ...hireDate.params],
+          );
+          const revName = hires.length ? await vendorName(pool, revVendor) : '';
+          for (const inv of hires) {
+            pushRow(`tc-${voy.COMID}-${inv.INVOICEID}`, base, {
+              vendor: revName,
+              invoiceType: 'Hire Invoice',
+              invoiceNo: inv.INVOICE_NO,
+              invoiceDate: inv.INVOICE_DATE,
+              paidDate: inv.P_DATE,
+              invoiced: inv.FINAL_AMOUNT,
+              paid: inv.P_AMT,
+              status: inv.STATUS,
+            });
+          }
+        }
+        // l.30257-30307: other TC invoices (INV_IDENTITY + SHORT_DESC)
+        const otherDate = agingDateSql(range, 'INVOICE_DATE');
+        const [others] = await pool.query(
+          `SELECT INVOICEID, VENDOR, INV_IDENTITY, SHORT_DESC, INVOICE_NO, INVOICE_DATE, P_DATE,
+                  FINAL_AMOUNT, P_AMT, STATUS
+           FROM invoice_tcother_master
+           WHERE COMID = ? AND RANDOMID = ?${vendorSql}${otherDate.sql}`,
+          [voy.COMID, trip.RANDOMID, ...vendorParams, ...otherDate.params],
+        );
+        for (const inv of others) {
+          if (!inv.VENDOR) continue;
+          pushRow(`tco-${voy.COMID}-${inv.INVOICEID}`, base, {
+            vendor: await vendorName(pool, inv.VENDOR),
+            invoiceType: `${inv.INV_IDENTITY || ''} ${inv.SHORT_DESC || ''}`.trim(),
+            invoiceNo: inv.INVOICE_NO,
+            invoiceDate: inv.INVOICE_DATE,
+            paidDate: inv.P_DATE,
+            invoiced: inv.FINAL_AMOUNT,
+            paid: inv.P_AMT,
+            status: inv.STATUS,
           });
         }
-      } catch {
-        // table may be missing
       }
     }
   } else {
-    const voyages = await listVcVoyages(pool, {
-      selBType: filters.selBType,
-      selCOASpot: spotCoa,
-    });
+    const voyages = await listVcVoyages(pool, { selBType, selCOASpot: spotCoa });
+    const label = spotCoa === '2' ? 'COA' : 'Spot';
     for (const voy of voyages) {
-      const params = [voy.COMID];
-      let sql = `SELECT INVOICEID, MESSAGE, DATE, NET_AMOUNT, NET_PAYABLE_TAX, P_AMT, VENDOR, I_TYPE, STATUS
-                 FROM freight_invoice_master WHERE COMID = ?`;
-      if (vendor) {
-        sql += ' AND VENDOR = ?';
-        params.push(vendor);
-      }
-      if (range.mode === 'between') {
-        sql += ' AND DATE BETWEEN ? AND ?';
-        params.push(range.from, range.to);
-      } else if (range.mode === 'before') {
-        sql += ' AND DATE < ?';
-        params.push(range.from);
-      }
-      const [invoices] = await pool.query(sql, params);
-      for (const inv of invoices) {
-        const invoiced = Number(inv.NET_PAYABLE_TAX || inv.NET_AMOUNT) || 0;
-        const received = Number(inv.P_AMT) || 0;
-        const diff = invoiced - received;
-        srNo += 1;
-        records.push({
-          id: `vc-${voy.COMID}-${inv.INVOICEID}`,
-          srNo,
-          client: await vendorName(pool, inv.VENDOR),
-          spotCoaTc: String(spotCoa) === '2' ? 'COA' : 'Spot',
-          nomId: `${voy.MESSAGE || ''}/${voy.VOYAGE_NO || ''}`,
-          vesselName: voy.VESSEL_NAME || '',
-          cpDate: safeDate(voy.TRANS_DATE || voy.CP_DATE),
-          invoiceType: inv.I_TYPE || 'Freight',
-          invoiceNo: inv.MESSAGE || '',
-          invoiceDate: safeDate(inv.DATE),
-          amountInvoiced: invoiced ? invoiced.toFixed(2) : '',
-          amountReceived: received ? received.toFixed(2) : '',
-          difference: diff.toFixed(2),
-          delayDays: delayDays(inv.DATE),
-          openClosed: Math.abs(diff) < 1 ? 'Closed' : 'Open',
-        });
+      const sheet = (await latestCostSheet(pool, voy.COMID)) || voy;
+      const base = {
+        spotCoaTc: label,
+        nomId: `${voy.MESSAGE || ''}/${sheet.VOYAGE_NO || ''}`,
+        vesselName: await vesselName(pool, sheet.VESSEL_IMO_ID),
+        cpDate: safeDate(sheet.TRANS_DATE),
+      };
+      // l.30327-30430: other invoices (P_TYPE) then freight invoices ("Final Nett Freight")
+      const sources = [
+        { table: 'other_invoice_master', prefix: 'oi', type: (inv) => inv.P_TYPE },
+        { table: 'freight_invoice_master', prefix: 'fi', type: () => 'Final Nett Freight' },
+      ];
+      for (const source of sources) {
+        const dateSql = agingDateSql(range, 'DATE');
+        const [invoices] = await pool.query(
+          `SELECT INVOICEID, VENDOR, P_TYPE, MESSAGE, DATE, NET_PAYABLE, P_AMT, P_DATE, STATUS
+           FROM ${source.table} WHERE COMID = ?${vendorSql}${dateSql.sql}`,
+          [voy.COMID, ...vendorParams, ...dateSql.params],
+        );
+        for (const inv of invoices) {
+          if (!inv.VENDOR) continue;
+          pushRow(`${source.prefix}-${voy.COMID}-${inv.INVOICEID}`, base, {
+            vendor: await vendorName(pool, inv.VENDOR),
+            invoiceType: source.type(inv),
+            invoiceNo: inv.MESSAGE,
+            invoiceDate: inv.DATE,
+            paidDate: inv.P_DATE,
+            invoiced: inv.NET_PAYABLE,
+            paid: inv.P_AMT,
+            status: inv.STATUS,
+          });
+        }
       }
     }
   }
 
+  // l.30435-30487: Generic Finances invoices for the selected contract / business type (USD)
+  const genericDate = agingDateSql(range, 'DATE');
+  const genericParams = [spotCoa];
+  let genericSql = `SELECT INVOICEID, VENDOR, AMOUNT_DESC, INVOICE_NO, INVOICE_DATE, NET_PAYABLE, P_AMT, P_DATE, STATUS
+                    FROM generic_invoice_master WHERE CONTRACT_TYPE = ?`;
+  if (selBType) {
+    genericSql += ' AND BUSINESSTYPEID = ?';
+    genericParams.push(selBType);
+  }
+  const [generics] = await pool.query(
+    genericSql + vendorSql + genericDate.sql,
+    [...genericParams, ...vendorParams, ...genericDate.params],
+  );
+  const genericLabel = { 1: 'SPOT', 2: 'COA', 3: 'TC', 4: 'POOL' }[spotCoa] || '';
+  for (const inv of generics) {
+    if (!inv.VENDOR) continue;
+    pushRow(`gf-${inv.INVOICEID}`, {
+      spotCoaTc: genericLabel,
+      nomId: 'Generic Finances',
+      vesselName: '',
+      cpDate: '',
+    }, {
+      vendor: await vendorName(pool, inv.VENDOR),
+      invoiceType: inv.AMOUNT_DESC,
+      invoiceNo: inv.INVOICE_NO,
+      invoiceDate: inv.INVOICE_DATE,
+      paidDate: inv.P_DATE,
+      invoiced: inv.NET_PAYABLE,
+      paid: inv.P_AMT,
+      status: inv.STATUS,
+      currency: 'USD',
+    });
+  }
+
+  records.forEach((row, index) => { row.srNo = index + 1; });
   return { records, recordsTotal: records.length, isMgmtUser: isMgmtUser() };
 }
 
@@ -433,41 +666,47 @@ export async function dbProfitabilityReport(filters = {}) {
     selBType: filters.selBType,
     selCOASpot: filters.selCOASpot || '1',
   });
+  const coaLabel = String(filters.selCOASpot) === '2' ? 'COA' : 'Spot';
   const records = [];
   let srNo = 0;
   for (const voy of voyages) {
-    const cpMs = voy.TRANS_DATE ? new Date(voy.TRANS_DATE).getTime() : null;
+    // sopf/options.php getProfitabilityReport: every figure comes from the latest cost sheet
+    const sheet = (await latestCostSheet(pool, voy.COMID)) || voy;
+    const cpMs = legacyTimestamp(sheet.CP_DATE); // l.31257 filters on getFun112() = CP_DATE
     if (fromMs != null && (cpMs == null || cpMs < fromMs)) continue;
     if (toMs != null && (cpMs == null || cpMs > toMs)) continue;
 
     let qty = 0;
-    if (Number(voy.ESTIMATE_TYPE) === 1) qty = Number(voy.GAS_QUANTITY) || 0;
-    else if (Number(voy.ESTIMATE_TYPE) === 2) qty = Number(voy.TANK_QUANTITY) || 0;
-    else if (Number(voy.QTY_TYPE_RADIO) === 1) qty = Number(voy.QUANTITY) || 0;
+    if (Number(sheet.ESTIMATE_TYPE) === 1) qty = Number(sheet.GAS_QUANTITY) || 0;
+    else if (Number(sheet.ESTIMATE_TYPE) === 2) qty = Number(sheet.TANK_QUANTITY) || 0;
+    else if (Number(sheet.QTY_TYPE_RADIO) === 1) qty = Number(sheet.QUANTITY) || 0;
     else {
       const [[sum]] = await pool.query(
         'SELECT SUM(QUANTITY) AS sum FROM freight_cost_estimete_slave7 WHERE FCAID = ?',
-        [voy.FCAID],
+        [sheet.FCAID],
       );
       qty = Number(sum?.sum) || 0;
     }
 
-    const earnings = Number(voy.REVENUES_FREIGHT || voy.VOYAGE_EARNING) || 0;
-    const expense = (Number(voy.BUNKER_EXPENSES) || 0) + (Number(voy.PORT_EXPENSES) || 0);
-    const net = Number(voy.ACTUAL_PL) || (earnings - expense);
+    const [[ddc]] = await pool.query(
+      `SELECT SUM(DDCDP_NETCOST) AS DDCDP_NETCOST, SUM(DDCLP_NETCOST) AS DDCLP_NETCOST
+       FROM freight_cost_estimete_slave1 WHERE FCAID = ?`,
+      [sheet.FCAID],
+    );
+    const { earnings, expense, net } = profitabilityAmounts(sheet, ddc);
     srNo += 1;
     records.push({
       id: voy.COMID,
       srNo,
       nomId: voy.MESSAGE || '',
-      vesselName: voy.VESSEL_NAME || '',
-      coaSpotVoyage: `${voy.COAAID ? 'COA' : 'Spot'}/${voy.VOYAGE_NO || ''}`,
-      cpDate: safeDate(voy.TRANS_DATE || voy.CP_DATE),
+      vesselName: await vesselName(pool, sheet.VESSEL_IMO_ID),
+      coaSpotVoyage: `${coaLabel}/${sheet.VOYAGE_NO || ''}`,
+      cpDate: safeDate(sheet.TRANS_DATE),
       status: Number(voy.STATUS) === 1 ? 'In Ops' : 'Post Ops',
       totalQty: qty || '',
-      earnings: earnings ? earnings.toFixed(2) : '',
-      expense: expense ? expense.toFixed(2) : '',
-      netEarnings: net ? Number(net).toFixed(2) : '',
+      earnings: earnings.toFixed(2),
+      expense: expense.toFixed(2),
+      netEarnings: net.toFixed(2),
     });
   }
   return { records, recordsTotal: records.length, isMgmtUser: isMgmtUser() };

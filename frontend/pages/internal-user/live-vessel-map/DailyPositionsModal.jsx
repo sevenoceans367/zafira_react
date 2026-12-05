@@ -4,15 +4,15 @@ import { Link } from 'react-router-dom';
 import { CardSelect } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { reportAppPath } from '../../../constants/reportsMenu.js';
+import { fetchReport } from '../../../services/reports.js';
 import {
   ACCENT,
   CHIP_LABEL,
   DAILY_POSITION_STATUS,
-  fakeContact,
   fullLineText,
   toPopupRows,
   uniqueOperators,
-} from '../reports/dailyPositionsMock.js';
+} from '../reports/dailyPositions.js';
 import styles from './DailyPositionsModal.module.css';
 
 const PAGE_SIZE = 5;
@@ -32,22 +32,16 @@ const COPY_ICON = (
   </svg>
 );
 
-const AVATAR_ICON = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="8" r="3.4" />
-    <path d="M4.5 20.2c0-4.3 3.4-7.7 7.5-7.7s7.5 3.4 7.5 7.7" />
-  </svg>
-);
-
 export default function DailyPositionsModal({ open, onClose }) {
   const [operator, setOperator] = useState('all');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [toast, setToast] = useState('');
-  const [contact, setContact] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const toastTimer = useRef(null);
-  const rows = useMemo(() => toPopupRows(), []);
-  const operatorOptions = useMemo(() => uniqueOperators(), []);
+  const operatorOptions = useMemo(() => uniqueOperators(rows), [rows]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -59,12 +53,28 @@ export default function DailyPositionsModal({ open, onClose }) {
   }, [open, onClose]);
 
   useEffect(() => {
-    if (open) {
-      setOperator('all');
-      setStatus('all');
-      setPage(1);
-      setContact(null);
-    }
+    if (!open) return undefined;
+    setOperator('all');
+    setStatus('all');
+    setPage(1);
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    // daily_position_report.php lists VC and COA voyages separately; the popup shows both.
+    Promise.all(['VC', 'COA'].map((selVoyageType) => fetchReport('daily-position-report', { selVoyageType })))
+      .then((results) => {
+        if (cancelled) return;
+        setRows(toPopupRows(results.flatMap((data) => data.records || [])));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRows([]);
+        setError(err.message || 'Failed to load Daily Positions.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, [open]);
 
   const filtered = useMemo(() => rows.filter((row) => {
@@ -89,10 +99,14 @@ export default function DailyPositionsModal({ open, onClose }) {
     } catch {
       // toast still confirms
     }
-    showToast(`Full line copied for ${row.vessel} (${row.voyageNo}) — paste into email or Teams.`);
+    showToast(`Full line copied for ${row.vesselName} (${row.nomVoyage}) — paste into email or Teams.`);
   };
 
   if (!open) return null;
+
+  let emptyText = 'No positions match the current filters.';
+  if (loading) emptyText = 'Loading Daily Positions…';
+  else if (error) emptyText = error;
 
   return createPortal(
     <>
@@ -175,35 +189,15 @@ export default function DailyPositionsModal({ open, onClose }) {
                     </td>
                     <td>
                       <div className={styles.identity}>
-                        <span className={styles.vessel}>{row.vessel}</span>
-                        <span className={styles.muted}>{row.voyageNo}</span>
-                        {row.masterContract ? (
-                          <span className={styles.master}>Master: {row.masterContract}</span>
-                        ) : null}
+                        <span className={styles.vessel}>{row.vesselName}</span>
+                        <span className={styles.muted}>{row.nomVoyage}</span>
                         <span className={`${styles.typeChip} ${styles[`type_${row.type}`] || ''}`}>
                           {CHIP_LABEL[row.type] || String(row.type).toUpperCase()}
                         </span>
                       </div>
                     </td>
                     <td>{row.operator}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className={styles.contactTrigger}
-                        onMouseEnter={(event) => {
-                          const rect = event.currentTarget.getBoundingClientRect();
-                          const left = Math.min(rect.left, window.innerWidth - 256);
-                          setContact({
-                            ...fakeContact(row.agent, 'Agent'),
-                            left: Math.max(8, left),
-                            top: rect.bottom + 8,
-                          });
-                        }}
-                        onMouseLeave={() => setContact(null)}
-                      >
-                        <span title={row.agent}>{row.agent}</span>
-                      </button>
-                    </td>
+                    <td><span title={row.agent}>{row.agent}</span></td>
                     <td>
                       <span className={`${styles.activity} ${styles[`activity_${row.activity}`] || ''}`}>
                         <span className={styles.activityDot} aria-hidden="true" />
@@ -215,7 +209,7 @@ export default function DailyPositionsModal({ open, onClose }) {
                 )) : (
                   <tr>
                     <td colSpan={7} className={styles.empty}>
-                      No positions match the current filters.
+                      {emptyText}
                     </td>
                   </tr>
                 )}
@@ -255,24 +249,6 @@ export default function DailyPositionsModal({ open, onClose }) {
           ) : null}
         </div>
       </div>
-
-      {contact ? (
-        <div
-          className={styles.contactPopover}
-          style={{ left: contact.left, top: contact.top }}
-        >
-          <div className={styles.contactHead}>
-            <span className={styles.contactAvatar}>{AVATAR_ICON}</span>
-            <div>
-              <div className={styles.contactRole}>Agent contact</div>
-              <div className={styles.contactName}>{contact.org}</div>
-            </div>
-          </div>
-          <div className={styles.contactRow}><span>{contact.person}</span></div>
-          <div className={styles.contactRow}><span>{contact.phone}</span></div>
-          <div className={styles.contactRow}><span>{contact.email}</span></div>
-        </div>
-      ) : null}
 
       {toast ? <div className={styles.toast}>{toast}</div> : null}
     </>,

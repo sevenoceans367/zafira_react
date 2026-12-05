@@ -55,6 +55,21 @@ function pushTotal(sums, estimated, colB, colC, balance) {
   sums.balance.push(num(balance));
 }
 
+/** soa_report.php Daily Hire = getFun91() = DAILY_VESSEL_OPERATION_EXP (HIRE_RATE does not exist). */
+export function soaDailyHire(master = {}) {
+  return master.DAILY_VESSEL_OPERATION_EXP ?? '';
+}
+
+/**
+ * soa_report.php Total Hire = getFun236() = FINAL_HIERAGE_AMOUNT. The v5 worksheet save does not
+ * write that column yet, so when it is empty keep the hire less address commission shown before
+ * (owner decision 2026-12-05) instead of a blank.
+ */
+export function soaTotalHire(master = {}, fallback = '') {
+  const stored = master.FINAL_HIERAGE_AMOUNT;
+  return stored != null && stored !== '' ? stored : fallback;
+}
+
 function sumArr(arr) {
   return arr.reduce((a, b) => a + num(b), 0);
 }
@@ -661,17 +676,14 @@ export async function dbGetSoaReport(comId) {
 
   // HIRE COSTS
   {
-    const dailyHire = master.HIRE_RATE ?? '';
+    const dailyHire = soaDailyHire(master);
     const days = master.TOTAL_DAYS ?? '';
     const hireGross = num(master.HIREAGE_AMT ?? master.HIRE_AMT);
     const hireAddPct = master.HIREAGE_PERCENT ?? '';
     const hireAddAmt = num(hireAddPct) && hireGross
       ? (hireGross * num(hireAddPct)) / 100
       : 0;
-    // PHP getFun236 — nett hire after address commission when available
-    const totalHire = master.NET_HIREAGE != null && master.NET_HIREAGE !== ''
-      ? num(master.NET_HIREAGE)
-      : hireGross - hireAddAmt;
+    const totalHire = soaTotalHire(master, hireGross - hireAddAmt);
 
     const hireRows = [
       headerRow('HIRE COSTS'),

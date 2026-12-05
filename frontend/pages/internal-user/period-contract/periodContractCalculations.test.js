@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculatePeriodSpan, recalcHireAndOffHireRows } from './periodContractCalculations.js';
+import { calculatePeriodSpan } from './periodContractCalculations.js';
 
 describe('calculatePeriodSpan (PC-01)', () => {
   it('inverts the Legacy start plus N months minus one day rule', () => {
@@ -18,4 +18,3 @@ describe('calculatePeriodSpan (PC-01)', () => {
     }), { periodMin: '2', periodMax: '2' });
   });
 });
-

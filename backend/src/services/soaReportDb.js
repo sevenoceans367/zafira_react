@@ -60,8 +60,14 @@ export function soaDailyHire(master = {}) {
   return master.DAILY_VESSEL_OPERATION_EXP ?? '';
 }
 
-export function soaTotalHire(master = {}) {
-  return master.FINAL_HIERAGE_AMOUNT ?? '';
+/**
+ * soa_report.php Total Hire = getFun236() = FINAL_HIERAGE_AMOUNT. The v5 worksheet save does not
+ * write that column yet, so when it is empty keep the hire less address commission shown before
+ * (owner decision 2026-12-05) instead of a blank.
+ */
+export function soaTotalHire(master = {}, fallback = '') {
+  const stored = master.FINAL_HIERAGE_AMOUNT;
+  return stored != null && stored !== '' ? stored : fallback;
 }
 
 function sumArr(arr) {
@@ -677,7 +683,7 @@ export async function dbGetSoaReport(comId) {
     const hireAddAmt = num(hireAddPct) && hireGross
       ? (hireGross * num(hireAddPct)) / 100
       : 0;
-    const totalHire = soaTotalHire(master);
+    const totalHire = soaTotalHire(master, hireGross - hireAddAmt);
 
     const hireRows = [
       headerRow('HIRE COSTS'),

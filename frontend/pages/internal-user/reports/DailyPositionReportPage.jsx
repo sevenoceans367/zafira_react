@@ -1,57 +1,54 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CardSelect, HeaderFilterControls, PageHeaderSearch } from '@bainbridge/shared-ui';
+import { CardSelect, HeaderFilterControls, LoadingOverlay, PageHeaderSearch } from '@bainbridge/shared-ui';
 import PageHeaderActions from '../PageHeaderActions.jsx';
 import { usePageHeaderHeading } from '../PageHeaderContext.jsx';
 import ScrollableTable from '../sopf/ScrollableTable.jsx';
+import { fetchReport } from '../../../services/reports.js';
 import {
   ACCENT,
   CHIP_LABEL,
-  DAILY_POSITION_ROWS as ROWS,
-  fakeContact,
+  DAILY_POSITION_SECTIONS,
+  etaLabel,
   fullLineText,
-} from './dailyPositionsMock.js';
+} from './dailyPositions.js';
+import { downloadReportExcel, downloadReportPdf, emailReportAttachment } from './reportExports.js';
+import reportStyles from './ReportPages.module.css';
 import styles from './DailyPositionReportPage.module.css';
 
-const TRADE_OPTIONS = [
-  { id: 'all', name: 'All Trades' },
-  { id: 'tc', name: 'TC' },
-  { id: 'spot', name: 'Spot' },
-  { id: 'period', name: 'Period' },
-  { id: 'coa', name: 'COA' },
-  { id: 'relet', name: 'Cargo Relet' },
+const REPORT_ID = 'daily-position-report';
+
+// daily_position_report.php filters: Business Type + VC / COA
+const VOYAGE_TYPE_OPTIONS = [
+  { id: 'VC', name: 'VC' },
+  { id: 'COA', name: 'COA' },
 ];
 
 const BIZ_OPTIONS = [
   { id: 'all', name: 'All Business Types' },
-  { id: 'Tanker', name: 'Tankers' },
-  { id: 'Dry Cargo', name: 'Dry' },
-  { id: 'Gas', name: 'Gas' },
+  { id: '2', name: 'Tankers' },
+  { id: '3', name: 'Dry' },
+  { id: '1', name: 'Gas' },
 ];
 
-const SECTIONS = [
-  { key: 'load-towards', label: 'Towards Load Port', towards: true },
-  { key: 'load-at', label: 'At Load Port', towards: false },
-  { key: 'disch-towards', label: 'Towards Discharge Port', towards: true },
-  { key: 'disch-at', label: 'At Discharge Port', towards: false },
-];
-
+// options.php getDailyPositionReport columns after S. No. / Vessel / Nom ID/Voyage ID
 const COLUMN_DEFS = [
-  { key: 'biz', label: 'Business Type', defaultOn: false },
-  { key: 'operator', label: 'Operator', defaultOn: true },
+  { key: 'operator', label: 'Operator Name', defaultOn: true },
   { key: 'charterer', label: 'Charterer', defaultOn: true },
-  { key: 'shipper', label: 'Shipper', defaultOn: false },
+  { key: 'shipper', label: 'Shipper', defaultOn: true },
   { key: 'owner', label: 'Owner', defaultOn: true },
   { key: 'port', label: 'Port', defaultOn: true },
-  { key: 'eta', label: 'ETA / ETC', defaultOn: true },
+  { key: 'eta', label: 'ETA / ARRVD/ETC', defaultOn: true },
   { key: 'cargo', label: 'Cargo', defaultOn: true },
-  { key: 'qtyMt', label: 'Qty (MT)', defaultOn: true },
+  { key: 'qty', label: 'Qty(MT)', defaultOn: true },
   { key: 'laycan', label: 'Laycan', defaultOn: true },
   { key: 'agent', label: 'Agent', defaultOn: true },
   { key: 'broker', label: 'Broker', defaultOn: true },
-  { key: 'demRate', label: 'Dem. Rate ($/Day)', defaultOn: false },
-  { key: 'disPorts', label: 'Dis. Port(s)', defaultOn: true },
-  { key: 'remarks', label: 'Remarks', defaultOn: false },
+  { key: 'demRate', label: 'Dem. Rate(USD/Day)', defaultOn: true },
+  { key: 'disPorts', label: 'Dis Port(s)', defaultOn: true },
+  { key: 'remarks', label: 'Remarks', defaultOn: true },
 ];
+
+const SECTION_LABEL = Object.fromEntries(DAILY_POSITION_SECTIONS.map((section) => [section.key, section.label]));
 
 function defaultColumnState() {
   return Object.fromEntries(COLUMN_DEFS.map((col) => [col.key, col.defaultOn]));
@@ -98,20 +95,24 @@ function DirIcon({ towards }) {
 }
 
 function Trunc({ text }) {
-  if (!text || text === '—') return <span className={styles.dash}>—</span>;
-  return <span title={text}>{text}</span>;
+  if (text == null || text === '') return <span className={styles.dash}>—</span>;
+  return <span title={String(text)}>{text}</span>;
 }
 
 export default function DailyPositionReportPage() {
   const setHeading = usePageHeaderHeading();
   const [search, setSearch] = useState('');
-  const [tradeFilter, setTradeFilter] = useState('all');
+  const [voyageType, setVoyageType] = useState('VC');
   const [bizFilter, setBizFilter] = useState('all');
   const [columnState, setColumnState] = useState(defaultColumnState);
   const [exportOpen, setExportOpen] = useState(false);
   const [colPickerOpen, setColPickerOpen] = useState(false);
   const [toast, setToast] = useState('');
-  const [contact, setContact] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [operators, setOperators] = useState([]);
+  const [operatorTotal, setOperatorTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const exportRef = useRef(null);
   const colPickerRef = useRef(null);
   const toastTimer = useRef(null);
@@ -137,6 +138,33 @@ export default function DailyPositionReportPage() {
     return () => document.removeEventListener('click', onDocClick);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    fetchReport(REPORT_ID, {
+      selBType: bizFilter === 'all' ? '' : bizFilter,
+      selVoyageType: voyageType,
+    })
+      .then((data) => {
+        if (cancelled) return;
+        setRows(data.records || []);
+        setOperators(data.operators || []);
+        setOperatorTotal(data.operatorTotal || 0);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRows([]);
+        setOperators([]);
+        setOperatorTotal(0);
+        setError(err.message || 'Failed to load report.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [voyageType, bizFilter]);
+
   const visibleColumns = useMemo(
     () => COLUMN_DEFS.filter((col) => columnState[col.key]),
     [columnState],
@@ -144,16 +172,13 @@ export default function DailyPositionReportPage() {
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return ROWS.filter((row) => {
-      if (tradeFilter !== 'all' && row.contractType !== tradeFilter) return false;
-      if (bizFilter !== 'all' && row.biz !== bizFilter) return false;
-      if (query) {
-        const hay = `${row.vessel} ${row.id} ${row.operator} ${row.charterer} ${row.owner} ${row.agent} ${row.broker}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-      return true;
-    });
-  }, [search, tradeFilter, bizFilter]);
+    if (!query) return rows;
+    return rows.filter((row) => (
+      `${row.vesselName} ${row.nomVoyage} ${row.operator} ${row.charterer} ${row.owner} ${row.port} ${row.agent} ${row.broker}`
+        .toLowerCase()
+        .includes(query)
+    ));
+  }, [rows, search]);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -168,55 +193,46 @@ export default function DailyPositionReportPage() {
     } catch {
       // toast still confirms
     }
-    showToast(`Full line copied for ${row.vessel} (${row.id}) — paste into email or Teams.`);
+    showToast(`Full line copied for ${row.vesselName} (${row.nomVoyage}) — paste into email or Teams.`);
   };
 
-  const handleExport = (format) => {
-    const action = format === 'Email'
-      ? `Attaching a ${filteredRows.length}-position report`
-      : `Downloading as ${format}`;
-    showToast(
-      `${action} — Vessel/Voyage + ${visibleColumns.length} selected field${visibleColumns.length === 1 ? '' : 's'} for ${filteredRows.length} position${filteredRows.length === 1 ? '' : 's'} — illustrative only in this mockup.`,
-    );
+  const exportPayload = () => ({
+    title: `Daily Position Report - ${voyageType}`,
+    filename: `daily-position-report-${voyageType.toLowerCase()}`,
+    columns: [
+      { key: 'section', label: 'Position' },
+      { key: 'srNo', label: 'S. No.' },
+      { key: 'vesselName', label: 'Vessel' },
+      { key: 'nomVoyage', label: 'Nom ID/Voyage ID' },
+      ...visibleColumns.map((col) => ({ key: col.key, label: col.label })),
+    ],
+    rows: filteredRows.map((row) => ({ ...row, section: SECTION_LABEL[row.status] || '' })),
+  });
+
+  const handleExport = async (format) => {
     setExportOpen(false);
+    const payload = exportPayload();
+    try {
+      if (format === 'Excel') downloadReportExcel(payload.filename, payload.columns, payload.rows);
+      else if (format === 'PDF') await downloadReportPdf(payload);
+      else await emailReportAttachment(payload);
+    } catch (err) {
+      showToast(err.message || 'Export failed.');
+    }
   };
 
   const renderCell = (key, row) => {
-    if (key === 'qtyMt') return row.qtyMt.toLocaleString('en-US');
-    if (key === 'demRate') return row.demRate ? row.demRate.toLocaleString('en-US') : '—';
-    if (key === 'agent' || key === 'broker') {
-      const name = row[key];
-      if (!name || name === '—') return <span className={styles.dash}>—</span>;
-      return (
-        <button
-          type="button"
-          className={styles.contactTrigger}
-          onMouseEnter={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            const left = Math.min(rect.left, window.innerWidth - 266);
-            setContact({
-              ...fakeContact(name, key === 'agent' ? 'Agent' : 'Broker'),
-              left: Math.max(8, left),
-              top: rect.bottom + 8,
-            });
-          }}
-          onMouseLeave={() => setContact(null)}
-        >
-          <Trunc text={name} />
-        </button>
-      );
-    }
-    if (['operator', 'charterer', 'shipper', 'owner', 'cargo', 'remarks'].includes(key)) {
+    if (['operator', 'charterer', 'shipper', 'owner', 'cargo', 'agent', 'broker', 'disPorts', 'remarks'].includes(key)) {
       return <Trunc text={row[key]} />;
     }
-    return row[key] || '—';
+    return row[key] == null || row[key] === '' ? <span className={styles.dash}>—</span> : row[key];
   };
 
   const tableMinWidth = Math.max(960, (visibleColumns.length + 3) * 120);
 
   return (
     <>
-      <PageHeaderActions deps={[search, tradeFilter, bizFilter]}>
+      <PageHeaderActions deps={[search, voyageType, bizFilter]}>
         <HeaderFilterControls align="end">
           <div className={styles.headerFiltersRow}>
             <PageHeaderSearch
@@ -225,24 +241,26 @@ export default function DailyPositionReportPage() {
               placeholder="Search"
             />
             <CardSelect
-              options={TRADE_OPTIONS}
-              value={tradeFilter}
-              onChange={setTradeFilter}
-              placeholder="Trade type"
-              ariaLabel="Trade type"
-            />
-            <CardSelect
               options={BIZ_OPTIONS}
               value={bizFilter}
               onChange={setBizFilter}
               placeholder="All Business Types"
               ariaLabel="Business type"
             />
+            <CardSelect
+              options={VOYAGE_TYPE_OPTIONS}
+              value={voyageType}
+              onChange={setVoyageType}
+              placeholder="VC"
+              ariaLabel="Voyage type"
+            />
           </div>
         </HeaderFilterControls>
       </PageHeaderActions>
 
       <div className={`zafira-page ${styles.page}`}>
+        {loading ? <LoadingOverlay active label="Loading Daily Positions Report…" /> : null}
+        {error ? <div className={reportStyles.error}>{error}</div> : null}
         <ScrollableTable
           toolbarStart={(
             <>
@@ -252,6 +270,7 @@ export default function DailyPositionReportPage() {
                   className={styles.iconOnlyBtn}
                   title="Export this report"
                   aria-label="Export this report"
+                  disabled={!filteredRows.length}
                   onClick={(event) => {
                     event.stopPropagation();
                     setColPickerOpen(false);
@@ -267,7 +286,7 @@ export default function DailyPositionReportPage() {
                 {exportOpen ? (
                   <div className={styles.exportMenuList}>
                     <div className={styles.exportMenuTitle}>Export this report</div>
-                    {['Excel', 'CSV', 'PDF', 'Email'].map((format) => (
+                    {['Excel', 'PDF', 'Email'].map((format) => (
                       <button
                         key={format}
                         type="button"
@@ -324,11 +343,11 @@ export default function DailyPositionReportPage() {
             </>
           )}
           toolbarRight={(
-            <span>Showing {filteredRows.length} of {ROWS.length} positions</span>
+            <span>Showing {filteredRows.length} of {rows.length} positions</span>
           )}
         >
           <div className={styles.sections}>
-            {SECTIONS.map((section) => {
+            {DAILY_POSITION_SECTIONS.map((section) => {
               const sectionRows = filteredRows.filter((row) => row.status === section.key);
               return (
                 <section key={section.key} className={styles.section} style={{ minWidth: tableMinWidth }}>
@@ -343,55 +362,51 @@ export default function DailyPositionReportPage() {
                     <thead>
                       <tr>
                         <th className={styles.colCopy} aria-label="Copy" />
-                        <th className={styles.colIndex}>#</th>
-                        <th className={styles.colVessel}>Vessel / Voyage</th>
-                        {visibleColumns.map((col) => <th key={col.key}>{col.label}</th>)}
+                        <th className={styles.colIndex}>S. No.</th>
+                        <th className={styles.colVessel}>Vessel / Nom ID/Voyage ID</th>
+                        {visibleColumns.map((col) => (
+                          <th key={col.key}>{col.key === 'eta' ? etaLabel(section.key) : col.label}</th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {sectionRows.length ? sectionRows.map((row) => {
-                        const index = ROWS.indexOf(row) + 1;
-                        return (
-                          <tr key={`${row.status}-${row.id}`}>
-                            <td className={styles.colCopy}>
-                              <button
-                                type="button"
-                                className={styles.iconOnlyBtn}
-                                title="Copy full line for email/Teams"
-                                onClick={() => copyLine(row)}
-                              >
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                  <rect x="9" y="9" width="13" height="13" rx="2" />
-                                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                                </svg>
-                              </button>
+                      {sectionRows.length ? sectionRows.map((row) => (
+                        <tr key={row.id}>
+                          <td className={styles.colCopy}>
+                            <button
+                              type="button"
+                              className={styles.iconOnlyBtn}
+                              title="Copy full line for email/Teams"
+                              onClick={() => copyLine(row)}
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                              </svg>
+                            </button>
+                          </td>
+                          <td className={styles.accentCell} style={{ borderLeftColor: ACCENT[row.contractType] || ACCENT.relet }}>
+                            {row.srNo}
+                          </td>
+                          <td>
+                            <div className={styles.identity}>
+                              <span className={styles.cellId}>{row.vesselName || '—'}</span>
+                              <span className={styles.dash}>{row.nomVoyage}</span>
+                              <span className={`${styles.typeChip} ${styles[`chip_${row.contractType}`] || ''}`}>
+                                {CHIP_LABEL[row.contractType] || row.contractType}
+                              </span>
+                            </div>
+                          </td>
+                          {visibleColumns.map((col) => (
+                            <td key={col.key} className={['eta', 'qty', 'laycan', 'demRate'].includes(col.key) ? styles.cellNum : undefined}>
+                              {renderCell(col.key, row)}
                             </td>
-                            <td className={styles.accentCell} style={{ borderLeftColor: ACCENT[row.contractType] || ACCENT.relet }}>
-                              {index}
-                            </td>
-                            <td>
-                              <div className={styles.identity}>
-                                <span className={styles.cellId}>{row.vessel}</span>
-                                <span className={styles.dash}>{row.id}</span>
-                                {row.masterContract ? (
-                                  <span className={styles.master}>Master: {row.masterContract}</span>
-                                ) : null}
-                                <span className={`${styles.typeChip} ${styles[`chip_${row.contractType}`] || ''}`}>
-                                  {CHIP_LABEL[row.contractType] || row.contractType}
-                                </span>
-                              </div>
-                            </td>
-                            {visibleColumns.map((col) => (
-                              <td key={col.key} className={['eta', 'qtyMt', 'laycan', 'demRate'].includes(col.key) ? styles.cellNum : undefined}>
-                                {renderCell(col.key, row)}
-                              </td>
-                            ))}
-                          </tr>
-                        );
-                      }) : (
+                          ))}
+                        </tr>
+                      )) : (
                         <tr>
                           <td className={styles.empty} colSpan={visibleColumns.length + 3}>
-                            No positions in this stage match the current filters.
+                            {loading ? 'Loading…' : 'No positions in this stage match the current filters.'}
                           </td>
                         </tr>
                       )}
@@ -400,29 +415,35 @@ export default function DailyPositionReportPage() {
                 </section>
               );
             })}
+            <section className={styles.section}>
+              <div className={styles.sectionHead}>
+                <span className={styles.sectionLabel}>No. of Vessels per Operator</span>
+                <span className={styles.count}>{operatorTotal}</span>
+              </div>
+              <table className={styles.grid}>
+                <thead>
+                  <tr>
+                    <th>Operator</th>
+                    <th>No. Of Vessels</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {operators.map((op) => (
+                    <tr key={op.id}>
+                      <td><Trunc text={op.name} /></td>
+                      <td className={styles.cellNum}>{op.count}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td><strong>Total</strong></td>
+                    <td className={styles.cellNum}><strong>{operatorTotal}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
           </div>
         </ScrollableTable>
       </div>
-
-      {contact ? (
-        <div className={styles.popover} style={{ left: contact.left, top: contact.top }} role="tooltip">
-          <div className={styles.popHead}>
-            <span className={styles.avatar} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="8" r="3.4" />
-                <path d="M4.5 20.2c0-4.3 3.4-7.7 7.5-7.7s7.5 3.4 7.5 7.7" />
-              </svg>
-            </span>
-            <div>
-              <div className={styles.popRole}>{contact.role} contact</div>
-              <div className={styles.popName}>{contact.org}</div>
-            </div>
-          </div>
-          <div className={styles.popRow}>{contact.person}</div>
-          <div className={styles.popRow}>{contact.phone}</div>
-          <div className={styles.popRow}>{contact.email}</div>
-        </div>
-      ) : null}
 
       {toast ? <div className={styles.toast} role="status">{toast}</div> : null}
     </>

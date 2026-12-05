@@ -200,8 +200,8 @@ Treat these as known gaps, not bugs in the live data path:
 | Item | State |
 | --- | --- |
 | VC dashboard charts (sparklines, desk mix, revenue) | Sample numbers in `pages/internal-user/vc/dashboardDemoData.js`. The badge says "Sample data". The voyage tables on the same page are live |
-| Daily Position report | `pages/internal-user/reports/dailyPositionsMock.js` |
-| Aging receivables and payables | Rows are hard-coded inside `AgingReportPage.jsx` |
+| Daily Position report | `pages/internal-user/reports/DailyPositionReportPage.jsx` reads the daily-position report API |
+| Aging receivables and payables | `AgingReportPage.jsx` reads the corresponding report API |
 | Reports with no `pageType` | `ReportPlaceholder` in `ReportModulePage.jsx` |
 | SOPF Pools | `SopfComingSoonPage` |
 | HedgeX home card | No route |

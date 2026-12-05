@@ -165,7 +165,7 @@ async function getPaymentUnlock(pool, userId) {
   return Number(row?.PAYMENT_UNLOCK) === 1;
 }
 
-async function resolveIdentifyDetails(pool, alert, mode) {
+export async function resolveIdentifyDetails(pool, alert, mode) {
   const identify = alert.IDENTIFY;
   const id = alert.IDENTIFYID;
 
@@ -440,23 +440,30 @@ async function resolveIdentifyDetails(pool, alert, mode) {
   }
 
   if (identify === 'LAYTIME') {
+    // to_do_list.php (Bainbridge and Zafira Legacy, dryout and sopf): laytime_master has no
+    // STATUS / PAYMENT_STATUS. Status is SUBMITID, the vendor is VENDOR, the invoice column is
+    // "PORT - port name", and there is no payment status, so the row lists under Payable only.
     const [[row]] = await pool.query(
-      `SELECT COMID, LAYTIME_ID, STATUS, PAYMENT_STATUS
+      `SELECT COMID, LAYTIME_ID, SUBMITID, PORT, PORTID, VENDOR
        FROM laytime_master WHERE LAYTIME_ID = ? LIMIT 1`,
       [id],
     );
     if (!row) return null;
     const meta = await getVcMeta(pool, row.COMID);
+    const [[port]] = await pool.query(
+      'SELECT PortName FROM port_master WHERE PortId = ? LIMIT 1',
+      [row.PORTID],
+    );
     return {
       comid: row.COMID,
       voyageNo: meta.voyageNo,
       vesselName: meta.vesselName,
       formName: 'LAYTIME',
-      invoiceNo: '',
+      invoiceNo: `${row.PORT || ''} - ${port?.PortName || row.PORTID || ''}`.trim(),
       payType: mode === 'hold' ? 'HOLD' : 'Receivable',
-      vendorCode: '',
-      status: row.STATUS,
-      paymentStatus: row.PAYMENT_STATUS,
+      vendorCode: row.VENDOR ?? '',
+      status: row.SUBMITID,
+      paymentStatus: '',
     };
   }
 

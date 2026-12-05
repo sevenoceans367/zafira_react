@@ -15,7 +15,7 @@ export function recomputeRow(row = {}) {
   const supply = num(row.supplyPrice);
   const addCost = num(row.addCost);
   const addPerMt = qty > 0 ? addCost / qty : 0;
-  const effectivePrice = round3(supply + addPerMt);
+  const effectivePrice = supply + addPerMt;
   const stemmedValue = round3(effectivePrice * qty);
   return {
     ...row,

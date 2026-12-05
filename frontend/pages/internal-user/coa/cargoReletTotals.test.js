@@ -33,6 +33,23 @@ describe('calcCargoReletTotals', () => {
     assert.equal(result.profit, '15975.00');
   });
 
+  it('totals the per-line toFixed(2) amounts like Legacy getCalculation (CR-01)', () => {
+    const result = calcCargoReletTotals({
+      cargoQty: 3,
+      freightUsd: 0.335,
+      addCom: 1,
+      brokerage: 1,
+      freightUsdOut: 0.335,
+      addComOut: 1,
+      brokerageOut: 1,
+    });
+    assert.equal(result.freightAmt, '1.01');
+    assert.equal(result.addCommAmt, '0.01');
+    assert.equal(result.totalAmt, '0.99');
+    assert.equal(result.totalAmtOut, '0.99');
+    assert.equal(result.profit, '0.00');
+  });
+
   it('treats invalid numbers as zero', () => {
     const result = calcCargoReletTotals({
       cargoQty: 'abc',

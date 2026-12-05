@@ -57,8 +57,8 @@ Shared UI (`Button`, `CardSelect`, `FilterBar`, tables) does not load business d
 | Module home | Static card list |
 | User guide list and viewer | Titles in `frontend/constants/userGuides.js`. The PDF is a static file under `/attachment/<fileName>` |
 | VC dashboard charts (`DashboardDemoCharts`, spark cards, desk mix) | Sample numbers in `frontend/pages/internal-user/vc/dashboardDemoData.js`. The badge on those charts says sample data. The voyage tables on the same page are live (see VC dashboard below) |
-| Daily Position report | `frontend/pages/internal-user/reports/dailyPositionsMock.js` |
-| Aging receivables / payables | `AR_ROWS_RAW` and `AP_ROWS_RAW` inside `AgingReportPage.jsx` |
+| Daily Position report | `frontend/pages/internal-user/reports/DailyPositionReportPage.jsx` reads the daily-position report API |
+| Aging receivables / payables | `AgingReportPage.jsx` reads the corresponding report API |
 | Master placeholder, SOPF coming soon | Static copy |
 | `OpsVcGlanceHubPage` | No fetch. It reads `?tab=` and renders In Ops, Post Ops, or History |
 | Confirm dialogs, page headers, layout chrome | Local React state |

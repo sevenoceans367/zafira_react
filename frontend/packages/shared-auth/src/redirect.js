@@ -1,4 +1,4 @@
-import { storeSession } from './session.js';
+import { isAgentPortalPath, storeSession } from './session.js';
 
 const DEFAULT_APP_PATHS = {
   portal: '/',
@@ -72,7 +72,7 @@ export const redirectAfterLogin = (_token, user) => {
 
 export const redirectToPortal = () => {
   const path = window.location?.pathname || '';
-  if (path.includes('/agent')) {
+  if (isAgentPortalPath(path)) {
     window.location.href = '/agent/login';
     return;
   }

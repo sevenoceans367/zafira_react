@@ -145,9 +145,11 @@ export function calculatePeriodSpan({
     const end = parseDMYDate(endValue);
     if (!end) return '';
     if (String(periodType) === '1') {
-      let months = (end.getFullYear() - start.getFullYear()) * 12
-        + (end.getMonth() - start.getMonth());
-      if (end.getDate() + 1 < start.getDate()) months -= 1;
+      const next = new Date(end);
+      next.setDate(next.getDate() + 1);
+      let months = (next.getFullYear() - start.getFullYear()) * 12
+        + (next.getMonth() - start.getMonth());
+      if (next.getDate() < start.getDate()) months -= 1;
       return String(Math.max(0, months));
     }
     const days = Math.round((end - start) / 86400000);

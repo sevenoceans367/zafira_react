@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Button, HeaderFilterControls, PageHeaderSearch } from '@bainbridge/shared-ui';
 import PageHeaderActions from '../PageHeaderActions.jsx';
 
@@ -16,6 +16,14 @@ export default function ReportsHeaderActions({
   pdfLoading = false,
 }) {
   const searchRef = useRef(null);
+
+  // PageHeaderActions re-publishes these buttons only when a dep changes, and a new onExcel/onPdf
+  // closure does not change the dep key. Searching again (same search text, new rows) therefore
+  // left the header calling the closure over the previous rows. Call the latest handlers by ref.
+  const exportHandlersRef = useRef({ onExcel, onPdf });
+  exportHandlersRef.current = { onExcel, onPdf };
+  const handleExcel = useCallback((event) => exportHandlersRef.current.onExcel?.(event), []);
+  const handlePdf = useCallback((event) => exportHandlersRef.current.onPdf?.(event), []);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -58,7 +66,7 @@ export default function ReportsHeaderActions({
             variant="outline"
             label="Generate Excel"
             icon="download"
-            onClick={onExcel}
+            onClick={handleExcel}
             disabled={excelDisabled}
           />
         ) : null}
@@ -68,7 +76,7 @@ export default function ReportsHeaderActions({
             variant="outline"
             label={pdfLoading ? 'Generating PDF…' : 'Generate PDF'}
             icon="download"
-            onClick={onPdf}
+            onClick={handlePdf}
             disabled={pdfDisabled || pdfLoading}
           />
         ) : null}

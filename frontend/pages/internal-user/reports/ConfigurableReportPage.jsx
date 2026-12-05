@@ -377,7 +377,7 @@ export default function ConfigurableReportPage({ reportId: reportIdProp }) {
               {filteredRows.map((row, index) => (
                 <tr key={row.id || row.comId || `${reportId}-${index}`}>
                   {columns.map((col) => (
-                    <td key={col.key}>
+                    <td key={col.key} className={col.multiline ? styles.cellMultiline : undefined}>
                       {row[col.key] == null || row[col.key] === '' ? '—' : String(row[col.key])}
                     </td>
                   ))}

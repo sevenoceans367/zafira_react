@@ -29,13 +29,19 @@ export const configureSessionScope = (scope) => {
 export const getDefaultSessionScope = () => defaultSessionScope;
 
 /**
+ * True for agent portal paths: a whole `agent` path segment (`/agent`, `/agent/sof`, `/ops/agent/sof`).
+ * A substring test also caught internal URLs such as `/internal-user/vc/reports/operations/agent-list`.
+ */
+export const isAgentPortalPath = (path) => /(^|\/)agent(\/|$)/.test(path || '');
+
+/**
  * Active session bucket for the current page.
  * Agent portal paths use 'agent'; everything else uses the configured app scope.
  */
 export const getSessionScope = () => {
   try {
     const path = window.location?.pathname || '';
-    if (path.includes('/agent')) return 'agent';
+    if (isAgentPortalPath(path)) return 'agent';
   } catch {
     // SSR / non-browser
   }

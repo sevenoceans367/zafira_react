@@ -55,6 +55,10 @@ function pushTotal(sums, estimated, colB, colC, balance) {
   sums.balance.push(num(balance));
 }
 
+export function soaTotalHire(master = {}) {
+  return master.FINAL_HIERAGE_AMOUNT ?? '';
+}
+
 function sumArr(arr) {
   return arr.reduce((a, b) => a + num(b), 0);
 }
@@ -668,10 +672,7 @@ export async function dbGetSoaReport(comId) {
     const hireAddAmt = num(hireAddPct) && hireGross
       ? (hireGross * num(hireAddPct)) / 100
       : 0;
-    // PHP getFun236 — nett hire after address commission when available
-    const totalHire = master.NET_HIREAGE != null && master.NET_HIREAGE !== ''
-      ? num(master.NET_HIREAGE)
-      : hireGross - hireAddAmt;
+    const totalHire = soaTotalHire(master);
 
     const hireRows = [
       headerRow('HIRE COSTS'),

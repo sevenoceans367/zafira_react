@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildTcPaymentGridSections, getOwnerRelatedName, paymentSummarySql, withTcFormLinks,
+  buildTcPaymentGridSections, getOwnerRelatedName, otherExpenseTotalPaid, paymentSummarySql, withTcFormLinks,
 } from './paymentGridTcDb.js';
 
 /** FUGA (COMID 318) worksheet trip, as stored in chartering_tc_estimate_slave1. */
@@ -234,5 +234,15 @@ describe('paid summary SQL', () => {
     const line = sections.find((s) => s.key === 'other-income').lines[0];
     assert.equal(line.totalPaid, '300');
     assert.equal(line.lastPaidDate, '03-12-2026');
+  });
+});
+
+describe('Other Expense total paid (TCO-11)', () => {
+  it('prints 0 when both payment totals are NULL', () => {
+    assert.equal(otherExpenseTotalPaid('', ''), '0');
+  });
+
+  it('adds payment advice and request payments', () => {
+    assert.equal(otherExpenseTotalPaid('1500', '250.5'), '1750.5');
   });
 });

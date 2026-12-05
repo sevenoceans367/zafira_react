@@ -24,6 +24,10 @@ function money(value) {
   return Number.isFinite(num) ? String(num) : String(value);
 }
 
+export function otherExpenseTotalPaid(paymentTotal, requestTotal) {
+  return String((Number(paymentTotal) || 0) + (Number(requestTotal) || 0));
+}
+
 function str(value) {
   return value == null ? '' : String(value);
 }
@@ -162,7 +166,6 @@ const OTHER_PAYMENT_WHERE = "COMID = ? AND INV_IDENTITY = 'Other Payment' AND RA
  * requests. The date is the advice's.
  */
 async function getOtherExpensePayment(pool, comId, randomId, vendorId, descId, desc) {
-  if (!vendorId) return { ...NO_PAYMENT };
   const shortDesc = String(desc || '').trim();
   let pay = await getPaymentSummary(
     pool,
@@ -182,9 +185,8 @@ async function getOtherExpensePayment(pool, comId, randomId, vendorId, descId, d
     );
   }
   const req = await getPaymentSummary(pool, 'request_mastertc', 'REQ_ID', 'COMID = ? AND VENDOR = ?', [comId, vendorId]);
-  const sum = (Number(pay.totalPaid) || 0) + (Number(req.totalPaid) || 0);
   return {
-    totalPaid: sum ? String(sum) : (pay.totalPaid || req.totalPaid || ''),
+    totalPaid: otherExpenseTotalPaid(pay.totalPaid, req.totalPaid),
     lastPaidDate: pay.lastPaidDate,
   };
 }

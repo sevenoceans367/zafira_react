@@ -47,15 +47,24 @@ function randomId() {
   return String(Math.floor(10000 + Math.random() * 90000));
 }
 
-async function loadSheetName(pool, comId, costSheetId) {
-  const [[row]] = await pool.query(
-    `SELECT SHEET_NAME
+/**
+ * The worksheet's name row (cost_sheettc_name_master). A sheet ID that is not this nomination's worksheet
+ * is refused, so a load or save can never create or edit a version for a sheet that doesn't exist.
+ */
+async function requireSheetName(db, comId, costSheetId) {
+  const [[row]] = await db.query(
+    `SELECT COST_SHEETID, SHEET_NAME
      FROM cost_sheettc_name_master
      WHERE COST_SHEETID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
      LIMIT 1`,
     [costSheetId, comId, MODULE_ID, COMPANY_ID],
   );
-  return row?.SHEET_NAME || '';
+  if (!row) {
+    const error = new Error('TC cost sheet not found for this nomination.');
+    error.status = 404;
+    throw error;
+  }
+  return row.SHEET_NAME || '';
 }
 
 async function loadOperator(pool, comId) {
@@ -272,10 +281,10 @@ async function findSheetMaster(pool, comId, costSheetId) {
 async function findLatestMaster(pool, comId) {
   const [[row]] = await pool.query(
     `SELECT * FROM chartering_estimate_tc_master
-     WHERE COMID = ? AND MODULEID = ?
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
      ORDER BY TCOUTID DESC
      LIMIT 1`,
-    [comId, MODULE_ID],
+    [comId, MODULE_ID, COMPANY_ID],
   );
   return row || null;
 }
@@ -288,7 +297,7 @@ export async function dbGetTcCostSheet(comId, costSheetId) {
     throw error;
   }
   const pool = getPool();
-  const sheetName = await loadSheetName(pool, comId, costSheetId);
+  const sheetName = await requireSheetName(pool, comId, costSheetId);
   const sheetMaster = await findSheetMaster(pool, comId, costSheetId);
 
   let mode = 'create';
@@ -739,6 +748,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
   try {
     await connection.beginTransaction();
 
+    await requireSheetName(connection, comId, costSheetId);
     const existing = await findSheetMaster(connection, comId, costSheetId);
     if (existing && Number(existing.FINAL_STATUS) === 1) {
       const error = new Error('This cost sheet is closed and cannot be edited.');

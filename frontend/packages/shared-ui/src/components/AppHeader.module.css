@@ -3,7 +3,7 @@
   justify-content: space-between;
   align-items: center;
   height: 60px;
-  background-color: light-dark(#fff, var(--dk-surface));
+  background-color: light-dark(#fff, var(--dk-canvas));
   color: light-dark(#000, var(--dk-text));
   border-bottom: 1px solid light-dark(#d7dde4, var(--dk-border));
   padding: 0 1rem;

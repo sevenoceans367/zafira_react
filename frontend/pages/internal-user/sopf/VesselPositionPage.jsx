@@ -375,6 +375,10 @@ export default function VesselPositionPage() {
 
       <div ref={mapWrapRef} className={styles.mapWrap}>
         <div ref={mapContainerRef} className={styles.map} aria-label="Vessel positions map" />
+        {!showReset && !modalOpen ? (
+          // Same prompt as Legacy vessel_positions.php: the map stays empty until a search.
+          <p className={styles.mapHint}>Click anywhere on the map to find vessels within the chosen radius</p>
+        ) : null}
         <MapLegend themeId={MAP_THEME_ID} />
 
         {selectedVessel && bubblePos && !panelOpen ? (

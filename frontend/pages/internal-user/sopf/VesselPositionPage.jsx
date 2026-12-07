@@ -12,11 +12,13 @@ import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   MAP_ATTRIBUTION,
-  MAP_TILE_URL,
   RESULT_MAP_ZOOM,
   vesselDisplayName,
   vesselField,
 } from './vesselPosition.constants.js';
+import { attachBasemap } from '../../../components/maps/basemap.js';
+import { syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
+import MapLegend from '../../../components/maps/MapLegend.jsx';
 import styles from './VesselPositionPage.module.css';
 
 delete L.Icon.Default.prototype._getIconUrl;
@@ -26,7 +28,8 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
-const SHIP_SVG = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5L3.2 6.5h9.6L14 11.5H2zm1.3-6.2L4.5 3h7l1.2 2.3H3.3zM7.2 12.2h1.6v1.6H7.2z"/></svg>`;
+/** This page has no map style switch: it uses the light look ("Ocean first"). */
+const MAP_THEME_ID = 'light';
 
 const EYE_OPEN = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -42,31 +45,13 @@ const EYE_CLOSED = (
   </svg>
 );
 
-function createVesselIcon(name, active) {
-  const pinClass = active
-    ? `${styles.vesselPin} ${styles.vesselPinActive}`
-    : styles.vesselPin;
-  const label = String(name || 'Vessel').slice(0, 22);
-
-  return L.divIcon({
-    className: styles.pinIconRoot,
-    html: `
-      <div class="${pinClass}">
-        <div class="${styles.pinIcon}">${SHIP_SVG}</div>
-        <div class="${styles.pinLabel}">${escapeHtml(label)}</div>
-      </div>
-    `,
-    iconSize: [140, 52],
-    iconAnchor: [70, 40],
+function createVesselIcon(vessel, active) {
+  return vesselIcon(vessel, {
+    name: vesselDisplayName(vessel),
+    fleet: false,
+    selected: active,
+    themeId: MAP_THEME_ID,
   });
-}
-
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function vesselKey(vessel) {
@@ -156,7 +141,8 @@ export default function VesselPositionPage() {
 
     vesselMarkersRef.current.forEach((marker, key) => {
       const active = key === vesselKey(vessel);
-      marker.setIcon(createVesselIcon(vesselDisplayName(marker.vesselData || vessel), active));
+      marker.setIcon(createVesselIcon(marker.vesselData || vessel, active));
+      marker.setZIndexOffset(active ? 1000 : 0);
     });
   }, [updateBubblePosition]);
 
@@ -166,7 +152,8 @@ export default function VesselPositionPage() {
     setPanelOpen(false);
     setBubblePos(null);
     vesselMarkersRef.current.forEach((marker) => {
-      marker.setIcon(createVesselIcon(vesselDisplayName(marker.vesselData), false));
+      marker.setIcon(createVesselIcon(marker.vesselData, false));
+      marker.setZIndexOffset(0);
     });
   }, []);
 
@@ -193,9 +180,8 @@ export default function VesselPositionPage() {
       const lng = Number(vessel.Longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      const name = vesselDisplayName(vessel);
       const marker = L.marker([lat, lng], {
-        icon: createVesselIcon(name, false),
+        icon: createVesselIcon(vessel, false),
         riseOnHover: true,
       }).addTo(layer);
 
@@ -323,9 +309,11 @@ export default function VesselPositionPage() {
 
     const map = L.map(mapContainerRef.current, {
       zoomControl: true,
+      // MapLibre's basemap loses sync with Leaflet at zoom 0.
+      minZoom: 1,
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
     map.attributionControl.setPrefix(false);
-    L.tileLayer(MAP_TILE_URL, { attribution: MAP_ATTRIBUTION }).addTo(map);
+    const basemap = attachBasemap(map, MAP_THEME_ID, { attribution: MAP_ATTRIBUTION });
 
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', handleMapClick);
@@ -335,19 +323,26 @@ export default function VesselPositionPage() {
         updateBubblePosition(selectedVesselRef.current);
       }
     };
+    // Search results open at RESULT_MAP_ZOOM; vessel names show from there in.
+    const onZoomEnd = () => {
+      syncBubble();
+      syncMarketNames(map, { minZoom: RESULT_MAP_ZOOM });
+    };
     map.on('move', syncBubble);
     map.on('zoom', syncBubble);
     map.on('moveend', syncBubble);
-    map.on('zoomend', syncBubble);
+    map.on('zoomend', onZoomEnd);
 
     mapRef.current = map;
+    syncMarketNames(map, { minZoom: RESULT_MAP_ZOOM });
 
     return () => {
       map.off('click', handleMapClick);
       map.off('move', syncBubble);
       map.off('zoom', syncBubble);
       map.off('moveend', syncBubble);
-      map.off('zoomend', syncBubble);
+      map.off('zoomend', onZoomEnd);
+      basemap.remove();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
@@ -378,6 +373,7 @@ export default function VesselPositionPage() {
 
       <div ref={mapWrapRef} className={styles.mapWrap}>
         <div ref={mapContainerRef} className={styles.map} aria-label="Vessel positions map" />
+        <MapLegend themeId={MAP_THEME_ID} />
 
         {selectedVessel && bubblePos && !panelOpen ? (
           <div

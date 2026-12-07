@@ -33,19 +33,20 @@
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  background: #e8eef5;
+  background: #93c5e8;
 }
 
+/* Ocean first sea colour, shown while the basemap loads */
 .map {
   width: 100%;
   height: 70vh;
   min-height: 360px;
   max-height: 80vh;
-  background: #e8eef5;
+  background: #93c5e8;
 }
 
 .map :global(.leaflet-container) {
-  background: #e8eef5;
+  background: #93c5e8;
   font-family: inherit;
 }
 
@@ -80,72 +81,12 @@
   background: var(--field-grey) !important;
 }
 
-/* Leaflet divIcon root — strip default white box */
-.pinIconRoot {
-  background: transparent !important;
-  border: none !important;
-}
-
-.vesselPin {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-  transform: translateY(0);
-}
-
-.pinIcon {
-  width: 26px;
-  height: 26px;
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: var(--navy);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pinIcon svg {
-  width: 11px;
-  height: 11px;
-  transform: rotate(45deg);
-  fill: #fff;
-}
-
-.pinLabel {
-  margin-top: 4px;
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 10px;
-  color: var(--navy);
-  background: #fff;
-  padding: 2px 7px;
-  border-radius: 5px;
-  border: 1px solid var(--line-strong);
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vesselPinActive .pinIcon {
-  background: var(--orange);
-}
-
-.vesselPinActive .pinLabel {
-  color: var(--orange);
-  border-color: var(--orange-line);
-}
-
 .bubble {
   position: absolute;
   z-index: 650;
   width: 240px;
-  transform: translate(-50%, calc(-100% - 12px));
+  /* Vessel icons are centred on the position (components/maps/vesselMarkers.js). */
+  transform: translate(-50%, calc(-100% - 18px));
   background: #fff;
   border-radius: 12px;
   border: 1px solid var(--line-strong);

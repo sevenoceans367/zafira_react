@@ -39,8 +39,9 @@ export async function fetchTcEstimates(params = {}) {
   return parseJson(response, 'Failed to load TC Out Estimates.');
 }
 
-export async function fetchTcEstimate(tcOutId) {
-  const response = await fetch(`${BASE}/${encodeURIComponent(tcOutId)}`);
+/** `slave1Id` loads that trip's figures; without it the estimate shows its newest trip. */
+export async function fetchTcEstimate(tcOutId, { slave1Id } = {}) {
+  const response = await fetch(`${BASE}/${encodeURIComponent(tcOutId)}${toQuery({ slave1Id })}`);
   return parseJson(response, 'Failed to load TC estimate.');
 }
 

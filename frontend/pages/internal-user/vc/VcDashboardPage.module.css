@@ -657,6 +657,11 @@
   display: block;
 }
 
+/* Dark: the navy series line (#274670) disappears on the dark card. */
+:global(:root[data-theme='dark']) .sparkCardNavy .sparkChartWrap path {
+  stroke: var(--dk-blue-line);
+}
+
 .sparkDelta {
   display: inline-flex;
   align-items: center;

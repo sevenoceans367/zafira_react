@@ -6,7 +6,7 @@ import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import worksheetIcon from '../../../assets/Worksheet_Icon.png';
-import { CardSelect, LoadingOverlay, useAlert } from '@bainbridge/shared-ui';
+import { CardSelect, LoadingOverlay, useAlert, useThemeMode } from '@bainbridge/shared-ui';
 import {
   BUSINESS_TYPE_KEYS,
   readBusinessType,
@@ -418,6 +418,10 @@ function TermsRow({ value, onChange }) {
 
 export default function LiveVesselMapPage() {
   const alert = useAlert();
+  const [themeMode] = useThemeMode();
+  // Until the user picks a map style, the map follows the app theme (Dark tiles in dark mode).
+  const themeMapStyle = themeMode === 'dark' ? 'dark' : DEFAULT_MAP_STYLE;
+  const userPickedMapStyleRef = useRef(false);
   const setHeading = usePageHeaderHeading();
   const { setActions, clearActions } = usePageHeaderActions();
   const headerOwnerIdRef = useRef(`live-vessel-map-${Math.random().toString(36).slice(2)}`);
@@ -426,7 +430,7 @@ export default function LiveVesselMapPage() {
   const mapRef = useRef(null);
   const tileLayerRef = useRef(null);
   const continentLabelsLayerRef = useRef(null);
-  const mapStyleRef = useRef(DEFAULT_MAP_STYLE);
+  const mapStyleRef = useRef(themeMapStyle);
   const markerLayerRef = useRef(null);
   const routesLayerRef = useRef(null);
   const routeLayersRef = useRef(new Map());
@@ -466,7 +470,7 @@ export default function LiveVesselMapPage() {
     agents: false,
   });
   const [termsDraft, setTermsDraft] = useState('');
-  const [mapStyle, setMapStyle] = useState(DEFAULT_MAP_STYLE);
+  const [mapStyle, setMapStyle] = useState(themeMapStyle);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [showRoutes, setShowRoutes] = useState(false);
@@ -1100,6 +1104,16 @@ export default function LiveVesselMapPage() {
     syncContinentLabels(styleId);
   }, [syncContinentLabels]);
 
+  const handlePickMapStyle = useCallback((styleId) => {
+    userPickedMapStyleRef.current = true;
+    handleMapStyleChange(styleId);
+  }, [handleMapStyleChange]);
+
+  useEffect(() => {
+    if (userPickedMapStyleRef.current || mapStyleRef.current === themeMapStyle) return;
+    handleMapStyleChange(themeMapStyle);
+  }, [themeMapStyle, handleMapStyleChange]);
+
   useEffect(() => {
     applyVisibility();
   }, [filters, showAis, showFleet, applyVisibility]);
@@ -1196,7 +1210,7 @@ export default function LiveVesselMapPage() {
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.attributionControl.setPrefix(false);
-    const initialStyle = MAP_STYLES[DEFAULT_MAP_STYLE];
+    const initialStyle = MAP_STYLES[mapStyleRef.current];
     tileLayerRef.current = L.tileLayer(initialStyle.url, {
       attribution: MAP_ATTRIBUTION,
       className: initialStyle.tileClassName || '',
@@ -1275,7 +1289,7 @@ export default function LiveVesselMapPage() {
       >
         <LiveVesselMapControls
           mapStyle={mapStyle}
-          onMapStyleChange={handleMapStyleChange}
+          onMapStyleChange={handlePickMapStyle}
         />
         <div ref={mapContainerRef} className={styles.map} aria-label="Vessel positions map" />
 

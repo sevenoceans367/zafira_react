@@ -63,7 +63,14 @@ export const VC_VESSEL_SHADES = ['#F4652C', '#C74A1C', '#8B5E3C'];
 export const TC_VESSEL_SHADES = ['#0B5E66', '#14919B', '#22B8CF'];
 export const OFFICE_SHADES = ['#3B82F6', '#1D6FA5', '#9CC7F5'];
 export const PURPLE_SHADES = ['#3E2680', '#6C47FF', '#8A6BFF', '#A98DFF', '#C9B8FF'];
-export const OWNER_SHADES = ['#16283F', '#274670', '#3E6094', '#6E93BE', '#A9C3E0'];
+// Inline background only (HorizontalBars). Dark reverses the navy ramp so the top bar stays visible.
+export const OWNER_SHADES = [
+  'light-dark(#16283F, #A9C3E0)',
+  'light-dark(#274670, #87A6D2)',
+  'light-dark(#3E6094, #6E93BE)',
+  'light-dark(#6E93BE, #5579A8)',
+  'light-dark(#A9C3E0, #3E6094)',
+];
 export const CHARTERER_SHADES = ['#F4652C', '#E0551F', '#C74A1C', '#A63D1B', '#8B5E3C'];
 
 export const CARGO_OFFICE = [

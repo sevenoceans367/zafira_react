@@ -407,9 +407,14 @@ export async function replaceTripChildren(connection, slave1Id, trip = {}) {
   await connection.query('DELETE FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?', [slave1Id])
     .catch((error) => { if (!isMissingTable(error)) throw error; });
 
-  if (Object.hasOwn(trip, 'itinerary') || Object.hasOwn(trip, 'itineraryExpenses')) {
-    await deleteTcItineraryRows(connection, slave1Id);
-    await insertTcItineraryRows(connection, slave1Id, trip);
+  // Replace only what the save sent: legs and expenses are independent.
+  const itineraryParts = {
+    legs: Object.hasOwn(trip, 'itinerary'),
+    expenses: Object.hasOwn(trip, 'itineraryExpenses'),
+  };
+  if (itineraryParts.legs || itineraryParts.expenses) {
+    await deleteTcItineraryRows(connection, slave1Id, itineraryParts);
+    await insertTcItineraryRows(connection, slave1Id, trip, itineraryParts);
   }
 
   // Other income / expense rows carry their vendor (selOthIncVendor / selOthExpVendor, F:24936-24958).

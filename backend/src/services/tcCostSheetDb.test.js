@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { replaceTripChildren, tripSlave1Fields } from './tcCostSheetDb.js';
+import { loadTcItinerary } from './tcEstimateDb.js';
 
 const trip = {
   randomId: '93761',
@@ -113,6 +114,32 @@ describe('worksheet trip children (TC-25, TCO-36)', () => {
     assert.deepEqual(itineraryCalls(omitted), []);
   });
 
+  it('replaces only the itinerary part the save sent', async () => {
+    const itineraryCalls = ({ calls }) => calls.filter(({ sql }) => /chartering_estimate_tc_slave(?:9|10)\b/.test(sql));
+    const expensesOnly = fakeConnection();
+    await replaceTripChildren(expensesOnly, 9, { itineraryExpenses: [] });
+    assert.deepEqual(itineraryCalls(expensesOnly).map(({ sql }) => sql), [
+      'DELETE FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?',
+    ]);
+
+    const legsOnly = fakeConnection();
+    await replaceTripChildren(legsOnly, 9, { itinerary: { from: { place: 'Antwerp' } } });
+    assert.deepEqual(itineraryCalls(legsOnly).map(({ sql }) => sql.split(' (')[0]), [
+      'DELETE FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?',
+      'INSERT INTO chartering_estimate_tc_slave9',
+    ]);
+  });
+
+  it('keeps an itinerary expense row that has only Notes', async () => {
+    const connection = fakeConnection();
+    await replaceTripChildren(connection, 9, {
+      itineraryExpenses: [{ expenseType: '', description: '', amount: '', notes: 'Awaiting port invoice' }],
+    });
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave10').map(({ params }) => params), [
+      [9, null, null, null, 'Awaiting port invoice'],
+    ]);
+  });
+
   it('writes the stored Add Period (Extension) rows after the trip rows, with one OFF<n> numbering', async () => {
     const connection = fakeConnection();
     await replaceTripChildren(connection, 7, {
@@ -128,5 +155,17 @@ describe('worksheet trip children (TC-25, TCO-36)', () => {
     assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave8').map((c) => c.params[5]), ['1000.00', '2000.00']);
     assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave3').map((c) => c.params[1]), ['ext']);
     assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave5').map((c) => c.params[6]), ['OFF0']);
+  });
+});
+
+describe('loadTcItinerary', () => {
+  it('throws on a failed read instead of returning an empty itinerary that a save would write back', async () => {
+    const failing = { query: async () => { throw Object.assign(new Error('Lock wait timeout exceeded'), { code: 'ER_LOCK_WAIT_TIMEOUT' }); } };
+    await assert.rejects(() => loadTcItinerary(failing, 9), /Lock wait timeout/);
+  });
+
+  it('reads a missing table as empty, as before', async () => {
+    const missing = { query: async () => { throw Object.assign(new Error("Table 'zafira.chartering_estimate_tc_slave9' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' }); } };
+    assert.deepEqual(await loadTcItinerary(missing, 9), { itinerary: { from: {}, to: {} }, itineraryExpenses: [] });
   });
 });

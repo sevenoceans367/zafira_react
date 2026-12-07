@@ -3,17 +3,17 @@
   flex-direction: column;
   padding: 0;
   overflow: hidden;
-  background-color: light-dark(#fff, var(--dk-surface));
+  background-color: light-dark(#fff, var(--dk-sidebar));
   border-right: 1px solid light-dark(#d7dde4, var(--dk-border));
   box-shadow: inset -3px 0px 8px -4px rgba(0, 0, 0, 0.07);
   transition: width 0.3s ease;
   position: relative;
   z-index: 1000;
   height: 100vh;
-  --sidebar-link-color: light-dark(rgba(0, 0, 0, 0.65), rgba(255, 255, 255, 0.75));
+  --sidebar-link-color: light-dark(rgba(0, 0, 0, 0.65), var(--dk-nav-text));
   --sidebar-icon-color: light-dark(#8a93a2, var(--dk-text-3));
-  --sidebar-link-color-active: light-dark(#274670, var(--dk-blue-fg));
-  --sidebar-link-bg-hover: light-dark(#e6e6e6, var(--dk-surface-4));
+  --sidebar-link-color-active: light-dark(#274670, #ffffff);
+  --sidebar-link-bg-hover: light-dark(#e6e6e6, var(--dk-surface-3));
   --sidebar-link-radius: 8px;
   font-family: var(--font-family-body);
 }
@@ -467,7 +467,18 @@
 }
 
 /* Sidebar icons and the wordmark are dark artwork; lighten them on the dark sidebar. */
-:root[data-theme='dark'] .sidebar-menu img.icon,
 :root[data-theme='dark'] .sidebar-brand-text {
   filter: invert(0.92) hue-rotate(180deg);
+}
+
+:root[data-theme='dark'] .sidebar-menu img.icon {
+  filter: invert(0.92) hue-rotate(180deg) brightness(1.3);
+}
+
+/* Active item in dark: tinted fill and an accent bar on the left. */
+:root[data-theme='dark'] .sidebar-menu > li > a.active,
+:root[data-theme='dark'] .sidebar-menu > li.treeview > button.active,
+:root[data-theme='dark'] .treeview-menu > li > button.active {
+  background-color: var(--dk-nav-active-bg);
+  box-shadow: inset 3px 0 0 var(--dk-nav-active-bar);
 }

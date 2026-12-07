@@ -142,3 +142,8 @@
     gap: 0;
   }
 }
+
+/* Dark: the same brand navy, a step deeper so it sits beside dark pages. */
+:root[data-theme='dark'] .rail {
+  background: linear-gradient(180deg, #152c47 0%, #19365a 48%, #132842 100%); /* theme: fixed */
+}

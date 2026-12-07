@@ -200,8 +200,7 @@
   display: block;
 }
 
-.legLinePreview,
-.legLineActive {
+.legLinePreview {
   pointer-events: none;
   stroke-linecap: round;
   stroke-dasharray: 2, 8;
@@ -481,14 +480,10 @@
   background: #0b1323;
 }
 
+/* Night ops sea colour, shown while the basemap loads */
 .mapWrapDark .map,
 .mapWrapDark .map :global(.leaflet-container) {
-  background: #0b1323;
-}
-
-/* Flat navy ocean + light blue continents */
-.mapWrapDark :global(.tilesDarkNavy) {
-  filter: invert(1) hue-rotate(188deg) brightness(1.18) contrast(0.92) saturate(0.8);
+  background: #0d2540;
 }
 
 .mapWrapDark :global(.leaflet-control-attribution) {
@@ -542,38 +537,17 @@
   color: #fff;
 }
 
-.continentLabelWrap {
-  background: transparent !important;
-  border: none !important;
-}
-
-.continentLabel {
-  display: inline-block;
-  transform: translate(-50%, -50%);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-  text-shadow:
-    0 0 8px rgba(11, 19, 35, 0.9),
-    0 1px 2px rgba(0, 0, 0, 0.65);
-  opacity: 0.92;
-}
-
+/* Ocean first sea colour, shown while the basemap loads */
 .map {
   width: 100%;
   height: 70vh;
   min-height: 360px;
   max-height: 80vh;
-  background: #e8eef5;
+  background: #93c5e8;
 }
 
 .map :global(.leaflet-container) {
-  background: #e8eef5;
+  background: #93c5e8;
   font-family: inherit;
 }
 
@@ -608,83 +582,6 @@
   background: var(--field-grey) !important;
 }
 
-/* Leaflet divIcon root — strip default white box */
-.pinIconRoot {
-  background: transparent !important;
-  border: none !important;
-  overflow: visible !important;
-}
-
-.vesselPin {
-  position: relative;
-  display: block;
-  width: 28px;
-  height: 36px;
-  cursor: pointer;
-}
-
-.pinIcon {
-  position: absolute;
-  left: 1px;
-  top: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: var(--navy);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  transition: background 0.15s ease;
-}
-
-.pinIconImg {
-  width: 15px;
-  height: 15px;
-  object-fit: contain;
-  transform: rotate(45deg);
-  display: block;
-  pointer-events: none;
-  /* Orange/yellow asset → white glyph */
-  filter: brightness(0) invert(1);
-}
-
-.pinLabel {
-  position: absolute;
-  top: 38px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 10px;
-  color: var(--navy);
-  background: #fff;
-  padding: 2px 7px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vesselPin:hover .pinIcon,
-.vesselPinActive .pinIcon {
-  background: var(--orange);
-}
-
-.vesselPin:hover .pinLabel,
-.vesselPinActive .pinLabel {
-  color: var(--orange);
-  border-color: var(--orange-line);
-}
-
 .fleetBadge {
   display: inline-flex;
   align-items: center;
@@ -706,7 +603,7 @@
   width: 240px;
   max-width: calc(100% - 24px);
   --bubble-arrow-shift: 0px;
-  transform: translate(-50%, calc(-100% - 34px));
+  transform: translate(-50%, calc(-100% - 28px));
   background: #fff;
   border-radius: var(--radius);
   border: 1px solid var(--line-strong);
@@ -730,7 +627,7 @@
 }
 
 .bubbleBelow {
-  transform: translate(-50%, 18px);
+  transform: translate(-50%, 28px);
 }
 
 .bubbleBelow::after {

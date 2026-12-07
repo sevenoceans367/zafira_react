@@ -34,13 +34,10 @@ import {
 import {
   AUTO_LOAD_MAX_ZOOM,
   collectFlags,
-  CONTINENT_LABEL_MAX_ZOOM,
-  CONTINENT_LABELS,
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_STYLE,
   DEFAULT_MAP_ZOOM,
   MAP_ATTRIBUTION,
-  MAP_STYLES,
   MAX_AUTO_ROUTES,
   ROUTE_COLORS,
   SEARCH_MAP_ZOOM,
@@ -51,7 +48,10 @@ import {
   voyageLegKey,
 } from './liveVesselMap.constants.js';
 import styles from './LiveVesselMapPage.module.css';
-import shipIconUrl from '../../../assets/ship.png';
+import { attachBasemap } from '../../../components/maps/basemap.js';
+import { bearingBetween, syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
+import { routeLayer } from '../../../components/maps/routeLines.js';
+import MapLegend from '../../../components/maps/MapLegend.jsx';
 import {
   LIVE_VESSEL_MAP_BADGE,
   LIVE_VESSEL_MAP_HINT,
@@ -73,10 +73,10 @@ const REFRESH_ICON = (
 );
 
 const LEG_PREVIEW = { color: '#B7BEC9', weight: 2, opacity: 0.85, dashArray: '2 8' };
-const LEG_ACTIVE = { color: '#f4652c', weight: 3, opacity: 1, dashArray: '2 8' };
 const BUBBLE_WIDTH = 240;
 const BUBBLE_EST_HEIGHT = 240;
-const BUBBLE_PIN_GAP = 34;
+/** Icons are centred on the position; the fleet disc has a 16 px radius (21 px when selected). */
+const BUBBLE_PIN_GAP = 28;
 const BUBBLE_EDGE_PAD = 18;
 
 function clampNumber(value, min, max) {
@@ -167,9 +167,6 @@ function haversineKm(a, b) {
 
 /** Max distance to pull an AIS pin onto the Seametrix sea corridor. */
 const LEG_SNAP_MAX_KM = 180;
-/** Tip of the teardrop sits on the lat/lng (label floats below, outside the hit box). */
-const PIN_ICON_SIZE = [28, 36];
-const PIN_ICON_ANCHOR = [14, 36];
 
 function normalizeLng(lng) {
   let lon = lng;
@@ -309,34 +306,26 @@ const EMPTY_FILTERS = {
   speedMax: '',
 };
 
-function createVesselIcon(name, active, { fleet = false } = {}) {
-  const classes = [styles.vesselPin];
-  if (fleet) classes.push(styles.vesselPinFleet);
-  if (active) classes.push(styles.vesselPinActive);
-  const label = String(name || 'Vessel').slice(0, 22);
-
-  return L.divIcon({
-    className: styles.pinIconRoot,
-    html: `
-      <div class="${classes.join(' ')}">
-        <div class="${styles.pinIcon}">
-          <img class="${styles.pinIconImg}" src="${shipIconUrl}" alt="" draggable="false" />
-        </div>
-        <div class="${styles.pinLabel}">${escapeHtml(label)}</div>
-      </div>
-    `,
-    iconSize: PIN_ICON_SIZE,
-    iconAnchor: PIN_ICON_ANCHOR,
-    popupAnchor: [0, -36],
+function createVesselIcon(vessel, active, themeId) {
+  return vesselIcon(vessel, {
+    name: vesselDisplayName(vessel),
+    fleet: Boolean(vessel?.isFleet),
+    selected: active,
+    themeId,
   });
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+/** Remembers the planned route's bearing at the vessel, used when AIS sends no heading. */
+function rememberRouteHeading(vessel, waypoints, snapped) {
+  if (!vessel || !snapped || !Number.isInteger(snapped.segmentIndex)) return;
+  // segmentIndex counts valid points only (see closestPointOnRoute / pointAlongRoute).
+  const valid = (waypoints || []).filter(
+    (wp) => Number.isFinite(wp?.lat) && Number.isFinite(wp?.lng),
+  );
+  const a = valid[snapped.segmentIndex];
+  const b = valid[snapped.segmentIndex + 1];
+  if (!a || !b) return;
+  vessel.routeHeading = bearingBetween(a, b);
 }
 
 function vesselKey(vessel) {
@@ -424,9 +413,9 @@ export default function LiveVesselMapPage() {
   const mapContainerRef = useRef(null);
   const mapWrapRef = useRef(null);
   const mapRef = useRef(null);
-  const tileLayerRef = useRef(null);
-  const continentLabelsLayerRef = useRef(null);
+  const basemapRef = useRef(null);
   const mapStyleRef = useRef(DEFAULT_MAP_STYLE);
+  const activeLegArgsRef = useRef(null);
   const markerLayerRef = useRef(null);
   const routesLayerRef = useRef(null);
   const routeLayersRef = useRef(new Map());
@@ -579,17 +568,34 @@ export default function LiveVesselMapPage() {
 
   const clearActiveLeg = useCallback(() => {
     activeLegTokenRef.current += 1;
+    activeLegArgsRef.current = null;
     clearLegLayer(activeLegLayerRef);
   }, [clearLegLayer]);
 
-  const drawLegPath = useCallback((layerRef, waypoints, mode) => {
+  const drawLegPath = useCallback((layerRef, waypoints, mode, legArgs = {}) => {
     const map = mapRef.current;
     const points = (waypoints || []).filter(
       (wp) => Number.isFinite(wp?.lat) && Number.isFinite(wp?.lng),
     );
     if (!map || points.length < 2) return;
     clearLegLayer(layerRef);
-    const style = mode === 'active' ? LEG_ACTIVE : LEG_PREVIEW;
+    if (mode === 'active') {
+      // Sailed part solid, part still to sail dashed, split at the vessel; ring and square at the ports.
+      activeLegArgsRef.current = { waypoints: points, ...legArgs };
+      const layer = routeLayer({
+        waypoints: points,
+        split: legArgs.split || null,
+        fromName: legArgs.fromName || '',
+        toName: legArgs.toName || '',
+        themeId: mapStyleRef.current,
+        colorKey: 'leg',
+      });
+      if (!layer) return;
+      layer.addTo(map);
+      layerRef.current = layer;
+      return;
+    }
+    const style = LEG_PREVIEW;
     const dest = points[points.length - 1];
     const layer = L.layerGroup();
     L.polyline(
@@ -597,11 +603,11 @@ export default function LiveVesselMapPage() {
       {
         ...style,
         interactive: false,
-        className: mode === 'active' ? styles.legLineActive : styles.legLinePreview,
+        className: styles.legLinePreview,
       },
     ).addTo(layer);
     L.circleMarker([dest.lat, dest.lng], {
-      radius: mode === 'active' ? 5 : 4,
+      radius: 4,
       color: style.color,
       fillColor: style.color,
       fillOpacity: 0.95,
@@ -670,13 +676,19 @@ export default function LiveVesselMapPage() {
       if (snapped && marker) {
         vessel.Latitude = snapped.lat;
         vessel.Longitude = snapped.lng;
+        rememberRouteHeading(vessel, route.waypoints, snapped);
         if (marker.vesselData) {
           marker.vesselData.Latitude = snapped.lat;
           marker.vesselData.Longitude = snapped.lng;
+          marker.vesselData.routeHeading = vessel.routeHeading;
         }
         marker.setLatLng([snapped.lat, snapped.lng]);
-        if (mode === 'active') updateBubblePosition(vessel);
+        if (mode === 'active') {
+          marker.setIcon(createVesselIcon(marker.vesselData || vessel, true, mapStyleRef.current));
+          updateBubblePosition(vessel);
+        }
       }
+      // Waypoints and the snap point index count only valid points, as markerPosForVessel does.
       const path = route.waypoints.filter(
         (wp) => Number.isFinite(wp?.lat) && Number.isFinite(wp?.lng),
       );
@@ -684,7 +696,12 @@ export default function LiveVesselMapPage() {
         if (mode === 'preview') clearPreviewLeg();
         return;
       }
-      drawLegPath(layerRef, path, mode);
+      const commercial = resolveCommercial(vessel);
+      drawLegPath(layerRef, path, mode, {
+        split: snapped || null,
+        fromName: commercial.legFrom || origin,
+        toName: commercial.legTo || destination,
+      });
     } catch {
       if (token === tokenRef.current && mode === 'preview') clearPreviewLeg();
     }
@@ -710,11 +727,8 @@ export default function LiveVesselMapPage() {
 
     vesselMarkersRef.current.forEach((marker, key) => {
       const active = key === vesselKey(vessel);
-      marker.setIcon(createVesselIcon(
-        vesselDisplayName(marker.vesselData || vessel),
-        active,
-        { fleet: Boolean(marker.vesselData?.isFleet) },
-      ));
+      marker.setIcon(createVesselIcon(marker.vesselData || vessel, active, mapStyleRef.current));
+      marker.setZIndexOffset(active ? 1000 : (marker.vesselData?.isFleet ? 200 : 0));
     });
 
     routeLayersRef.current.forEach((entry, legKey) => {
@@ -752,7 +766,11 @@ export default function LiveVesselMapPage() {
       // Persist so later re-renders don't drop the pin back onto raw AIS/origin.
       vessel.Latitude = snapped.lat;
       vessel.Longitude = snapped.lng;
+      rememberRouteHeading(vessel, route.waypoints, snapped);
       marker.setLatLng([snapped.lat, snapped.lng]);
+      const selectedNow = selectedVesselRef.current
+        && vesselKey(selectedVesselRef.current) === vesselKey(vessel);
+      marker.setIcon(createVesselIcon(vessel, Boolean(selectedNow), mapStyleRef.current));
     });
     const selected = selectedVesselRef.current;
     if (selected) updateBubblePosition(selected);
@@ -844,11 +862,8 @@ export default function LiveVesselMapPage() {
     clearPreviewLeg();
     clearActiveLeg();
     vesselMarkersRef.current.forEach((marker) => {
-      marker.setIcon(createVesselIcon(
-        vesselDisplayName(marker.vesselData),
-        false,
-        { fleet: Boolean(marker.vesselData?.isFleet) },
-      ));
+      marker.setIcon(createVesselIcon(marker.vesselData, false, mapStyleRef.current));
+      marker.setZIndexOffset(marker.vesselData?.isFleet ? 200 : 0);
     });
     routeLayersRef.current.forEach((entry) => {
       entry.polyline.setStyle({
@@ -877,9 +892,8 @@ export default function LiveVesselMapPage() {
       const lng = Number(vessel.Longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      const name = vesselDisplayName(vessel);
       const marker = L.marker([lat, lng], {
-        icon: createVesselIcon(name, false, { fleet: Boolean(vessel.isFleet) }),
+        icon: createVesselIcon(vessel, false, mapStyleRef.current),
         riseOnHover: true,
         zIndexOffset: vessel.isFleet ? 200 : 0,
       }).addTo(layer);
@@ -1051,54 +1065,26 @@ export default function LiveVesselMapPage() {
     }
   }, [alert, applyVisibility, searchQuery, selectVessel]);
 
-  const syncContinentLabels = useCallback((styleId = mapStyleRef.current) => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    const show = styleId === 'dark' && map.getZoom() <= CONTINENT_LABEL_MAX_ZOOM;
-    if (!show) {
-      if (continentLabelsLayerRef.current) {
-        map.removeLayer(continentLabelsLayerRef.current);
-        continentLabelsLayerRef.current = null;
-      }
-      return;
-    }
-
-    if (continentLabelsLayerRef.current) return;
-
-    const layer = L.layerGroup();
-    CONTINENT_LABELS.forEach((continent) => {
-      const icon = L.divIcon({
-        className: styles.continentLabelWrap,
-        html: `<span class="${styles.continentLabel}">${continent.name}</span>`,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      });
-      L.marker([continent.lat, continent.lng], {
-        icon,
-        interactive: false,
-        keyboard: false,
-      }).addTo(layer);
-    });
-    layer.addTo(map);
-    continentLabelsLayerRef.current = layer;
-  }, []);
-
   const handleMapStyleChange = useCallback((styleId) => {
+    if (styleId === mapStyleRef.current) return;
     setMapStyle(styleId);
     mapStyleRef.current = styleId;
     const map = mapRef.current;
-    const style = MAP_STYLES[styleId];
-    if (!map || !style) return;
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
+    if (!map) return;
+    basemapRef.current?.remove();
+    basemapRef.current = attachBasemap(map, styleId, { attribution: MAP_ATTRIBUTION });
+    // Vessel and route colours follow the map look.
+    vesselMarkersRef.current.forEach((marker, key) => {
+      const active = Boolean(selectedVesselRef.current)
+        && key === vesselKey(selectedVesselRef.current);
+      marker.setIcon(createVesselIcon(marker.vesselData, active, styleId));
+    });
+    const legArgs = activeLegArgsRef.current;
+    if (legArgs && activeLegLayerRef.current) {
+      const { waypoints, ...rest } = legArgs;
+      drawLegPath(activeLegLayerRef, waypoints, 'active', rest);
     }
-    tileLayerRef.current = L.tileLayer(style.url, {
-      attribution: MAP_ATTRIBUTION,
-      className: style.tileClassName || '',
-    }).addTo(map);
-    syncContinentLabels(styleId);
-  }, [syncContinentLabels]);
+  }, [drawLegPath]);
 
   useEffect(() => {
     applyVisibility();
@@ -1193,14 +1179,12 @@ export default function LiveVesselMapPage() {
 
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
+      // MapLibre's basemap loses sync with Leaflet at zoom 0.
+      minZoom: 1,
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.attributionControl.setPrefix(false);
-    const initialStyle = MAP_STYLES[DEFAULT_MAP_STYLE];
-    tileLayerRef.current = L.tileLayer(initialStyle.url, {
-      attribution: MAP_ATTRIBUTION,
-      className: initialStyle.tileClassName || '',
-    }).addTo(map);
+    basemapRef.current = attachBasemap(map, mapStyleRef.current, { attribution: MAP_ATTRIBUTION });
 
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', handleMapClick);
@@ -1212,7 +1196,7 @@ export default function LiveVesselMapPage() {
     };
     const onZoomEnd = () => {
       syncBubble();
-      syncContinentLabels(mapStyleRef.current);
+      syncMarketNames(map);
     };
     map.on('move', syncBubble);
     map.on('zoom', syncBubble);
@@ -1220,7 +1204,7 @@ export default function LiveVesselMapPage() {
     map.on('zoomend', onZoomEnd);
 
     mapRef.current = map;
-    syncContinentLabels(mapStyleRef.current);
+    syncMarketNames(map);
     loadFleetRef.current();
 
     return () => {
@@ -1229,13 +1213,10 @@ export default function LiveVesselMapPage() {
       map.off('zoom', syncBubble);
       map.off('moveend', syncBubble);
       map.off('zoomend', onZoomEnd);
-      if (continentLabelsLayerRef.current) {
-        map.removeLayer(continentLabelsLayerRef.current);
-        continentLabelsLayerRef.current = null;
-      }
+      basemapRef.current?.remove();
+      basemapRef.current = null;
       map.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
       markerLayerRef.current = null;
       routesLayerRef.current = null;
       routeLayersRef.current.clear();
@@ -1244,7 +1225,7 @@ export default function LiveVesselMapPage() {
       previewLegLayerRef.current = null;
       activeLegLayerRef.current = null;
     };
-  }, [handleMapClick, syncContinentLabels, updateBubblePosition]);
+  }, [handleMapClick, updateBubblePosition]);
 
   const commercial = useMemo(
     () => (selectedVessel ? resolveCommercial(selectedVessel) : null),
@@ -1278,6 +1259,7 @@ export default function LiveVesselMapPage() {
           onMapStyleChange={handleMapStyleChange}
         />
         <div ref={mapContainerRef} className={styles.map} aria-label="Vessel positions map" />
+        <MapLegend themeId={mapStyle} fleetNote routes={Boolean(selectedVessel)} />
 
         {selectedVessel && commercial && bubblePos && !panelOpen ? (
           <div

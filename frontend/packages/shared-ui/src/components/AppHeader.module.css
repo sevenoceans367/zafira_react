@@ -129,6 +129,12 @@
   position: relative;
 }
 
+.themeItem {
+  display: flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
 .iconButton {
   position: relative;
   display: inline-flex;

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchRecentWork } from '../services/recentWork.js';
 import { dismissUserAlert, fetchUserAlerts } from '../services/userAlerts.js';
+import ThemeToggle from './ThemeToggle/ThemeToggle.jsx';
 import hamburgerIcon from '../../../../assets/hamburger.png';
 import historyIcon from '../../../../assets/history.png';
 import notificationBellIcon from '../../../../assets/notification bell.png';
@@ -229,6 +230,9 @@ const AppHeader = ({
 
         <div className={styles.navbarRight}>
           <ul className={styles.navList}>
+            <li className={styles.themeItem}>
+              <ThemeToggle />
+            </li>
             <li className={styles.dropdown}>
               <button
                 type="button"

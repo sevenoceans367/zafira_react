@@ -1,4 +1,5 @@
 @import './fonts.css';
+@import './theme.css';
 
 /*
  * Typography system
@@ -30,31 +31,31 @@
   --font-size-small: 11px;
   --font-size-badge: 10px;
 
-  --color-primary: #274670;
-  --color-primary-hover: #367fa9;
-  --color-link: #f18154;
-  --color-link-hover: #f4652c;
-  --color-info: #00c0ef;
-  --color-success: #00a65a;
-  --color-danger: #dd4b39;
-  --color-text-dark: #1b2430;
-  --color-text: #1b2430;
-  --color-text-light: #777;
+  --color-primary: #274670; /* theme: fixed */
+  --color-primary-hover: #367fa9; /* theme: fixed */
+  --color-link: #f18154; /* theme: fixed */
+  --color-link-hover: #f4652c; /* theme: fixed */
+  --color-info: #00c0ef; /* theme: fixed */
+  --color-success: #00a65a; /* theme: fixed */
+  --color-danger: #dd4b39; /* theme: fixed */
+  --color-text-dark: light-dark(#1b2430, var(--dk-text));
+  --color-text: light-dark(#1b2430, var(--dk-text));
+  --color-text-light: light-dark(#777, var(--dk-text-3));
   /* Page canvas — single CSS source of truth (edit here only) */
-  --color-background: #ffffff;
-  --color-surface: #ffffff;
-  --color-accent: #f4652c;
-  --color-accent-soft: #f99366;
-  --color-accent-from: rgba(232, 83, 28, 0.8);
-  --color-accent-to: rgba(255, 138, 80, 0.8);
+  --color-background: light-dark(#ffffff, var(--dk-surface));
+  --color-surface: light-dark(#ffffff, var(--dk-surface));
+  --color-accent: #f4652c; /* theme: fixed */
+  --color-accent-soft: #f99366; /* theme: fixed */
+  --color-accent-from: rgba(232, 83, 28, 0.8); /* theme: fixed */
+  --color-accent-to: rgba(255, 138, 80, 0.8); /* theme: fixed */
   --gradient-accent: linear-gradient(180deg, var(--color-accent-from) 21%, var(--color-accent-to) 100%);
-  --color-sidebar-bg: #274670;
-  --sidebar-link-color: rgba(0, 0, 0, 0.65);
-  --sidebar-link-color-active: #274670;
-  --sidebar-link-bg-hover: #e6e6e6;
+  --color-sidebar-bg: #274670; /* theme: fixed */
+  --sidebar-link-color: light-dark(rgba(0, 0, 0, 0.65), rgba(255, 255, 255, 0.72));
+  --sidebar-link-color-active: light-dark(#274670, var(--dk-blue-fg));
+  --sidebar-link-bg-hover: light-dark(#e6e6e6, var(--dk-surface-4));
   --sidebar-link-radius: 8px;
-  --color-border: #e5e7eb;
-  --color-border-light: #f3f4f6;
+  --color-border: light-dark(#e5e7eb, var(--dk-border));
+  --color-border-light: light-dark(#f3f4f6, var(--dk-border-subtle));
 
   --border-radius-sm: 6px;
   --border-radius-md: 10px;

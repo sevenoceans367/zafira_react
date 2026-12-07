@@ -1,0 +1,169 @@
+/* theme: fixed — this file defines the dark values. */
+
+/*
+ * Dark mode
+ * ---------
+ * The theme switch sets data-theme="dark" and data-bs-theme="dark" on <html>
+ * (see theme/themeMode.js and public/theme-init.js). That flips color-scheme, so
+ * every light-dark(<light>, <dark>) in the app picks its dark value.
+ *
+ * Stylesheets keep their light colours as written and give each one a dark value
+ * with light-dark(). `node scripts/theme-colors.mjs --check` lists colours that
+ * still lack one; `--write` adds them using the tokens below.
+ *
+ * Tokens
+ *   --dk-surface .. --dk-surface-5   page and card fills, lightest light colour first
+ *   --dk-border-subtle/-/-strong      lines
+ *   --dk-text .. --dk-text-4          text, strongest first
+ *   --dk-<hue>-bg/-border/-line/-fg   tinted fills, tint borders, strong lines, tinted text
+ */
+
+:root {
+  color-scheme: light;
+
+  --dk-surface: #141a25;
+  --dk-surface-2: #171e2a;
+  --dk-surface-3: #1c2431;
+  --dk-surface-4: #222b3a;
+  --dk-surface-5: #2a3446;
+
+  --dk-border-subtle: #212a38;
+  --dk-border: #2a3445;
+  --dk-border-strong: #3a4659;
+
+  --dk-text: #e6eaf1;
+  --dk-text-2: #b4bdcb;
+  --dk-text-3: #8a95a7;
+  --dk-text-4: #5f6a7d;
+
+  --dk-red-bg: #351c22;
+  --dk-red-border: #5a2a32;
+  --dk-red-line: #c2525a;
+  --dk-red-fg: #ff8b85;
+
+  --dk-orange-bg: #36231a;
+  --dk-orange-border: #64381f;
+  --dk-orange-line: #e0703e;
+  --dk-orange-fg: #ff9a6b;
+
+  --dk-amber-bg: #33290f;
+  --dk-amber-border: #5c4716;
+  --dk-amber-line: #c9952e;
+  --dk-amber-fg: #f3c060;
+
+  --dk-green-bg: #132c20;
+  --dk-green-border: #1f4d35;
+  --dk-green-line: #3fa56c;
+  --dk-green-fg: #6ed69a;
+
+  --dk-teal-bg: #0f2b2d;
+  --dk-teal-border: #1b4b4f;
+  --dk-teal-line: #2aa3ad;
+  --dk-teal-fg: #62cdd5;
+
+  --dk-cyan-bg: #0e2835;
+  --dk-cyan-border: #1b475b;
+  --dk-cyan-line: #2fa7cf;
+  --dk-cyan-fg: #6bd2f2;
+
+  --dk-blue-bg: #17284a;
+  --dk-blue-border: #29457a;
+  --dk-blue-line: #5585cf;
+  --dk-blue-fg: #8fb7ff;
+
+  --dk-violet-bg: #241c47;
+  --dk-violet-border: #3c3175;
+  --dk-violet-line: #8b72f0;
+  --dk-violet-fg: #b5a3ff;
+
+  --dk-pink-bg: #351a2f;
+  --dk-pink-border: #5d2b51;
+  --dk-pink-line: #c8579f;
+  --dk-pink-fg: #ff8fcf;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Bootstrap components (tables, forms, modals, dropdowns) read these. */
+:root[data-bs-theme='dark'] {
+  --bs-body-bg: var(--dk-surface);
+  --bs-body-bg-rgb: 20, 26, 37;
+  --bs-emphasis-color: #f3f5f9;
+  --bs-emphasis-color-rgb: 243, 245, 249;
+  --bs-secondary-color: rgba(230, 234, 241, 0.72);
+  --bs-secondary-color-rgb: 230, 234, 241;
+  --bs-secondary-bg: var(--dk-surface-4);
+  --bs-secondary-bg-rgb: 34, 43, 58;
+  --bs-tertiary-color: rgba(230, 234, 241, 0.5);
+  --bs-tertiary-color-rgb: 230, 234, 241;
+  --bs-tertiary-bg: var(--dk-surface-2);
+  --bs-tertiary-bg-rgb: 23, 30, 42;
+  --bs-border-color: var(--dk-border);
+  --bs-border-color-translucent: rgba(255, 255, 255, 0.1);
+  --bs-link-color: var(--dk-blue-fg);
+  --bs-link-hover-color: #b3ceff;
+  --bs-link-color-rgb: 143, 183, 255;
+  --bs-link-hover-color-rgb: 179, 206, 255;
+  --bs-primary-text-emphasis: var(--dk-blue-fg);
+  --bs-success-text-emphasis: var(--dk-green-fg);
+  --bs-info-text-emphasis: var(--dk-cyan-fg);
+  --bs-warning-text-emphasis: var(--dk-amber-fg);
+  --bs-danger-text-emphasis: var(--dk-red-fg);
+  --bs-primary-bg-subtle: var(--dk-blue-bg);
+  --bs-success-bg-subtle: var(--dk-green-bg);
+  --bs-info-bg-subtle: var(--dk-cyan-bg);
+  --bs-warning-bg-subtle: var(--dk-amber-bg);
+  --bs-danger-bg-subtle: var(--dk-red-bg);
+  --bs-light-bg-subtle: var(--dk-surface-3);
+  --bs-primary-border-subtle: var(--dk-blue-border);
+  --bs-success-border-subtle: var(--dk-green-border);
+  --bs-info-border-subtle: var(--dk-cyan-border);
+  --bs-warning-border-subtle: var(--dk-amber-border);
+  --bs-danger-border-subtle: var(--dk-red-border);
+  --bs-light-border-subtle: var(--dk-border);
+  --bs-form-valid-color: var(--dk-green-fg);
+  --bs-form-valid-border-color: var(--dk-green-line);
+  --bs-form-invalid-color: var(--dk-red-fg);
+  --bs-form-invalid-border-color: var(--dk-red-line);
+}
+
+/*
+ * Text fields that set no background of their own would get the browser's grey
+ * dark field. Give them the page surface instead. Zero specificity, so any
+ * stylesheet background still wins.
+ */
+:where(:root[data-theme='dark']) :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='submit'], [type='button'], [type='reset']), textarea, select) {
+  background-color: var(--dk-surface);
+}
+
+/* Theme switch: no per-element colour transitions while the whole page changes.
+   The switch itself keeps its animation. */
+:root.theme-switching *:not([data-theme-toggle], [data-theme-toggle] *),
+:root.theme-switching *:not([data-theme-toggle], [data-theme-toggle] *)::before,
+:root.theme-switching *:not([data-theme-toggle], [data-theme-toggle] *)::after {
+  transition: none !important;
+}
+
+/*
+ * Paper: printed documents and their on-screen previews stay light in dark mode.
+ * Put data-theme-paper on the sheet's outermost element.
+ */
+[data-theme-paper] {
+  color-scheme: light;
+}
+
+:root[data-bs-theme='dark'] [data-theme-paper] {
+  --bs-body-bg: #fff;
+  --bs-body-color: #1b2430;
+  --bs-emphasis-color: #000;
+  --bs-border-color: #dee2e6;
+}
+
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+  }
+}

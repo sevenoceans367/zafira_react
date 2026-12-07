@@ -1,0 +1,30 @@
+--------------
+SELECT m.TCOUTID, t.TC_SLAVE1ID, m.SHEET_NO FROM chartering_estimate_tc_master m JOIN chartering_tc_estimate_slave1 t USING (TCOUTID) WHERE m.COMID = 3 AND m.SHEET_NO = 2
+--------------
+
++---------+-------------+----------+
+| TCOUTID | TC_SLAVE1ID | SHEET_NO |
++---------+-------------+----------+
+|       9 |           9 |        2 |
++---------+-------------+----------+
+--------------
+SELECT s.* FROM chartering_estimate_tc_slave9 s JOIN chartering_tc_estimate_slave1 t USING (TC_SLAVE1ID) JOIN chartering_estimate_tc_master m USING (TCOUTID) WHERE m.COMID = 3 AND m.SHEET_NO = 2 ORDER BY s.SLAVEID
+--------------
+
++---------+-------------+---------------+-----------------+---------------+-----------------------------------------+
+| SLAVEID | TC_SLAVE1ID | ITINERARYTYPE | ITINERARYFROMTO | ITINERARYDATE | ITINERARYNOTES                          |
++---------+-------------+---------------+-----------------+---------------+-----------------------------------------+
+|      19 |           9 | FROM          | Antwerp         | 2026-09-30    | Discharging here - Sheet 1 verification |
+|      20 |           9 | TO            | Rotterdam       | 2026-10-01    | Delivery                                |
++---------+-------------+---------------+-----------------+---------------+-----------------------------------------+
+--------------
+SELECT s.* FROM chartering_estimate_tc_slave10 s JOIN chartering_tc_estimate_slave1 t USING (TC_SLAVE1ID) JOIN chartering_estimate_tc_master m USING (TCOUTID) WHERE m.COMID = 3 AND m.SHEET_NO = 2 ORDER BY s.SLAVEID
+--------------
+
++---------+-------------+-------------+--------------+---------------+----------------------------+
+| SLAVEID | TC_SLAVE1ID | EXPENSETYPE | EXPENSEDESC  | EXPENSEAMOUNT | EXPENSENOTES               |
++---------+-------------+-------------+--------------+---------------+----------------------------+
+|      20 |           9 | Owner       | DE0069       |      10000.00 | Dep Antwerp                |
+|      21 |           9 | Owner       | DE0017       |      10000.00 | In the passage             |
+|      22 |           9 | Owner       | Worksheet QA |        123.45 | Third expense from Sheet 1 |
++---------+-------------+-------------+--------------+---------------+----------------------------+

@@ -1,0 +1,29 @@
+--------------
+SELECT @@port, @@datadir, DATABASE(), CURRENT_USER()
+--------------
+
++--------+-----------------------------------------------+------------+----------------+
+| @@port | @@datadir                                     | DATABASE() | CURRENT_USER() |
++--------+-----------------------------------------------+------------+----------------+
+|  13377 | D:\Codeit\db-clones\zafira-tcgrid-clone\data\ | zafira     | root@localhost |
++--------+-----------------------------------------------+------------+----------------+
+--------------
+SELECT s.* FROM chartering_estimate_tc_slave9 s JOIN chartering_tc_estimate_slave1 t USING (TC_SLAVE1ID) WHERE t.TCOUTID = 8 ORDER BY s.SLAVEID
+--------------
+
++---------+-------------+---------------+-----------------+---------------+------------------+
+| SLAVEID | TC_SLAVE1ID | ITINERARYTYPE | ITINERARYFROMTO | ITINERARYDATE | ITINERARYNOTES   |
++---------+-------------+---------------+-----------------+---------------+------------------+
+|      17 |           8 | FROM          | Antwerp         | 2026-09-30    | Discharging here |
+|      18 |           8 | TO            | Rotterdam       | 2026-10-01    | Delivery         |
++---------+-------------+---------------+-----------------+---------------+------------------+
+--------------
+SELECT s.* FROM chartering_estimate_tc_slave10 s JOIN chartering_tc_estimate_slave1 t USING (TC_SLAVE1ID) WHERE t.TCOUTID = 8 ORDER BY s.SLAVEID
+--------------
+
++---------+-------------+-------------+-------------+---------------+----------------+
+| SLAVEID | TC_SLAVE1ID | EXPENSETYPE | EXPENSEDESC | EXPENSEAMOUNT | EXPENSENOTES   |
++---------+-------------+-------------+-------------+---------------+----------------+
+|      18 |           8 | Owner       | DE0069      |      10000.00 | Dep Antwerp    |
+|      19 |           8 | Owner       | DE0017      |      10000.00 | In the passage |
++---------+-------------+-------------+-------------+---------------+----------------+

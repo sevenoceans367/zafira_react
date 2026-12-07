@@ -54,7 +54,7 @@
 }
 
 .zafira-data-table tbody tr:nth-child(even) {
-  background: light-dark(#fafbfc, var(--dk-surface-2));
+  background: light-dark(#fafbfc, var(--dk-stripe));
 }
 
 .zafira-data-table tbody tr:hover {

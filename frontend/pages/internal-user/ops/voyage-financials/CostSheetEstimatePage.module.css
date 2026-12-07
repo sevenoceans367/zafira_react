@@ -2369,7 +2369,7 @@ th.robCol {
 }
 
 .bunkerZebra tbody tr:nth-child(even) {
-  background: light-dark(#f8f9fa, var(--dk-surface-2));
+  background: light-dark(#f8f9fa, var(--dk-stripe));
 }
 
 .bunkerZebra tbody tr:nth-child(even) td {

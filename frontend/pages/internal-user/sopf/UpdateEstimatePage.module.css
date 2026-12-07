@@ -965,6 +965,11 @@
   color: light-dark(#6b7280, var(--dk-text-2));
 }
 
+/* Dark: table fields with no fill of their own would show the browser's grey field. */
+:global(:root[data-theme='dark']) :where(.portTable) :where(input:not([type='checkbox']):not([type='radio']), select) {
+  background-color: var(--dk-surface);
+}
+
 
 .fetchBtn {
   display: inline-flex;
@@ -1166,7 +1171,7 @@
 }
 
 .portLaytimeBlock .portTable th {
-  color: color-mix(in srgb, var(--port-accent) 70%, #000 30%);
+  color: light-dark(color-mix(in srgb, var(--port-accent) 70%, #000 30%), color-mix(in srgb, var(--port-accent) 55%, #fff)); /* theme: fixed */
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.02em;

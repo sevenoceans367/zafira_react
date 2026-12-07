@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { Button, LoadingOverlay, useAlert, HeaderFilterControls } from '@bainbridge/shared-ui';
+import { Button, LoadingOverlay, useAlert, HeaderFilterControls, getThemeMode, useThemeMode } from '@bainbridge/shared-ui';
 import { fetchVesselsWithinRange } from '../../../services/vesselPositions.js';
 import VesselSearchModal from './VesselSearchModal.jsx';
 import PageHeaderActions from '../PageHeaderActions.jsx';
@@ -12,7 +12,7 @@ import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   MAP_ATTRIBUTION,
-  MAP_TILE_URL,
+  mapTileUrl,
   RESULT_MAP_ZOOM,
   vesselDisplayName,
   vesselField,
@@ -110,6 +110,8 @@ export default function VesselPositionPage() {
   const mapWrapRef = useRef(null);
   const mapRef = useRef(null);
   const markerLayerRef = useRef(null);
+  const tileLayerRef = useRef(null);
+  const [themeMode] = useThemeMode();
   const clickMarkerRef = useRef(null);
   const vesselMarkersRef = useRef(new Map());
   const searchLockedRef = useRef(false);
@@ -325,7 +327,7 @@ export default function VesselPositionPage() {
       zoomControl: true,
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
     map.attributionControl.setPrefix(false);
-    L.tileLayer(MAP_TILE_URL, { attribution: MAP_ATTRIBUTION }).addTo(map);
+    tileLayerRef.current = L.tileLayer(mapTileUrl(getThemeMode()), { attribution: MAP_ATTRIBUTION }).addTo(map);
 
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', handleMapClick);
@@ -351,8 +353,13 @@ export default function VesselPositionPage() {
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
+      tileLayerRef.current = null;
     };
   }, [handleMapClick, updateBubblePosition]);
+
+  useEffect(() => {
+    tileLayerRef.current?.setUrl(mapTileUrl(themeMode));
+  }, [themeMode]);
 
   const origin = vesselField(selectedVessel, 'OriginDeclared');
   const dest = vesselField(selectedVessel, 'DestDeclared');

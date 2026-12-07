@@ -127,42 +127,42 @@ function SensiChart({ rows, color, xLabel, formatX, onTip, onMove, onHide }) {
   const py = (value) => (yPx0 + (value - y0) * yScale).toFixed(1);
   const pathD = rows.map((row, index) => `${index === 0 ? 'M' : 'L'}${px(row.x)},${py(row.tce)}`).join(' ');
   const gridVals = Array.from({ length: 5 }, (_, index) => y0 + ((y1 - y0) * index) / 4);
+  // Navy and brown lines are too dark to see on the dark theme.
+  const seriesColor = `light-dark(${color}, ${color === '#274670' ? 'var(--dk-blue-line)' : 'var(--dk-amber-line)'})`;
 
   return (
     <svg viewBox="0 0 640 300" width="100%" style={{ maxWidth: 600 }} role="img" aria-label="TCE impact chart">
       {gridVals.map((value) => (
         <g key={value}>
-          <line x1={xPx0} y1={py(value)} x2={xPx1} y2={py(value)} stroke="#ECEEF2" strokeWidth="1" />
-          <text x={xPx0 - 8} y={Number(py(value)) + 3} textAnchor="end" fontSize="9" fill="#8A93A0">
+          <line x1={xPx0} y1={py(value)} x2={xPx1} y2={py(value)} strokeWidth="1" style={{ stroke: 'light-dark(#ECEEF2, var(--dk-border))' }} />
+          <text x={xPx0 - 8} y={Number(py(value)) + 3} textAnchor="end" fontSize="9" style={{ fill: 'light-dark(#8A93A0, var(--dk-text-3))' }}>
             {Math.round(value).toLocaleString()}
           </text>
         </g>
       ))}
-      <path d={pathD} fill="none" stroke={color} strokeWidth="2.5" />
+      <path d={pathD} fill="none" strokeWidth="2.5" style={{ stroke: seriesColor }} />
       {rows.map((row) => (
         <circle
           key={`${row.x}-${row.tce}`}
           cx={px(row.x)}
           cy={py(row.tce)}
           r={row.base ? 5 : 3.5}
-          fill={row.base ? '#F4652C' : color}
-          stroke="#fff"
           strokeWidth="1.5"
-          style={{ cursor: 'pointer' }}
+          style={{ cursor: 'pointer', fill: row.base ? '#F4652C' : seriesColor, stroke: 'light-dark(#fff, var(--dk-surface))' }}
           onMouseEnter={(event) => onTip?.(event, `${formatX(row.x)} → TCE $${Math.round(row.tce).toLocaleString()}/d`)}
           onMouseMove={onMove}
           onMouseLeave={onHide}
         />
       ))}
       {rows.map((row) => (
-        <text key={`x-${row.x}`} x={px(row.x)} y={yPx0 + 16} textAnchor="middle" fontSize="8.5" fill="#8A93A0">
+        <text key={`x-${row.x}`} x={px(row.x)} y={yPx0 + 16} textAnchor="middle" fontSize="8.5" style={{ fill: 'light-dark(#8A93A0, var(--dk-text-3))' }}>
           {Number.isInteger(row.x) ? row.x : row.x.toFixed(1)}
         </text>
       ))}
-      <text x={(xPx0 + xPx1) / 2} y="292" textAnchor="middle" fontSize="10" fontWeight="700" fill="#57626F">
+      <text x={(xPx0 + xPx1) / 2} y="292" textAnchor="middle" fontSize="10" fontWeight="700" style={{ fill: 'light-dark(#57626F, var(--dk-text-2))' }}>
         {xLabel}
       </text>
-      <text x="10" y="14" fontSize="10" fontWeight="700" fill="#57626F">TCE ($/d)</text>
+      <text x="10" y="14" fontSize="10" fontWeight="700" style={{ fill: 'light-dark(#57626F, var(--dk-text-2))' }}>TCE ($/d)</text>
     </svg>
   );
 }

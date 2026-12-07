@@ -234,6 +234,26 @@
   height: 100%;
 }
 
+/* Dark: Leaflet's own light chrome around the dark basemap. */
+:global(:root[data-theme='dark']) .map:global(.leaflet-container) {
+  background: var(--dk-surface-4);
+}
+
+:global(:root[data-theme='dark']) .map :global(.leaflet-bar a) {
+  background-color: var(--dk-surface);
+  color: var(--dk-text-2);
+  border-bottom-color: var(--dk-border);
+}
+
+:global(:root[data-theme='dark']) .map :global(.leaflet-bar a:hover) {
+  background-color: var(--dk-surface-3);
+}
+
+:global(:root[data-theme='dark']) .map :global(.leaflet-control-attribution) {
+  background: color-mix(in srgb, var(--dk-surface) 75%, transparent);
+  color: var(--dk-text-3);
+}
+
 .mapLoading {
   position: absolute;
   inset: 0;

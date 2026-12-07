@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Button, CardSelect, useAlert } from '@bainbridge/shared-ui';
+import { Button, CardSelect, useAlert, getThemeMode, useThemeMode } from '@bainbridge/shared-ui';
 import { fetchPortDistance } from '../../../services/estimateDetail.js';
 import { formatDistance } from './estimateCalculations.js';
 import {
@@ -12,6 +12,7 @@ import {
   defaultAllowedPassages,
   groupPassagesByRegion,
 } from './distanceFetch.constants.js';
+import { mapTileUrl } from './vesselPosition.constants.js';
 import styles from './DistanceFetchModal.module.css';
 
 function rangeOptions(max, suffix = '') {
@@ -55,6 +56,8 @@ export default function DistanceFetchModal({
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const layerRef = useRef(null);
+  const tileLayerRef = useRef(null);
+  const [themeMode] = useThemeMode();
 
   const [navMethod, setNavMethod] = useState('1');
   const [greatCircleInterval, setGreatCircleInterval] = useState('0');
@@ -129,7 +132,7 @@ export default function DistanceFetchModal({
       const map = L.map(mapRef.current, { zoomSnap: 0.25 }).setView([20, 0], 2);
       // Show only "Seven Oceans" — hide default "Leaflet |" prefix.
       map.attributionControl.setPrefix(false);
-      L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_3pmi_1_40cb27ab8de5ac6f6c43e06c', {
+      tileLayerRef.current = L.tileLayer(mapTileUrl(getThemeMode()), {
         maxZoom: 10,
         attribution: 'Seven Oceans',
       }).addTo(map);
@@ -143,9 +146,14 @@ export default function DistanceFetchModal({
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
         layerRef.current = null;
+        tileLayerRef.current = null;
       }
     };
   }, [open]);
+
+  useEffect(() => {
+    tileLayerRef.current?.setUrl(mapTileUrl(themeMode));
+  }, [themeMode]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;

@@ -778,6 +778,11 @@
   border-color: light-dark(var(--hd-navy), var(--dk-blue-line));
 }
 
+/* Dark: the composer has no fill of its own and would show the browser's grey field. */
+:global(:root[data-theme='dark']) :where(.composer) textarea {
+  background-color: var(--dk-surface);
+}
+
 .fileChips {
   display: flex;
   flex-wrap: wrap;

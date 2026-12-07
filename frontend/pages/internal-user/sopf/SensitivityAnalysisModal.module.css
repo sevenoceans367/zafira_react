@@ -692,7 +692,7 @@
 }
 
 .themeNavy {
-  --sc: var(--navy);
+  --sc: light-dark(var(--navy), var(--dk-blue-fg)); /* theme: fixed */
   --sc-tint: var(--navy-tint);
   --sc-tint-strong: var(--navy-tint-strong);
   --sc-line: var(--navy-line);
@@ -1308,12 +1308,12 @@
 .sensiTable tr.sensiBase td,
 .sensiBase td {
   font-weight: 700;
-  color: var(--sensi-color, var(--brown));
-  background: color-mix(in srgb, var(--sensi-color, var(--brown)) 12%, #fff);
+  color: light-dark(var(--sensi-color, var(--brown)), var(--dk-text)); /* theme: fixed */
+  background: color-mix(in srgb, var(--sensi-color, var(--brown)) 12%, light-dark(#fff, var(--dk-surface))); /* theme: fixed */
 }
 
 .sensiTable tr.sensiBase:hover td {
-  background: color-mix(in srgb, var(--sensi-color, var(--brown)) 28%, #fff);
+  background: color-mix(in srgb, var(--sensi-color, var(--brown)) 28%, light-dark(#fff, var(--dk-surface))); /* theme: fixed */
 }
 
 @media (max-width: 900px) {

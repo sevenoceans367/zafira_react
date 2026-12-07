@@ -13,6 +13,11 @@ import {
   groupPassagesByRegion,
 } from './distanceFetch.constants.js';
 import styles from './DistanceFetchModal.module.css';
+import { attachBasemap } from '../../../components/maps/basemap.js';
+import { routeLayer } from '../../../components/maps/routeLines.js';
+
+/** The route popup has no map style switch: it uses the light look ("Ocean first"). */
+const MAP_THEME_ID = 'light';
 
 function rangeOptions(max, suffix = '') {
   const opts = [];
@@ -54,6 +59,7 @@ export default function DistanceFetchModal({
   const alert = useAlert();
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
+  const basemapRef = useRef(null);
   const layerRef = useRef(null);
 
   const [navMethod, setNavMethod] = useState('1');
@@ -114,67 +120,71 @@ export default function DistanceFetchModal({
     return () => { cancelled = true; };
   }, [open, leg?.id, leg?.fromPortId, leg?.toPortId]);
 
+  const [mapReady, setMapReady] = useState(false);
+  const fromPortLabel = splitPortDisplay(leg?.fromPortName, leg?.fromPortId).primary;
+  const toPortLabel = splitPortDisplay(leg?.toPortName, leg?.toPortId).primary;
+
   useEffect(() => {
-    if (!open) {
+    const removeMap = () => {
+      basemapRef.current?.remove();
+      basemapRef.current = null;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
         layerRef.current = null;
       }
+      setMapReady(false);
+    };
+    if (!open) {
+      removeMap();
       return undefined;
     }
 
     const timer = setTimeout(() => {
       if (!mapRef.current || mapInstanceRef.current) return;
-      const map = L.map(mapRef.current, { zoomSnap: 0.25 }).setView([20, 0], 2);
+      // minZoom 1: MapLibre's basemap loses sync with Leaflet at zoom 0.
+      const map = L.map(mapRef.current, { zoomSnap: 0.25, minZoom: 1, maxZoom: 10 }).setView([20, 0], 2);
       // Show only "Seven Oceans" — hide default "Leaflet |" prefix.
       map.attributionControl.setPrefix(false);
-      L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_3pmi_1_40cb27ab8de5ac6f6c43e06c', {
-        maxZoom: 10,
-        attribution: 'Seven Oceans',
-      }).addTo(map);
+      basemapRef.current = attachBasemap(map, MAP_THEME_ID, { attribution: 'Seven Oceans', maxZoom: 10 });
       mapInstanceRef.current = map;
       map.invalidateSize();
+      setMapReady(true);
     }, 50);
 
     return () => {
       clearTimeout(timer);
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-        layerRef.current = null;
-      }
+      removeMap();
     };
   }, [open]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !result?.waypoints?.length) return;
+    if (!map || !mapReady || !result?.waypoints?.length) return;
 
     if (layerRef.current) {
       map.removeLayer(layerRef.current);
       layerRef.current = null;
     }
 
-    let edition = 0;
-    let prevLon = null;
-    const points = result.waypoints.map((wp) => {
-      let lon = wp.lng;
-      if (prevLon != null) {
-        const diff = prevLon - wp.lng;
-        if (diff > 180) edition = 360;
-        if (diff < -180) edition = -360;
-      }
-      lon = wp.lng + edition;
-      prevLon = wp.lng;
-      return [wp.lat, lon];
+    // An estimate route has no vessel on it, so it is one solid line with a ring at the start
+    // port and a square at the end port. No information card is drawn on the line.
+    const layer = routeLayer({
+      waypoints: result.waypoints,
+      themeId: MAP_THEME_ID,
+      colorKey: 'route',
+      fromName: fromPortLabel,
+      toName: toPortLabel,
     });
-
-    const layer = L.polyline(points, { color: '#F4652C', weight: 3 }).addTo(map);
+    if (!layer) return;
+    layer.addTo(map);
     layerRef.current = layer;
-    map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+    const bounds = L.featureGroup(
+      layer.getLayers().filter((item) => item instanceof L.Polyline),
+    ).getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36] });
     map.invalidateSize();
-  }, [result]);
+  }, [result, mapReady, fromPortLabel, toPortLabel]);
 
   const filteredPassages = useMemo(() => {
     const q = passageQuery.trim().toLowerCase();

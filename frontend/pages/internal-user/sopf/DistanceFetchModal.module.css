@@ -222,7 +222,8 @@
 
 .mapCard {
   position: relative;
-  background: #d9e6ee;
+  /* Ocean first sea colour, shown while the basemap loads */
+  background: #93c5e8;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   height: 250px;

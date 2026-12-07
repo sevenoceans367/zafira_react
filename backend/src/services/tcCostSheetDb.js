@@ -16,7 +16,14 @@ import {
   toDbDate,
   vendorCode,
 } from './tcEstimateMappers.js';
-import { dbLoadTcInExpenses, persistCostSheetTcIn, resolveCostSheetTcIn } from './tcEstimateDb.js';
+import {
+  dbLoadTcInExpenses,
+  deleteTcItineraryRows,
+  insertTcItineraryRows,
+  loadTcItinerary,
+  persistCostSheetTcIn,
+  resolveCostSheetTcIn,
+} from './tcEstimateDb.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -171,6 +178,7 @@ async function loadTrips(pool, master) {
   for (const [index, row] of rows.entries()) {
     const calc = mapCalcRow(row);
     const extras = await loadTripExtras(pool, row.TC_SLAVE1ID);
+    const itineraryFields = await loadTcItinerary(pool, row.TC_SLAVE1ID);
     if (!extras.hirePeriods.length && (calc.delDate || calc.reDelDate || calc.dailyGrossHire)) {
       // Legacy seeds DAILY_GROSS_HIRE_EST × EXCHANGE_RATE (cost_sheet_tc.php:368) because it has no
       // X-RATE step; here the row stays in hire currency and calcTcTotals applies X-RATE (PR #32).
@@ -194,6 +202,7 @@ async function loadTrips(pool, master) {
       ...calc,
       randomId: row.RANDOMID != null ? String(row.RANDOMID) : '',
       ...extras,
+      ...itineraryFields,
       hirePeriods: split.hirePeriods,
       offHires: split.offHires,
       tcPeriodExtensions: split.tcPeriodExtensions,
@@ -397,6 +406,11 @@ export async function replaceTripChildren(connection, slave1Id, trip = {}) {
   // The hire period table is optional on old schemas; any other failure must roll the save back.
   await connection.query('DELETE FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?', [slave1Id])
     .catch((error) => { if (!isMissingTable(error)) throw error; });
+
+  if (Object.hasOwn(trip, 'itinerary') || Object.hasOwn(trip, 'itineraryExpenses')) {
+    await deleteTcItineraryRows(connection, slave1Id);
+    await insertTcItineraryRows(connection, slave1Id, trip);
+  }
 
   // Other income / expense rows carry their vendor (selOthIncVendor / selOthExpVendor, F:24936-24958).
   for (const row of trip.otherIncome || []) {
@@ -841,6 +855,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
         );
         for (const row of oldRows) {
           await replaceTripChildren(connection, row.TC_SLAVE1ID, {});
+          await deleteTcItineraryRows(connection, row.TC_SLAVE1ID);
           // Clear the removed trip's TC In child rows too.
           await persistCostSheetTcIn(connection, tcOutId, row.TC_SLAVE1ID, {
             dormantTcInExpenses: null,

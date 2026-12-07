@@ -73,6 +73,46 @@ describe('worksheet trip children (TC-25, TCO-36)', () => {
     assert.equal(inserts(connection.calls, 'chartering_estimate_tc_slave5').length, 0);
   });
 
+  it('replaces itinerary legs and expenses for the worksheet trip', async () => {
+    const connection = fakeConnection();
+    await replaceTripChildren(connection, 9, {
+      itinerary: {
+        from: { place: 'Antwerp', date: '30-09-2026', notes: 'Discharging here' },
+        to: { place: 'Rotterdam', date: '01-10-2026', notes: 'Delivery' },
+      },
+      itineraryExpenses: [
+        {},
+        { expenseType: 'Owner', description: 'Port costs', amount: '123.45', notes: 'Worksheet row' },
+      ],
+    });
+
+    assert.deepEqual(connection.calls.filter(({ sql }) => /slave(?:9|10) WHERE/.test(sql)), [
+      { sql: 'DELETE FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?', params: [9] },
+      { sql: 'DELETE FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?', params: [9] },
+    ]);
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave9').map(({ params }) => params), [
+      [9, 'FROM', 'Antwerp', '2026-09-30', 'Discharging here'],
+      [9, 'TO', 'Rotterdam', '2026-10-01', 'Delivery'],
+    ]);
+    assert.deepEqual(inserts(connection.calls, 'chartering_estimate_tc_slave10').map(({ params }) => params), [
+      [9, 'Owner', 'Port costs', '123.45', 'Worksheet row'],
+    ]);
+  });
+
+  it('clears explicitly emptied itinerary data and preserves omitted itinerary data', async () => {
+    const itineraryCalls = ({ calls }) => calls.filter(({ sql }) => /chartering_estimate_tc_slave(?:9|10)\b/.test(sql));
+    const cleared = fakeConnection();
+    await replaceTripChildren(cleared, 9, { itinerary: {}, itineraryExpenses: [] });
+    assert.deepEqual(itineraryCalls(cleared).map(({ sql }) => sql), [
+      'DELETE FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?',
+      'DELETE FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?',
+    ]);
+
+    const omitted = fakeConnection();
+    await replaceTripChildren(omitted, 9, { hirePeriods: [] });
+    assert.deepEqual(itineraryCalls(omitted), []);
+  });
+
   it('writes the stored Add Period (Extension) rows after the trip rows, with one OFF<n> numbering', async () => {
     const connection = fakeConnection();
     await replaceTripChildren(connection, 7, {

@@ -160,7 +160,7 @@ function LetterFooter({ companyName, companyPhone, companyEmail, companyWebsite,
 function LetterShell({ accentClass, heading, sub, refCode, dateLabel, footer, children }) {
   return (
     <div className={styles.ltrDocWrap}>
-      <div className={styles.ltrDoc}>
+      <div className={styles.ltrDoc} data-theme-paper>
         <div className={styles.ltrDocBody}>
           <div className={styles.ltrDocHead}>
             <div>

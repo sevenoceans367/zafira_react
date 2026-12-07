@@ -609,7 +609,7 @@ export default function OpsTcHireInvoicePage() {
               const last = i === m.offhireRows.length - 1;
               const setBunkers = (bunkers) => setRow('offhireRows', i, { bunkers });
               return (
-                <div key={i} style={{ borderBottom: '1px solid #e5eaee', paddingBottom: 8, marginBottom: 8 }}>
+                <div key={i} style={{ borderBottom: '1px solid light-dark(#e5eaee, var(--dk-border))', paddingBottom: 8, marginBottom: 8 }}>
                   <div className={styles.offhireHead}><span>Off Hire Reason</span><span>From</span><span>To</span><span>%</span><span>Off Hire Days</span><span>Per Day</span><span>Amount</span><span /></div>
                   <div className={styles.offhireRow}>
                     <Input value={r.reason} onChange={(v) => setRow('offhireRows', i, { reason: v })} disabled={dis} />
@@ -809,7 +809,7 @@ export default function OpsTcHireInvoicePage() {
                   <td>
                     {inv.canCancel
                       ? <Button size="sm" variant="outline" label="Cancel" onClick={() => act(() => cancelTcHireInvoice(inv.invoiceId), 'Hire Invoice cancelled.', 'Are you sure you want to cancel this entry permanently?')} />
-                      : <span style={{ color: '#d14343', fontWeight: 700 }}>Cancelled</span>}
+                      : <span style={{ color: 'light-dark(#d14343, var(--dk-red-fg))', fontWeight: 700 }}>Cancelled</span>}
                   </td>
                 </tr>
               ))}

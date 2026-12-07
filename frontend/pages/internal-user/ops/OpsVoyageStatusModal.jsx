@@ -645,7 +645,7 @@ export default function OpsVoyageStatusModal({
                             <svg
                               className={styles.routeShip}
                               viewBox="0 7 64 28"
-                              fill="#fff5ef"
+                              style={{ fill: 'light-dark(#fff5ef, var(--dk-orange-bg))' }}
                               stroke="currentColor"
                               strokeWidth="2.8"
                               strokeLinecap="round"

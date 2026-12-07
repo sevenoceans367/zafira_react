@@ -170,7 +170,7 @@ export default function OpsTcHistoryPage() {
                   <td>
                     <Link
                       to={appPath(`/internal-user/vc/ops-tc/checklist?comid=${encodeURIComponent(row.comId)}&page=${PAGE_CONTEXT}`)}
-                      style={{ color: '#b42318' }}
+                      style={{ color: 'light-dark(#b42318, var(--dk-red-fg))' }}
                     >
                       Ops Checklist
                     </Link>

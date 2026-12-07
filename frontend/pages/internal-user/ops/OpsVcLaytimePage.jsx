@@ -1690,7 +1690,7 @@ export default function OpsVcLaytimePage() {
                   <div className={sofStyles.cfSection}>
                     <div className={`${sofStyles.cfSectionHead} ${sofStyles.cfSectionHeadGrey}`}>
                       <div className={sofStyles.cfSectionTitleWrap}>
-                        <div className={`${sofStyles.sectionIco} ${styles.sectionIcoGrey}`} style={{ width: 28, height: 28, background: '#fff', border: '1px solid #dfe2e7' }}>
+                        <div className={`${sofStyles.sectionIco} ${styles.sectionIcoGrey}`} style={{ width: 28, height: 28, background: 'light-dark(#fff, var(--dk-surface))', border: '1px solid light-dark(#dfe2e7, var(--dk-border))' }}>
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                             <path d="M14 2v6h6" />

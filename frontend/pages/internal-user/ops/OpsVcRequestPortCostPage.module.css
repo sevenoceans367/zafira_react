@@ -29,7 +29,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--fi-navy);
+  color: light-dark(var(--fi-navy), var(--dk-blue-fg)); /* theme: fixed */
   margin-bottom: 9px;
 }
 
@@ -130,7 +130,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  color: var(--fi-navy);
+  color: light-dark(var(--fi-navy), var(--dk-blue-fg)); /* theme: fixed */
   cursor: pointer;
 }
 
@@ -331,7 +331,7 @@
   font-size: 11px;
   font-weight: 700;
   background: var(--fi-navy-tint);
-  color: var(--fi-navy);
+  color: light-dark(var(--fi-navy), var(--dk-blue-fg)); /* theme: fixed */
 }
 
 .statusPillHold {

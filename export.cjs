@@ -1,0 +1,24 @@
+const fs = require('fs');
+const { chromium } = require('C:/Users/Lenovo/Desktop/Work/bainbridge/node_modules/playwright');
+const [base, out] = process.argv.slice(2);
+const creds = JSON.parse(fs.readFileSync('D:/Codeit/secrets/zafira-login.json', 'utf8'));
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
+  await p.goto(`${base}/login`, { waitUntil: 'networkidle' });
+  await p.fill('#login-username', creds.loginId); await p.fill('#login-password', creds.password);
+  await p.getByRole('button', { name: 'Sign In' }).click(); await p.waitForURL((u) => !String(u).includes('/login'));
+  await p.goto(`${base}/internal-user/vc/ops-tc/in-ops-glance`, { waitUntil: 'networkidle' });
+  await p.locator('table thead th').first().waitFor();
+  await p.getByRole('button', { name: 'More options' }).first().click();
+  const items = await p.getByRole('menuitem').allInnerTexts();
+  console.log('menu:', JSON.stringify(items));
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /excel/i }).first().click()]);
+  await dl.saveAs(out);
+  const text = fs.readFileSync(out, 'utf8');
+  const cells = (re) => [...text.matchAll(re)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+  console.log('header:', cells(/<th[^>]*>([\s\S]*?)<\/th>/g).join(' | '));
+  const rows = text.split(/<tr[^>]*>/).slice(2).map((r) => [...r.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim()).join(' | '));
+  rows.forEach((r) => console.log('row:', r));
+  await b.close();
+})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

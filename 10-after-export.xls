@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Worksheet ss:Name="Report">
+  <Table>
+   <Row><Cell><Data ss:Type="String">#</Data></Cell><Cell><Data ss:Type="String">TC Number</Data></Cell><Cell><Data ss:Type="String">Vessel</Data></Cell><Cell><Data ss:Type="String">Status</Data></Cell><Cell><Data ss:Type="String">CP Date</Data></Cell><Cell><Data ss:Type="String">TC Days</Data></Cell><Cell><Data ss:Type="String">Operator</Data></Cell><Cell><Data ss:Type="String">Del / Re-Del</Data></Cell><Cell><Data ss:Type="String">CHRT DESK</Data></Cell><Cell><Data ss:Type="String">Charterer</Data></Cell></Row>
+   <Row><Cell><Data ss:Type="Number">1</Data></Cell><Cell><Data ss:Type="String">RFM001</Data></Cell><Cell><Data ss:Type="String">RF MARINA</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String">01-10-2026</Data></Cell><Cell><Data ss:Type="Number">150</Data></Cell><Cell><Data ss:Type="String">Ayrton Senna</Data></Cell><Cell><Data ss:Type="String">Rotterdam / Mediterranean</Data></Cell><Cell><Data ss:Type="String">ATLANTIC</Data></Cell><Cell><Data ss:Type="String">CHEMNAV SHIPMANAGEMENT LTD</Data></Cell></Row><Row><Cell><Data ss:Type="Number">2</Data></Cell><Cell><Data ss:Type="Number">25002</Data></Cell><Cell><Data ss:Type="String">POLYAIGOS</Data></Cell><Cell><Data ss:Type="String">Payment not Received, Payment not Paid</Data></Cell><Cell><Data ss:Type="String">06-01-2026</Data></Cell><Cell><Data ss:Type="Number">30</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String">Singapore / singapore</Data></Cell><Cell><Data ss:Type="String">Zafira</Data></Cell><Cell><Data ss:Type="String">TRAFIGURA MARITIME LOGISTICS PTE LTD</Data></Cell></Row>
+  </Table>
+ </Worksheet>
+</Workbook>

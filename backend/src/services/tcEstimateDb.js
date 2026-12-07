@@ -59,6 +59,107 @@ async function queryOptionalItinerary(connection, sql, params = []) {
   }
 }
 
+/**
+ * Itinerary legs (slave9) and itinerary expenses (slave10) of one trip. A missing table or column reads as
+ * empty, as before; any other SQL error is thrown, so a failed read can never be saved back as an empty
+ * itinerary that deletes the stored rows.
+ */
+export async function loadTcItinerary(connection, slave1Id) {
+  const readOptional = async (sql) => {
+    try {
+      const [rows] = await connection.query(sql, [slave1Id]);
+      return rows;
+    } catch (error) {
+      if (isMissingTableError(error) || isMissingColumnError(error)) return [];
+      throw error;
+    }
+  };
+
+  const itinerary = { from: {}, to: {} };
+  const itinRows = await readOptional(
+    `SELECT ITINERARYTYPE, ITINERARYFROMTO, ITINERARYDATE, ITINERARYNOTES
+     FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?`,
+  );
+  for (const row of itinRows) {
+    const mapped = {
+      place: row.ITINERARYFROMTO ?? '',
+      date: formatDateDMY(row.ITINERARYDATE),
+      notes: row.ITINERARYNOTES ?? '',
+    };
+    if (String(row.ITINERARYTYPE).toUpperCase() === 'TO') itinerary.to = mapped;
+    else itinerary.from = mapped;
+  }
+
+  const expRows = await readOptional(
+    `SELECT EXPENSETYPE, EXPENSEDESC, EXPENSEAMOUNT, EXPENSENOTES
+     FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?`,
+  );
+  const itineraryExpenses = expRows.map((r) => ({
+    expenseType: r.EXPENSETYPE ?? '',
+    description: r.EXPENSEDESC ?? '',
+    amount: r.EXPENSEAMOUNT != null ? String(r.EXPENSEAMOUNT) : '',
+    notes: r.EXPENSENOTES ?? '',
+  }));
+  return { itinerary, itineraryExpenses };
+}
+
+const ALL_ITINERARY_PARTS = { legs: true, expenses: true };
+
+/** Delete a trip's itinerary legs and/or expenses (`parts`), so a save only replaces what it sent. */
+export async function deleteTcItineraryRows(connection, slave1Id, parts = ALL_ITINERARY_PARTS) {
+  if (parts.legs) {
+    await queryOptionalItinerary(connection, 'DELETE FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?', [slave1Id]);
+  }
+  if (parts.expenses) {
+    await queryOptionalItinerary(connection, 'DELETE FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?', [slave1Id]);
+  }
+}
+
+export async function insertTcItineraryRows(connection, slave1Id, body, parts = ALL_ITINERARY_PARTS) {
+  if (parts.legs) {
+    const itinerary = body.itinerary || {};
+    for (const [type, key] of [['FROM', 'from'], ['TO', 'to']]) {
+      const row = itinerary[key] || {};
+      if (!row.place && !row.date && !row.notes) continue;
+      const inserted = await queryOptionalItinerary(
+        connection,
+        `INSERT INTO chartering_estimate_tc_slave9
+         (TC_SLAVE1ID, ITINERARYTYPE, ITINERARYFROMTO, ITINERARYDATE, ITINERARYNOTES)
+         VALUES (?, ?, ?, ?, ?)`,
+        [
+          slave1Id,
+          type,
+          nullIfEmpty(row.place),
+          toDbDate(row.date),
+          nullIfEmpty(row.notes),
+        ],
+      );
+      if (inserted == null) break;
+    }
+  }
+
+  if (parts.expenses) {
+    for (const row of body.itineraryExpenses || []) {
+      // A row with only Notes is still a row the user entered.
+      if (!row.amount && !row.description && !row.expenseType && !row.notes) continue;
+      const inserted = await queryOptionalItinerary(
+        connection,
+        `INSERT INTO chartering_estimate_tc_slave10
+         (TC_SLAVE1ID, EXPENSETYPE, EXPENSEDESC, EXPENSEAMOUNT, EXPENSENOTES)
+         VALUES (?, ?, ?, ?, ?)`,
+        [
+          slave1Id,
+          nullIfEmpty(row.expenseType),
+          nullIfEmpty(row.description),
+          nullIfEmpty(row.amount),
+          nullIfEmpty(row.notes),
+        ],
+      );
+      if (inserted == null) break;
+    }
+  }
+}
+
 const optionalSchemaProbeCache = new Map();
 
 async function tableExists(connection, tableName) {
@@ -581,42 +682,7 @@ async function loadCalcExtras(pool, slave1Id) {
     hirePeriods = [];
   }
 
-  let itinerary = { from: {}, to: {} };
-  try {
-    const [itinRows] = await pool.query(
-      `SELECT ITINERARYTYPE, ITINERARYFROMTO, ITINERARYDATE, ITINERARYNOTES
-       FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?`,
-      [slave1Id],
-    );
-    for (const row of itinRows) {
-      const mapped = {
-        place: row.ITINERARYFROMTO ?? '',
-        date: formatDateDMY(row.ITINERARYDATE),
-        notes: row.ITINERARYNOTES ?? '',
-      };
-      if (String(row.ITINERARYTYPE).toUpperCase() === 'TO') itinerary.to = mapped;
-      else itinerary.from = mapped;
-    }
-  } catch {
-    itinerary = { from: {}, to: {} };
-  }
-
-  let itineraryExpenses = [];
-  try {
-    const [expRows] = await pool.query(
-      `SELECT EXPENSETYPE, EXPENSEDESC, EXPENSEAMOUNT, EXPENSENOTES
-       FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?`,
-      [slave1Id],
-    );
-    itineraryExpenses = expRows.map((r) => ({
-      expenseType: r.EXPENSETYPE ?? '',
-      description: r.EXPENSEDESC ?? '',
-      amount: r.EXPENSEAMOUNT != null ? String(r.EXPENSEAMOUNT) : '',
-      notes: r.EXPENSENOTES ?? '',
-    }));
-  } catch {
-    itineraryExpenses = [];
-  }
+  const { itinerary, itineraryExpenses } = await loadTcItinerary(pool, slave1Id);
 
   let tcInExpenses = null;
   // Required TC In child reads: missing table → empty; other SQL errors propagate (fail-closed snapshot).
@@ -1389,8 +1455,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     await queryOptionalItinerary(connection, 'DELETE FROM chartering_estimate_tc_slave8 WHERE TC_SLAVE1ID = ?', [slave1Id]);
   }
   if (hasItinerary) {
-    await queryOptionalItinerary(connection, 'DELETE FROM chartering_estimate_tc_slave9 WHERE TC_SLAVE1ID = ?', [slave1Id]);
-    await queryOptionalItinerary(connection, 'DELETE FROM chartering_estimate_tc_slave10 WHERE TC_SLAVE1ID = ?', [slave1Id]);
+    await deleteTcItineraryRows(connection, slave1Id);
   }
 
   // Required TC In child tables when present in schema: never silently skip writes.
@@ -1527,47 +1592,7 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
   }
 
   if (hasItinerary) {
-    const itinerary = body.itinerary || {};
-    let skipItinerary = false;
-    for (const [type, key] of [['FROM', 'from'], ['TO', 'to']]) {
-      if (skipItinerary) break;
-      const row = itinerary[key] || {};
-      if (!row.place && !row.date && !row.notes) continue;
-      const inserted = await queryOptionalItinerary(
-        connection,
-        `INSERT INTO chartering_estimate_tc_slave9
-         (TC_SLAVE1ID, ITINERARYTYPE, ITINERARYFROMTO, ITINERARYDATE, ITINERARYNOTES)
-         VALUES (?, ?, ?, ?, ?)`,
-        [
-          slave1Id,
-          type,
-          nullIfEmpty(row.place),
-          toDbDate(row.date),
-          nullIfEmpty(row.notes),
-        ],
-      );
-      if (inserted == null) skipItinerary = true;
-    }
-
-    let skipItineraryExpenses = false;
-    for (const row of body.itineraryExpenses || []) {
-      if (skipItineraryExpenses) break;
-      if (!row.amount && !row.description && !row.expenseType) continue;
-      const inserted = await queryOptionalItinerary(
-        connection,
-        `INSERT INTO chartering_estimate_tc_slave10
-         (TC_SLAVE1ID, EXPENSETYPE, EXPENSEDESC, EXPENSEAMOUNT, EXPENSENOTES)
-         VALUES (?, ?, ?, ?, ?)`,
-        [
-          slave1Id,
-          nullIfEmpty(row.expenseType),
-          nullIfEmpty(row.description),
-          nullIfEmpty(row.amount),
-          nullIfEmpty(row.notes),
-        ],
-      );
-      if (inserted == null) skipItineraryExpenses = true;
-    }
+    await insertTcItineraryRows(connection, slave1Id, body);
   }
 
   if (replaceTcIn) {

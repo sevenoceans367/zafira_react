@@ -1087,6 +1087,7 @@ export default function TcCalculatePage({
               <div className={styles.field}>
                 <label>From</label>
                 <input
+                  maxLength={255}
                   value={form.itinerary.from.place}
                   onChange={(e) => setForm((prev) => ({
                     ...prev,
@@ -1120,6 +1121,7 @@ export default function TcCalculatePage({
               <div className={styles.field}>
                 <label>To</label>
                 <input
+                  maxLength={255}
                   value={form.itinerary.to.place}
                   onChange={(e) => setForm((prev) => ({
                     ...prev,
@@ -1171,6 +1173,7 @@ export default function TcCalculatePage({
                     </td>
                     <td>
                       <input
+                        maxLength={50}
                         value={row.expenseType}
                         onChange={(e) => setForm((prev) => ({
                           ...prev,
@@ -1180,6 +1183,7 @@ export default function TcCalculatePage({
                     </td>
                     <td>
                       <input
+                        maxLength={50}
                         value={row.description}
                         onChange={(e) => setForm((prev) => ({
                           ...prev,

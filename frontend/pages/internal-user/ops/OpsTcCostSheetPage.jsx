@@ -100,6 +100,8 @@ export function formToCostSheetBody(payload, sheetMeta) {
     offHires: form.offHires || [],
     otherIncome: form.otherIncome || [],
     otherExpenses: form.otherExpenses || [],
+    itinerary: payload.itinerary,
+    itineraryExpenses: payload.itineraryExpenses,
     otherIncomeTotal: String(payload.incomeTotal ?? ''),
     totalRev: totals.totalRev || '',
     totalExp: String(payload.totalExpenses ?? totals.totalExp ?? ''),
@@ -186,6 +188,9 @@ export default function OpsTcCostSheetPage() {
           if (!estimate) throw new Error('TC estimate for this cost sheet was not found.');
           detail = {
             ...estimate,
+            // The worksheet edits its first trip, even when the estimate detail exposes a later trip.
+            itinerary: detail.itinerary,
+            itineraryExpenses: detail.itineraryExpenses,
             tripTc: sheet.header?.tripTc || estimate.tripTc,
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,

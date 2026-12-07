@@ -3,6 +3,7 @@ import { getPool } from '../db.js';
 import { formatDateDMY } from './estimateListMappers.js';
 import { normalizeContractType, tcContractTypeLabel } from './tcEstimateMappers.js';
 import { ensureTcContractTypeColumn } from './tcEstimateDb.js'; // probe only — no DDL on list
+import { nextTcWorksheetName } from './opsTcSheetName.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -289,6 +290,27 @@ async function resolveTcHireDays(pool, comId) {
   }
 }
 
+/**
+ * Legacy in_ops_tc.php:341-352 (getLatestSheetIDTC + getEstimateDatatc): Add is allowed when the nomination
+ * has no sheet yet or its newest sheet has been submitted. Legacy also wants FINAL_STATUS=1 there, but its
+ * "Submit to Close" button is commented out (cost_sheet_tc.php:1578), so a TC sheet never closes. Submitted
+ * here means the sheet has its own chartering_estimate_tc_master row, which its first Submit creates.
+ */
+async function canAddTcCostSheet(pool, comId) {
+  const [[latest]] = await pool.query(
+    `SELECT n.COST_SHEETID,
+            (SELECT COUNT(*)
+             FROM chartering_estimate_tc_master m
+             WHERE m.COMID = n.COMID AND m.MODULEID = n.MODULEID AND m.SHEET_NO = n.COST_SHEETID) AS VERSIONS
+     FROM cost_sheettc_name_master n
+     WHERE n.COMID = ? AND n.MODULEID = ? AND n.MCOMPANYID = ?
+     ORDER BY n.COST_SHEETID DESC
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID],
+  );
+  return !latest || Number(latest.VERSIONS) > 0;
+}
+
 export async function dbListOpsTcGlance({
   selBType = '2',
   selYear = String(new Date().getFullYear()),
@@ -481,7 +503,7 @@ export async function dbListOpsTcGlance({
       canMoveToPostOps: rowStatus === 1,
       canMoveToHistory: rowStatus === 2,
       canEditOperator: allowOperatorEdit,
-      canAddCostSheet: true,
+      canAddCostSheet: isHistory ? false : await canAddTcCostSheet(pool, row.COMID),
       pageContext: isHistory ? 3 : (rowStatus === 2 ? 2 : 1),
     });
   }
@@ -727,19 +749,29 @@ export async function dbDeactivateOpsTcEntry(comId) {
 }
 
 export async function dbCreateOpsTcCostSheet(comId, sheetName) {
-  const name = String(sheetName || '').trim();
-  if (!name) {
-    const error = new Error('TC Sheet Name is required.');
+  const pool = getPool();
+  if (!(await canAddTcCostSheet(pool, comId))) {
+    const error = new Error('Please make sure the last TC Sheet is Submitted');
     error.status = 400;
     throw error;
   }
-  const pool = getPool();
+  let name = String(sheetName || '').trim();
+  if (!name) {
+    const [existing] = await pool.query(
+      `SELECT SHEET_NAME
+       FROM cost_sheettc_name_master
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+         AND COALESCE(PROCESS, '') <> 'EST'`,
+      [comId, MODULE_ID, COMPANY_ID],
+    );
+    name = nextTcWorksheetName(existing.map((row) => row.SHEET_NAME));
+  }
   const [result] = await pool.query(
     `INSERT INTO cost_sheettc_name_master (SHEET_NAME, COMID, MODULEID, MCOMPANYID, PROCESS)
      VALUES (?, ?, ?, ?, 'Actual')`,
     [name, comId, MODULE_ID, COMPANY_ID],
   );
-  return { msg: 4, costSheetId: result.insertId };
+  return { msg: 4, costSheetId: result.insertId, sheetName: name };
 }
 
 /** PHP getLatestCostSheetIDTC — latest TCOUTID for a COMID. */

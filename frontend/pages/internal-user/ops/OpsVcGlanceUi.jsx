@@ -302,16 +302,17 @@ export function mapSpotOpsExportRows(rows, page = 1, pageSize = 10) {
   }));
 }
 
+// Same order as the TC Ops grid columns.
 export const TC_OPS_EXPORT_COLUMNS = [
   { key: 'index', label: '#' },
   { key: 'tcNo', label: 'TC Number' },
   { key: 'vesselName', label: 'Vessel' },
   { key: 'cpDate', label: 'CP Date' },
+  { key: 'hireDays', label: 'TC Days' },
   { key: 'operator', label: 'Operator' },
-  { key: 'charterer', label: 'Charterer' },
   { key: 'delRedel', label: 'Del / Re-Del' },
   { key: 'charteringTeam', label: 'CHRT DESK' },
-  { key: 'hireDays', label: 'TC Days' },
+  { key: 'charterer', label: 'Charterer' },
 ];
 
 export function mapTcOpsExportRows(rows, page = 1, pageSize = 10) {

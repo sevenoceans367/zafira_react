@@ -37,6 +37,7 @@ import OpsTcStatusTabs, { opsTcGlanceHref, parseOpsTcTab } from './OpsTcStatusTa
 import { useOpsVcScrollRestore } from './opsVcListFilters.js';
 import OpsVcWorksheetStack from './OpsVcWorksheetStack.jsx';
 import {
+  AlertIcon,
   ArrowIcon,
   CashflowChipIcon,
   ChipLink,
@@ -47,6 +48,7 @@ import {
   OpsVcGlanceTable,
   TC_OPS_EXPORT_COLUMNS,
   VoyDocsCell,
+  alertLabels,
   formatLastUpdated,
   mapTcOpsExportRows,
   stickyColClasses,
@@ -131,7 +133,7 @@ function resolveOperator(row, operators = []) {
 function tcGlanceStats(rows, total) {
   const uniqueVessels = new Set(rows.map((row) => row.vesselName).filter(Boolean)).size;
   const financials = rows.filter((row) => (row.costSheets || []).length > 0).length;
-  const alerts = rows.filter((row) => row.alertLabel).length;
+  const alerts = rows.filter((row) => alertLabels(row).length).length;
   return { fixtures: total, vessels: uniqueVessels, financials, alerts };
 }
 
@@ -174,11 +176,11 @@ function buildWidgetItems(kind, rows) {
       });
   }
   return rows
-    .filter((row) => row.alertLabel)
+    .filter((row) => alertLabels(row).length)
     .map((row) => ({
       key: row.comId,
       id: row.message || row.tcNo || '—',
-      detail: [row.vesselName, row.alertLabel].filter(Boolean).join(' · ') || '—',
+      detail: [row.vesselName, ...alertLabels(row)].filter(Boolean).join(' · ') || '—',
       due: row.cpDate ? `Since ${row.cpDate}` : '—',
       href: fixtureHref(row),
     }));
@@ -509,6 +511,7 @@ export default function OpsTcInOpsGlancePage() {
               const canCompare = canCompareSheets && sheets.length > 0;
               const operator = resolveOperator(row, operators);
               const routeLines = delReDelLines(row);
+              const alerts = alertLabels(row);
               return (
                 <tr key={row.comId}>
                   <td className={`${styles.itemCell} ${stickyColClasses.index}`}>{(page - 1) * pageSize + index + 1}.</td>
@@ -553,7 +556,13 @@ export default function OpsTcInOpsGlancePage() {
                   </td>
                   <td>
                     <div className={styles.alertStack}>
-                      <span className={styles.muted}>—</span>
+                      {alerts.map((label) => (
+                        <span key={label} className={styles.alertPill}>
+                          <AlertIcon />
+                          {label}
+                        </span>
+                      ))}
+                      {!alerts.length ? <span className={styles.muted}>—</span> : null}
                     </div>
                   </td>
                   <td>

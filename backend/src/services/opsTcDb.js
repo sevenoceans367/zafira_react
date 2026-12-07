@@ -290,6 +290,44 @@ async function resolveTcHireDays(pool, comId) {
   }
 }
 
+/** Days on the TC estimate (sum of the trips' TC days), e.g. 150 for 01-10-2026 to 28-02-2027. */
+async function resolveEstimateTcDays(pool, tcOutId) {
+  if (!tcOutId) return '';
+  const [[daysRow]] = await pool.query(
+    `SELECT SUM(TC_DAYS_EST) AS total
+     FROM chartering_tc_estimate_slave1
+     WHERE TCOUTID = ?`,
+    [tcOutId],
+  ).catch(() => [[{ total: null }]]);
+  return daysRow?.total == null ? '' : String(Number(daysRow.total));
+}
+
+/**
+ * Spot Ops Status alerts (Legacy in_ops_at_glance.php:525-537) applied to TC: a hire invoice to the
+ * charterer not yet received (invoice_tchire_master), a hire statement to the owner not yet paid
+ * (invoice_hiretc_master). Credit notes and accruals are not payments, so they never raise an alert.
+ */
+async function resolveTcPaymentAlerts(pool, comId) {
+  const hasUnpaid = async (table) => {
+    try {
+      const [[row]] = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM ${table}
+         WHERE COMID = ? AND (P_AMT IS NULL OR P_AMT = 0)
+           AND COALESCE(INVOICE_TYPE, '') NOT IN ('Credit', 'Accrual')`,
+        [comId],
+      );
+      return Number(row?.total || 0) > 0;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    paymentNotReceived: await hasUnpaid('invoice_tchire_master'),
+    paymentNotPaid: await hasUnpaid('invoice_hiretc_master'),
+  };
+}
+
 /**
  * Legacy in_ops_tc.php:341-352 (getLatestSheetIDTC + getEstimateDatatc): Add is allowed when the nomination
  * has no sheet yet or its newest sheet has been submitted. Legacy also wants FINAL_STATUS=1 there, but its
@@ -451,17 +489,15 @@ export async function dbListOpsTcGlance({
       [row.COMID, MODULE_ID, COMPANY_ID],
     );
 
+    // Legacy in_ops_tc.php:272-305 shows the latest hire invoice's days and stays blank until one exists;
+    // until then show the TC days on the estimate (owner, 7 Dec 2026).
     const hireDays = isHistory
-      ? await (async () => {
-        const [[daysRow]] = await pool.query(
-          `SELECT SUM(TC_DAYS_EST) AS total
-           FROM chartering_tc_estimate_slave1
-           WHERE TCOUTID = ?`,
-          [row.TCOUTID],
-        ).catch(() => [[{ total: null }]]);
-        return daysRow?.total ?? '';
-      })()
-      : await resolveTcHireDays(pool, row.COMID);
+      ? await resolveEstimateTcDays(pool, row.TCOUTID)
+      : (await resolveTcHireDays(pool, row.COMID))
+        || await resolveEstimateTcDays(pool, row.LATEST_TCOUTID || row.TCOUTID);
+    const alerts = isHistory
+      ? { paymentNotReceived: false, paymentNotPaid: false }
+      : await resolveTcPaymentAlerts(pool, row.COMID);
     const rowStatus = Number(row.OPS_STATUS || safeStatuses[0]);
     const viewTcOutId = row.VIEW_TCOUTID || row.TCOUTID || row.LATEST_TCOUTID;
 
@@ -486,7 +522,9 @@ export async function dbListOpsTcGlance({
       delPort: row.DEL_RANGE_PORT || '',
       reDelPort: row.RE_DEL_RANGE || '',
       ports: [row.DEL_RANGE_PORT, row.RE_DEL_RANGE].filter(Boolean).join(' / '),
-      hireDays: hireDays === '' || hireDays == null ? '' : String(hireDays),
+      hireDays: hireDays === '' || hireDays == null
+        ? ''
+        : String(Number.isFinite(Number(hireDays)) ? Number(hireDays) : hireDays),
       reDelDate: formatCpDate(row.RE_DEL_DATE),
       costSheets: (costSheets || [])
         .filter((sheet) => String(sheet.PROCESS || '') !== 'EST')
@@ -504,6 +542,7 @@ export async function dbListOpsTcGlance({
       canMoveToHistory: rowStatus === 2,
       canEditOperator: allowOperatorEdit,
       canAddCostSheet: isHistory ? false : await canAddTcCostSheet(pool, row.COMID),
+      ...alerts,
       pageContext: isHistory ? 3 : (rowStatus === 2 ? 2 : 1),
     });
   }

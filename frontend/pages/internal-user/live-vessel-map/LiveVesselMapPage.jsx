@@ -49,7 +49,12 @@ import {
 } from './liveVesselMap.constants.js';
 import styles from './LiveVesselMapPage.module.css';
 import { attachBasemap } from '../../../components/maps/basemap.js';
-import { bearingBetween, syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
+import {
+  attachNameDeclutter,
+  bearingBetween,
+  syncMarketNames,
+  vesselIcon,
+} from '../../../components/maps/vesselMarkers.js';
 import { routeLayer } from '../../../components/maps/routeLines.js';
 import MapLegend from '../../../components/maps/MapLegend.jsx';
 import {
@@ -1205,6 +1210,7 @@ export default function LiveVesselMapPage() {
 
     mapRef.current = map;
     syncMarketNames(map);
+    const stopDeclutter = attachNameDeclutter(map);
     loadFleetRef.current();
 
     return () => {
@@ -1213,6 +1219,7 @@ export default function LiveVesselMapPage() {
       map.off('zoom', syncBubble);
       map.off('moveend', syncBubble);
       map.off('zoomend', onZoomEnd);
+      stopDeclutter();
       basemapRef.current?.remove();
       basemapRef.current = null;
       map.remove();

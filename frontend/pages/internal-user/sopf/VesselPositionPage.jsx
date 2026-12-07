@@ -17,7 +17,7 @@ import {
   vesselField,
 } from './vesselPosition.constants.js';
 import { attachBasemap } from '../../../components/maps/basemap.js';
-import { syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
+import { attachNameDeclutter, syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
 import MapLegend from '../../../components/maps/MapLegend.jsx';
 import styles from './VesselPositionPage.module.css';
 
@@ -335,6 +335,7 @@ export default function VesselPositionPage() {
 
     mapRef.current = map;
     syncMarketNames(map, { minZoom: RESULT_MAP_ZOOM });
+    const stopDeclutter = attachNameDeclutter(map);
 
     return () => {
       map.off('click', handleMapClick);
@@ -342,6 +343,7 @@ export default function VesselPositionPage() {
       map.off('zoom', syncBubble);
       map.off('moveend', syncBubble);
       map.off('zoomend', onZoomEnd);
+      stopDeclutter();
       basemap.remove();
       map.remove();
       mapRef.current = null;

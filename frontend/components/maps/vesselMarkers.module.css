@@ -6,6 +6,8 @@
 }
 
 .vessel {
+  /* Space between the vessel's edge and its name. */
+  --name-gap: 4px;
   position: relative;
   width: 100%;
   height: 100%;
@@ -16,20 +18,20 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: var(--mk-surface);
-  opacity: 0.9;
+  opacity: 0.75;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-ink) 45%, transparent);
   transition: width 0.15s ease, height 0.15s ease, box-shadow 0.15s ease;
 }
 
 .selected .disc {
-  width: 42px;
-  height: 42px;
-  opacity: 0.95;
+  width: 30px;
+  height: 30px;
+  opacity: 0.85;
   box-shadow: 0 0 0 2.2px var(--mk-ink);
 }
 
@@ -62,7 +64,7 @@
 .name {
   position: absolute;
   top: 50%;
-  left: calc(100% + 4px);
+  left: calc(100% + var(--name-gap));
   transform: translateY(-50%);
   pointer-events: none;
   white-space: nowrap;
@@ -82,8 +84,17 @@
     1px -1px 0 var(--mk-halo);
 }
 
-.selected .name {
-  left: calc(100% + 9px);
+.fleet.selected {
+  /* The selected disc is 3px wider than the marker box on each side. */
+  --name-gap: 7px;
+}
+
+.market {
+  --name-gap: 1px;
+}
+
+.market.selected {
+  --name-gap: 6px;
 }
 
 .market .name {
@@ -91,8 +102,50 @@
   font-size: 10.5px;
   font-weight: 600;
   left: 50%;
-  top: calc(100% + 1px);
+  top: calc(100% + var(--name-gap));
   transform: translateX(-50%);
+}
+
+/* Name placement chosen by declutterNames so names do not overlap. */
+.vessel[data-name-spot='right'] .name {
+  left: calc(100% + var(--name-gap));
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.vessel[data-name-spot='left'] .name {
+  left: auto;
+  right: calc(100% + var(--name-gap));
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.vessel[data-name-spot='above'] .name {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: calc(100% + var(--name-gap));
+  transform: translateX(-50%);
+}
+
+.vessel[data-name-spot='below'] .name {
+  left: 50%;
+  right: auto;
+  top: calc(100% + var(--name-gap));
+  bottom: auto;
+  transform: translateX(-50%);
+}
+
+/* No free side: the name stays hidden until the vessel is hovered. */
+.vessel[data-name-spot='hidden'] .name {
+  visibility: hidden;
+}
+
+.vessel[data-name-spot='hidden']:hover .name {
+  visibility: visible;
 }
 
 .showMarketNames .market .name,

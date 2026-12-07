@@ -37,7 +37,7 @@
 }
 
 .hcardFin {
-  background: linear-gradient(135deg, light-dark(#eaf1fe, var(--dk-blue-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#eaf1fe, var(--dk-blue-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#d3e3fd, var(--dk-blue-border));
 }
 

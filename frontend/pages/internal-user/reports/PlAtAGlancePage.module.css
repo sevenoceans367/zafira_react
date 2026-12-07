@@ -65,17 +65,17 @@
 }
 
 .hcardRev {
-  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--teal-tint-strong);
 }
 
 .hcardCost {
-  background: linear-gradient(135deg, light-dark(#fdece4, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#fdece4, var(--dk-orange-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--orange-tint-strong);
 }
 
 .hcardPnl {
-  background: linear-gradient(135deg, light-dark(#e8f8ec, var(--dk-green-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#e8f8ec, var(--dk-green-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#bfe9c9, var(--dk-green-border));
 }
 

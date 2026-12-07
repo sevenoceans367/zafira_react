@@ -38,12 +38,12 @@
 }
 
 .taskWidgetFin {
-  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#ffd4c2, var(--dk-orange-border));
 }
 
 .taskWidgetFinTeal {
-  background: linear-gradient(135deg, light-dark(#e9f6f7, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#e9f6f7, var(--dk-teal-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#c5e6ea, var(--dk-cyan-border));
 }
 
@@ -809,7 +809,7 @@
 }
 
 .wsheetMany .wchip:nth-child(even) {
-  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  background: light-dark(#f1f2f4, var(--dk-stripe));
 }
 
 .wchipPinned {

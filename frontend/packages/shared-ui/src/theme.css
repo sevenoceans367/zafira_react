@@ -16,8 +16,10 @@
  *   --dk-surface .. --dk-surface-5   card and control fills, lightest light colour first
  *   --dk-border-subtle/-/-strong      lines
  *   --dk-field-border                 outline of text fields and selects (3:1, WCAG 1.4.11)
+ *   --dk-stripe                       zebra rows: a faint lift over whatever sits below
  *   --dk-text .. --dk-text-4          text, strongest first
  *   --dk-<hue>-bg/-border/-line/-fg   tinted fills, tint borders, strong lines, tinted text
+ *   --dk-<hue>-wash                   faint tint for the coloured corner of gradient cards
  *   --dk-sidebar, --dk-nav-*          sidebar fill, labels and active item
  *
  * Palette "Harbour": cool slate. The page is darkest and cards sit one step above it.
@@ -40,6 +42,7 @@
   --dk-border: #253041;
   --dk-border-strong: #334056;
   --dk-field-border: #5f6b80;
+  --dk-stripe: rgba(255, 255, 255, 0.03);
 
   --dk-text: #edf1f6;
   --dk-text-2: #cbd3de;
@@ -95,6 +98,16 @@
   --dk-pink-border: #5d2b51;
   --dk-pink-line: #c8579f;
   --dk-pink-fg: #ff8fcf;
+
+  --dk-red-wash: color-mix(in oklab, var(--dk-red-line) 10%, var(--dk-surface));
+  --dk-orange-wash: color-mix(in oklab, var(--dk-orange-line) 10%, var(--dk-surface));
+  --dk-amber-wash: color-mix(in oklab, var(--dk-amber-line) 10%, var(--dk-surface));
+  --dk-green-wash: color-mix(in oklab, var(--dk-green-line) 10%, var(--dk-surface));
+  --dk-teal-wash: color-mix(in oklab, var(--dk-teal-line) 10%, var(--dk-surface));
+  --dk-cyan-wash: color-mix(in oklab, var(--dk-cyan-line) 10%, var(--dk-surface));
+  --dk-blue-wash: color-mix(in oklab, var(--dk-blue-line) 10%, var(--dk-surface));
+  --dk-violet-wash: color-mix(in oklab, var(--dk-violet-line) 10%, var(--dk-surface));
+  --dk-pink-wash: color-mix(in oklab, var(--dk-pink-line) 10%, var(--dk-surface));
 }
 
 :root[data-theme='dark'] {

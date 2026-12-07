@@ -63,7 +63,7 @@
 }
 
 .standalone .panelIn .resultStrip {
-  background: linear-gradient(160deg, light-dark(#f7e6e9, var(--dk-red-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 75%);
+  background: linear-gradient(160deg, light-dark(#f7e6e9, var(--dk-red-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 75%);
   border-color: light-dark(#efc7ce, var(--dk-red-border));
 }
 

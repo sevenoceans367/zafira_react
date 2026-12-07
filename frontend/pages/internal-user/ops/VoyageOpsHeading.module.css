@@ -17,8 +17,8 @@
   gap: 7px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #f0f2f5;
-  color: #5b6472;
+  background: light-dark(#f0f2f5, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1.3;
@@ -29,7 +29,7 @@
   width: 12px;
   height: 12px;
   flex: none;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .headerVoyLink {
@@ -40,7 +40,7 @@
 }
 
 .headerVoyLink:hover {
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .headerVcType {

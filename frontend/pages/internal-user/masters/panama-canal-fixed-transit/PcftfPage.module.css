@@ -18,16 +18,16 @@
 }
 
 .flashSuccess {
-  border: 1px solid #badbcc;
-  background: #d1e7dd;
-  color: #0f5132;
+  border: 1px solid light-dark(#badbcc, var(--dk-green-border));
+  background: light-dark(#d1e7dd, var(--dk-green-bg));
+  color: light-dark(#0f5132, var(--dk-green-fg));
 }
 
 .flashError,
 .error {
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
 }
 
 .tableWrap {
@@ -52,22 +52,22 @@
 }
 
 .table thead th {
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   font-size: var(--font-size-small, 11px);
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
 }
 
 .table tbody tr:nth-child(even) {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .emptyCell {
   padding: 24px;
   text-align: center;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .editButton {
@@ -77,10 +77,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   cursor: pointer;
-  border: 1px solid #dfe2e7;
-  background: #fff;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
   text-decoration: none;
   padding: 0;
   box-sizing: border-box;
@@ -89,8 +89,8 @@
 
 .editButton:hover,
 .editButton:focus-visible {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   outline: none;
 }
 
@@ -118,7 +118,7 @@
   position: absolute;
   inset: 0;
   border-radius: 22px;
-  background: #cbd5e1;
+  background: light-dark(#cbd5e1, var(--dk-surface-5));
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -131,7 +131,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   transition: transform 0.2s ease;
 }
 
@@ -164,7 +164,7 @@
 .label {
   font-size: 11px;
   font-weight: 600;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .input,
@@ -174,7 +174,7 @@
   border: 1px solid var(--color-border, #d9dee8);
   border-radius: 4px;
   font-size: var(--font-size-body, 12px);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .formActions {

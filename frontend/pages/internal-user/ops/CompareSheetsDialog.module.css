@@ -17,12 +17,12 @@
   width: min(1180px, 100%);
   max-width: 100%;
   box-sizing: border-box;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 16px;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   box-shadow: 0 30px 70px rgba(20, 20, 40, 0.28);
   overflow: hidden;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   font-family: inherit;
 }
 
@@ -32,7 +32,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 16px 22px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
 }
 
 .titleWrap {
@@ -46,8 +46,8 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: #e6eaf1;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  color: light-dark(#274670, var(--dk-blue-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -63,12 +63,12 @@
   font-family: var(--font-family-heading, inherit);
   font-weight: 700;
   font-size: 17px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .subtitle {
   font-size: 11.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
   margin-top: 1px;
 }
@@ -86,16 +86,16 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: #fff;
-  color: #5b6472;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   cursor: pointer;
 }
 
 .btnDownload:hover:not(:disabled) {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnDownload:disabled {
@@ -112,9 +112,9 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 1.5px solid #dfe2e7;
-  background: #fff;
-  color: #5b6472;
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -123,8 +123,8 @@
 }
 
 .btnClose:hover {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnClose svg {
@@ -143,15 +143,15 @@
   margin: 24px 0;
   text-align: center;
   font-size: 13px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .error {
   margin-bottom: 12px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fdecea;
-  color: #c22a20;
+  background: light-dark(#fdecea, var(--dk-red-bg));
+  color: light-dark(#c22a20, var(--dk-red-fg));
   font-size: 13px;
 }
 
@@ -161,7 +161,7 @@
   gap: 16px 24px;
   margin-bottom: 20px;
   padding-bottom: 18px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
 }
 
 .mpLabel {
@@ -169,14 +169,14 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   margin-bottom: 3px;
 }
 
 .mpValue {
   font-size: 13px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .tpWrap {
@@ -188,7 +188,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   margin-bottom: 8px;
 }
 
@@ -202,21 +202,21 @@
 .tpCard {
   flex: 1 1 0;
   min-width: 0;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 10px;
   padding: 8px 9px;
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .tpCardSelected {
-  border-color: #274670;
-  background: #e6eaf1;
+  border-color: light-dark(#274670, var(--dk-blue-line));
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
 }
 
 .tpName {
   font-size: 11px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -226,7 +226,7 @@
 .tpPlLabel {
   font-size: 9.5px;
   font-weight: 700;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -235,7 +235,7 @@
   font-family: var(--font-family-heading, inherit);
   font-weight: 700;
   font-size: 14.5px;
-  color: #2b3444;
+  color: light-dark(#2b3444, var(--dk-blue-fg));
   margin: 2px 0 5px;
   white-space: nowrap;
   overflow: hidden;
@@ -248,17 +248,17 @@
 }
 
 .tpDeltaUp {
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .tpDeltaDown {
-  color: #c22a20;
+  color: light-dark(#c22a20, var(--dk-red-fg));
 }
 
 .tpArrow {
   flex: none;
   align-self: center;
-  color: #dfe2e7;
+  color: light-dark(#dfe2e7, var(--dk-text-4));
 }
 
 .tpArrow svg {
@@ -281,10 +281,10 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
-  background: #fafbfc;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 9px 12px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
@@ -293,9 +293,9 @@
   font-weight: 700;
   text-transform: none;
   letter-spacing: 0;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 6px;
   padding: 3px 7px;
   font-family: inherit;
@@ -305,9 +305,9 @@
 
 .table td {
   padding: 9px 12px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   font-size: 11.5px;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   white-space: nowrap;
 }
 
@@ -335,34 +335,34 @@
 
 .total td {
   font-weight: 700;
-  color: #1b2430;
-  background: #f1f2f4;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .initial {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .final {
-  background: #e6eaf1;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
 }
 
 .diffPos {
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
   font-weight: 700;
 }
 
 .diffNeg {
-  color: #c22a20;
+  color: light-dark(#c22a20, var(--dk-red-fg));
   font-weight: 700;
 }
 
 .na {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .labelLink {
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
   font-weight: 700;
   text-decoration: none;
 }

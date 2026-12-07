@@ -16,7 +16,7 @@
 
 .text {
   margin: 0 0 12px;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
   font-family: var(--font-family-body);
   font-size: var(--font-size-body, 12px);
   line-height: 1.5;
@@ -24,7 +24,7 @@
 
 .note {
   margin: 0 0 20px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   font-family: var(--font-family-body);
   font-size: var(--font-size-small, 11px);
   line-height: 1.45;

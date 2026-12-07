@@ -1,27 +1,27 @@
 .page {
   --hd-navy: #274670;
-  --hd-navy-tint: #e6eaf1;
-  --hd-navy-tint-strong: #d3dae7;
+  --hd-navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
+  --hd-navy-tint-strong: light-dark(#d3dae7, var(--dk-surface-5));
   --hd-orange: #f4652c;
   --hd-teal: #14919b;
-  --hd-teal-tint: #e3f4f4;
-  --hd-teal-tint-strong: #c6e8e9;
+  --hd-teal-tint: light-dark(#e3f4f4, var(--dk-teal-bg));
+  --hd-teal-tint-strong: light-dark(#c6e8e9, var(--dk-teal-bg));
   --hd-blue: #2e6fe8;
-  --hd-blue-tint: #eaf1fe;
+  --hd-blue-tint: light-dark(#eaf1fe, var(--dk-blue-bg));
   --hd-purple: #6c47ff;
-  --hd-purple-tint: #efeaff;
-  --hd-purple-tint-strong: #ddd2ff;
+  --hd-purple-tint: light-dark(#efeaff, var(--dk-violet-bg));
+  --hd-purple-tint-strong: light-dark(#ddd2ff, var(--dk-violet-bg));
   --hd-amber: #b9760a;
-  --hd-amber-tint: #fcf1dd;
-  --hd-green-tint: #e8f8ec;
+  --hd-amber-tint: light-dark(#fcf1dd, var(--dk-amber-bg));
+  --hd-green-tint: light-dark(#e8f8ec, var(--dk-green-bg));
   --hd-red: #e4483b;
-  --hd-red-tint: #fdecea;
-  --hd-line: #eceef2;
-  --hd-line-strong: #dfe2e7;
-  --hd-text: #1b2430;
-  --hd-mid: #5b6472;
-  --hd-light: #8a93a2;
-  --hd-field: #f1f2f4;
+  --hd-red-tint: light-dark(#fdecea, var(--dk-red-bg));
+  --hd-line: light-dark(#eceef2, var(--dk-border));
+  --hd-line-strong: light-dark(#dfe2e7, var(--dk-border));
+  --hd-text: light-dark(#1b2430, var(--dk-text));
+  --hd-mid: light-dark(#5b6472, var(--dk-text-2));
+  --hd-light: light-dark(#8a93a2, var(--dk-text-3));
+  --hd-field: light-dark(#f1f2f4, var(--dk-surface-3));
 
   display: flex;
   flex-direction: column;
@@ -53,7 +53,7 @@
 .threadPane {
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--hd-line);
   border-radius: 14px;
   overflow: hidden;
@@ -123,7 +123,7 @@
 
 .filterActive {
   background: var(--hd-navy-tint);
-  color: var(--hd-navy);
+  color: light-dark(var(--hd-navy), var(--dk-blue-fg));
   border-color: var(--hd-navy-tint-strong);
 }
 
@@ -174,7 +174,7 @@
 }
 
 .chatItem:hover {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .chatItemActive {
@@ -260,21 +260,21 @@
 
 .stOpen {
   background: var(--hd-amber-tint);
-  color: var(--hd-amber);
+  color: light-dark(var(--hd-amber), var(--dk-amber-fg));
 }
 
 .stWaiting {
   background: var(--hd-blue-tint);
-  color: var(--hd-blue);
+  color: light-dark(var(--hd-blue), var(--dk-blue-fg));
 }
 
 .stResolved {
   background: var(--hd-green-tint);
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .stNeutral {
-  background: #eef0f3;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
   color: var(--hd-mid);
 }
 
@@ -369,7 +369,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--hd-teal-tint);
-  color: var(--hd-teal);
+  color: light-dark(var(--hd-teal), var(--dk-teal-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -389,7 +389,7 @@
   align-items: center;
   gap: 6px;
   background: var(--hd-blue-tint);
-  color: var(--hd-blue);
+  color: light-dark(var(--hd-blue), var(--dk-blue-fg));
   border-radius: 999px;
   padding: 5px 11px;
   font-size: 11.5px;
@@ -411,13 +411,13 @@
   height: 22px;
   border-radius: 50%;
   background: var(--hd-purple-tint);
-  color: var(--hd-purple);
+  color: light-dark(var(--hd-purple), var(--dk-violet-fg));
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 9.5px;
-  border: 2px solid #fff;
+  border: 2px solid light-dark(#fff, var(--dk-surface));
   margin-left: -7px;
 }
 
@@ -434,7 +434,7 @@
   font-size: 11.5px;
   padding: 6px 11px;
   border-radius: 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1.5px solid var(--hd-line-strong);
   color: var(--hd-mid);
   cursor: pointer;
@@ -459,8 +459,8 @@
   padding: 6px 11px;
   border-radius: 8px;
   background: var(--hd-green-tint);
-  border: 1.5px solid #b7e4c4;
-  color: #0b7a28;
+  border: 1.5px solid light-dark(#b7e4c4, var(--dk-green-border));
+  color: light-dark(#0b7a28, var(--dk-green-fg));
   cursor: pointer;
 }
 
@@ -475,7 +475,7 @@
   top: calc(100% + 8px);
   right: 0;
   width: 280px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--hd-line-strong);
   border-radius: 12px;
   box-shadow: 0 16px 36px rgba(20, 30, 50, 0.16);
@@ -513,7 +513,7 @@
   align-items: center;
   gap: 5px;
   background: var(--hd-purple-tint);
-  color: var(--hd-purple);
+  color: light-dark(var(--hd-purple), var(--dk-violet-fg));
   border: 1px solid var(--hd-purple-tint-strong);
   border-radius: 999px;
   padding: 3px 9px;
@@ -651,7 +651,7 @@
 
 .msgSystem .msgBubble {
   background: var(--hd-teal-tint);
-  color: #0d5257;
+  color: light-dark(#0d5257, var(--dk-teal-fg));
   border-radius: 12px;
   max-width: 560px;
   margin: 0 auto;
@@ -669,7 +669,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--hd-teal-tint-strong);
   border-radius: 9px;
   padding: 9px 11px;
@@ -686,7 +686,7 @@
 .faqCard svg {
   width: 14px;
   height: 14px;
-  color: var(--hd-teal);
+  color: light-dark(var(--hd-teal), var(--dk-teal-fg));
   flex: none;
 }
 
@@ -706,7 +706,7 @@
 }
 
 .attachmentLinks a {
-  color: var(--hd-navy);
+  color: light-dark(var(--hd-navy), var(--dk-blue-fg));
   font-weight: 700;
   font-size: 11.5px;
   text-decoration: none;
@@ -775,7 +775,7 @@
 }
 
 .composer textarea:focus {
-  border-color: var(--hd-navy);
+  border-color: light-dark(var(--hd-navy), var(--dk-blue-line));
 }
 
 .fileChips {
@@ -814,7 +814,7 @@
 }
 
 .composer textarea:focus {
-  border-color: var(--hd-navy);
+  border-color: light-dark(var(--hd-navy), var(--dk-blue-line));
 }
 
 .sendBtn {
@@ -872,7 +872,7 @@
   max-width: 92vw;
   max-height: 88vh;
   z-index: 61;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 16px;
   border: 1px solid var(--hd-line-strong);
   box-shadow: 0 24px 60px rgba(20, 20, 40, 0.24);
@@ -903,7 +903,7 @@
   height: 34px;
   border-radius: 10px;
   background: var(--hd-navy-tint);
-  color: var(--hd-navy);
+  color: light-dark(var(--hd-navy), var(--dk-blue-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -966,7 +966,7 @@
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid var(--hd-line);
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   flex: none;
 }
 
@@ -1016,7 +1016,7 @@
   align-items: center;
   gap: 7px;
   background: var(--hd-navy-tint);
-  color: var(--hd-navy);
+  color: light-dark(var(--hd-navy), var(--dk-blue-fg));
   border-radius: 999px;
   padding: 7px 13px;
   font-size: 12px;
@@ -1063,7 +1063,7 @@
 }
 
 .ghostBtn {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1.5px solid var(--hd-line-strong);
   color: var(--hd-mid);
 }

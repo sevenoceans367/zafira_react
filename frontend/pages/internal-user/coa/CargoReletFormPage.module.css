@@ -7,9 +7,9 @@
   margin-bottom: 12px;
   padding: 12px 14px;
   font-size: 12px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
 }
 
 /* PHP jQuery validate .error highlight */
@@ -27,8 +27,8 @@
 }
 
 .card {
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-radius: 14px;
   padding: 20px 22px;
   margin-bottom: 18px;
@@ -45,8 +45,8 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: #f0ebff;
-  color: #7c5cff;
+  background: light-dark(#f0ebff, var(--dk-violet-bg));
+  color: light-dark(#7c5cff, var(--dk-violet-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -54,8 +54,8 @@
 }
 
 .standalone .cardHeadIcon {
-  background: #f7e6e9;
-  color: #9e1b32;
+  background: light-dark(#f7e6e9, var(--dk-red-bg));
+  color: light-dark(#9e1b32, var(--dk-red-fg));
 }
 
 .standalone .panelIn .panelHead {
@@ -63,13 +63,13 @@
 }
 
 .standalone .panelIn .resultStrip {
-  background: linear-gradient(160deg, #f7e6e9 0%, #ffffff 75%);
-  border-color: #efc7ce;
+  background: linear-gradient(160deg, light-dark(#f7e6e9, var(--dk-red-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 75%);
+  border-color: light-dark(#efc7ce, var(--dk-red-border));
 }
 
 .standalone .panelOut .resultStrip {
-  background: linear-gradient(160deg, #dfe2e7 0%, #ffffff 75%);
-  border: 1.5px solid #5b6472;
+  background: linear-gradient(160deg, light-dark(#dfe2e7, var(--dk-surface-4)) 0%, light-dark(#ffffff, var(--dk-surface)) 75%);
+  border: 1.5px solid light-dark(#5b6472, var(--dk-border-strong));
 }
 
 .cardHeadIcon svg {
@@ -80,7 +80,7 @@
 .cardTitle {
   font-size: 14.5px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .gridFields {
@@ -115,7 +115,7 @@
 .metaLabel {
   font-size: 11px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -125,9 +125,9 @@
   display: flex;
   align-items: center;
   font-weight: 700;
-  color: #2b3444;
-  background: #f1f2f4;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#2b3444, var(--dk-blue-fg));
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   padding: 0 11px;
   font-size: 13px;
@@ -142,13 +142,13 @@
   width: 100% !important;
   min-height: 37px !important;
   padding: 9px 11px !important;
-  border: 1px solid #dfe2e7 !important;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border)) !important;
   border-radius: 9px !important;
-  background: #fff !important;
+  background: light-dark(#fff, var(--dk-surface)) !important;
   box-shadow: none !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #1b2430 !important;
+  color: light-dark(#1b2430, var(--dk-text)) !important;
 }
 
 .cargoSelectField :global(button) {
@@ -156,13 +156,13 @@
   height: auto !important;
   min-height: 37px !important;
   padding: 9px 11px !important;
-  border: 1px solid #dfe2e7 !important;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border)) !important;
   border-radius: 9px !important;
-  background: #fff !important;
+  background: light-dark(#fff, var(--dk-surface)) !important;
   box-shadow: none !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #1b2430 !important;
+  color: light-dark(#1b2430, var(--dk-text)) !important;
 }
 
 .vesselField :global(button) {
@@ -170,13 +170,13 @@
   height: auto !important;
   min-height: 37px !important;
   padding: 9px 11px !important;
-  border: 1px solid #dfe2e7 !important;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border)) !important;
   border-radius: 9px !important;
-  background: #fff !important;
+  background: light-dark(#fff, var(--dk-surface)) !important;
   box-shadow: none !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #1b2430 !important;
+  color: light-dark(#1b2430, var(--dk-text)) !important;
 }
 
 .metaField input,
@@ -184,20 +184,20 @@
 .metaField textarea,
 .metaField :global(.form-control) {
   width: 100%;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   padding: 9px 11px;
   font-size: 13px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   font-family: inherit;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   outline: none;
   box-sizing: border-box;
 }
 
 .readonly {
-  background: #f1f2f4 !important;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3)) !important;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 700;
 }
 
@@ -205,7 +205,7 @@
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  background: #eef0f3;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
   border-radius: 10px 10px 0 0;
   padding: 6px 8px 0;
 }
@@ -221,7 +221,7 @@
   border-radius: 8px 8px 0 0;
   border: 1.5px solid transparent;
   margin-bottom: -1px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   background: none;
   font-family: inherit;
   transition: background 0.15s, border-color 0.15s;
@@ -234,18 +234,18 @@
 }
 
 .tabButton:hover {
-  background: rgba(255, 255, 255, 0.65);
+  background: light-dark(rgba(255, 255, 255, 0.65), color-mix(in srgb, var(--dk-surface) 65%, transparent));
 }
 
 .tabButtonActive {
-  background: #fff;
-  border: 1.5px solid #dfe2e7;
-  border-bottom-color: #fff;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
+  border-bottom-color: light-dark(#fff, var(--dk-surface));
 }
 
 .tabPanelCard {
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-top: none;
   border-radius: 0 0 14px 14px;
   padding: 22px;
@@ -273,7 +273,7 @@
 .cargoStripLabel {
   font-size: 11px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin-bottom: 6px;
@@ -284,15 +284,15 @@
   font-family: var(--font-family-heading, inherit);
   font-weight: 700;
   font-size: 15px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .plannedCargoBox {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
   border-radius: 9px;
   padding: 10px 12px;
   font-size: 12.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   min-height: 38px;
 }
 
@@ -345,7 +345,7 @@
 }
 
 .panel {
-  border: 1.5px solid #dfe2e7;
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 14px;
   overflow: hidden;
   min-width: 0;
@@ -393,7 +393,7 @@
 .blockTitle {
   font-size: 12.5px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   margin: 0 0 9px;
 }
 
@@ -418,13 +418,13 @@
 .inlineLabel {
   font-size: 10.5px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
 .requiredMark {
-  color: #c0392b;
+  color: light-dark(#c0392b, var(--dk-red-fg));
   font-weight: 700;
 }
 
@@ -438,13 +438,13 @@
   width: 100%;
   min-height: 34px;
   padding: 7px 9px;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 7px;
   font-size: 12.5px;
   font-family: inherit;
   box-sizing: border-box;
-  background: #fff;
-  color: #1b2430;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .field textarea,
@@ -463,7 +463,7 @@
 
 .nestedTable th,
 .nestedTable td {
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   padding: 7px 10px;
   vertical-align: middle;
   min-width: 0;
@@ -479,9 +479,9 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
-  background: #fafbfc;
-  border-bottom: 1px solid #dfe2e7;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
@@ -494,8 +494,8 @@
 }
 
 .resultStrip {
-  background: #fafbfc;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 10px;
   padding: 12px 14px;
 }
@@ -553,14 +553,14 @@
 }
 
 .btnOutline {
-  background: #fff;
-  border: 1.5px solid #dfe2e7;
-  color: #5b6472;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .btnOutline:hover {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnOrange {
@@ -605,35 +605,35 @@
 .speedTable td,
 .consumeTable th,
 .consumeTable td {
-  border: 1px solid #eceef2;
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   padding: 8px 10px;
 }
 
 .speedTable th,
 .consumeTable th {
-  background: #fafbfc;
-  color: #5b6472;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 700;
   font-size: 11px;
   text-transform: uppercase;
 }
 
 .rowLabel {
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   font-weight: 600;
   white-space: nowrap;
 }
 
 .sectionAccent {
   margin: 4px 0 8px;
-  color: #e67e22;
+  color: light-dark(#e67e22, var(--dk-orange-fg));
   font-size: 13px;
   font-weight: 700;
 }
 
 .fieldHint {
   font-size: 10.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   line-height: 1.4;
   margin-top: 2px;
 }
@@ -667,13 +667,13 @@
 .calcNote {
   font-size: 11px;
   font-weight: 600;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .profitField {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #dfe2e7;
+  border-top: 1px solid light-dark(#dfe2e7, var(--dk-border));
 }
 
 .profitField .field {
@@ -686,11 +686,11 @@
 }
 
 .profitPositive {
-  color: #0fa836 !important;
+  color: light-dark(#0fa836, var(--dk-green-fg)) !important;
 }
 
 .profitNegative {
-  color: #e4483b !important;
+  color: light-dark(#e4483b, var(--dk-red-fg)) !important;
 }
 
 .notesGap {
@@ -699,8 +699,8 @@
 
 .docsSection {
   margin-top: 16px;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 14px;
   overflow: hidden;
 }
@@ -712,11 +712,11 @@
   flex-wrap: wrap;
   gap: 14px;
   padding: 14px 18px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
 }
 
 .docsSectionHeadGrey {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .docsSectionTitleWrap {
@@ -730,13 +730,13 @@
 .docsSectionTitle {
   font-size: 13.5px;
   font-weight: 800;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .docsCount {
   margin-left: auto;
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-size: 11px;
   font-weight: 700;
   border-radius: 999px;
@@ -763,8 +763,8 @@
 }
 
 .sectionIcoNavy {
-  background: #e6eaf1;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .dropzone {
@@ -773,10 +773,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1.5px dashed #dfe2e7;
+  border: 1.5px dashed light-dark(#dfe2e7, var(--dk-border));
   border-radius: 12px;
   padding: 22px 16px;
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   cursor: pointer;
   text-align: center;
   transition: background 0.15s, border-color 0.15s;
@@ -784,16 +784,16 @@
 
 .dropzone:hover,
 .dropzoneActive {
-  background: #e6eaf1;
-  border-color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  border-color: light-dark(#274670, var(--dk-blue-line));
 }
 
 .dropzoneIcon {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #e6eaf1;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  color: light-dark(#274670, var(--dk-blue-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -806,13 +806,13 @@
 
 .dropzoneText {
   font-size: 12px;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 600;
   line-height: 1.4;
 }
 
 .dropzoneText b {
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .fileList {
@@ -832,7 +832,7 @@
 }
 
 .fileRow:hover {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .fileName {
@@ -842,7 +842,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 700;
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
   text-decoration: none;
 }
 
@@ -851,7 +851,7 @@ a.fileName:hover {
 }
 
 .filePending {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
 }
 

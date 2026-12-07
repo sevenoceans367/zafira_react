@@ -12,8 +12,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px 18px;
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-bottom: none;
   border-radius: 14px 14px 0 0;
 }
@@ -37,7 +37,7 @@
 
 .actionRowRight {
   font-size: 12.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .hScrollGroup {
@@ -50,9 +50,9 @@
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  border: 1px solid #dfe2e7;
-  background: #fff;
-  color: #5b6472;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -85,8 +85,8 @@
 }
 
 .hScrollBtn:hover:not(:disabled) {
-  background: #f1f2f4;
-  color: #274670;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .hScrollBtn:hover:not(:disabled) .hScrollIcon {
@@ -94,14 +94,14 @@
 }
 
 .hScrollBtn:disabled {
-  color: #c5cad3;
-  background: #fff;
+  color: light-dark(#c5cad3, var(--dk-text-4));
+  background: light-dark(#fff, var(--dk-surface));
   cursor: default;
 }
 
 .tableCard {
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-radius: 0 0 14px 14px;
   overflow: hidden;
 }
@@ -132,20 +132,20 @@
 
 .fadeLeft::before {
   left: 0;
-  background: linear-gradient(90deg, #fff 12%, rgba(255, 255, 255, 0));
+  background: linear-gradient(90deg, light-dark(#fff, var(--dk-surface)) 12%, rgba(255, 255, 255, 0));
 }
 
 .fadeRight::after {
   right: 0;
-  background: linear-gradient(270deg, #fff 12%, rgba(255, 255, 255, 0));
+  background: linear-gradient(270deg, light-dark(#fff, var(--dk-surface)) 12%, rgba(255, 255, 255, 0));
 }
 
 .tableFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #eceef2;
-  background: #fff;
+  border-top: 1px solid light-dark(#eceef2, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .tableFooter > * {

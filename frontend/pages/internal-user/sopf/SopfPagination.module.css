@@ -7,12 +7,12 @@
   width: 100%;
   padding: 14px 18px;
   font-size: 12.5px;
-  color: #57626f;
+  color: light-dark(#57626f, var(--dk-text-2));
   box-sizing: border-box;
 }
 
 .summary {
-  color: #57626f;
+  color: light-dark(#57626f, var(--dk-text-2));
   font-size: 12.5px;
 }
 
@@ -31,7 +31,7 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #57626f;
+  color: light-dark(#57626f, var(--dk-text-2));
   cursor: pointer;
   padding: 0;
 }
@@ -42,8 +42,8 @@
 }
 
 .pgArrow:hover:not(:disabled) {
-  background: #f8f9fa;
-  color: #1b2733;
+  background: light-dark(#f8f9fa, var(--dk-surface-2));
+  color: light-dark(#1b2733, var(--dk-text));
 }
 
 .pgArrow:disabled {
@@ -52,8 +52,8 @@
 }
 
 .pgNum {
-  background: #dfe2e7;
-  color: #1b2733;
+  background: light-dark(#dfe2e7, var(--dk-surface-4));
+  color: light-dark(#1b2733, var(--dk-text));
   border-radius: 6px;
   padding: 3px 10px;
   font-weight: 700;

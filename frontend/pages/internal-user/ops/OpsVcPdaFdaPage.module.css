@@ -1,23 +1,23 @@
 .page {
   position: relative;
   --navy: #274670;
-  --navy-tint: #e6eaf1;
+  --navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
   --orange: #f4652c;
-  --orange-tint: #fdece4;
+  --orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
   --teal: #14919b;
   --blue: #3b82f6;
-  --blue-tint: #eaf1fe;
+  --blue-tint: light-dark(#eaf1fe, var(--dk-blue-bg));
   --violet: #7c5cfc;
-  --grey-accent: #5b6472;
-  --grey-tint: #eef0f3;
-  --line: #eceef2;
-  --line-strong: #dfe2e7;
-  --text-dark: #1b2430;
-  --text-mid: #5b6472;
-  --text-light: #8a93a2;
-  --field-grey: #f1f2f4;
+  --grey-accent: light-dark(#5b6472, var(--dk-text-2));
+  --grey-tint: light-dark(#eef0f3, var(--dk-surface-3));
+  --line: light-dark(#eceef2, var(--dk-border));
+  --line-strong: light-dark(#dfe2e7, var(--dk-border));
+  --text-dark: light-dark(#1b2430, var(--dk-text));
+  --text-mid: light-dark(#5b6472, var(--dk-text-2));
+  --text-light: light-dark(#8a93a2, var(--dk-text-3));
+  --field-grey: light-dark(#f1f2f4, var(--dk-surface-3));
   --green: #0fa836;
-  --green-tint: #e8f8ec;
+  --green-tint: light-dark(#e8f8ec, var(--dk-green-bg));
   --red: #e4483b;
   --cyan: #22b8cf;
 }
@@ -26,9 +26,9 @@
   margin-bottom: 16px;
   padding: 12px 14px;
   font-size: 12px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   border-radius: 8px;
 }
 
@@ -41,7 +41,7 @@
 }
 
 .vstrip {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 16px 20px;
@@ -87,7 +87,7 @@
 }
 
 .idLink {
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
   text-decoration: underline;
   cursor: pointer;
   background: none;
@@ -109,7 +109,7 @@
   align-items: center;
   font-size: 11px;
   font-weight: 700;
-  color: var(--orange);
+  color: light-dark(var(--orange), var(--dk-orange-fg));
   background: var(--orange-tint);
   border-radius: 6px;
   padding: 3px 8px;
@@ -135,9 +135,9 @@
   gap: 9px;
   padding: 11px 16px;
   border-radius: 11px;
-  border: 1.5px solid #dfe2e7;
-  background: #fff;
-  color: #5b6472;
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
@@ -146,21 +146,21 @@
 }
 
 .portTab:hover {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .portTabActive {
-  background: #e6eaf1;
-  border-color: #274670;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  border-color: light-dark(#274670, var(--dk-blue-line));
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .ptIco {
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -190,7 +190,7 @@
 }
 
 .empty a {
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
   font-weight: 700;
   text-decoration: none;
 }
@@ -200,7 +200,7 @@
 }
 
 .summaryCard {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 16px 20px;
@@ -228,7 +228,7 @@
   height: 22px;
   border-radius: 7px;
   background: var(--blue-tint);
-  color: var(--blue);
+  color: light-dark(var(--blue), var(--dk-blue-fg));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -281,18 +281,18 @@
 }
 
 .chipDraft {
-  background: #e5f7fa;
-  color: var(--cyan);
+  background: light-dark(#e5f7fa, var(--dk-cyan-bg));
+  color: light-dark(var(--cyan), var(--dk-cyan-fg));
 }
 
 .chipSubmitted {
   background: var(--orange-tint);
-  color: var(--orange);
+  color: light-dark(var(--orange), var(--dk-orange-fg));
 }
 
 .chipApproved {
   background: var(--green-tint);
-  color: var(--green);
+  color: light-dark(var(--green), var(--dk-green-fg));
 }
 
 .figRow {
@@ -318,11 +318,11 @@
 }
 
 .figNeg {
-  color: var(--red);
+  color: light-dark(var(--red), var(--dk-red-fg));
 }
 
 .figPos {
-  color: var(--green);
+  color: light-dark(var(--green), var(--dk-green-fg));
 }
 
 .btnOutline {
@@ -332,7 +332,7 @@
   font-size: 12px;
   font-weight: 700;
   color: var(--text-mid);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   padding: 8px 13px;
@@ -356,7 +356,7 @@
   cursor: pointer;
   white-space: nowrap;
   background: var(--green-tint);
-  color: var(--green);
+  color: light-dark(var(--green), var(--dk-green-fg));
   font-family: inherit;
 }
 
@@ -381,7 +381,7 @@
 
 .modal {
   width: min(800px, 100%);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 16px;
   border: 1px solid var(--line-strong);
   box-shadow: 0 30px 70px rgba(20, 20, 40, 0.28);
@@ -408,7 +408,7 @@
   height: 32px;
   border-radius: 9px;
   background: var(--navy-tint);
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -438,7 +438,7 @@
   height: 30px;
   border-radius: 50%;
   border: 1.5px solid var(--line-strong);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   color: var(--text-mid);
   display: flex;
   align-items: center;
@@ -501,10 +501,10 @@
 
 .segBtnActive {
   border: none;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   font-size: 12px;
   font-weight: 700;
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
   padding: 6px 14px;
   border-radius: 6px;
   cursor: pointer;
@@ -530,7 +530,7 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--text-light);
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 9px 12px;
   border-bottom: 1px solid var(--line-strong);
   white-space: nowrap;
@@ -580,7 +580,7 @@
 }
 
 .varNeg {
-  color: var(--red);
+  color: light-dark(var(--red), var(--dk-red-fg));
 }
 
 .remarksGrid {

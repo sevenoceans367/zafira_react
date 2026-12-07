@@ -1,28 +1,28 @@
 .page {
   --navy: #274670;
-  --navy-tint: #e6eaf1;
-  --navy-tint-strong: #d3dae7;
+  --navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
+  --navy-tint-strong: light-dark(#d3dae7, var(--dk-surface-5));
   --orange: #f4652c;
-  --orange-tint: #fdece4;
-  --orange-tint-strong: #fbd9c9;
-  --orange-line: #f7a47d;
+  --orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
+  --orange-tint-strong: light-dark(#fbd9c9, var(--dk-orange-bg));
+  --orange-line: light-dark(#f7a47d, var(--dk-orange-border));
   --purple: #6c47ff;
-  --purple-tint: #eee9ff;
-  --purple-tint-strong: #ded4ff;
+  --purple-tint: light-dark(#eee9ff, var(--dk-violet-bg));
+  --purple-tint-strong: light-dark(#ded4ff, var(--dk-violet-bg));
   --brown: #8b5e3c;
-  --brown-tint: #f3eae0;
-  --brown-tint-strong: #e9d8c6;
-  --page-bg: #f4f5f7;
-  --line: #eceef2;
-  --line-strong: #d8dce3;
-  --text-dark: #1b2733;
-  --text-mid: #57626f;
-  --text-light: #8a93a0;
+  --brown-tint: light-dark(#f3eae0, var(--dk-amber-bg));
+  --brown-tint-strong: light-dark(#e9d8c6, var(--dk-amber-bg));
+  --page-bg: light-dark(#f4f5f7, var(--dk-surface-3));
+  --line: light-dark(#eceef2, var(--dk-border));
+  --line-strong: light-dark(#d8dce3, var(--dk-border));
+  --text-dark: light-dark(#1b2733, var(--dk-text));
+  --text-mid: light-dark(#57626f, var(--dk-text-2));
+  --text-light: light-dark(#8a93a0, var(--dk-text-3));
   --green: #0fa836;
-  --green-tint: #e8f8ec;
-  --red-tint: #ffeceb;
-  --field-grey: #f1f2f4;
-  --field-grey-border: #e4e6e9;
+  --green-tint: light-dark(#e8f8ec, var(--dk-green-bg));
+  --red-tint: light-dark(#ffeceb, var(--dk-red-bg));
+  --field-grey: light-dark(#f1f2f4, var(--dk-surface-3));
+  --field-grey-border: light-dark(#e4e6e9, var(--dk-border));
 
   box-sizing: border-box;
 }
@@ -33,7 +33,7 @@
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  background: #e8eef5;
+  background: light-dark(#e8eef5, var(--dk-surface-4));
 }
 
 .map {
@@ -41,16 +41,16 @@
   height: 70vh;
   min-height: 360px;
   max-height: 80vh;
-  background: #e8eef5;
+  background: light-dark(#e8eef5, var(--dk-surface-4));
 }
 
 .map :global(.leaflet-container) {
-  background: #e8eef5;
+  background: light-dark(#e8eef5, var(--dk-surface-4));
   font-family: inherit;
 }
 
 .map :global(.leaflet-control-attribution) {
-  background: rgba(255, 255, 255, 0.75);
+  background: light-dark(rgba(255, 255, 255, 0.75), color-mix(in srgb, var(--dk-surface) 75%, transparent));
   color: var(--text-light);
   font-size: 10px;
   border: none;
@@ -72,7 +72,7 @@
   height: 34px !important;
   line-height: 34px !important;
   color: var(--text-mid) !important;
-  background: #fff !important;
+  background: light-dark(#fff, var(--dk-surface)) !important;
   border-bottom-color: var(--line) !important;
 }
 
@@ -100,7 +100,7 @@
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
   background: var(--navy);
-  border: 2px solid #fff;
+  border: 2px solid light-dark(#fff, var(--dk-surface));
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   display: flex;
   align-items: center;
@@ -119,8 +119,8 @@
   font-family: var(--font-family-heading);
   font-weight: 700;
   font-size: 10px;
-  color: var(--navy);
-  background: #fff;
+  color: light-dark(var(--navy), var(--dk-blue-fg));
+  background: light-dark(#fff, var(--dk-surface));
   padding: 2px 7px;
   border-radius: 5px;
   border: 1px solid var(--line-strong);
@@ -137,7 +137,7 @@
 }
 
 .vesselPinActive .pinLabel {
-  color: var(--orange);
+  color: light-dark(var(--orange), var(--dk-orange-fg));
   border-color: var(--orange-line);
 }
 
@@ -146,7 +146,7 @@
   z-index: 650;
   width: 240px;
   transform: translate(-50%, calc(-100% - 12px));
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 12px;
   border: 1px solid var(--line-strong);
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
@@ -161,7 +161,7 @@
   bottom: -7px;
   width: 12px;
   height: 12px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-right: 1px solid var(--line-strong);
   border-bottom: 1px solid var(--line-strong);
   transform: translateX(-50%) rotate(45deg);
@@ -211,12 +211,12 @@
 
 .tagFrom {
   background: var(--navy-tint);
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
 }
 
 .tagTo {
   background: var(--orange-tint);
-  color: var(--orange);
+  color: light-dark(var(--orange), var(--dk-orange-fg));
 }
 
 .bubbleArrow {
@@ -280,7 +280,7 @@
   bottom: 0;
   width: 390px;
   max-width: 92vw;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: -18px 0 40px rgba(20, 30, 50, 0.18);
   z-index: 1041;
   display: flex;
@@ -304,7 +304,7 @@
   font-family: var(--font-family-heading);
   font-weight: 700;
   font-size: 19px;
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
 }
 
 .panelVesselMeta {

@@ -43,7 +43,7 @@
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .filterField input,
@@ -70,16 +70,16 @@
 }
 
 .flashSuccess {
-  border: 1px solid #badbcc;
-  background: #d1e7dd;
-  color: #0f5132;
+  border: 1px solid light-dark(#badbcc, var(--dk-green-border));
+  background: light-dark(#d1e7dd, var(--dk-green-bg));
+  color: light-dark(#0f5132, var(--dk-green-fg));
 }
 
 .flashError,
 .error {
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
 }
 
 .tableWrap {
@@ -96,33 +96,33 @@
 .table th,
 .table td {
   padding: 12px 14px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid light-dark(#f3f4f6, var(--dk-border-subtle));
   text-align: left;
   vertical-align: top;
 }
 
 .table thead th {
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
   white-space: nowrap;
 }
 
 .table tbody tr:nth-child(even) {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .table tbody tr:hover {
-  background: #f0f7ff;
+  background: light-dark(#f0f7ff, var(--dk-blue-bg));
 }
 
 .emptyCell {
   padding: 24px;
   text-align: center;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .actionCell {
@@ -132,7 +132,7 @@
 .actionIcon {
   border: none;
   background: transparent;
-  color: #1b77a6;
+  color: light-dark(#1b77a6, var(--dk-blue-fg));
   cursor: pointer;
   padding: 2px 6px;
   font-size: 15px;
@@ -144,7 +144,7 @@
 }
 
 .actionDanger {
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
 }
 
 .statusActive,
@@ -158,18 +158,18 @@
 }
 
 .statusActive {
-  background: #d1e7dd;
-  color: #0f5132;
+  background: light-dark(#d1e7dd, var(--dk-green-bg));
+  color: light-dark(#0f5132, var(--dk-green-fg));
 }
 
 .statusCancelled {
-  background: #f8d7da;
-  color: #842029;
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
 }
 
 .statusOps {
-  background: #cff4fc;
-  color: #055160;
+  background: light-dark(#cff4fc, var(--dk-cyan-bg));
+  color: light-dark(#055160, var(--dk-cyan-fg));
 }
 
 .formGrid {
@@ -194,7 +194,7 @@
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .field input,
@@ -256,7 +256,7 @@
   margin: 18px 0 10px;
   font-size: 13px;
   font-weight: 700;
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .formActions {
@@ -275,7 +275,7 @@
 
 .nestedTable th,
 .nestedTable td {
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   padding: 6px 8px;
 }
 
@@ -294,7 +294,7 @@
   width: min(960px, 100%);
   max-height: 90vh;
   overflow: auto;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 8px;
   padding: 16px;
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);

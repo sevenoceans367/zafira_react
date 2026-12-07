@@ -11,14 +11,14 @@
 
 .modal {
   --navy: #274670;
-  --navy-tint: #eef1f6;
+  --navy-tint: light-dark(#eef1f6, var(--dk-surface-3));
   --orange: #f4652c;
-  --orange-tint: #fdece4;
-  --line: #eceef2;
-  --field-grey: #f1f2f4;
-  --text-dark: #1b2733;
-  --text-mid: #57626f;
-  --text-light: #8a93a0;
+  --orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
+  --line: light-dark(#eceef2, var(--dk-border));
+  --field-grey: light-dark(#f1f2f4, var(--dk-surface-3));
+  --text-dark: light-dark(#1b2733, var(--dk-text));
+  --text-mid: light-dark(#57626f, var(--dk-text-2));
+  --text-light: light-dark(#8a93a0, var(--dk-text-3));
   --close-blue: #376eb8;
 
   width: min(900px, 92vw);
@@ -26,7 +26,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 18px;
   box-shadow: 0 24px 56px rgba(15, 25, 40, 0.35);
   color: var(--text-dark);
@@ -46,7 +46,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
 }
 
 .close {
@@ -160,12 +160,12 @@
 
 .tagFrom {
   background: var(--navy-tint);
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
 }
 
 .tagTo {
   background: var(--orange-tint);
-  color: var(--orange);
+  color: light-dark(var(--orange), var(--dk-orange-fg));
 }
 
 .footer {
@@ -178,22 +178,22 @@
 
 .closeBtn {
   border-radius: 999px !important;
-  background: #fff !important;
-  border: 1.5px solid var(--close-blue) !important;
-  color: var(--close-blue) !important;
+  background: light-dark(#fff, var(--dk-surface)) !important;
+  border: 1.5px solid light-dark(var(--close-blue), var(--dk-blue-line)) !important;
+  color: light-dark(var(--close-blue), var(--dk-blue-fg)) !important;
   font-weight: 700 !important;
   padding: 10px 26px !important;
 }
 
 .closeBtn:hover:not(:disabled) {
-  background: #eaf1fe !important;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg)) !important;
 }
 
 .copyBtn {
   border-radius: 999px !important;
   background: rgba(244, 101, 44, 0.08) !important;
   border: 1.5px solid rgba(244, 101, 44, 0.35) !important;
-  color: var(--orange) !important;
+  color: light-dark(var(--orange), var(--dk-orange-fg)) !important;
   font-weight: 700 !important;
   padding: 10px 26px !important;
 }

@@ -11,16 +11,16 @@
 }
 
 .flashSuccess {
-  border: 1px solid #badbcc;
-  background: #d1e7dd;
-  color: #0f5132;
+  border: 1px solid light-dark(#badbcc, var(--dk-green-border));
+  background: light-dark(#d1e7dd, var(--dk-green-bg));
+  color: light-dark(#0f5132, var(--dk-green-fg));
 }
 
 .flashError,
 .error {
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
 }
 
 .hcardGrid {
@@ -37,13 +37,13 @@
 }
 
 .hcardFin {
-  background: linear-gradient(135deg, #f2edff 0%, #ffffff 65%);
-  border-color: #ddd2ff;
+  background: linear-gradient(135deg, light-dark(#f2edff, var(--dk-violet-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#ddd2ff, var(--dk-violet-border));
 }
 
 .hcardCnt {
-  background: linear-gradient(135deg, #f1f2f4 0%, #ffffff 65%);
-  border-color: #dfe2e7;
+  background: linear-gradient(135deg, light-dark(#f1f2f4, var(--dk-surface-3)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#dfe2e7, var(--dk-border));
 }
 
 .hcardHead {
@@ -83,7 +83,7 @@
   margin: 0 0 6px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .hcardValue {
@@ -92,14 +92,14 @@
   font-weight: 700;
   font-size: 29px;
   line-height: 1;
-  color: #2b3444;
+  color: light-dark(#2b3444, var(--dk-blue-fg));
 }
 
 .statusTabs {
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  background: #eef0f3;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
   border-radius: 10px 10px 0 0;
   padding: 6px 8px 0;
 }
@@ -115,7 +115,7 @@
   border-radius: 8px 8px 0 0;
   border: 1.5px solid transparent;
   margin-bottom: -1px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   background: none;
   font-family: inherit;
   transition: background 0.15s, border-color 0.15s;
@@ -128,13 +128,13 @@
 }
 
 .statusTab:hover {
-  background: rgba(255, 255, 255, 0.65);
+  background: light-dark(rgba(255, 255, 255, 0.65), color-mix(in srgb, var(--dk-surface) 65%, transparent));
 }
 
 .statusTabActive {
-  background: #fff;
-  border: 1.5px solid #dfe2e7;
-  border-bottom-color: #fff;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
+  border-bottom-color: light-dark(#fff, var(--dk-surface));
 }
 
 .actionRow {
@@ -143,8 +143,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px 18px;
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-top: none;
 }
 
@@ -157,7 +157,7 @@
 
 .actionRowRight {
   font-size: 12.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .btnAdd {
@@ -196,17 +196,17 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: #fff;
-  color: #5b6472;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   cursor: pointer;
   padding: 0;
 }
 
 .btnMore:hover {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnMore svg {
@@ -220,8 +220,8 @@
   left: 0;
   z-index: 20;
   min-width: 170px;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(20, 30, 50, 0.12);
   overflow: hidden;
@@ -237,7 +237,7 @@
   padding: 10px 14px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   background: none;
   border: none;
   cursor: pointer;
@@ -246,18 +246,18 @@
 
 .menuIcon {
   display: inline-flex;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
   flex: none;
 }
 
 .menuItem:hover {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .tableCard {
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-top: none;
   border-radius: 0 0 14px 14px;
   overflow: hidden;
@@ -279,18 +279,18 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #8a93a2;
-  background: #fafbfc;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 12px 14px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
 .grid tbody td {
   padding: 14px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   font-size: 13px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -300,7 +300,7 @@
 }
 
 .grid tbody tr:hover {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .cellNum {
@@ -316,7 +316,7 @@
 
 .coaId {
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .reletCell {
@@ -328,15 +328,15 @@
 
 .reletNo {
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .coaLinkChip {
   font-size: 10.5px;
   font-weight: 700;
-  color: #6c47ff;
-  background: #efeaff;
-  border: 1px solid #ddd2ff;
+  color: light-dark(#6c47ff, var(--dk-violet-fg));
+  background: light-dark(#efeaff, var(--dk-violet-bg));
+  border: 1px solid light-dark(#ddd2ff, var(--dk-violet-border));
   border-radius: 999px;
   padding: 3px 9px;
   cursor: pointer;
@@ -345,12 +345,12 @@
 }
 
 .coaLinkChip:hover {
-  background: #ddd2ff;
+  background: light-dark(#ddd2ff, var(--dk-violet-bg));
 }
 
 .cellVessel {
   font-weight: 400;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .reletGrid {
@@ -367,13 +367,13 @@
   border: 1.5px solid #f4652c;
   cursor: pointer;
   white-space: nowrap;
-  background: #fdece4;
-  color: #f4652c;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
+  color: light-dark(#f4652c, var(--dk-orange-fg));
   font-family: inherit;
 }
 
 .pillAction:hover {
-  background: #fbd9c9;
+  background: light-dark(#fbd9c9, var(--dk-orange-bg));
 }
 
 .iconBtn {
@@ -383,7 +383,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   background: none;
   border: none;
   padding: 0;
@@ -392,8 +392,8 @@
 }
 
 .iconBtn:hover {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .iconBtn svg {
@@ -402,12 +402,12 @@
 }
 
 .iconDanger {
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
 }
 
 .iconDanger:hover {
-  background: #fdecea;
-  color: #b42318;
+  background: light-dark(#fdecea, var(--dk-red-bg));
+  color: light-dark(#b42318, var(--dk-red-fg));
 }
 
 .recapCell {
@@ -423,19 +423,19 @@
   font-weight: 700;
   padding: 5px 11px;
   border-radius: 999px;
-  background: #efeaff;
-  color: #6c47ff;
+  background: light-dark(#efeaff, var(--dk-violet-bg));
+  color: light-dark(#6c47ff, var(--dk-violet-fg));
   white-space: nowrap;
 }
 
 .statusCompleted {
-  background: #e3f4f4;
-  color: #14919b;
+  background: light-dark(#e3f4f4, var(--dk-teal-bg));
+  color: light-dark(#14919b, var(--dk-teal-fg));
 }
 
 .statusCancelled {
-  background: #fdecea;
-  color: #b4291f;
+  background: light-dark(#fdecea, var(--dk-red-bg));
+  color: light-dark(#b4291f, var(--dk-red-fg));
 }
 
 .tableFooter {
@@ -444,14 +444,14 @@
   justify-content: space-between;
   padding: 8px 12px 8px 18px;
   font-size: 12.5px;
-  color: #5b6472;
-  border-top: 1px solid #eceef2;
+  color: light-dark(#5b6472, var(--dk-text-2));
+  border-top: 1px solid light-dark(#eceef2, var(--dk-border));
 }
 
 .emptyCell {
   padding: 24px !important;
   text-align: center !important;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   white-space: normal !important;
 }
 
@@ -472,9 +472,9 @@
   width: 1080px;
   max-width: 100%;
   max-height: 88vh;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 16px;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   box-shadow: 0 24px 60px rgba(20, 20, 40, 0.24);
   overflow: hidden;
 }
@@ -485,7 +485,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 16px 22px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   flex-wrap: wrap;
   flex: none;
 }
@@ -501,15 +501,15 @@
   font-family: var(--font-family-heading, inherit);
   font-weight: 700;
   font-size: 16px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .cttChip {
   font-size: 11.5px;
   font-weight: 700;
-  color: #6c47ff;
-  background: #efeaff;
-  border: 1px solid #ddd2ff;
+  color: light-dark(#6c47ff, var(--dk-violet-fg));
+  background: light-dark(#efeaff, var(--dk-violet-bg));
+  border: 1px solid light-dark(#ddd2ff, var(--dk-violet-border));
   border-radius: 999px;
   padding: 4px 12px;
 }
@@ -518,9 +518,9 @@
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  color: #5b6472;
-  background: #f1f2f4;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#5b6472, var(--dk-text-2));
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 999px;
   padding: 4px 11px;
   text-transform: uppercase;
@@ -534,16 +534,16 @@
   width: 30px;
   height: 30px;
   flex: none;
-  color: #5b6472;
-  background: #fff;
-  border: 1.5px solid #dfe2e7;
+  color: light-dark(#5b6472, var(--dk-text-2));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 50%;
   cursor: pointer;
 }
 
 .btnClose:hover {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnClose svg {
@@ -594,19 +594,19 @@
 }
 
 .spotIcon {
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .reletIcon {
-  color: #9e1b32;
+  color: light-dark(#9e1b32, var(--dk-red-fg));
 }
 
 .spotTitle {
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .reletTitle {
-  color: #9e1b32;
+  color: light-dark(#9e1b32, var(--dk-red-fg));
 }
 
 .amSectionControls {
@@ -625,7 +625,7 @@
 .amShowCtrl svg {
   width: 13px;
   height: 13px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .btnAddTrade {
@@ -649,29 +649,29 @@
 }
 
 .btnAddSpot {
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
   border-color: #f4652c;
-  background: #fdece4;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
 }
 
 .btnAddSpot:hover:not(:disabled) {
-  background: #fbd9c9;
+  background: light-dark(#fbd9c9, var(--dk-orange-bg));
 }
 
 .btnAddRelet {
-  color: #9e1b32;
-  border-color: #9e1b32;
-  background: #f8e8eb;
+  color: light-dark(#9e1b32, var(--dk-red-fg));
+  border-color: light-dark(#9e1b32, var(--dk-red-line));
+  background: light-dark(#f8e8eb, var(--dk-red-bg));
 }
 
 .btnAddRelet:hover:not(:disabled) {
-  background: #f0d0d6;
+  background: light-dark(#f0d0d6, var(--dk-red-bg));
 }
 
 .btnAddTrade:disabled {
-  color: #8a93a2;
-  border-color: #dfe2e7;
-  background: #f1f2f4;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  border-color: light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
   cursor: not-allowed;
 }
 
@@ -687,18 +687,18 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
-  background: #fafbfc;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 9px 11px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
 .mini tbody td {
   padding: 11px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   font-size: 12.5px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   white-space: nowrap;
 }
 
@@ -707,12 +707,12 @@
 }
 
 .vesselName {
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .vesselType {
   font-size: 11px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .trunc {
@@ -727,14 +727,14 @@
 .amEmptyNote {
   padding: 14px !important;
   font-size: 12px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   white-space: normal !important;
 }
 
 .amLoading {
   padding: 24px 0;
   font-size: 13px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 @media (max-width: 1100px) {

@@ -1,30 +1,30 @@
 .page {
   --dash-navy: #274670;
-  --dash-navy-tint: #e6eaf1;
-  --dash-navy-tint-strong: #d3dae7;
+  --dash-navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
+  --dash-navy-tint-strong: light-dark(#d3dae7, var(--dk-surface-5));
   --dash-orange: #f4652c;
-  --dash-orange-tint: #fdece4;
-  --dash-orange-tint-strong: #fbd9c9;
+  --dash-orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
+  --dash-orange-tint-strong: light-dark(#fbd9c9, var(--dk-orange-bg));
   --dash-teal: #14919b;
-  --dash-teal-tint: #e3f4f4;
-  --dash-teal-tint-strong: #c6e8e9;
+  --dash-teal-tint: light-dark(#e3f4f4, var(--dk-teal-bg));
+  --dash-teal-tint-strong: light-dark(#c6e8e9, var(--dk-teal-bg));
   --dash-purple: #6c47ff;
-  --dash-purple-tint: #eee9ff;
-  --dash-purple-tint-strong: #ded4ff;
+  --dash-purple-tint: light-dark(#eee9ff, var(--dk-violet-bg));
+  --dash-purple-tint-strong: light-dark(#ded4ff, var(--dk-violet-bg));
   --dash-purple-line: #a98dff;
   --dash-blue: #3b82f6;
-  --dash-blue-tint: #eaf1fe;
-  --dash-blue-tint-strong: #d3e3fd;
-  --dash-green-tint: #e8f6ed;
-  --dash-red-tint: #fde8e6;
-  --dash-line: #eceef2;
-  --dash-line-strong: #d8dce3;
-  --dash-text-dark: #1b2733;
-  --dash-text-mid: #57626f;
-  --dash-text-light: #8a93a0;
-  --dash-num-grey: #454c54;
-  --dash-field-grey: #f1f2f4;
-  --dash-card-bg: #ffffff;
+  --dash-blue-tint: light-dark(#eaf1fe, var(--dk-blue-bg));
+  --dash-blue-tint-strong: light-dark(#d3e3fd, var(--dk-blue-bg));
+  --dash-green-tint: light-dark(#e8f6ed, var(--dk-green-bg));
+  --dash-red-tint: light-dark(#fde8e6, var(--dk-red-bg));
+  --dash-line: light-dark(#eceef2, var(--dk-border));
+  --dash-line-strong: light-dark(#d8dce3, var(--dk-border));
+  --dash-text-dark: light-dark(#1b2733, var(--dk-text));
+  --dash-text-mid: light-dark(#57626f, var(--dk-text-2));
+  --dash-text-light: light-dark(#8a93a0, var(--dk-text-3));
+  --dash-num-grey: light-dark(#454c54, var(--dk-text));
+  --dash-field-grey: light-dark(#f1f2f4, var(--dk-surface-3));
+  --dash-card-bg: light-dark(#ffffff, var(--dk-surface));
 
   position: relative;
 }
@@ -32,9 +32,9 @@
 .error {
   margin-bottom: 16px;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: var(--font-size-body, 12px);
   border-radius: 10px;
 }
@@ -47,20 +47,20 @@
   font-weight: 700;
   border-radius: 999px;
   padding: 5px 12px;
-  border: 1.5px solid #8a93a2;
+  border: 1.5px solid light-dark(#8a93a2, var(--dk-border-strong));
   cursor: pointer;
   white-space: nowrap;
-  background: #eef0f3;
-  color: #5b6472;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-family: inherit;
   line-height: 1.15;
   box-shadow: none;
 }
 
 .pillDetails:hover {
-  background: #dfe2e7;
-  color: #5b6472;
-  border-color: #8a93a2;
+  background: light-dark(#dfe2e7, var(--dk-surface-4));
+  color: light-dark(#5b6472, var(--dk-text-2));
+  border-color: light-dark(#8a93a2, var(--dk-border-strong));
 }
 
 /* ---------- Folder-style tab chips ---------- */
@@ -78,7 +78,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
   border-radius: 999px;
   padding: 3px;
   gap: 2px;
@@ -97,7 +97,7 @@
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   cursor: pointer;
   font-family: inherit;
   line-height: 1.2;
@@ -105,7 +105,7 @@
 }
 
 .icpToggleBtn:hover {
-  color: #1b2733;
+  color: light-dark(#1b2733, var(--dk-text));
 }
 
 .icpToggleBtn.icpToggleActive,
@@ -167,31 +167,31 @@
 .tabActive.tabVc {
   background: var(--dash-orange-tint);
   border-color: var(--dash-orange-tint-strong);
-  color: var(--dash-orange);
+  color: light-dark(var(--dash-orange), var(--dk-orange-fg));
 }
 
 .tabActive.tabTc {
   background: var(--dash-teal-tint);
   border-color: var(--dash-teal-tint-strong);
-  color: var(--dash-teal);
+  color: light-dark(var(--dash-teal), var(--dk-teal-fg));
 }
 
 .tabActive.tabCoas {
   background: var(--dash-purple-tint);
   border-color: var(--dash-purple-tint-strong);
-  color: var(--dash-purple);
+  color: light-dark(var(--dash-purple), var(--dk-violet-fg));
 }
 
 .tabActive.tabPeriods {
   background: var(--dash-blue-tint);
   border-color: var(--dash-blue-tint-strong);
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .tabActive.tabNavy {
   background: var(--dash-navy-tint);
   border-color: var(--dash-navy-tint-strong);
-  color: var(--dash-navy);
+  color: light-dark(var(--dash-navy), var(--dk-blue-fg));
 }
 
 .tabPanel {
@@ -244,7 +244,7 @@
   padding: 8px 10px;
   border: 1px solid var(--dash-line-strong);
   border-radius: 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   font-size: var(--font-size-body, 12px);
 }
 
@@ -273,7 +273,7 @@
   font-family: var(--font-family-heading);
   font-size: 19px;
   font-weight: 700;
-  color: var(--dash-navy);
+  color: light-dark(var(--dash-navy), var(--dk-blue-fg));
   line-height: 1.2;
 }
 
@@ -348,7 +348,7 @@
 }
 
 .table tbody tr:nth-child(even) {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .table tbody tr:hover {
@@ -482,27 +482,27 @@
 }
 
 .sparkCardOrange {
-  background: linear-gradient(135deg, #fff3ec 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-orange-tint-strong);
 }
 
 .sparkCardTeal {
-  background: linear-gradient(135deg, #e3f4f4 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-teal-tint-strong);
 }
 
 .sparkCardNavy {
-  background: linear-gradient(135deg, #ecf1f8 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#ecf1f8, var(--dk-surface-3)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-navy-tint-strong);
 }
 
 .sparkCardPurple {
-  background: linear-gradient(135deg, #eee9ff 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#eee9ff, var(--dk-violet-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-purple-tint-strong);
 }
 
 .sparkCardBlue {
-  background: linear-gradient(135deg, #eaf1fe 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#eaf1fe, var(--dk-blue-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-blue-tint-strong);
 }
 
@@ -606,9 +606,9 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #8a4a1f;
-  background: #fff7ed;
-  border: 1px solid #fbd9c9;
+  color: light-dark(#8a4a1f, var(--dk-orange-fg));
+  background: light-dark(#fff7ed, var(--dk-amber-bg));
+  border: 1px solid light-dark(#fbd9c9, var(--dk-orange-border));
   border-radius: 999px;
   padding: 3px 8px;
   white-space: nowrap;
@@ -666,8 +666,8 @@
   font-weight: 700;
   padding: 4px 9px;
   border-radius: 999px;
-  background: #e8f8ec;
-  color: #0b7a28;
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .barchart {
@@ -819,7 +819,7 @@
   font-family: var(--font-family-heading);
   font-weight: 700;
   font-size: 14.5px;
-  color: var(--dash-purple);
+  color: light-dark(var(--dash-purple), var(--dk-violet-fg));
 }
 
 .coaMeta {
@@ -848,7 +848,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--dash-orange-tint);
-  color: var(--dash-orange);
+  color: light-dark(var(--dash-orange), var(--dk-orange-fg));
 }
 
 .paceTop {
@@ -862,7 +862,7 @@
 .paceId {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--dash-purple);
+  color: light-dark(var(--dash-purple), var(--dk-violet-fg));
 }
 
 .routeChips {
@@ -876,7 +876,7 @@
 .routeChips span {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--dash-orange);
+  color: light-dark(var(--dash-orange), var(--dk-orange-fg));
   background: var(--dash-orange-tint);
   border: 1px solid var(--dash-orange-tint-strong);
   border-radius: 999px;
@@ -1008,16 +1008,16 @@
 }
 
 .shipChip_next {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 2px solid var(--dash-orange);
-  color: var(--dash-orange);
+  color: light-dark(var(--dash-orange), var(--dk-orange-fg));
   box-shadow: 0 0 0 3px var(--dash-orange-tint);
 }
 
 .shipChip_upcoming {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1.5px dashed var(--dash-purple-line, #a98dff);
-  color: var(--dash-purple-line, #a98dff);
+  color: light-dark(var(--dash-purple-line, #a98dff), var(--dk-violet-fg));
 }
 
 .shipTip {
@@ -1065,13 +1065,13 @@
 }
 
 .legendSwNext {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 2px solid var(--dash-orange);
   box-sizing: border-box;
 }
 
 .legendSwUpcoming {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1.5px dashed var(--dash-purple-line, #a98dff);
   box-sizing: border-box;
 }
@@ -1109,7 +1109,7 @@
   height: 12px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  border: 2px solid #fff;
+  border: 2px solid light-dark(#fff, var(--dk-surface));
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
 
@@ -1120,15 +1120,15 @@
 }
 
 .pipelineDays.urgent {
-  color: #c22a20;
+  color: light-dark(#c22a20, var(--dk-red-fg));
 }
 
 .pipelineDays.soon {
-  color: #b8791a;
+  color: light-dark(#b8791a, var(--dk-amber-fg));
 }
 
 .pipelineDays.ok {
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .mtmCard {
@@ -1162,7 +1162,7 @@
 .mtmBox b {
   font-family: var(--font-family-heading);
   font-size: 18px;
-  color: var(--dash-navy);
+  color: light-dark(var(--dash-navy), var(--dk-blue-fg));
 }
 
 .mtmDelta {
@@ -1173,13 +1173,13 @@
 }
 
 .mtmUp {
-  background: #e8f8ec;
-  color: #0b7a28;
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .mtmDown {
-  background: #ffeceb;
-  color: #c22a20;
+  background: light-dark(#ffeceb, var(--dk-red-bg));
+  color: light-dark(#c22a20, var(--dk-red-fg));
 }
 
 .chipToggle {
@@ -1202,7 +1202,7 @@
 }
 
 .chipToggleActive {
-  background: #fff !important;
+  background: light-dark(#fff, var(--dk-surface)) !important;
   color: var(--dash-text-dark) !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -1217,8 +1217,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 10px 26px rgba(30, 79, 168, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  border: 1px solid light-dark(rgba(255, 255, 255, 0.7), var(--dk-border));
+  box-shadow: 0 10px 26px rgba(30, 79, 168, 0.1), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), var(--dk-border));
 }
 
 .kpiTile::before {
@@ -1241,42 +1241,42 @@
 }
 
 .kpiFixed {
-  background: linear-gradient(135deg, #eaf3fe 0%, #d8ecff 55%, #ffffff 100%);
+  background: linear-gradient(135deg, light-dark(#eaf3fe, var(--dk-blue-bg)) 0%, light-dark(#d8ecff, var(--dk-blue-bg)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
 }
 
 .kpiFixed::before {
-  background: radial-gradient(circle, #aecdfe 0%, transparent 72%);
+  background: radial-gradient(circle, light-dark(#aecdfe, var(--dk-blue-border)) 0%, transparent 72%);
 }
 
 .kpiFixed .kpiIcon,
 .kpiFixed .kpiDelta {
-  color: #1450a8;
+  color: light-dark(#1450a8, var(--dk-blue-fg));
 }
 
 .kpiProgress {
-  background: linear-gradient(135deg, #fff3ec 0%, #fde1d2 55%, #ffffff 100%);
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#fde1d2, var(--dk-orange-bg)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
 }
 
 .kpiProgress::before {
-  background: radial-gradient(circle, #fbb988 0%, transparent 72%);
+  background: radial-gradient(circle, light-dark(#fbb988, var(--dk-orange-border)) 0%, transparent 72%);
 }
 
 .kpiProgress .kpiIcon,
 .kpiProgress .kpiDelta {
-  color: #b03d0b;
+  color: light-dark(#b03d0b, var(--dk-orange-fg));
 }
 
 .kpiCompleted {
-  background: linear-gradient(135deg, #e8f6f7 0%, #cdeaf0 55%, #ffffff 100%);
+  background: linear-gradient(135deg, light-dark(#e8f6f7, var(--dk-teal-bg)) 0%, light-dark(#cdeaf0, var(--dk-cyan-bg)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
 }
 
 .kpiCompleted::before {
-  background: radial-gradient(circle, #6db8d3 0%, transparent 72%);
+  background: radial-gradient(circle, light-dark(#6db8d3, var(--dk-cyan-border)) 0%, transparent 72%);
 }
 
 .kpiCompleted .kpiIcon,
 .kpiCompleted .kpiDelta {
-  color: #065b98;
+  color: light-dark(#065b98, var(--dk-blue-fg));
 }
 
 .kpiHead {
@@ -1300,7 +1300,7 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  background: rgba(255, 255, 255, 0.65);
+  background: light-dark(rgba(255, 255, 255, 0.65), color-mix(in srgb, var(--dk-surface) 65%, transparent));
   box-shadow: 0 2px 6px rgba(20, 40, 80, 0.08);
 }
 
@@ -1322,7 +1322,7 @@
   font-weight: 700;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
+  background: light-dark(rgba(255, 255, 255, 0.7), color-mix(in srgb, var(--dk-surface) 70%, transparent));
 }
 
 .kpiValue {
@@ -1354,16 +1354,16 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #8a4a1f;
-  background: #fff7ed;
-  border: 1px solid #fbd9c9;
+  color: light-dark(#8a4a1f, var(--dk-orange-fg));
+  background: light-dark(#fff7ed, var(--dk-amber-bg));
+  border: 1px solid light-dark(#fbd9c9, var(--dk-orange-border));
   border-radius: 999px;
   padding: 3px 8px;
 }
 
 .mixPanel {
-  background: linear-gradient(135deg, #eaf3fe 0%, #ffffff 55%, #f3f7fc 100%);
-  border: 1px solid #dce6f5;
+  background: linear-gradient(135deg, light-dark(#eaf3fe, var(--dk-blue-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 55%, light-dark(#f3f7fc, var(--dk-blue-bg)) 100%);
+  border: 1px solid light-dark(#dce6f5, var(--dk-blue-border));
   border-radius: 14px;
   padding: 24px 24px 16px;
   display: flex;
@@ -1594,12 +1594,12 @@
 
 .paceAhead {
   background: var(--dash-green-tint, #e8f6ed);
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .paceBehind {
   background: var(--dash-red-tint, #fde8e6);
-  color: #c22a20;
+  color: light-dark(#c22a20, var(--dk-red-fg));
 }
 
 .periodId {
@@ -1607,7 +1607,7 @@
   font-family: var(--font-family-heading);
   font-weight: 700;
   font-size: 14.5px;
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .periodStatusChip {
@@ -1619,7 +1619,7 @@
 
 .periodStatusChip.onhire {
   background: var(--dash-blue-tint);
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .coaChip {
@@ -1628,7 +1628,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--dash-purple-tint, #efeaff);
-  color: var(--dash-purple);
+  color: light-dark(var(--dash-purple), var(--dk-violet-fg));
   flex: none;
 }
 
@@ -1655,7 +1655,7 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .recordsStack {
@@ -1687,7 +1687,7 @@
   font-family: var(--font-family-heading);
   font-weight: 700;
   font-size: 12px;
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
   background: var(--dash-blue-tint);
   padding: 3px 9px;
   border-radius: 6px;
@@ -1722,7 +1722,7 @@
 }
 
 .offhireStat.off {
-  background: #ffeceb;
+  background: light-dark(#ffeceb, var(--dk-red-bg));
 }
 
 .offhireStat .ot {
@@ -1732,11 +1732,11 @@
 }
 
 .offhireStat.on .ot {
-  color: #1e4fa8;
+  color: light-dark(#1e4fa8, var(--dk-blue-fg));
 }
 
 .offhireStat.off .ot {
-  color: #a11b12;
+  color: light-dark(#a11b12, var(--dk-red-fg));
 }
 
 .offhireStat .ov {
@@ -1837,15 +1837,15 @@
 }
 
 .hvStat.received .hvNum {
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .hvStat.overdue {
-  background: #fbeedd;
+  background: light-dark(#fbeedd, var(--dk-amber-bg));
 }
 
 .hvStat.overdue .hvNum {
-  color: #b8791a;
+  color: light-dark(#b8791a, var(--dk-amber-fg));
 }
 
 .mtmContractLine {
@@ -1862,12 +1862,12 @@
   margin-top: 14px;
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
   text-decoration: none;
 }
 
 .hedgexUpsell:hover {
-  color: #2563d6;
+  color: light-dark(#2563d6, var(--dk-blue-fg));
 }
 
 .mtmDelta em {
@@ -1900,32 +1900,32 @@
 
 .activityBadge.sea {
   background: var(--dash-blue-tint);
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .activityBadge.loading {
   background: var(--dash-orange-tint);
-  color: var(--dash-orange);
+  color: light-dark(var(--dash-orange), var(--dk-orange-fg));
 }
 
 .activityBadge.discharging {
   background: var(--dash-teal-tint);
-  color: var(--dash-teal);
+  color: light-dark(var(--dash-teal), var(--dk-teal-fg));
 }
 
 .activityBadge.bunkering {
   background: var(--dash-purple-tint);
-  color: var(--dash-purple);
+  color: light-dark(var(--dash-purple), var(--dk-violet-fg));
 }
 
 .activityBadge.wip {
   background: var(--dash-orange-tint);
-  color: var(--dash-orange);
+  color: light-dark(var(--dash-orange), var(--dk-orange-fg));
 }
 
 .activityBadge.onhire {
   background: var(--dash-blue-tint);
-  color: var(--dash-blue);
+  color: light-dark(var(--dash-blue), var(--dk-blue-fg));
 }
 
 .shellStack {
@@ -1962,7 +1962,7 @@
   max-height: 90vh;
   overflow: hidden;
   border-radius: 12px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--dash-line-strong);
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
 }
@@ -1981,7 +1981,7 @@
   font-family: var(--font-family-heading);
   font-size: 16px;
   font-weight: 700;
-  color: var(--dash-navy);
+  color: light-dark(var(--dash-navy), var(--dk-blue-fg));
 }
 
 .modalClose {

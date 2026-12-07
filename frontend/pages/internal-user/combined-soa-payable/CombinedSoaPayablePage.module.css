@@ -63,29 +63,29 @@
 .table th,
 .table td {
   padding: 12px 14px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   text-align: left;
   vertical-align: middle;
   white-space: nowrap;
 }
 
 .table th {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .table tbody tr:hover {
-  background: #fafbfd;
+  background: light-dark(#fafbfd, var(--dk-surface-2));
 }
 
 .emptyCell {
   text-align: center;
   padding: 32px 12px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   white-space: normal;
 }
 
@@ -93,18 +93,18 @@
   margin-bottom: 12px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: #ecfdf3;
-  color: #067647;
-  border: 1px solid #abefc6;
+  background: light-dark(#ecfdf3, var(--dk-green-bg));
+  color: light-dark(#067647, var(--dk-green-fg));
+  border: 1px solid light-dark(#abefc6, var(--dk-green-border));
 }
 
 .flashError {
   margin-bottom: 12px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: #fef3f2;
-  color: #b42318;
-  border: 1px solid #fecdca;
+  background: light-dark(#fef3f2, var(--dk-red-bg));
+  color: light-dark(#b42318, var(--dk-red-fg));
+  border: 1px solid light-dark(#fecdca, var(--dk-red-border));
 }
 
 .flashClose {
@@ -121,12 +121,12 @@
   margin-bottom: 12px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: #fef3f2;
-  color: #b42318;
+  background: light-dark(#fef3f2, var(--dk-red-bg));
+  color: light-dark(#b42318, var(--dk-red-fg));
 }
 
 .link {
-  color: var(--color-primary, #1b77a6);
+  color: light-dark(var(--color-primary, #1b77a6), var(--dk-blue-fg));
   text-decoration: none;
   font-weight: 600;
 }
@@ -141,10 +141,10 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 7px;
-  background: #fff;
-  color: #8a93a2;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#8a93a2, var(--dk-text-3));
   cursor: pointer;
   padding: 0;
   box-sizing: border-box;
@@ -153,8 +153,8 @@
 }
 
 .editIcon:hover {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .editIcon svg {
@@ -183,11 +183,11 @@
 }
 
 .tradeSpot {
-  background: #eaf1fe;
-  color: #2e6fe8;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .tradeTc {
-  background: #fdece4;
-  color: #db4f1a;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
+  color: light-dark(#db4f1a, var(--dk-orange-fg));
 }

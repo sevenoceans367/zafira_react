@@ -5,8 +5,8 @@
 }
 
 .bar {
-  background: #fff;
-  border-top: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border-top: 1px solid light-dark(#dfe2e7, var(--dk-border));
   box-shadow: 0 -6px 18px rgba(20, 30, 50, 0.08);
   /* Slightly tighter than SOF Tanker (14/28) while staying full-width wrap. */
   padding: 10px 14px 12px;

@@ -234,3 +234,31 @@ describe('tcEstimateService mock lifecycle', () => {
     await deleteTcEstimate(created.tcOutId);
   });
 });
+
+describe('getTcEstimate trip selector', () => {
+  beforeEach(() => {
+    __resetTcMockStoreForTests();
+  });
+
+  it('loads the estimate when no trip is asked for', async () => {
+    const detail = await getTcEstimate('2001', { slave1Id: '' });
+    assert.ok(detail);
+  });
+
+  it('404s a trip the estimate does not have instead of returning the estimate', async () => {
+    await assert.rejects(
+      () => getTcEstimate('2001', { slave1Id: '999' }),
+      (error) => error.status === 404 && /TC trip not found/.test(error.message),
+    );
+  });
+
+  it('400s a repeated or non-numeric trip ID before any lookup', async () => {
+    for (const slave1Id of [['11', '12'], 'abc', '11,12', { id: 11 }]) {
+      await assert.rejects(
+        () => getTcEstimate('2001', { slave1Id }),
+        (error) => error.status === 400 && /single trip ID/.test(error.message),
+        `slave1Id ${JSON.stringify(slave1Id)}`,
+      );
+    }
+  });
+});

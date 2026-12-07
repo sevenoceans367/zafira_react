@@ -373,9 +373,26 @@ export async function getPeriodTcInDetails(periodId) {
   return dbGetPeriodTcInDetails(periodId);
 }
 
-export async function getTcEstimate(tcOutId, options = {}) {
-  if (isDbConfigured()) return dbGetTcEstimate(tcOutId, options);
+function httpError(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+/** One numeric trip ID, or '' for none. A repeated ?slave1Id= arrives as an array and is refused. */
+function parseTripId(value) {
+  if (value == null || value === '') return '';
+  const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  if (!/^\d+$/.test(text)) throw httpError(400, 'slave1Id must be a single trip ID.');
+  return text;
+}
+
+export async function getTcEstimate(tcOutId, { slave1Id } = {}) {
+  const tripId = parseTripId(slave1Id);
+  if (isDbConfigured()) return dbGetTcEstimate(tcOutId, { slave1Id: tripId });
   const item = mockStore.find((row) => String(row.TCOUTID) === String(tcOutId));
+  // Mock estimates carry no trips, so a requested trip never matches; the DB path 404s the same way.
+  if (item && tripId) throw httpError(404, 'TC trip not found on this estimate.');
   return item ? toDetail(item) : null;
 }
 

@@ -2,12 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Button,
   EditIconButton,
   EditRecapIcon,
-  FilterField,
   LoadingOverlay,
-  TextInput,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
@@ -40,6 +37,7 @@ import OpsTcStatusTabs, { opsTcGlanceHref, parseOpsTcTab } from './OpsTcStatusTa
 import { useOpsVcScrollRestore } from './opsVcListFilters.js';
 import OpsVcWorksheetStack from './OpsVcWorksheetStack.jsx';
 import {
+  AlertIcon,
   ArrowIcon,
   CashflowChipIcon,
   ChipLink,
@@ -50,6 +48,7 @@ import {
   OpsVcGlanceTable,
   TC_OPS_EXPORT_COLUMNS,
   VoyDocsCell,
+  alertLabels,
   formatLastUpdated,
   mapTcOpsExportRows,
   stickyColClasses,
@@ -134,7 +133,7 @@ function resolveOperator(row, operators = []) {
 function tcGlanceStats(rows, total) {
   const uniqueVessels = new Set(rows.map((row) => row.vesselName).filter(Boolean)).size;
   const financials = rows.filter((row) => (row.costSheets || []).length > 0).length;
-  const alerts = rows.filter((row) => row.alertLabel).length;
+  const alerts = rows.filter((row) => alertLabels(row).length).length;
   return { fixtures: total, vessels: uniqueVessels, financials, alerts };
 }
 
@@ -177,11 +176,11 @@ function buildWidgetItems(kind, rows) {
       });
   }
   return rows
-    .filter((row) => row.alertLabel)
+    .filter((row) => alertLabels(row).length)
     .map((row) => ({
       key: row.comId,
       id: row.message || row.tcNo || '—',
-      detail: [row.vesselName, row.alertLabel].filter(Boolean).join(' · ') || '—',
+      detail: [row.vesselName, ...alertLabels(row)].filter(Boolean).join(' · ') || '—',
       due: row.cpDate ? `Since ${row.cpDate}` : '—',
       href: fixtureHref(row),
     }));
@@ -249,7 +248,6 @@ export default function OpsTcInOpsGlancePage() {
   const [canCompareSheets, setCanCompareSheets] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [sheetModal, setSheetModal] = useState({ open: false, comId: '', sheetName: '' });
   const [compareModal, setCompareModal] = useState({ open: false, comId: '' });
   const [voyageStatusRow, setVoyageStatusRow] = useState(null);
   const [widgetModal, setWidgetModal] = useState(null);
@@ -395,24 +393,11 @@ export default function OpsTcInOpsGlancePage() {
       });
       return;
     }
-    setSheetModal({ open: true, comId: row.comId, sheetName: '' });
-  };
-
-  const handleCreateSheet = async () => {
-    const sheetName = String(sheetModal.sheetName || '').trim();
-    if (!sheetName) {
-      await alert({
-        title: 'Alert',
-        message: 'Please fill the file name',
-        confirmLabel: 'OK',
-      });
-      return;
-    }
+    // Worksheet names are system-generated (SHEET 01, SHEET 02, ...) by the backend.
     setSavingSheet(true);
     setError('');
     try {
-      await createOpsTcCostSheet(sheetModal.comId, sheetName);
-      setSheetModal({ open: false, comId: '', sheetName: '' });
+      await createOpsTcCostSheet(row.comId);
       updateQuery({ msg: 4 });
       load();
     } catch (err) {
@@ -500,17 +485,17 @@ export default function OpsTcInOpsGlancePage() {
               <th className={stickyColClasses.index}>#</th>
               <th className={stickyColClasses.voyage}>TC Number</th>
               <th className={stickyColClasses.vessel}>Vessel</th>
-              <th>CP Date</th>
-              <th style={{ textAlign: 'center' }}>TC Recap</th>
               <th>Status</th>
+              <th>CP Date</th>
               <th>Operator</th>
-              <th>Charterer</th>
               <th>Worksheet</th>
               <th className={styles.iconTh} title="Compare worksheets"><CompareIcon /></th>
               <th>Del / Re-Del</th>
               <th>CHRT DESK</th>
+              <th>Charterer</th>
               <th>Voyage Letters</th>
               <th>Contract Finance</th>
+              <th style={{ textAlign: 'center' }}>TC Recap</th>
               <th>{lastColumnLabel}</th>
             </tr>
           </thead>
@@ -526,6 +511,7 @@ export default function OpsTcInOpsGlancePage() {
               const canCompare = canCompareSheets && sheets.length > 0;
               const operator = resolveOperator(row, operators);
               const routeLines = delReDelLines(row);
+              const alerts = alertLabels(row);
               return (
                 <tr key={row.comId}>
                   <td className={`${styles.itemCell} ${stickyColClasses.index}`}>{(page - 1) * pageSize + index + 1}.</td>
@@ -569,6 +555,17 @@ export default function OpsTcInOpsGlancePage() {
                     </div>
                   </td>
                   <td>
+                    <div className={styles.alertStack}>
+                      {alerts.map((label) => (
+                        <span key={label} className={styles.alertPill}>
+                          <AlertIcon />
+                          {label}
+                        </span>
+                      ))}
+                      {!alerts.length ? <span className={styles.muted}>—</span> : null}
+                    </div>
+                  </td>
+                  <td>
                     <div className={styles.opsCell}>
                       <span className={styles.cpDate} title={row.cpDate || ''}>{row.cpDate || '—'}</span>
                       {row.contractType ? (
@@ -577,27 +574,6 @@ export default function OpsTcInOpsGlancePage() {
                       <span className={styles.sub}>
                         TC Days: {row.hireDays || '—'}
                       </span>
-                    </div>
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <EditIconButton
-                      as={Link}
-                      to={appPath(`/internal-user/vc/tc/${encodeURIComponent(row.tcOutId)}/${isHistory ? 'view' : 'edit'}?returnTo=${encodeURIComponent(opsTcGlanceHref(statusTab))}`)}
-                      title={isHistory ? 'View TC Recap' : 'Edit TC Recap'}
-                    >
-                      {isHistory ? (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      ) : (
-                        <EditRecapIcon size={13} />
-                      )}
-                    </EditIconButton>
-                  </td>
-                  <td>
-                    <div className={styles.alertStack}>
-                      <span className={styles.muted}>—</span>
                     </div>
                   </td>
                   <td>
@@ -620,9 +596,6 @@ export default function OpsTcInOpsGlancePage() {
                         <span className={styles.opTime}>{formatLastUpdated(row.lastUpdatedAt)}</span>
                       </div>
                     </div>
-                  </td>
-                  <td>
-                    <span className={styles.trunc} title={row.charterer || ''}>{row.charterer || '—'}</span>
                   </td>
                   <td>
                     {isHistory ? (
@@ -671,6 +644,9 @@ export default function OpsTcInOpsGlancePage() {
                     <span className={styles.trunc} title={row.charteringTeam || ''}>{row.charteringTeam || '—'}</span>
                   </td>
                   <td>
+                    <span className={styles.trunc} title={row.charterer || ''}>{row.charterer || '—'}</span>
+                  </td>
+                  <td>
                     <div className={styles.chipStack}>
                       <ChipLink
                         to={appPath(`/internal-user/vc/ops-tc/agency-letter?comid=${encodeURIComponent(row.comId)}&page=${pageContext}`)}
@@ -696,6 +672,22 @@ export default function OpsTcInOpsGlancePage() {
                         Voyage Cashflow
                       </ChipLink>
                     </div>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <EditIconButton
+                      as={Link}
+                      to={appPath(`/internal-user/vc/tc/${encodeURIComponent(row.tcOutId)}/${isHistory ? 'view' : 'edit'}?returnTo=${encodeURIComponent(opsTcGlanceHref(statusTab))}`)}
+                      title={isHistory ? 'View TC Recap' : 'Edit TC Recap'}
+                    >
+                      {isHistory ? (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      ) : (
+                        <EditRecapIcon size={13} />
+                      )}
+                    </EditIconButton>
                   </td>
                   <td>
                     <div className={styles.nextActions}>
@@ -733,44 +725,6 @@ export default function OpsTcInOpsGlancePage() {
           </tbody>
           </OpsVcGlanceTable>
         </div>
-
-        {sheetModal.open ? (
-          <div className={pageStyles.modalBackdrop} role="dialog" aria-modal="true">
-            <div className={pageStyles.modal}>
-              <div className={pageStyles.modalHeader}>
-                <h4>Add TC Sheet</h4>
-                <button
-                  type="button"
-                  className={pageStyles.dangerIcon}
-                  onClick={() => setSheetModal({ open: false, comId: '', sheetName: '' })}
-                  aria-label="Close"
-                >
-                  ×
-                </button>
-              </div>
-              <p className={pageStyles.muted}>
-                In the Ops side, enter any desired TC Sheet Name. This is then also possible after every Submit.
-              </p>
-              <FilterField id="ops-tc-sheet-name" label="TC Sheet Name">
-                <TextInput
-                  id="ops-tc-sheet-name"
-                  value={sheetModal.sheetName}
-                  onChange={(e) => setSheetModal((prev) => ({ ...prev, sheetName: e.target.value }))}
-                  placeholder="TC Sheet Name"
-                />
-              </FilterField>
-              <div className={pageStyles.toolbarActions} style={{ marginTop: 12 }}>
-                <Button label={savingSheet ? 'Submitting…' : 'Submit'} onClick={handleCreateSheet} disabled={savingSheet} />
-                <Button
-                  variant="outline"
-                  label="Cancel"
-                  onClick={() => setSheetModal({ open: false, comId: '', sheetName: '' })}
-                  disabled={savingSheet}
-                />
-              </div>
-            </div>
-          </div>
-        ) : null}
 
         {activeWidget ? (
           <div

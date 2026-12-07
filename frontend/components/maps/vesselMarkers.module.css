@@ -1,0 +1,115 @@
+/* Leaflet divIcon root: strip Leaflet's default white box. */
+.root {
+  background: transparent !important;
+  border: none !important;
+  overflow: visible !important;
+}
+
+.vessel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.disc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--mk-surface);
+  opacity: 0.9;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-ink) 45%, transparent);
+  transition: width 0.15s ease, height 0.15s ease, box-shadow 0.15s ease;
+}
+
+.selected .disc {
+  width: 42px;
+  height: 42px;
+  opacity: 0.95;
+  box-shadow: 0 0 0 2.2px var(--mk-ink);
+}
+
+.vessel:hover .disc {
+  box-shadow: 0 0 0 1.6px var(--mk-ink);
+}
+
+.selected:hover .disc {
+  box-shadow: 0 0 0 2.2px var(--mk-ink);
+}
+
+.glyph {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  line-height: 0;
+  transform: translate(-50%, -50%);
+}
+
+.glyph svg {
+  display: block;
+  overflow: visible;
+}
+
+.selected .glyph svg {
+  scale: 1.15;
+}
+
+.name {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--font-family-heading, inherit);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--mk-ink);
+  text-shadow:
+    -1.5px 0 0 var(--mk-halo),
+    1.5px 0 0 var(--mk-halo),
+    0 -1.5px 0 var(--mk-halo),
+    0 1.5px 0 var(--mk-halo),
+    -1px -1px 0 var(--mk-halo),
+    1px 1px 0 var(--mk-halo),
+    -1px 1px 0 var(--mk-halo),
+    1px -1px 0 var(--mk-halo);
+}
+
+.selected .name {
+  left: calc(100% + 9px);
+}
+
+.market .name {
+  display: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  left: 50%;
+  top: calc(100% + 1px);
+  transform: translateX(-50%);
+}
+
+.showMarketNames .market .name,
+.market.selected .name,
+.market:hover .name {
+  display: block;
+}
+
+.market.selected .glyph::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--mk-ink);
+  background: color-mix(in srgb, var(--mk-surface) 70%, transparent);
+}

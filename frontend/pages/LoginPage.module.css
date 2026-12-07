@@ -1,6 +1,10 @@
+/* theme: fixed — the sign-in screens are dark by design in both themes. */
+
 /* Login — aligned to HTML.txt dark variant (Background A mesh) */
 
 .page {
+  /* Same native controls (the Remember me checkbox) in both app themes. */
+  color-scheme: light;
   --navy: #274670;
   --orange: #f4652c;
   --blue: #3b82f6;

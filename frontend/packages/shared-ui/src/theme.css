@@ -15,8 +15,8 @@
  *   --dk-canvas                       page background, below every card
  *   --dk-surface .. --dk-surface-5   card and control fills, lightest light colour first
  *   --dk-border-subtle/-/-strong      lines
- *   --dk-field-border                 outline of text fields and selects (3:1, WCAG 1.4.11)
  *   --dk-stripe                       zebra rows: a faint lift over whatever sits below
+ *   --dk-popover                      menus, pickers and popovers: one step above cards
  *   --dk-text .. --dk-text-4          text, strongest first
  *   --dk-<hue>-bg/-border/-line/-fg   tinted fills, tint borders, strong lines, tinted text
  *   --dk-<hue>-wash                   faint tint for the coloured corner of gradient cards
@@ -41,8 +41,8 @@
   --dk-border-subtle: #1f2835;
   --dk-border: #253041;
   --dk-border-strong: #334056;
-  --dk-field-border: #5f6b80;
   --dk-stripe: rgba(255, 255, 255, 0.03);
+  --dk-popover: #1f2835;
 
   --dk-text: #edf1f6;
   --dk-text-2: #cbd3de;
@@ -164,18 +164,6 @@
  */
 :where(:root[data-theme='dark']) :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='submit'], [type='button'], [type='reset']), textarea, select) {
   background-color: var(--dk-surface);
-}
-
-/*
- * Field outlines in dark: 3:1 against the card (WCAG 1.4.11), so fields read as
- * fields. Weight is one class plus one element: it beats a plain `.input` border,
- * and loses to focus, hover and error rules (`.input:focus`, `.error input`), which
- * come later or weigh more. Fields marked invalid keep their colour.
- */
-:where(:root[data-theme='dark']) input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='submit'], [type='button'], [type='reset'], [aria-invalid='true'], [class*='rror'], [class*='nvalid']),
-:where(:root[data-theme='dark']) textarea:not([aria-invalid='true'], [class*='rror'], [class*='nvalid']),
-:where(:root[data-theme='dark']) select:not([aria-invalid='true'], [class*='rror'], [class*='nvalid']) {
-  border-color: var(--dk-field-border);
 }
 
 /* Theme switch: no per-element colour transitions while the whole page changes.

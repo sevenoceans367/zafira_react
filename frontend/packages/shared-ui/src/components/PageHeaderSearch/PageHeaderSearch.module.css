@@ -6,15 +6,15 @@
   max-width: 280px;
   height: 36px;
   padding: 0 12px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 999px;
 }
 
 .icon {
   flex-shrink: 0;
   font-size: 14px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
 }
 
 .input {
@@ -23,13 +23,13 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
   font-family: var(--font-family-body);
   font-size: var(--font-size-body, 12px);
 }
 
 .input::placeholder {
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
 }
 
 .input::-webkit-search-cancel-button {
@@ -42,7 +42,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   font-family: var(--font-family-body);
   font-size: var(--font-size-body, 12px);
   line-height: 1;

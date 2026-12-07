@@ -11,10 +11,10 @@
   max-height: 20px;
   margin: 0;
   padding: 0;
-  border: 1px solid #376eb8;
+  border: 1px solid light-dark(#376eb8, var(--dk-blue-line));
   border-radius: 50%;
   background: transparent;
-  color: #376eb8;
+  color: light-dark(#376eb8, var(--dk-blue-fg));
   line-height: 0;
   cursor: pointer;
   flex-shrink: 0;
@@ -37,9 +37,9 @@
 }
 
 .addCircle:hover:not(:disabled) {
-  background: #bccadb;
-  border-color: #376eb8;
-  color: #376eb8;
+  background: light-dark(#bccadb, var(--dk-surface-5));
+  border-color: light-dark(#376eb8, var(--dk-blue-line));
+  color: light-dark(#376eb8, var(--dk-blue-fg));
 }
 
 .addCircle:disabled {
@@ -52,6 +52,6 @@
 }
 
 .addCircle:focus-visible {
-  outline: 2px solid #376eb8;
+  outline: 2px solid light-dark(#376eb8, var(--dk-blue-line));
   outline-offset: 2px;
 }

@@ -24,37 +24,37 @@
 }
 
 .rowAdd {
-  color: #2e6fe8;
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .rowAdd:hover:not(:disabled) {
-  background: #eaf1fe;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
   border-width: 0.5px;
   border-color: #2e6fe8;
-  color: #2e6fe8;
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .rowDel {
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowDel:hover:not(:disabled) {
-  background: #fdecea;
+  background: light-dark(#fdecea, var(--dk-red-bg));
   border-color: #e4483b;
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowDel.outlined {
   border-radius: 7px;
-  border-color: #dfe2e7;
-  background: #fff;
+  border-color: light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .rowDel.outlined:hover:not(:disabled),
 .rowDel.outlined:focus-visible {
-  background: #fdecea;
+  background: light-dark(#fdecea, var(--dk-red-bg));
   border-color: #e4483b;
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowAdd:disabled,

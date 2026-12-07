@@ -3,9 +3,9 @@
   justify-content: space-between;
   align-items: center;
   height: 60px;
-  background-color: #fff;
-  color: #000;
-  border-bottom: 1px solid #d7dde4;
+  background-color: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#000, var(--dk-text));
+  border-bottom: 1px solid light-dark(#d7dde4, var(--dk-border));
   padding: 0 1rem;
 }
 
@@ -24,7 +24,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--border-radius-sm);
-  color: #000;
+  color: light-dark(#000, var(--dk-text));
   font-size: 1rem;
   cursor: pointer;
   transition:
@@ -34,9 +34,9 @@
 }
 
 .toggleButton:hover {
-  background-color: #f4f6f8;
-  border-color: #d7dde4;
-  color: #000;
+  background-color: light-dark(#f4f6f8, var(--dk-surface-3));
+  border-color: light-dark(#d7dde4, var(--dk-border));
+  color: light-dark(#000, var(--dk-text));
 }
 
 .toggleIcon {
@@ -77,24 +77,24 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
   text-decoration: none;
 }
 
 .headerBreadcrumbLink:hover,
 .headerBreadcrumbMuted:hover {
-  color: #000;
+  color: light-dark(#000, var(--dk-text));
   text-decoration: underline;
 }
 
 .headerBreadcrumbSeparator {
   margin: 0 8px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   flex-shrink: 0;
 }
 
 .headerBreadcrumbCurrent {
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
   font-family: var(--font-family-heading);
   font-weight: 600;
   flex-shrink: 0;
@@ -140,7 +140,7 @@
   background: transparent;
   border: none;
   border-radius: 8px;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-size: 1rem;
   cursor: pointer;
   flex: none;
@@ -149,8 +149,8 @@
 
 .iconButton:hover,
 .iconButton[aria-expanded='true'] {
-  background-color: #f1f2f4;
-  color: #5b6472;
+  background-color: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .historyButton {
@@ -173,7 +173,7 @@
   color: #fff;
   font-weight: 700;
   line-height: 1.3;
-  border: 1.5px solid #fff;
+  border: 1.5px solid light-dark(#fff, var(--dk-surface));
   box-sizing: border-box;
 }
 
@@ -185,7 +185,7 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   text-decoration: none;
   background: transparent;
   border: none;
@@ -197,8 +197,8 @@
 
 .dropdownToggle:hover,
 .dropdownToggle[aria-expanded='true'] {
-  background-color: #f1f2f4;
-  color: #5b6472;
+  background-color: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .profileToggle {
@@ -210,7 +210,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -221,8 +221,8 @@
 
 .profileToggle:hover,
 .profileToggle[aria-expanded='true'] {
-  background-color: rgba(0, 0, 0, 0.04);
-  border-color: #eceef2;
+  background-color: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.06));
+  border-color: light-dark(#eceef2, var(--dk-border));
 }
 
 .profileAvatar {
@@ -232,8 +232,8 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #eef4fb;
-  color: #274670;
+  background: light-dark(#eef4fb, var(--dk-blue-bg));
+  color: light-dark(#274670, var(--dk-blue-fg));
   font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
@@ -256,8 +256,8 @@
   margin: 0;
   padding: 6px;
   list-style: none;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 10px;
   box-shadow: var(--shadow-md);
 }
@@ -271,7 +271,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
@@ -281,8 +281,8 @@
 }
 
 .profileMenuItem:hover {
-  background: rgba(0, 0, 0, 0.04);
-  color: #111827;
+  background: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.06));
+  color: light-dark(#111827, var(--dk-blue-fg));
 }
 
 .badge {
@@ -301,7 +301,7 @@
   color: #fff;
   font-weight: 700;
   line-height: 1.3;
-  border: 1.5px solid #fff;
+  border: 1.5px solid light-dark(#fff, var(--dk-surface));
   box-sizing: border-box;
 }
 
@@ -322,8 +322,8 @@
   z-index: 1100;
   width: min(320px, 88vw);
   padding: 28px 24px;
-  background: #fff;
-  border-left: 1px solid #e5e7eb;
+  background: light-dark(#fff, var(--dk-surface));
+  border-left: 1px solid light-dark(#e5e7eb, var(--dk-border));
   box-shadow: -18px 0 42px rgba(15, 23, 42, 0.12);
   overflow-y: auto;
 }
@@ -334,7 +334,7 @@
 
 .drawerTitle {
   margin: 0 0 18px;
-  color: #000;
+  color: light-dark(#000, var(--dk-text));
   font-size: 14px;
   font-weight: 700;
 }
@@ -350,7 +350,7 @@
   gap: 12px;
   align-items: flex-start;
   margin-bottom: 18px;
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
 }
 
 .drawerLink {
@@ -374,8 +374,8 @@
   height: 24px;
   flex: 0 0 24px;
   border-radius: 8px;
-  background: #eef4fb;
-  color: #000;
+  background: light-dark(#eef4fb, var(--dk-blue-bg));
+  color: light-dark(#000, var(--dk-text));
   font-size: 13px;
 }
 
@@ -388,7 +388,7 @@
 
 .drawerItem strong {
   display: block;
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
   font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
@@ -397,17 +397,17 @@
 .drawerItem small {
   display: block;
   margin-top: 3px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   font-size: 11px;
   line-height: 1.2;
 }
 
 .drawerMessage {
-  color: #6b7280 !important;
+  color: light-dark(#6b7280, var(--dk-text-2)) !important;
 }
 
 .drawerEmpty {
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   font-size: 12px;
   list-style: none;
 }
@@ -418,7 +418,7 @@
   right: 0;
   top: 100%;
   background-color: var(--color-surface);
-  border: 1px solid #ddd;
+  border: 1px solid light-dark(#ddd, var(--dk-border));
   min-width: 320px;
   padding: 0;
   margin: 0;
@@ -437,9 +437,9 @@
   display: flex;
   justify-content: space-around;
   padding: 0;
-  border-bottom: 1px solid #eee;
-  color: #444;
-  background-color: #f9f9f9;
+  border-bottom: 1px solid light-dark(#eee, var(--dk-border));
+  color: light-dark(#444, var(--dk-text));
+  background-color: light-dark(#f9f9f9, var(--dk-surface-2));
 }
 
 .tabButton {
@@ -449,14 +449,14 @@
   cursor: pointer;
   width: 100%;
   text-align: center;
-  color: #444;
+  color: light-dark(#444, var(--dk-text));
   font-weight: normal;
   border-bottom: 3px solid transparent;
 }
 
 .tabButton.active {
   font-weight: bold;
-  border-bottom-color: var(--color-primary);
+  border-bottom-color: light-dark(var(--color-primary), var(--dk-blue-line));
 }
 
 .scrollableArea {
@@ -469,8 +469,8 @@
 .menuItem {
   display: block;
   padding: 10px;
-  border-bottom: 1px solid #eee;
-  color: #333;
+  border-bottom: 1px solid light-dark(#eee, var(--dk-border));
+  color: light-dark(#333, var(--dk-text));
   text-decoration: none;
 }
 
@@ -492,13 +492,13 @@
 .menuItemTimestamp {
   float: right;
   font-size: 10px;
-  color: #999;
+  color: light-dark(#999, var(--dk-text-3));
 }
 
 .dropdownFooter {
   text-align: center;
-  border-top: 1px solid #eee;
-  background-color: #f9f9f9;
+  border-top: 1px solid light-dark(#eee, var(--dk-border));
+  background-color: light-dark(#f9f9f9, var(--dk-surface-2));
 }
 
 .caret {
@@ -516,16 +516,16 @@
   padding: 10px;
   display: flex;
   justify-content: space-between;
-  background-color: #f9f9f9;
-  border-top: 1px solid #ddd;
+  background-color: light-dark(#f9f9f9, var(--dk-surface-2));
+  border-top: 1px solid light-dark(#ddd, var(--dk-border));
 }
 
 .footerBtn {
   display: inline-block;
   padding: 6px 12px;
-  background-color: #f4f4f4;
-  border: 1px solid #ddd;
-  color: #444;
+  background-color: light-dark(#f4f4f4, var(--dk-surface-3));
+  border: 1px solid light-dark(#ddd, var(--dk-border));
+  color: light-dark(#444, var(--dk-text));
   text-decoration: none;
   border-radius: var(--border-radius-sm);
 }
@@ -558,4 +558,11 @@
   .profileName {
     display: none;
   }
+}
+
+/* Header icons are dark artwork; lighten them on the dark header. */
+:global(:root[data-theme='dark']) .header img,
+:global(:root[data-theme='dark']) .dropdownMenu img,
+:global(:root[data-theme='dark']) .notificationDrawer img {
+  filter: invert(0.92) hue-rotate(180deg);
 }

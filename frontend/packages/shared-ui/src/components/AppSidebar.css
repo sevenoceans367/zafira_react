@@ -3,17 +3,17 @@
   flex-direction: column;
   padding: 0;
   overflow: hidden;
-  background-color: #fff;
-  border-right: 1px solid #d7dde4;
+  background-color: light-dark(#fff, var(--dk-surface));
+  border-right: 1px solid light-dark(#d7dde4, var(--dk-border));
   box-shadow: inset -3px 0px 8px -4px rgba(0, 0, 0, 0.07);
   transition: width 0.3s ease;
   position: relative;
   z-index: 1000;
   height: 100vh;
-  --sidebar-link-color: rgba(0, 0, 0, 0.65);
-  --sidebar-icon-color: #8a93a2;
-  --sidebar-link-color-active: #274670;
-  --sidebar-link-bg-hover: #e6e6e6;
+  --sidebar-link-color: light-dark(rgba(0, 0, 0, 0.65), rgba(255, 255, 255, 0.75));
+  --sidebar-icon-color: light-dark(#8a93a2, var(--dk-text-3));
+  --sidebar-link-color-active: light-dark(#274670, var(--dk-blue-fg));
+  --sidebar-link-bg-hover: light-dark(#e6e6e6, var(--dk-surface-4));
   --sidebar-link-radius: 8px;
   font-family: var(--font-family-body);
 }
@@ -167,7 +167,7 @@
 .sidebar-menu > li > a.active {
   color: var(--sidebar-link-color-active);
   font-weight: bold;
-  background-color: #e6e6e6;
+  background-color: light-dark(#e6e6e6, var(--dk-surface-4));
   border-radius: var(--sidebar-link-radius);
   outline: none;
 }
@@ -240,7 +240,7 @@
 .sidebar-menu > li.treeview > button:focus-visible {
   color: var(--sidebar-link-color-active);
   font-weight: bold;
-  background-color: #e6e6e6;
+  background-color: light-dark(#e6e6e6, var(--dk-surface-4));
   border-radius: var(--sidebar-link-radius);
   outline: none;
 }
@@ -255,7 +255,7 @@
 .sidebar-menu > li.treeview > button.active {
   color: var(--sidebar-link-color-active);
   font-weight: bold;
-  background-color: #e6e6e6;
+  background-color: light-dark(#e6e6e6, var(--dk-surface-4));
   border-radius: var(--sidebar-link-radius);
   outline: none;
 }
@@ -350,8 +350,8 @@
   overflow-y: auto;
   padding: 8px;
   margin: 0;
-  background-color: #fff;
-  border: 1px solid #d7dde4;
+  background-color: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#d7dde4, var(--dk-border));
   border-radius: 10px;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
 }
@@ -451,7 +451,7 @@
 .treeview-menu > li > button.active {
   color: var(--sidebar-link-color-active);
   font-weight: bold;
-  background-color: #e6e6e6;
+  background-color: light-dark(#e6e6e6, var(--dk-surface-4));
   border-radius: var(--sidebar-link-radius);
   outline: none;
 }
@@ -464,4 +464,10 @@
 .sidebar-menu > li.treeview:focus-within .treeview-menu,
 .sidebar-menu > li.treeview.open .treeview-menu {
   display: block;
+}
+
+/* Sidebar icons and the wordmark are dark artwork; lighten them on the dark sidebar. */
+:root[data-theme='dark'] .sidebar-menu img.icon,
+:root[data-theme='dark'] .sidebar-brand-text {
+  filter: invert(0.92) hue-rotate(180deg);
 }

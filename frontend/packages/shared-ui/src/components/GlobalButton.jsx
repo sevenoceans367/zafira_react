@@ -12,7 +12,7 @@ const THEMED_VARIANTS = {
 const DANGER_STYLE = {
   backgroundColor: 'rgba(249, 147, 102, 0.6)',
   border: '1px solid #f4652c',
-  color: '#f4652c',
+  color: 'light-dark(#f4652c, var(--dk-orange-fg))',
 };
 
 const DANGER_HOVER_CLASS = 'global-btn-danger';
@@ -27,23 +27,23 @@ const ACCENT_STYLE = {
   backgroundColor: 'transparent',
   border: '1px solid #f4652c',
   borderRadius: '10px',
-  color: '#f4652c',
+  color: 'light-dark(#f4652c, var(--dk-orange-fg))',
   boxShadow: 'none',
 };
 
 const SECONDARY_STYLE = {
   backgroundColor: 'transparent',
-  border: '1px solid #376eb8',
+  border: '1px solid light-dark(#376eb8, var(--dk-blue-line))',
   borderRadius: '10px',
-  color: '#376eb8',
+  color: 'light-dark(#376eb8, var(--dk-blue-fg))',
   boxShadow: 'none',
 };
 
 const CLOSE_STYLE = {
-  backgroundColor: '#fff',
-  border: '1px solid #9cc0fb',
+  backgroundColor: 'light-dark(#fff, var(--dk-surface))',
+  border: '1px solid light-dark(#9cc0fb, var(--dk-blue-border))',
   borderRadius: '999px',
-  color: '#3b82f6',
+  color: 'light-dark(#3b82f6, var(--dk-blue-fg))',
   boxShadow: 'none',
   fontWeight: '600',
 };

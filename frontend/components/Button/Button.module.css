@@ -28,7 +28,7 @@
 }
 
 .button:focus-visible {
-  outline: 2px solid #376eb8;
+  outline: 2px solid light-dark(#376eb8, var(--dk-blue-line));
   outline-offset: 2px;
 }
 
@@ -45,33 +45,33 @@
 
 .outline {
   background: transparent;
-  border: 1px solid #376eb8;
+  border: 1px solid light-dark(#376eb8, var(--dk-blue-line));
   border-radius: 10px;
-  color: #376eb8;
+  color: light-dark(#376eb8, var(--dk-blue-fg));
 }
 
 .outline:hover:not(:disabled) {
-  background: #bccadb;
-  border-color: #376eb8;
-  color: #376eb8;
+  background: light-dark(#bccadb, var(--dk-surface-5));
+  border-color: light-dark(#376eb8, var(--dk-blue-line));
+  color: light-dark(#376eb8, var(--dk-blue-fg));
 }
 
 .secondary {
   background: transparent;
-  border: 1px solid #376eb8;
+  border: 1px solid light-dark(#376eb8, var(--dk-blue-line));
   border-radius: 10px;
-  color: #376eb8;
+  color: light-dark(#376eb8, var(--dk-blue-fg));
 }
 
 .secondary:hover:not(:disabled) {
-  background: #bccadb;
-  border-color: #376eb8;
-  color: #376eb8;
+  background: light-dark(#bccadb, var(--dk-surface-5));
+  border-color: light-dark(#376eb8, var(--dk-blue-line));
+  color: light-dark(#376eb8, var(--dk-blue-fg));
 }
 
 .primary {
   background: #274670;
-  border: 1px solid #274670;
+  border: 1px solid light-dark(#274670, var(--dk-blue-line));
   border-radius: 10px;
   color: #fff;
 }
@@ -86,7 +86,7 @@
   background: rgba(249, 147, 102, 0.6);
   border: 1px solid #f4652c;
   border-radius: 10px;
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .danger:hover:not(:disabled) {
@@ -138,14 +138,14 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: var(--color-link, #f18154);
+  color: light-dark(var(--color-link, #f18154), var(--dk-orange-fg));
   min-height: auto;
 }
 
 .link:hover:not(:disabled) {
   background: rgba(241, 129, 84, 0.1);
   border-color: transparent;
-  color: var(--color-link-hover, #f4652c);
+  color: light-dark(var(--color-link-hover, #f4652c), var(--dk-orange-fg));
 }
 
 .link.sm {
@@ -157,7 +157,7 @@
   background: rgba(249, 147, 102, 0.6);
   border: 1px solid #f4652c;
   border-radius: 10px;
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .accent:hover:not(:disabled) {
@@ -167,17 +167,17 @@
 }
 
 .close {
-  background: #fff;
-  border: 1px solid #9cc0fb;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#9cc0fb, var(--dk-blue-border));
   border-radius: 999px;
-  color: #3b82f6;
+  color: light-dark(#3b82f6, var(--dk-blue-fg));
   font-weight: 600;
 }
 
 .close:hover:not(:disabled) {
-  background: #eaf1fe;
-  border-color: #9cc0fb;
-  color: #3b82f6;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
+  border-color: light-dark(#9cc0fb, var(--dk-blue-border));
+  color: light-dark(#3b82f6, var(--dk-blue-fg));
 }
 
 .add {
@@ -190,7 +190,7 @@
 .add:hover:not(:disabled) {
   background: transparent;
   border-color: #549ae7;
-  color: #549ae7;
+  color: light-dark(#549ae7, var(--dk-blue-fg));
 }
 
 .icon {

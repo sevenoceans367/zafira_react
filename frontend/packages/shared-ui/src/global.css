@@ -190,7 +190,7 @@ a:focus:not(:focus-visible),
 button:focus-visible,
 a:focus-visible,
 .btn:focus-visible {
-  outline: 2px solid var(--color-primary, #274670);
+  outline: 2px solid light-dark(var(--color-primary, #274670), var(--dk-blue-line));
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -199,36 +199,36 @@ a:focus-visible,
 .global-btn-secondary,
 .global-btn-outline {
   background-color: transparent !important;
-  border: 1px solid #376eb8 !important;
-  border-color: #376eb8 !important;
-  color: #376eb8 !important;
+  border: 1px solid light-dark(#376eb8, var(--dk-blue-line)) !important;
+  border-color: light-dark(#376eb8, var(--dk-blue-line)) !important;
+  color: light-dark(#376eb8, var(--dk-blue-fg)) !important;
   border-radius: 10px;
 }
 
 /* Global Close — white fill, soft blue outline/text, pill */
 .global-btn-close {
-  background-color: #fff !important;
-  border: 1px solid #9cc0fb !important;
-  border-color: #9cc0fb !important;
-  color: #3b82f6 !important;
+  background-color: light-dark(#fff, var(--dk-surface)) !important;
+  border: 1px solid light-dark(#9cc0fb, var(--dk-blue-border)) !important;
+  border-color: light-dark(#9cc0fb, var(--dk-blue-border)) !important;
+  color: light-dark(#3b82f6, var(--dk-blue-fg)) !important;
   border-radius: 999px !important;
   font-weight: 600;
 }
 
 .global-btn-close:hover:not(:disabled),
 .global-btn-close:focus:not(:disabled) {
-  background-color: #eaf1fe !important;
-  border-color: #9cc0fb !important;
-  color: #3b82f6 !important;
+  background-color: light-dark(#eaf1fe, var(--dk-blue-bg)) !important;
+  border-color: light-dark(#9cc0fb, var(--dk-blue-border)) !important;
+  color: light-dark(#3b82f6, var(--dk-blue-fg)) !important;
 }
 
 .global-btn-secondary:hover:not(:disabled),
 .global-btn-secondary:focus:not(:disabled),
 .global-btn-outline:hover:not(:disabled),
 .global-btn-outline:focus:not(:disabled) {
-  background-color: #bccadb !important;
-  border-color: #376eb8 !important;
-  color: #376eb8 !important;
+  background-color: light-dark(#bccadb, var(--dk-surface-5)) !important;
+  border-color: light-dark(#376eb8, var(--dk-blue-line)) !important;
+  color: light-dark(#376eb8, var(--dk-blue-fg)) !important;
 }
 
 /* Brand accent CTA — outline style (matches Itinerary Copy) */
@@ -236,7 +236,7 @@ a:focus-visible,
   background-color: transparent !important;
   border: 1px solid #f4652c !important;
   border-color: #f4652c !important;
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
   border-radius: 10px;
 }
 
@@ -244,7 +244,7 @@ a:focus-visible,
 .global-btn-accent:focus:not(:disabled) {
   background-color: rgba(244, 101, 44, 0.1) !important;
   border-color: #f4652c !important;
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
 }
 
 /* Brand destructive CTA — replaces legacy Bootstrap red buttons */
@@ -253,7 +253,7 @@ a:focus-visible,
   background-color: rgba(249, 147, 102, 0.6) !important;
   border: 1px solid #f4652c !important;
   border-color: #f4652c !important;
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
   border-radius: 10px;
 }
 
@@ -268,12 +268,12 @@ a:focus-visible,
 
 .btn-link.text-danger,
 button.btn-link .text-danger {
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
 }
 
 .btn-link.text-danger:hover,
 button.btn-link:hover .text-danger {
-  color: #f18154 !important;
+  color: light-dark(#f18154, var(--dk-orange-fg)) !important;
 }
 
 /* Global row + / × actions (COA layout) */
@@ -303,24 +303,24 @@ button.btn-link:hover .text-danger {
 }
 
 .rowAdd {
-  color: #2e6fe8;
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .rowAdd:hover:not(:disabled) {
-  background: #eaf1fe;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
   border-width: 0.5px;
   border-color: #2e6fe8;
-  color: #2e6fe8;
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .rowDel {
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowDel:hover:not(:disabled) {
-  background: #fdecea;
+  background: light-dark(#fdecea, var(--dk-red-bg));
   border-color: #e4483b;
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowAdd:disabled,

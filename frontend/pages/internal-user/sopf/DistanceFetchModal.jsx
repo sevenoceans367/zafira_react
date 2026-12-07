@@ -182,8 +182,9 @@ export default function DistanceFetchModal({
     const bounds = L.featureGroup(
       layer.getLayers().filter((item) => item instanceof L.Polyline),
     ).getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36] });
     map.invalidateSize();
+    // Wider side padding leaves room for the port names drawn beside each end.
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [90, 40] });
   }, [result, mapReady, fromPortLabel, toPortLabel]);
 
   const filteredPassages = useMemo(() => {

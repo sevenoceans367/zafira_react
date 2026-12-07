@@ -373,8 +373,8 @@ export async function getPeriodTcInDetails(periodId) {
   return dbGetPeriodTcInDetails(periodId);
 }
 
-export async function getTcEstimate(tcOutId) {
-  if (isDbConfigured()) return dbGetTcEstimate(tcOutId);
+export async function getTcEstimate(tcOutId, options = {}) {
+  if (isDbConfigured()) return dbGetTcEstimate(tcOutId, options);
   const item = mockStore.find((row) => String(row.TCOUTID) === String(tcOutId));
   return item ? toDetail(item) : null;
 }

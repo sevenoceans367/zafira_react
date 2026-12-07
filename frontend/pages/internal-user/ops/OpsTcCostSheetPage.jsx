@@ -183,7 +183,8 @@ export default function OpsTcCostSheetPage() {
         // Fail loudly: a silent fallback would show, then save, a sheet without the estimate's TC-In data.
         const loadFrom = sheet.tcOutId || sheet.sourceTcOutId;
         if (loadFrom) {
-          const estimate = await fetchTcEstimate(loadFrom);
+          // The worksheet saves its first trip (formToCostSheetBody), so load that trip, not the newest one.
+          const estimate = await fetchTcEstimate(loadFrom, { slave1Id: sheet.trips?.[0]?.slave1Id });
           if (cancelled) return;
           if (!estimate) throw new Error('TC estimate for this cost sheet was not found.');
           detail = {

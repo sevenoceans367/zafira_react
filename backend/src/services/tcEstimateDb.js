@@ -1172,7 +1172,11 @@ export async function dbGetPeriodTcInDetails(periodId) {
   };
 }
 
-export async function dbGetTcEstimate(tcOutId) {
+/**
+ * One TC version for the TC Recap / calculate pages, which show its newest trip. `slave1Id` picks a trip
+ * instead: the TC Ops worksheet edits and saves its first trip, so it must load that same trip's figures.
+ */
+export async function dbGetTcEstimate(tcOutId, { slave1Id = '' } = {}) {
   const pool = getPool();
   await probeTcInRecapJsonColumn(pool);
   await ensureTcContractTypeColumn(pool); // probe only — no DDL on read
@@ -1198,10 +1202,21 @@ export async function dbGetTcEstimate(tcOutId) {
 
   const bunkers = await loadMasterBunkers(pool, tcOutId);
   const consumptions = await loadTcSlave6Consumptions(pool, tcOutId);
-  const [calcRows] = await pool.query(
-    `SELECT * FROM chartering_tc_estimate_slave1 WHERE TCOUTID = ? ORDER BY TC_SLAVE1ID DESC LIMIT 1`,
-    [tcOutId],
-  );
+  const [calcRows] = slave1Id
+    ? await pool.query(
+      `SELECT * FROM chartering_tc_estimate_slave1 WHERE TCOUTID = ? AND TC_SLAVE1ID = ? LIMIT 1`,
+      [tcOutId, slave1Id],
+    )
+    : await pool.query(
+      `SELECT * FROM chartering_tc_estimate_slave1 WHERE TCOUTID = ? ORDER BY TC_SLAVE1ID DESC LIMIT 1`,
+      [tcOutId],
+    );
+  if (slave1Id && !calcRows[0]) {
+    // Never fall back to another trip: the caller would show, then save, the wrong trip's figures.
+    const error = new Error('TC trip not found on this estimate.');
+    error.status = 404;
+    throw error;
+  }
   const calc = mapCalcRow(calcRows[0] || null);
   const extras = await loadCalcExtras(pool, calcRows[0]?.TC_SLAVE1ID);
   const split = splitTcPeriodExtensions(

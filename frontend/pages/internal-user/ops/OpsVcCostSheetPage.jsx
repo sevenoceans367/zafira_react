@@ -89,7 +89,7 @@ export default function OpsVcCostSheetPage() {
       costSheetIdProp={String(costSheetId)}
       sheetNameProp={sheet.sheetName || ''}
       initialFinalStatus={Number(sheet.finalStatus || 0)}
-      viewOnly={viewOnly}
+      viewOnly={viewOnly || Boolean(sheet.previewOnly)}
     />
   );
 }

@@ -2998,10 +2998,14 @@ async function updateMasterEstimateFields(connection, fcaId, payload, opts = {})
   ];
 
   // Compliance price inputs (Zafira Legacy updateTCICostSheetDetails writes CO2PRICE / EUAPRICE).
-  // Only when sent, so a caller without them can't blank a stored price.
-  if ('co2Price' in payload || 'euaPrice' in payload) {
-    sets.push('CO2PRICE = ?', 'EUAPRICE = ?');
-    values.push(numOrNull(payload.co2Price), numOrNull(payload.euaPrice));
+  // Each only when sent, so a caller without one can't blank its stored price.
+  if ('co2Price' in payload) {
+    sets.push('CO2PRICE = ?');
+    values.push(numOrNull(payload.co2Price));
+  }
+  if ('euaPrice' in payload) {
+    sets.push('EUAPRICE = ?');
+    values.push(numOrNull(payload.euaPrice));
   }
 
   if (opts.includeAttachment) {

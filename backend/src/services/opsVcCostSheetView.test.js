@@ -12,7 +12,7 @@ const pool = {
 
 test('view mode shows the source estimate and writes nothing', async () => {
   const row = await ensureCostSheetEstimate(pool, 7, 36, { create: false });
-  assert.deepEqual(row, { FCAID: 37, ESTIMATE_TYPE: 2, FINAL_STATUS: 0, VOYAGE_NO: '26007' });
+  assert.deepEqual(row, { FCAID: 37, ESTIMATE_TYPE: 2, FINAL_STATUS: 0, VOYAGE_NO: '26007', PREVIEW: true });
 });
 
 test('edit mode still seeds the sheet estimate', async () => {

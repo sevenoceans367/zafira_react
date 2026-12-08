@@ -1220,6 +1220,7 @@ export async function ensureCostSheetEstimate(pool, comId, costSheetId, { create
       ESTIMATE_TYPE: source.ESTIMATE_TYPE,
       FINAL_STATUS: 0,
       VOYAGE_NO: source.VOYAGE_NO,
+      PREVIEW: true,
     };
   }
 
@@ -1330,6 +1331,8 @@ export async function dbGetOpsVcCostSheet(comId, costSheetId, { view = false } =
     estimateType: estimate.ESTIMATE_TYPE != null ? String(estimate.ESTIMATE_TYPE) : '2',
     voyageNo: estimate.VOYAGE_NO || '',
     finalStatus: Number(estimate.FINAL_STATUS || 0),
+    // fcaId is the source estimate, not this sheet's: the page must stay read-only.
+    previewOnly: Boolean(estimate.PREVIEW),
   };
 }
 

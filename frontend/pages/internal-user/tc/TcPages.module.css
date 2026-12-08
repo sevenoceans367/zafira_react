@@ -1598,7 +1598,10 @@
 
 .viewModeLock .viewModeAllow,
 .viewModeLock .viewModeAllow *,
-.viewModeLock :global(button[aria-expanded]) {
+.viewModeLock :global(button[aria-expanded]),
+/* Section headers (<details><summary>, e.g. the TC In Hire Recap popup) still open and close in view mode. */
+.viewModeLock summary,
+.viewModeLock summary * {
   pointer-events: auto;
 }
 

@@ -269,6 +269,28 @@
   color: #5b6472 !important;
 }
 
+/* A read-only field stays read-only when clicked: no focus ring, no text cursor. The text can still be selected. */
+.inputReadonly:focus,
+.field input[readonly]:focus,
+.field textarea[readonly]:focus,
+.fgCell input[readonly]:focus,
+.fgCell textarea[readonly]:focus,
+.miniTable input[readonly]:focus,
+.miniTable textarea[readonly]:focus,
+.revGrid input[readonly]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.inputReadonly,
+.field input[readonly],
+.field textarea[readonly],
+.fgCell input[readonly],
+.miniTable input[readonly],
+.revGrid input[readonly] {
+  cursor: default;
+}
+
 .viewFieldset {
   border: 0;
   margin: 0;

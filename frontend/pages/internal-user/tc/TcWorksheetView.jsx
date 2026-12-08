@@ -73,7 +73,7 @@ const EMPTY_WS_EXPENSE = { expenseTypeId: '', description: '', addToTotal: false
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 const CONTRACT_TYPE_LABELS = { tcout: 'TC Out', tcinout: 'TC In/TC Out' };
 /** Bainbridge locks these TC Terms on the worksheet; they are edited on SOPF Edit TC. */
-const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable'];
+const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable', 'brokerComm'];
 
 function lookupName(list, id) {
   if (id == null || id === '') return '';
@@ -451,8 +451,11 @@ export default function TcWorksheetView({
       await alert({ title: 'Alert', message: 'This TC Worksheet sheet is already closed.', confirmLabel: 'OK' });
       return;
     }
+    // Re-Open sends the sheet as loaded (its fields are locked) and skips the Save/Submit checks, so a sheet
+    // closed with a missing vendor can still be re-opened.
+    const reopen = sheetClosed && finalStatus === 0;
     const payload = buildSavePayload();
-    const errors = validate ? validate(payload) : [];
+    const errors = validate && !reopen ? validate(payload) : [];
     if (errors.length) {
       await alert({ title: 'Missing Information', message: errors.join(' '), confirmLabel: 'OK' });
       return;
@@ -469,7 +472,7 @@ export default function TcWorksheetView({
 
     setSaving(true);
     try {
-      await onSave(payload, { finalStatus, reopen: sheetClosed && finalStatus === 0 });
+      await onSave(payload, { finalStatus, reopen });
       // Clear overlay before alert — LoadingOverlay sits above the dialog and would block OK.
       setSaving(false);
       await alert({
@@ -729,7 +732,13 @@ export default function TcWorksheetView({
                   lockedTerms={LOCKED_TERMS}
                   termSlots={{
                     afterExchangeRate: (
-                      <TextInput label="Hire Fixed Period PDPR" value={form.calc.dailyGrossHire} readOnly />
+                      // updatecost_sheet_tc.php:745 txtDailyGrossHireUSD_ is editable; saved as DAILY_GROSS_HIRE_EST.
+                      <TextInput
+                        label="Hire Fixed Period PDPR"
+                        value={form.calc.dailyGrossHire}
+                        onChange={(v) => setCalc('dailyGrossHire', v)}
+                        readOnly={readOnly}
+                      />
                     ),
                     afterAddComm: (
                       <VendorField
@@ -1302,15 +1311,8 @@ export default function TcWorksheetView({
                 {vpLoading ? <LoadingOverlay active label="Loading vessel particulars…" /> : null}
                 {vpError ? <div className={styles.error}>{vpError}</div> : null}
                 {!vpLoading && vpData ? (
-                  <VesselParticularsReadonlyContent
-                    data={vpData}
-                    vesselId={vesselId}
-                    canUpload
-                    onRefresh={async () => {
-                      if (!vesselId) return;
-                      setVpData(await fetchTankerParticulars(vesselId));
-                    }}
-                  />
+                  // Read-only here: certificates are uploaded from the vessel's own page, not from a worksheet.
+                  <VesselParticularsReadonlyContent data={vpData} vesselId={vesselId} />
                 ) : null}
                 {!vpLoading && !vpError && !vpData ? (
                   <div className={styles.thdSubtitle}>No vessel particulars available.</div>

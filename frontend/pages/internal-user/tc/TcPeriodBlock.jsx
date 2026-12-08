@@ -123,7 +123,7 @@ export default function TcPeriodBlock({
   readOnly = false,
   /** "tcIn" = Add_TC_Recap_8.html TC In popup layout (no charterer, Hire Payable label, etc.) */
   variant = 'default',
-  /** TC Ops worksheet: TC Terms keys shown read-only (Laycan, Brokerage Paid By). */
+  /** TC Ops worksheet: TC Terms keys shown read-only (Laycan, Brokerage %, Brokerage Paid By). */
   lockedTerms = [],
   /** TC Ops worksheet: extra TC Terms fields, keyed by where they sit (afterExchangeRate, afterAddComm, afterBrokerComm, end). */
   termSlots = {},
@@ -261,7 +261,7 @@ export default function TcPeriodBlock({
             label="Brokerage (%)"
             value={terms.brokerComm}
             onChange={(v) => onTermChange('brokerComm', v)}
-            readOnly={readOnly}
+            readOnly={termLocked('brokerComm')}
           />
           {termSlots.afterBrokerComm || null}
           <Field label={req('Brokerage Paid By')} id={isPrimary ? 'broCommPayable' : undefined}>

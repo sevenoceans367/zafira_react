@@ -15,13 +15,15 @@ function headerValue(key, value) {
 
 /**
  * The header keys the user changed: a key is sent only when the form has it and its value differs from the one
- * loaded with the sheet (`loaded`), so the server keeps what is stored for every other field.
+ * loaded with the sheet, so the server keeps what is stored for every other field. Each key's loaded value is
+ * `loadedHeader[key]`, or the loaded detail's when loadedHeader does not carry that key.
  */
-function changedHeaderFields(form = {}, loaded = {}) {
+function changedHeaderFields(form = {}, loadedHeader = {}, detail = {}) {
   const fields = {};
   for (const key of WORKSHEET_HEADER_KEYS) {
     if (form[key] === undefined) continue;
-    if (headerValue(key, form[key]) !== headerValue(key, loaded[key])) fields[key] = form[key] ?? '';
+    const loaded = loadedHeader?.[key] !== undefined ? loadedHeader[key] : detail?.[key];
+    if (headerValue(key, form[key]) !== headerValue(key, loaded)) fields[key] = form[key] ?? '';
   }
   return fields;
 }
@@ -58,9 +60,10 @@ export function blankWorksheetDates(detail) {
 /**
  * POST /api/vc/ops-tc/:comId/cost-sheets/:sheetId body from the TcCalculatePage save payload. `finalStatus` is the
  * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet). Re-Open passes
- * `{ finalStatus: 0, reopen: true }`; the server refuses any other save on a closed sheet.
+ * `{ finalStatus: 0, reopen: true }`; the server only reopens the sheet (the rest of the body is ignored) and refuses
+ * any other save on a closed sheet.
  * Header fields are sent only when changed against `payload.loadedHeader` (the values loaded with the sheet:
- * delRangePort, reDelRange, charterer, charteringTeam, charteringPic1, periodId); without it, against
+ * delRangePort, reDelRange, charterer, charteringTeam, charteringPic1, periodId); a key it lacks is compared against
  * `payload.detail`.
  */
 export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reopen = false } = {}) {
@@ -126,8 +129,8 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reope
       exchangeRate: form.calc?.exchangeRate || '1',
       cveMonth: form.calc?.cveMonth || '',
       ilohcUsd: form.calc?.ilohcAmt ?? '',
-      // Loaded values: payload.loadedHeader, else the detail TcCalculatePage was opened with.
-      ...changedHeaderFields(form, payload.loadedHeader || detail || {}),
+      // Loaded values: payload.loadedHeader, key by key, else the detail TcCalculatePage was opened with.
+      ...changedHeaderFields(form, payload.loadedHeader, detail),
     },
     trips: [tripPayload, ...restTrips],
     finalStatus: Number(finalStatus) === 1 ? 1 : 0,

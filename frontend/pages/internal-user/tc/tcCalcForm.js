@@ -22,6 +22,7 @@ import {
   TC_IN_RECAP_SOURCE,
 } from './tcInRecapCalcs.js';
 import { formatDaysRateAmount, resolveBunkerProductAmount } from './tcPeriodAmounts.js';
+import { extensionPeriodsForSave } from './tcPeriodExtensions.js';
 
 export const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
 export const EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '' };
@@ -339,7 +340,10 @@ export function computeTcCalcSums(form, detail) {
     deliveryBunkers: form.deliveryBunkers,
     redeliveryBunkers: form.redeliveryBunkers,
     offHires: form.offHires,
-    extensionPeriods: tcExtensionCalcInputs(detail?.tcPeriodExtensions),
+    // The worksheet edits Add Period (Extension) blocks on the form; the calculate page counts the loaded ones.
+    extensionPeriods: Array.isArray(form.tcPeriodExtensions)
+      ? tcExtensionCalcInputs(extensionPeriodsForSave(form.tcPeriodExtensions))
+      : tcExtensionCalcInputs(detail?.tcPeriodExtensions),
     otherIncome: incomeTotal,
     totalExp: totalExpenses,
   });
@@ -396,6 +400,10 @@ export function buildTcCalcSavePayload(form, detail, sums) {
     form,
     detail,
   };
+  if (Array.isArray(form.tcPeriodExtensions)) {
+    // Worksheet only: Add Period (Extension) blocks in the TC Recap save shape (TC_PERIOD_EXT_JSON).
+    payload.tcPeriodExtensions = extensionPeriodsForSave(form.tcPeriodExtensions);
+  }
   if (includeTcIn) {
     // Send the hire rows as the page computed them for Final Hire-age: the server sums their nett hire-age
     // and CVE, so older stored components would save a figure the user did not see. Off-hire rows stay as

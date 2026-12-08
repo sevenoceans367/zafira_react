@@ -1,0 +1,140 @@
+/**
+ * Add Period (Extension) blocks as the SOPF Edit TC Recap handles them (TcFixtureFormPage.jsx: emptyTcPeriodTerms,
+ * resolveHirePeriod, resolveOffHire, mergeOffHiresForCalc, extensionPeriodsForSave, normalizeCapexFields), copied for
+ * the TC Ops worksheet while the recap screen is being retired. Saved in TC_PERIOD_EXT_JSON plus the trip's rows.
+ */
+import { daysBetween, hasDateValue } from '../../../services/tcEstimates.js';
+import { formatDaysRateAmount } from './tcPeriodAmounts.js';
+
+export const EXT_EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '', randomId: '' };
+export const EXT_EMPTY_OFF = {
+  reason: '',
+  from: '',
+  to: '',
+  days: '',
+  hireRate: '',
+  amount: '',
+  vendorId: '',
+  bunkers: [],
+  bunkersOpen: false,
+};
+export const EXT_EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
+
+/** Add Period (Extension) terms; period 1 stays on the worksheet's own fields. */
+export function emptyTcPeriodTerms() {
+  return {
+    laycanFrom: '',
+    laycanTo: '',
+    exchangeCurrency: 'USD',
+    exchangeRate: '1',
+    delRangePort: '',
+    reDelRange: '',
+    ballastBonus: '',
+    cveMonth: '',
+    ilohcUsd: '',
+    addComm: '',
+    brokerComm: '',
+    broCommPayable: '',
+  };
+}
+
+export function emptyTcPeriodExtension() {
+  return {
+    terms: emptyTcPeriodTerms(),
+    hirePeriods: [{ ...EXT_EMPTY_HIRE }],
+    offHires: [{ ...EXT_EMPTY_OFF }],
+  };
+}
+
+export function resolveHirePeriod(row = {}, xrate = 1) {
+  let days = Number(row.days) || 0;
+  if (hasDateValue(row.delDate) && hasDateValue(row.reDelDate)) {
+    days = daysBetween(row.reDelDate, row.delDate) || 0;
+  }
+  const hireRate = Number(row.hireRate) || 0;
+  return {
+    ...row,
+    days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
+    amount: formatDaysRateAmount(days, hireRate, {
+      xrate,
+      priorAmount: row.amount,
+      daysRaw: row.days,
+      rateRaw: row.hireRate,
+    }),
+  };
+}
+
+export function resolveOffHire(row = {}, xrate = 1) {
+  let days = Number(row.days) || 0;
+  const dated = hasDateValue(row.from) && hasDateValue(row.to);
+  if (dated) {
+    days = daysBetween(row.to, row.from) || days;
+  }
+  const hireRate = Number(row.hireRate) || 0;
+  return {
+    ...row,
+    days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
+    // PHP prices the row from the 4-decimal Days box (updatetcestimatecal.php:1737-1741).
+    amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, hireRate, {
+      xrate,
+      priorAmount: row.amount,
+      daysRaw: row.days,
+      rateRaw: row.hireRate,
+    }),
+  };
+}
+
+function summarize(rows) {
+  const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
+  const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+  return { rows, totalDays: totalDays ? Number(totalDays.toFixed(4)) : 0, totalAmt: totalAmt.toFixed(2) };
+}
+
+export function summarizeHirePeriodRows(hirePeriods = [], xrate = 1) {
+  return summarize((hirePeriods?.length ? hirePeriods : [{ ...EXT_EMPTY_HIRE }]).map((row) => resolveHirePeriod(row, xrate)));
+}
+
+export function summarizeOffHireRows(offHires = [], xrate = 1) {
+  return summarize((offHires?.length ? offHires : [{ ...EXT_EMPTY_OFF }]).map((row) => resolveOffHire(row, xrate)));
+}
+
+/** Off-hire rows with their own bunkers, priced at the period's X-RATE. */
+export function mergeOffHiresForCalc(offHires, xrate = 1) {
+  return (offHires?.length ? offHires : [{ ...EXT_EMPTY_OFF }]).map((row) => {
+    const resolved = resolveOffHire(row, xrate);
+    return { ...resolved, bunkers: (row.bunkers || []).filter((b) => b.qty || b.price || b.bunkerId) };
+  });
+}
+
+/** Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE. */
+export function extensionPeriodsForSave(extensions = []) {
+  return (extensions || []).map((period) => {
+    const xrate = period.terms?.exchangeRate ?? 1;
+    return {
+      terms: period.terms || {},
+      hirePeriods: (period.hirePeriods || []).map((row) => resolveHirePeriod(row, xrate)),
+      offHires: mergeOffHiresForCalc(period.offHires, xrate),
+    };
+  });
+}
+
+/** Loaded extensions (estimate detail) in the editable shape the recap uses. */
+export function normalizeLoadedExtensions(extensions = []) {
+  return (extensions || []).map((period) => {
+    const terms = { ...emptyTcPeriodTerms(), ...(period.terms || {}) };
+    return {
+      terms,
+      hirePeriods: period.hirePeriods?.length
+        ? period.hirePeriods.map((row) => resolveHirePeriod({ ...EXT_EMPTY_HIRE, ...row }, terms.exchangeRate))
+        : [{ ...EXT_EMPTY_HIRE }],
+      offHires: period.offHires?.length
+        ? period.offHires.map((row) => resolveOffHire({
+          ...EXT_EMPTY_OFF,
+          ...row,
+          bunkers: (row.bunkers || []).map((b) => ({ ...EXT_EMPTY_OFF_BUNKER, ...b })),
+          bunkersOpen: Boolean((row.bunkers || []).some((b) => b.qty || b.price || b.bunkerId)),
+        }, terms.exchangeRate))
+        : [{ ...EXT_EMPTY_OFF }],
+    };
+  });
+}

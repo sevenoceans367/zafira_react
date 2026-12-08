@@ -1,0 +1,115 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTcCalcSavePayload, computeTcCalcSums, initFromDetail } from './tcCalcForm.js';
+import {
+  emptyTcPeriodExtension,
+  extensionPeriodsForSave,
+  normalizeLoadedExtensions,
+  summarizeHirePeriodRows,
+} from './tcPeriodExtensions.js';
+import { formToCostSheetBody } from '../ops/opsTcCostSheetBody.js';
+
+function baseDetail() {
+  return {
+    contractType: 'tcout',
+    hireFixPer: '6500.00',
+    exchangeRate: '1',
+    addComm: '3.75',
+    brokerComm: '1.25',
+    calc: { dailyGrossHire: '6500.00', addCommPct: '3.75', brokerCommPct: '1.25', cveMonth: '0', ilohcAmt: '0' },
+    hirePeriods: [{ delDate: '01-01-2027 00:00', reDelDate: '11-01-2027 00:00', hireRate: '6500' }],
+  };
+}
+
+const EXTENSION = {
+  terms: { exchangeRate: '1', addComm: '2.5', brokerComm: '1.25', cveMonth: '', ilohcUsd: '', ballastBonus: '' },
+  hirePeriods: [{ delDate: '11-01-2027 00:00', reDelDate: '21-01-2027 00:00', hireRate: '7000' }],
+  offHires: [{ reason: 'Drydock', days: '1', hireRate: '7000', bunkers: [{ bunkerId: '29', qty: '2', price: '500' }] }],
+};
+
+describe('extensionPeriodsForSave', () => {
+  it('prices hire and off-hire rows at the period X-RATE and keeps off-hire bunkers', () => {
+    const [saved] = extensionPeriodsForSave([EXTENSION]);
+    assert.equal(saved.hirePeriods[0].days, '10');
+    assert.equal(saved.hirePeriods[0].amount, '70000.00');
+    assert.equal(saved.offHires[0].amount, '7000.00');
+    assert.deepEqual(saved.offHires[0].bunkers, [{ bunkerId: '29', qty: '2', price: '500' }]);
+    assert.equal(saved.terms.addComm, '2.5');
+  });
+  it('applies a non-1 X-RATE to amounts', () => {
+    const [saved] = extensionPeriodsForSave([{ ...EXTENSION, terms: { ...EXTENSION.terms, exchangeRate: '0.5' } }]);
+    assert.equal(saved.hirePeriods[0].amount, '35000.00');
+  });
+  it('drops blank off-hire bunker rows', () => {
+    const [saved] = extensionPeriodsForSave([{
+      ...EXTENSION,
+      offHires: [{ ...EXTENSION.offHires[0], bunkers: [{ bunkerId: '', qty: '', price: '' }] }],
+    }]);
+    assert.deepEqual(saved.offHires[0].bunkers, []);
+  });
+});
+
+describe('normalizeLoadedExtensions', () => {
+  it('fills empty terms and rows for a saved block', () => {
+    const [period] = normalizeLoadedExtensions([{ terms: { addComm: '2' } }]);
+    assert.equal(period.terms.exchangeCurrency, 'USD');
+    assert.equal(period.terms.addComm, '2');
+    assert.equal(period.hirePeriods.length, 1);
+    assert.equal(period.offHires.length, 1);
+  });
+  it('re-opens the off-hire bunker grid when a row has bunkers', () => {
+    const [period] = normalizeLoadedExtensions([EXTENSION]);
+    assert.equal(period.offHires[0].bunkersOpen, true);
+  });
+  it('round-trips through the save shape', () => {
+    const saved = extensionPeriodsForSave(normalizeLoadedExtensions([EXTENSION]));
+    assert.deepEqual(extensionPeriodsForSave(normalizeLoadedExtensions(saved)), saved);
+  });
+});
+
+describe('worksheet totals and save with Add Period (Extension)', () => {
+  it('counts the extension in the totals as the calculate page counts the loaded one', () => {
+    const detail = { ...baseDetail(), tcPeriodExtensions: [EXTENSION] };
+    const calcPage = computeTcCalcSums(initFromDetail(detail), detail).totals;
+    const worksheetForm = { ...initFromDetail(detail), tcPeriodExtensions: normalizeLoadedExtensions([EXTENSION]) };
+    const worksheet = computeTcCalcSums(worksheetForm, detail).totals;
+    assert.equal(worksheet.totalRev, calcPage.totalRev);
+    assert.equal(worksheet.utilisationDays, calcPage.utilisationDays);
+    assert.equal(worksheet.lessOffHire, calcPage.lessOffHire);
+  });
+  it('adds a new block to the totals', () => {
+    const detail = baseDetail();
+    const form = initFromDetail(detail);
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withExt = computeTcCalcSums({ ...form, tcPeriodExtensions: [EXTENSION] }, detail).totals;
+    assert.equal(Number(without.utilisationDays), 10);
+    assert.equal(Number(withExt.utilisationDays), 20);
+    assert.ok(Number(withExt.totalRev) > Number(without.totalRev));
+  });
+  it('sends the blocks on trips[0].tcPeriodExtensions only from the worksheet form', () => {
+    const detail = baseDetail();
+    const form = { ...initFromDetail(detail), tcPeriodExtensions: [EXTENSION, emptyTcPeriodExtension()] };
+    const payload = buildTcCalcSavePayload(form, detail, computeTcCalcSums(form, detail));
+    assert.equal(payload.tcPeriodExtensions.length, 2);
+    const body = formToCostSheetBody(payload, { trips: [{ slave1Id: 5 }] }, { finalStatus: 0 });
+    assert.deepEqual(body.trips[0].tcPeriodExtensions, extensionPeriodsForSave(form.tcPeriodExtensions));
+
+    const calcForm = initFromDetail(detail);
+    const calcPayload = buildTcCalcSavePayload(calcForm, detail, computeTcCalcSums(calcForm, detail));
+    assert.equal('tcPeriodExtensions' in calcPayload, false);
+  });
+  it('sends [] when every block is removed, so the server clears them', () => {
+    const detail = baseDetail();
+    const form = { ...initFromDetail(detail), tcPeriodExtensions: [] };
+    const payload = buildTcCalcSavePayload(form, detail, computeTcCalcSums(form, detail));
+    assert.deepEqual(formToCostSheetBody(payload, { trips: [{}] }).trips[0].tcPeriodExtensions, []);
+  });
+});
+
+describe('summarizeHirePeriodRows', () => {
+  it('totals days and amounts', () => {
+    const s = summarizeHirePeriodRows(EXTENSION.hirePeriods, 1);
+    assert.equal(s.totalDays, 10);
+    assert.equal(s.totalAmt, '70000.00');
+  });
+});

@@ -114,6 +114,55 @@ const VOYAGE_TERM_COLUMNS = {
   dischRate: ['DISH_RATE_TCCP', 'Disch Rate'],
 };
 
+/**
+ * Fields the TC Recap lets the user edit, editable on the worksheet too (owner rule, 9 Dec): any user, open sheet,
+ * this sheet's row only, with the column the TC Recap save writes (tcEstimateDb masterPayload).
+ */
+const RECAP_TEXT_COLUMNS = {
+  cpType: ['SEL_CP_TYPE', 'CP Type'],
+  lawArbit: ['LAW_ARBITRA', 'Law / Arbitration'],
+  broCommPayable: ['BRO_COMM_PAYABLE', 'Brokerage Paid By'],
+  mastersName: ['MASTERS_NAME', "Master's Name"],
+};
+const RECAP_DECIMAL_COLUMNS = {
+  windForce: ['WIND_FORCE_TCCP', 'Wind Force'],
+  cpSpeed: ['CP_SPD_TCCP', 'CP Speed'],
+};
+const MORE_INFO_MAX = 65535;
+// A Vessel pick's particulars (frontend VESSEL_PREFILL_KEYS), varchar(150) unless listed below.
+const VESSEL_TEXT_COLUMNS = {
+  vesselType: 'VESSEL_TYPE', flag: 'FLAG', flag1: 'FLAG_1', imoNo: 'IMO_NO', yearBuild: 'BUILT_YEAR1',
+  summerDwt: 'SUMMER_DWT', dwtSummerCp: 'DWT_SUMMER_CP', summerDraft: 'SUMMER_DRAFT', loa1: 'LOA1', breadth: 'BREADTH',
+  grossTonn: 'GROSS_TONN', netTonn: 'NET_TONN', tpc1: 'TPC1', grainCap: 'GRAIN_CAP1', baleCap: 'BALE_CAP1',
+  cargoTankCap: 'CARGO_TANK_CAP', noOfGrades: 'NO_OF_GRADES', cargoPumpCap: 'CARGO_PUMP_CAP',
+  totalSbtCap: 'TOTAL_SBT_CAP', buildYard: 'BUILD_YARD', classId: 'CLASS_ID', ownersPi: 'OWNERS_PI',
+  callSign: 'CALL_SIGN', inmarsatTel: 'INMARSAT_TEL', inmarsatMail: 'INMARSAT_MAIL', keelTopMast: 'KEEL_TOP_MAST',
+  waterlineTopMast: 'WTR_TOP_MAST_FB', portOfReg: 'PORT_OF_REG',
+};
+const VESSEL_DATE_COLUMNS = { lastSpSurvey: 'LAST_SP_SURVEY', lastDd: 'LAST_DD' };
+const VESSEL_DECIMAL_COLUMNS = { bFullSpeedCp: 'B_FULL_SPEED_CP', lFullSpeedCp: 'L_FULL_SPEED_CP' };
+
+/** The sheet columns a changed Vessel writes: its id, the business type and the particulars its pick refilled. */
+function vesselWrites(vesselImoId, vessel) {
+  const id = headerId(vesselImoId, 'Vessel');
+  if (id == null || id === '0') throw badRequest('Select the Vessel.');
+  const writes = { VESSEL_IMO_ID: id };
+  const particulars = vessel && typeof vessel === 'object' ? vessel : {};
+  if (particulars.businessTypeId !== undefined && String(particulars.businessTypeId).trim() !== '') {
+    writes.ESTIMATE_TYPE = headerId(particulars.businessTypeId, 'Business Type');
+  }
+  for (const [key, column] of Object.entries(VESSEL_TEXT_COLUMNS)) {
+    if (particulars[key] !== undefined) writes[column] = headerText(particulars[key], column);
+  }
+  for (const [key, column] of Object.entries(VESSEL_DATE_COLUMNS)) {
+    if (particulars[key] !== undefined) writes[column] = headerDate(particulars[key], column, false);
+  }
+  for (const [key, column] of Object.entries(VESSEL_DECIMAL_COLUMNS)) {
+    if (particulars[key] !== undefined) writes[column] = headerDecimal(particulars[key], column);
+  }
+  return writes;
+}
+
 /** A DECIMAL(18,2) figure rounded as the column stores it; empty saves NULL, as the TC Recap save does. */
 function headerDecimal(value, label) {
   const text = headerScalar(value, label);
@@ -134,7 +183,9 @@ function headerDecimal(value, label) {
  * row(s).
  *
  * CP Date, Laycan From / To and the voyage terms follow the Spot worksheet (any user, open sheet, this sheet's row
- * only), as the owner ruled; Bainbridge's TC worksheet shows none of them editable.
+ * only), as the owner ruled; Bainbridge's TC worksheet shows none of them editable. Date, CP Type, Law / Arbitration,
+ * Brokerage Paid By, Master's Name, Wind Force, CP Speed, More Info and the Vessel (with the particulars its pick
+ * refills) follow the TC Recap, which lets the user edit them (owner rule, 9 Dec), on the same terms.
  */
 export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
   const has = (key) => header[key] !== undefined;
@@ -151,6 +202,19 @@ export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
   for (const [key, [column, label]] of Object.entries(VOYAGE_TERM_COLUMNS)) {
     if (has(key)) sheet[column] = headerDecimal(header[key], label);
   }
+  if (has('tcDate')) sheet.TC_DATE = headerDate(header.tcDate, 'Date', false);
+  for (const [key, [column, label]] of Object.entries(RECAP_TEXT_COLUMNS)) {
+    if (has(key)) sheet[column] = headerText(header[key], label);
+  }
+  for (const [key, [column, label]] of Object.entries(RECAP_DECIMAL_COLUMNS)) {
+    if (has(key)) sheet[column] = headerDecimal(header[key], label);
+  }
+  if (has('additInform')) {
+    const text = headerScalar(header.additInform, 'More Info');
+    if (text != null && text.length > MORE_INFO_MAX) throw badRequest('More Info is too long.');
+    sheet.ADDIT_INFORM = text;
+  }
+  if (has('vesselImoId')) Object.assign(sheet, vesselWrites(header.vesselImoId, header.vessel));
   // Ops PIC (Operator) is required on the Bainbridge TC worksheet (updatecost_sheet_tc.php:337); any user sets it.
   if (has('operatorId')) {
     operatorId = headerId(header.operatorId, 'Operator');

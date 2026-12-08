@@ -593,6 +593,7 @@ export default function TcWorksheetView({
     }
   };
 
+  const chartererAddress = resolveChartererAddress(lookups, form.charterer);
   const businessTypeLabel = (Array.isArray(businessTypes) ? businessTypes : [])
     .find((opt) => String(opt.id) === businessTypeId)?.name
     || (isDry ? 'Dry' : 'Tankers');
@@ -610,6 +611,7 @@ export default function TcWorksheetView({
         </>
       )}
     >
+      <div className={styles.wsTableScroll} style={{ '--ws-min': '700px' }}>
       <div className={styles.fieldGrid} style={{ '--cols': '1fr 0.8fr 0.9fr 1.1fr 1fr 64px' }}>
         <div className={styles.fgHead}>Bunker Grade</div>
         <div className={styles.fgHead}>Qty (MT)</div>
@@ -681,6 +683,7 @@ export default function TcWorksheetView({
             </React.Fragment>
           );
         })}
+      </div>
       </div>
       <div className={styles.tsecTotalRow}>
         <span className={styles.tsecTotalLabel}>Total</span>
@@ -860,11 +863,14 @@ export default function TcWorksheetView({
                 </Field>
                 <Field label="Charterers' Address" className={styles.cpAddressItem}>
                   <input
-                    value={resolveChartererAddress(lookups, form.charterer)}
+                    value={chartererAddress}
                     readOnly
-                    className={styles.inputReadonly}
+                    className={`${styles.inputReadonly} ${styles.wsWideOnly}`}
                     placeholder="Display from Vendor"
+                    title={chartererAddress || undefined}
                   />
+                  {/* Tablets and phones: the same value, wrapped so the whole address reads. */}
+                  <div className={styles.wsNarrowValue} aria-hidden="true">{chartererAddress || 'Display from Vendor'}</div>
                 </Field>
               </div>
             </CollapsiblePanel>
@@ -960,6 +966,8 @@ export default function TcWorksheetView({
                   gradeSelectClass={gradeSelectClass}
                   sortBunkersVlsfoFirst={sortBunkersVlsfoFirst}
                   hideOffHireCharterer
+                  tripTableClassName={styles.wsTripScroll}
+                  offListClassName={styles.wsOffScroll}
                   readOnly={readOnly}
                 />
                 {form.tcPeriodExtensions.map((period, extIndex) => {
@@ -1011,6 +1019,8 @@ export default function TcWorksheetView({
                       gradeSelectClass={gradeSelectClass}
                       sortBunkersVlsfoFirst={sortBunkersVlsfoFirst}
                       hideOffHireCharterer
+                      tripTableClassName={styles.wsTripScroll}
+                      offListClassName={styles.wsOffScroll}
                       readOnly={readOnly}
                     />
                   );
@@ -1023,6 +1033,7 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="TC Expenses" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.expenses}>
               <TsecCard theme="navy" tab="TC Expenses">
+                <div className={styles.wsTableScroll} style={{ '--ws-min': '900px' }}>
                 <div className={styles.fieldGrid} style={{ '--cols': '1.4fr 1fr 0.9fr 0.9fr 1.3fr 64px' }}>
                   <div className={styles.fgHead}>Expense Desc.</div>
                   <div className={styles.fgHead}>Account</div>
@@ -1095,6 +1106,7 @@ export default function TcWorksheetView({
                     </React.Fragment>
                   ))}
                 </div>
+                </div>
 
                 <div className={styles.oiSection}>
                   <div className={styles.oiChipRow}>
@@ -1164,6 +1176,7 @@ export default function TcWorksheetView({
                         options={vendorOptions}
                         finalLocked={Boolean(vendorLocks?.finalHireage)}
                         readOnly={readOnly}
+                        tableWrapClassName={styles.wsTableScroll}
                         onChange={(patch) => {
                           if (readOnly) return;
                           setForm((prev) => ({ ...prev, tcInExpenses: { ...prev.tcInExpenses, ...patch } }));
@@ -1265,6 +1278,7 @@ export default function TcWorksheetView({
               </TsecCard>
 
               <TsecCard theme="navy" tab="Expenses">
+                <div className={styles.wsTableScroll} style={{ '--ws-min': '720px' }}>
                 <div className={styles.fieldGrid} style={{ '--cols': '1fr 1.3fr 0.9fr 1.4fr 64px' }}>
                   <div className={styles.fgHead}>Expense Type</div>
                   <div className={styles.fgHead}>Expense Description</div>
@@ -1324,6 +1338,7 @@ export default function TcWorksheetView({
                       </div>
                     </React.Fragment>
                   ))}
+                </div>
                 </div>
                 <div className={styles.tsecTotalRow}>
                   <span className={styles.tsecTotalLabel}>Total</span>

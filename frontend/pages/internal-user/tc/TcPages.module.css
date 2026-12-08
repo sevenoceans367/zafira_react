@@ -3613,8 +3613,43 @@
     min-width: 560px;
   }
 
-  .wsPage .wsTableScroll > .rowTable {
-    min-width: 560px;
+  /* Long read-only values read in full: Charterer and Charterers' Address take a full row and wrap at spaces. */
+  .wsPage .cpInfoGrid > .cpChartererItem,
+  .wsPage .cpInfoGrid > .cpAddressItem {
+    grid-column: 1 / -1;
+  }
+
+  .wsPage .wsWideOnly {
+    display: none;
+  }
+
+  .wsPage .wsNarrowValue {
+    display: block;
+    min-height: 30px;
+    padding: 5px 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: #f1f2f4;
+    color: #5b6472;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16.2px;
+    overflow-wrap: break-word;
+  }
+
+  /* Charterer and the vendor pickers (Hire Income, Add Comm, Broker, Final Hire-age) show the whole name. */
+  .wsPage .cpChartererItem button[aria-haspopup='listbox'],
+  .wsPage .wsVendorField button[aria-haspopup='listbox'] {
+    height: auto;
+    min-height: 30px;
+  }
+
+  .wsPage .cpChartererItem [class*='triggerLabel'],
+  .wsPage .wsVendorField [class*='triggerLabel'] {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .wsPage .denseGrid,
@@ -3660,4 +3695,10 @@
 .wsFinalVendor {
   grid-column: 1 / -1;
   max-width: 560px;
+}
+
+
+/* TC Ops worksheet: the wrapping copy of a long read-only value only shows on tablets and phones. */
+.wsNarrowValue {
+  display: none;
 }

@@ -514,6 +514,7 @@ export default function TcWorksheetView({
     }
   };
 
+  const chartererAddress = resolveChartererAddress(lookups, form.charterer);
   const businessTypeLabel = (Array.isArray(businessTypes) ? businessTypes : [])
     .find((opt) => String(opt.id) === businessTypeId)?.name
     || (isDry ? 'Dry' : 'Tankers');
@@ -722,11 +723,14 @@ export default function TcWorksheetView({
                 </Field>
                 <Field label="Charterers' Address" className={styles.cpAddressItem}>
                   <input
-                    value={resolveChartererAddress(lookups, form.charterer)}
+                    value={chartererAddress}
                     readOnly
-                    className={styles.inputReadonly}
+                    className={`${styles.inputReadonly} ${styles.wsWideOnly}`}
                     placeholder="Display from Vendor"
+                    title={chartererAddress || undefined}
                   />
+                  {/* Tablets and phones: the same value, wrapped so the whole address reads. */}
+                  <div className={styles.wsNarrowValue} aria-hidden="true">{chartererAddress || 'Display from Vendor'}</div>
                 </Field>
               </div>
             </CollapsiblePanel>

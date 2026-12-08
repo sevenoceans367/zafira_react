@@ -303,6 +303,10 @@ export function mergeTcCalcForSave(calcInputs = {}, totals = {}) {
   };
 }
 
+// Unrounded day counts and nett revenue of one period, for the combined Add Period totals. Not enumerable, so a
+// spread (mergeTcCalcForSave) or JSON never carries it into a save.
+const PERIOD_RAW = Symbol('tcPeriodRaw');
+
 function calcTcPeriodTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
@@ -414,7 +418,7 @@ function calcTcPeriodTotals(input = {}) {
   const utilisationBox = Number(utilisationDays.toFixed(4));
   const profitPerDay = utilisationBox ? round2(voyageEarn) / utilisationBox : 0;
 
-  return {
+  const result = {
     hirePeriods: resolvedPeriods,
     hireIncome: hireIncome.toFixed(2),
     tcDays: String(Number(tcDays.toFixed(4))),
@@ -442,6 +446,8 @@ function calcTcPeriodTotals(input = {}) {
     voyageEarn: voyageEarn.toFixed(2),
     profitPerDay: profitPerDay.toFixed(2),
   };
+  Object.defineProperty(result, PERIOD_RAW, { value: { utilisationDays, nettRev }, enumerable: false });
+  return result;
 }
 
 // Add Period (Extension): each extension prices its own rows with its own terms (X-rate, ballast, CVE/month,
@@ -463,10 +469,12 @@ export function calcTcTotals(input = {}) {
     totalExp: 0,
   }));
   const sum = (key) => [base, ...parts].reduce((s, part) => s + (Number(part[key]) || 0), 0);
+  // Unrounded across periods, as one period divides: a block that adds no days keeps Net Hire/Day as it was.
+  const raw = (key) => [base, ...parts].reduce((s, part) => s + (part[PERIOD_RAW]?.[key] ?? (Number(part[key]) || 0)), 0);
   const round2 = (v) => Number(v.toFixed(2));
   const days4 = (v) => String(Number(v.toFixed(4)));
-  const utilisationDays = sum('utilisationDays');
-  const nettRev = sum('nettRev');
+  const utilisationDays = raw('utilisationDays');
+  const nettRev = raw('nettRev');
   const nettHireInvoice = sum('nettHireInvoice');
   const totalRev = nettHireInvoice + (Number(input.otherIncome) || 0);
   const voyageEarn = round2(totalRev) - round2(Number(input.totalExp) || 0);

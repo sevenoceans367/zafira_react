@@ -11,6 +11,9 @@ const FALLBACK_TILES = `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x
 export function attachBasemap(map, themeId, { attribution = '', maxZoom } = {}) {
   let layer = null;
   let cancelled = false;
+  // The corner credit is exactly `attribution` (owner's decision, 8 Dec 2026). It is set on the
+  // map's credit control directly because the MapLibre layer does not pass its own option through.
+  if (attribution) map.attributionControl?.addAttribution(attribution);
 
   const add = (next) => {
     if (cancelled) return null;
@@ -20,11 +23,11 @@ export function attachBasemap(map, themeId, { attribution = '', maxZoom } = {}) 
   };
 
   const ready = import('./glBasemap.js')
-    .then(({ createGlBasemap }) => createGlBasemap(themeId, { attribution }))
+    .then(({ createGlBasemap }) => createGlBasemap(themeId))
     .then(add)
     .catch((error) => {
       console.warn('Vector basemap unavailable, using raster tiles.', error);
-      return add(L.tileLayer(FALLBACK_TILES, { attribution, ...(maxZoom ? { maxZoom } : {}) }));
+      return add(L.tileLayer(FALLBACK_TILES, maxZoom ? { maxZoom } : {}));
     });
 
   return {
@@ -33,6 +36,7 @@ export function attachBasemap(map, themeId, { attribution = '', maxZoom } = {}) 
       cancelled = true;
       if (layer && map.hasLayer(layer)) map.removeLayer(layer);
       layer = null;
+      if (attribution) map.attributionControl?.removeAttribution(attribution);
     },
   };
 }

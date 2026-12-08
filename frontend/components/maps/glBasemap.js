@@ -29,10 +29,14 @@ function loadCartoStyle() {
 }
 
 /** Leaflet layer that draws the chosen basemap look with MapLibre GL. */
-export async function createGlBasemap(themeId, { attribution = '' } = {}) {
+export async function createGlBasemap(themeId) {
   const carto = await loadCartoStyle();
-  const source = carto?.sources?.protomaps;
-  if (!source || !carto.glyphs) throw new Error('Basemap style has no vector source');
+  const cartoSource = carto?.sources?.protomaps;
+  if (!cartoSource || !carto.glyphs) throw new Error('Basemap style has no vector source');
+  // The map corner carries only the credit basemap.js sets (owner's decision, 8 Dec 2026), so the
+  // vector source's own credit line is dropped.
+  const source = { ...cartoSource };
+  delete source.attribution;
   return maplibreGL({
     style: {
       version: 8,
@@ -40,6 +44,5 @@ export async function createGlBasemap(themeId, { attribution = '' } = {}) {
       sources: { carto: source },
       layers: basemapLayers(themeId),
     },
-    attribution,
   });
 }

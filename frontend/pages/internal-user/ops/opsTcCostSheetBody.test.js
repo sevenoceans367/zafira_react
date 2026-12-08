@@ -18,35 +18,41 @@ function savePayload(form = {}) {
 }
 
 describe('formToCostSheetBody header fields', () => {
-  it('sends the worksheet header fields the form has', () => {
-    const body = formToCostSheetBody(savePayload({
-      delRangePort: 'Singapore',
-      reDelRange: 'Port Kelang',
-      charterer: 'CH0004',
-      charteringTeam: '8',
-      charteringPic1: '76',
-      periodId: '3',
-    }), sheetMeta);
-    assert.equal(body.header.delRangePort, 'Singapore');
-    assert.equal(body.header.reDelRange, 'Port Kelang');
-    assert.equal(body.header.charterer, 'CH0004');
-    assert.equal(body.header.charteringTeam, '8');
-    assert.equal(body.header.charteringPic1, '76');
-    assert.equal(body.header.periodId, '3');
+  const loadedHeader = {
+    delRangePort: 'Singapore', reDelRange: 'singapore', charterer: 'CH0003', charteringTeam: '7', charteringPic1: '75', periodId: '0',
+  };
+  const changed = {
+    delRangePort: 'Jurong', reDelRange: 'Port Kelang', charterer: 'CH0004', charteringTeam: '8', charteringPic1: '76', periodId: '3',
+  };
+  const headerKeys = (body) => ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1', 'periodId']
+    .filter((key) => Object.hasOwn(body.header, key));
+
+  it('sends the header fields the user changed against the loaded values', () => {
+    const body = formToCostSheetBody({ ...savePayload(changed), loadedHeader }, sheetMeta);
+    for (const [key, value] of Object.entries(changed)) assert.equal(body.header[key], value, key);
   });
 
-  it('omits fields the form does not have, so the server keeps them', () => {
-    const body = formToCostSheetBody(savePayload(), sheetMeta);
-    for (const key of ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1']) {
-      assert.equal(Object.hasOwn(body.header, key), false, key);
-    }
-    assert.equal(body.header.periodId, '2');
+  it('omits unchanged fields, so a stale tab cannot write back what it loaded', () => {
+    const body = formToCostSheetBody({ ...savePayload({ ...loadedHeader }), loadedHeader }, sheetMeta);
+    assert.deepEqual(headerKeys(body), []);
+    const one = formToCostSheetBody({ ...savePayload({ ...loadedHeader, reDelRange: 'Port Kelang' }), loadedHeader }, sheetMeta);
+    assert.deepEqual(headerKeys(one), ['reDelRange']);
   });
 
-  it('sends a cleared field as empty', () => {
-    const body = formToCostSheetBody(savePayload({ reDelRange: null, periodId: '' }), sheetMeta);
+  it('omits fields the form does not have', () => {
+    assert.deepEqual(headerKeys(formToCostSheetBody({ ...savePayload(), loadedHeader }, sheetMeta)), []);
+  });
+
+  it('treats a picker 0 as empty and sends a cleared text field as empty', () => {
+    const body = formToCostSheetBody({ ...savePayload({ ...loadedHeader, periodId: '', reDelRange: null }), loadedHeader }, sheetMeta);
+    assert.deepEqual(headerKeys(body), ['reDelRange']);
     assert.equal(body.header.reDelRange, '');
-    assert.equal(body.header.periodId, '');
+  });
+
+  it('compares against the loaded detail when no loadedHeader is passed', () => {
+    const payload = savePayload({ periodId: '2', charterer: 'CH0004' });
+    payload.detail = { ...payload.detail, charterer: 'CH0003' };
+    assert.deepEqual(headerKeys(formToCostSheetBody(payload, sheetMeta)), ['charterer']);
   });
 });
 

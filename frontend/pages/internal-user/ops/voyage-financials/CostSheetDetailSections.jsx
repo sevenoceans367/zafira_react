@@ -649,13 +649,20 @@ export default function EstimateDetailSections({
     if (!Object.prototype.hasOwnProperty.call(form.bunkerConsumedManual || {}, grade)) return null;
     return String(form.bunkerConsumedManual[grade] ?? '');
   };
+  /** A consumed value typed earlier is saved on the grade's rows (slave2 ACTUAL_MT); treat it as typed after reload. */
+  const savedConsumed = (grade) => {
+    const saved = Math.max(0, ...(form.secaBunkerRows || [])
+      .filter((row) => classifySummaryGradeId(row.bunkerGradeId) === grade)
+      .map((row) => Number(String(row.actualQty || '').replace(/,/g, '')) || 0));
+    return saved > 0 ? saved.toFixed(2) : null;
+  };
 
   const bunkerDisplayRows = bunkerSummaryRows
     .filter((row) => !hiddenEstimatedGrades.has(row.grade))
     .map((row) => {
       // Qty. (MT) and Estimated (MT) were the same voyage estimate — keep one column.
       const estimated = row.qty || row.actualQty || '';
-      const manual = storedConsumed(row.grade);
+      const manual = storedConsumed(row.grade) ?? savedConsumed(row.grade);
       const consumed = manual !== null ? manual : (row.actualQty || estimated || '');
       const price = Number(String(row.price || '').replace(/,/g, ''));
       const amountSource = manual !== null && manual !== '' ? manual : estimated;

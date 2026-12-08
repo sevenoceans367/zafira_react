@@ -56,6 +56,20 @@ import {
   syncRedeliveryFromDelivery,
 } from './tcInRecapCalcs.js';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
+import {
+  EMPTY_TC_EXPENSE,
+  EXPENSE_TYPE_CHARTERER,
+  EXPENSE_TYPE_SHIPOWNER,
+  expenseDescOptions,
+  expenseDescSelection,
+  expensePartyTotals as sumExpenseParties,
+  patchForExpenseDescription,
+  recapExpenseRowFromDetail,
+  recapExpensesForSave,
+  accountOptions,
+  savedExpenseTypeId,
+  seedVendorOnCharterer,
+} from './tcRecapExpenses.js';
 import { normalizeCharteringTeam } from './tcRecapUi.jsx';
 import styles from './TcPages.module.css';
 
@@ -73,14 +87,7 @@ const EMPTY_OFF = {
   bunkersOpen: false,
 };
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
-const EMPTY_EXPENSE = {
-  expenseTypeId: '',
-  description: '',
-  notes: '',
-  addToTotal: false,
-  amount: '',
-  vendorId: '',
-};
+const EMPTY_EXPENSE = EMPTY_TC_EXPENSE;
 const EMPTY_INCOME = {
   description: '',
   amount: '',
@@ -880,7 +887,7 @@ function normalizeCapexFields(detail = {}) {
       ? detail.otherIncome.map((row) => ({ ...EMPTY_INCOME, ...row }))
       : [{ ...EMPTY_INCOME }],
     otherExpenses: detail.otherExpenses?.length
-      ? detail.otherExpenses.map((row) => ({ ...EMPTY_EXPENSE, ...row }))
+      ? detail.otherExpenses.map((row) => recapExpenseRowFromDetail(row))
       : [{ ...EMPTY_EXPENSE }],
     offHires: offHires.map((row) => (
       row.hireRate
@@ -948,6 +955,11 @@ function updateRow(list, index, patch) {
   const next = [...list];
   next[index] = { ...next[index], ...patch };
   return next;
+}
+
+function todayDmy() {
+  const now = new Date();
+  return `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
 }
 
 function emptyForm(businessTypeId = '2') {
@@ -1204,6 +1216,8 @@ export default function TcFixtureFormPage({
     const periodId = searchParams.get('periodId') || searchParams.get('periodid') || '';
     return {
       ...emptyForm(searchParams.get('selBType') || '2'),
+      // Add: Date defaults to today (addtcestimate.php:155); Edit loads the stored one over it.
+      tcDate: mode === 'add' ? todayDmy() : '',
       periodId,
       contractType: periodId ? 'tcinout' : 'tcout',
     };
@@ -1289,31 +1303,11 @@ export default function TcFixtureFormPage({
     [form.otherIncome],
   );
 
-  const expensePartyTotals = useMemo(() => {
-    const sumParty = (rows, partyKey, party) => (rows || []).reduce((sum, row) => {
-      const type = String(row[partyKey] || '').toLowerCase();
-      if (type !== party) return sum;
-      return sum + (Number(row.amount) || 0);
-    }, 0);
-
-    // Pre-TC uses expenseType; TC Expenses uses notes for Owner/Charterer (expense party only).
-    const itineraryOwners = sumParty(form.itineraryExpenses, 'expenseType', 'owner');
-    const itineraryCharterers = sumParty(form.itineraryExpenses, 'expenseType', 'charterer');
-    const tcOwners = sumParty(form.otherExpenses, 'notes', 'owner');
-    const tcCharterers = sumParty(form.otherExpenses, 'notes', 'charterer');
-    const tcAddToTotal = (form.otherExpenses || []).reduce((sum, row) => {
-      // PHP only includes rows where chkVal == 1 (Add to TTL).
-      if (row.addToTotal !== true) return sum;
-      return sum + (Number(row.amount) || 0);
-    }, 0);
-
-    return {
-      refOwners: itineraryOwners + tcOwners,
-      refCharterers: itineraryCharterers + tcCharterers,
-      tcAddToTotal,
-      preTcTotal: itineraryOwners + itineraryCharterers,
-    };
-  }, [form.itineraryExpenses, form.otherExpenses]);
+  // Pre-TC rows by their Owner / Charterer type; TC Expense rows by Account (EXPENSETYPEID 1 / 2).
+  const expensePartyTotals = useMemo(
+    () => sumExpenseParties(form.itineraryExpenses, form.otherExpenses),
+    [form.itineraryExpenses, form.otherExpenses],
+  );
 
   const hirePeriodTotals = useMemo(() => {
     const xrate = resolveXRate(form.exchangeRate);
@@ -1600,6 +1594,8 @@ export default function TcFixtureFormPage({
       delete next.tcOutId;
       delete next.id;
       next.estimateNo = 1;
+      // A replicate is a new recap: its Date is today, as on Add.
+      next.tcDate = todayDmy();
       next.attachments = [];
       next.attachmentFiles = [];
       next.replicateFrom = String(detail.tcOutId || replicateFrom || '');
@@ -1855,7 +1851,7 @@ export default function TcFixtureFormPage({
         hireFixPer: firstHire.hireRate || form.hireFixPer,
         hirePeriods,
         offHires,
-        otherExpenses: form.otherExpenses || [],
+        otherExpenses: recapExpensesForSave(form.otherExpenses),
         keepAttachment: attachments.map((item) => item.file).filter(Boolean).join(','),
         keepAttachmentName: attachments.map((item) => item.name || item.file).filter(Boolean).join(','),
       };
@@ -1939,7 +1935,9 @@ export default function TcFixtureFormPage({
         deliveryBunkers: form.deliveryBunkers,
         redeliveryBunkers: form.redeliveryBunkers,
         otherIncome: form.otherIncome?.length ? form.otherIncome : (existing?.otherIncome || []),
-        otherExpenses: form.otherExpenses?.length ? form.otherExpenses : (existing?.otherExpenses || []),
+        otherExpenses: recapExpensesForSave(
+          form.otherExpenses?.length ? form.otherExpenses : (existing?.otherExpenses || []),
+        ),
         offHires,
         tcPeriodExtensions: extensionPeriodsForSave(form.tcPeriodExtensions),
         itinerary: form.itinerary,
@@ -2312,7 +2310,7 @@ export default function TcFixtureFormPage({
       ...prev,
       otherExpenses: [
         ...(prev.otherExpenses || []),
-        { ...EMPTY_EXPENSE, vendorId: prev.charterer || '' },
+        { ...EMPTY_EXPENSE, vendor: prev.charterer || '' },
       ],
     }));
   };
@@ -2558,6 +2556,8 @@ export default function TcFixtureFormPage({
                   </Field>
                   <TextInput label="Vessel Type" value={form.vesselType} readOnly />
                   <DateField label="CP Date" value={form.cpDate} onChange={(v) => setField('cpDate', v)} />
+                  {/* Bainbridge "Date" (TC_DATE), before TC No.: today on Add, editable on Edit (addtcestimate.php:155, updatetcestimate.php:151). */}
+                  <DateField label="Date" id="tcDate" value={form.tcDate} onChange={(v) => setField('tcDate', v)} />
                   <TextInput
                     id="tcNo"
                     label="TC No. *"
@@ -2649,7 +2649,7 @@ export default function TcFixtureFormPage({
                           charOperAdd: resolveChartererAddress(lookups, v),
                           // Empty Off Hire / TC Expenses charterer rows inherit CP Charterer (still editable).
                           offHires: (prev.offHires || []).map(seedVendor),
-                          otherExpenses: (prev.otherExpenses || []).map(seedVendor),
+                          otherExpenses: (prev.otherExpenses || []).map((row) => seedVendorOnCharterer(row, v)),
                           tcPeriodExtensions: (prev.tcPeriodExtensions || []).map((period) => ({
                             ...period,
                             offHires: (period.offHires || []).map(seedVendor),
@@ -2784,45 +2784,29 @@ export default function TcFixtureFormPage({
                 <TsecCard theme="navy" tab="TC Expenses">
                 <div
                   className={styles.fieldGrid}
-                  style={{ '--cols': '1.3fr 1fr 1.4fr 0.7fr 0.9fr 1fr 64px' }}
+                  style={{ '--cols': '1.4fr 1fr 0.9fr 0.9fr 1.2fr 64px' }}
                 >
                   <div className={styles.fgHead}>Expense Desc.</div>
                   <div className={styles.fgHead}>Account</div>
-                  <div className={styles.fgHead}>Notes</div>
                   <div className={styles.fgHead}>Add to Total</div>
                   <div className={styles.fgHead}>Expense Amt</div>
-                  <div className={styles.fgHead}>Charterer</div>
+                  <div className={styles.fgHead}>Vendor</div>
                   <div className={styles.fgHead} />
                   {(form.otherExpenses?.length ? form.otherExpenses : [{ ...EMPTY_EXPENSE }]).map((row, index) => {
-                    const expenseDescOptions = lookups?.ownerRelatedCosts || [];
-                    const storedExpenseId = String(row.expenseTypeId || '').trim();
-                    const expenseDescValue = expenseDescOptions.find((opt) => String(opt.id) === storedExpenseId)?.id
-                      || (storedExpenseId
-                        ? storedExpenseId
-                        : '');
+                    // Expense Desc. = owner_related_cost_master LASER_CODE, saved to DESCRIPTION (Legacy selExpOwnerRelated).
+                    const costList = lookups?.ownerRelatedCostList || [];
+                    const expenseDesc = expenseDescSelection(row, costList);
+                    const accountValue = savedExpenseTypeId(row.expenseTypeId);
                     return (
                     <React.Fragment key={`exp-${index}`}>
                       <div className={styles.fgCell}>
                         <TableCardSelect
                           options={[
-                            ...expenseDescOptions,
-                            ...(expenseDescValue
-                              && !expenseDescOptions.some((opt) => String(opt.id) === String(expenseDescValue))
-                              ? [{
-                                id: String(expenseDescValue),
-                                name: String(row.description || expenseDescValue),
-                              }]
-                              : []),
+                            ...expenseDescOptions(costList),
+                            ...(expenseDesc.extra ? [expenseDesc.extra] : []),
                           ]}
-                          value={expenseDescValue ? String(expenseDescValue) : ''}
-                          onChange={(v) => {
-                            const match = expenseDescOptions.find((opt) => String(opt.id) === String(v));
-                            patchOtherExpense(index, {
-                              expenseTypeId: v,
-                              // Keep Notes free-text; only seed it when empty.
-                              description: row.description || match?.name || '',
-                            });
-                          }}
+                          value={expenseDesc.value}
+                          onChange={(v) => patchOtherExpense(index, patchForExpenseDescription(row, v, costList))}
                           disabled={readOnly}
                           placeholder="Select from"
                           ariaLabel="Expense description"
@@ -2830,26 +2814,16 @@ export default function TcFixtureFormPage({
                       </div>
                       <div className={styles.fgCell}>
                         <TableCardSelect
-                          options={OWNER_CHARTERER_OPTIONS}
-                          value={row.notes || ''}
-                          onChange={(v) => {
-                            // markCheckBox (updatetcestimatecal.php:2627) only ticks Add to TTL; never clears it.
-                            const isOwner = String(v || '').toLowerCase() === 'owner';
-                            patchOtherExpense(index, isOwner ? { notes: v, addToTotal: true } : { notes: v });
-                          }}
+                          options={accountOptions(lookups?.expenseTypes, accountValue)}
+                          value={accountValue}
+                          onChange={(v) => patchOtherExpense(index, { expenseTypeId: v })}
                           disabled={readOnly}
-                          className={ownerChipClass(row.notes)}
+                          className={ownerChipClass(
+                            accountValue === EXPENSE_TYPE_SHIPOWNER ? 'owner'
+                              : accountValue === EXPENSE_TYPE_CHARTERER ? 'charterer' : '',
+                          )}
                           placeholder="Select from"
                           ariaLabel="Account"
-                        />
-                      </div>
-                      <div className={styles.fgCell}>
-                        <input
-                          value={row.description || ''}
-                          onChange={(e) => patchOtherExpense(index, { description: e.target.value })}
-                          placeholder="Expense Desc."
-                          readOnly={readOnly}
-                          className={readOnly ? styles.inputReadonly : undefined}
                         />
                       </div>
                       <div className={styles.fgCell}>
@@ -2874,11 +2848,11 @@ export default function TcFixtureFormPage({
                       <div className={styles.fgCell}>
                         <TableCardSelect
                           options={lookups?.charterers || []}
-                          value={row.vendorId || ''}
-                          onChange={(v) => patchOtherExpense(index, { vendorId: v })}
+                          value={row.vendor || ''}
+                          onChange={(v) => patchOtherExpense(index, { vendor: v })}
                           disabled={readOnly}
                           placeholder="Select from"
-                          ariaLabel="Charterer"
+                          ariaLabel="Vendor"
                         />
                       </div>
                       <div className={styles.fgCell}>

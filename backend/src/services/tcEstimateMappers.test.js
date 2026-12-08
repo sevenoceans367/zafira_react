@@ -31,6 +31,8 @@ import {
   splitTcPeriodExtensions,
   canonicalTcDateTime,
   roundToColumnScale,
+  tcDateForSave,
+  todayDbDate,
   tcExtensionCalcInputs,
 } from './tcEstimateMappers.js';
 import {
@@ -1100,5 +1102,22 @@ describe('Add Period (Extension) reload: column rounding and trimming', () => {
     assert.equal(split.tcPeriodExtensions.length, 1);
     assert.equal(split.hirePeriods.length, 1);
     assert.equal(split.offHires.length, 0);
+  });
+});
+
+describe('tcDateForSave / todayDbDate', () => {
+  it('reads dd-mm-yyyy and ISO, keeps empty as null, refuses anything else', () => {
+    assert.equal(tcDateForSave('05-12-2026'), '2026-12-05');
+    assert.equal(tcDateForSave('2026-12-05'), '2026-12-05');
+    assert.equal(tcDateForSave(''), null);
+    assert.equal(tcDateForSave(undefined), null);
+    for (const bad of ['31-02-2026', '29-02-2026', 'soon', '01-01-1970']) {
+      assert.throws(() => tcDateForSave(bad), (e) => e.status === 400 && e.message.includes(`"${bad}" is not a valid date`), bad);
+    }
+    assert.equal(tcDateForSave('29-02-2028'), '2028-02-29');
+  });
+
+  it('todayDbDate is yyyy-mm-dd in local time', () => {
+    assert.equal(todayDbDate(new Date(2026, 11, 8, 23, 59)), '2026-12-08');
   });
 });

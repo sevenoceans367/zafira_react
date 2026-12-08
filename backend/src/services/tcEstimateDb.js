@@ -14,7 +14,9 @@ import {
   normalizeContractType,
   resolveContractTypeForWrite,
   parsePeriodDate,
+  tcDateForSave,
   toDbDate,
+  todayDbDate,
   calcTcTotals,
   normalizeTcPeriodExtensions,
   parseTcPeriodExtensions,
@@ -357,7 +359,6 @@ function masterPayload(body = {}) {
     VESSEL_IMO_ID: nullIfEmpty(body.vesselImoId),
     VESSEL_TYPE: nullIfEmpty(body.vesselType),
     FLAG: nullIfEmpty(body.flag),
-    TC_DATE: toDbDate(body.tcDate),
     TC_NO: nullIfEmpty(body.tcNo),
     CP_DATE1: toDbDate(body.cpDate),
     SEL_CP_TYPE: nullIfEmpty(body.cpType),
@@ -1319,8 +1320,10 @@ export async function dbCreateTcEstimate(body = {}, upload = {}) {
     await connection.beginTransaction();
     let payload = withEstimateNo(masterPayload(body), body, hasEstimateNo);
     // Draft create always starts as tcout. Calculate sets authoritative mode + children atomically.
+    // Date defaults to today, as Bainbridge addtcestimate.php:155 does.
     payload = {
       ...payload,
+      TC_DATE: tcDateForSave(body.tcDate) ?? todayDbDate(),
       CONTRACT_TYPE: 'tcout',
     };
     if (hasAttachments) {
@@ -1399,6 +1402,9 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
       }
     }
     let payload = withEstimateNo(masterPayload(body), body, hasEstimateNo);
+    // Date is editable on Edit (Bainbridge updatetcestimate.php:151); a save without one keeps the stored date.
+    const tcDate = tcDateForSave(body.tcDate);
+    if (tcDate) payload = { ...payload, TC_DATE: tcDate };
     if (hasAttachments) {
       const attachmentFields = resolveAttachmentFields(
         {
@@ -1439,7 +1445,7 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
   }
 }
 
-async function replaceCalcChildren(connection, slave1Id, body = {}) {
+export async function replaceCalcChildren(connection, slave1Id, body = {}) {
   // Add Period (Extension) rows are saved after Period 1's rows, so Legacy screens and hire invoices see them.
   const extensions = normalizeTcPeriodExtensions(body.tcPeriodExtensions);
   const replaceIncome = Object.prototype.hasOwnProperty.call(body, 'otherIncome');
@@ -1521,18 +1527,21 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     }
   }
   if (replaceExpenses) {
+    // DESCRIPTION = owner-related cost code, EXPENSETYPEID = expense type, OTHER_EXP_VENDOR = vendor
+    // (Legacy selExpOwnerRelated / selExpenseType / selOthExpVendor, functions_internal_user_dryout.inc.php:25306).
     for (const row of body.otherExpenses || []) {
       if (!row.amount && !row.description) continue;
       await connection.query(
         `INSERT INTO chartering_estimate_tc_slave2
-         (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, STATUS)
-         VALUES (?, ?, ?, ?, ?, 2)`,
+         (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR, STATUS)
+         VALUES (?, ?, ?, ?, ?, ?, 2)`,
         [
           slave1Id,
           nullIfEmpty(row.expenseTypeId),
           nullIfEmpty(row.description),
           (row.addToTotal === true || row.addToTotal === 1) ? 1 : 0,
           nullIfEmpty(row.amount),
+          nullIfEmpty(row.vendor),
         ],
       );
     }

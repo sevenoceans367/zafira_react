@@ -110,3 +110,33 @@ describe('formToCostSheetBody Spot-flow fields and Ops PIC', () => {
     assert.equal(body.header.operatorId, '83');
   });
 });
+
+describe('formToCostSheetBody fields the TC Recap lets the user edit', () => {
+  const loadedHeader = {
+    tcDate: '05-12-2026', cpType: '2', lawArbit: '1', broCommPayable: 'Owner', mastersName: 'A. Master',
+    windForce: '4.00', cpSpeed: '12.00', additInform: 'note', vesselImoId: '41',
+  };
+  const keys = ['tcDate', 'cpType', 'lawArbit', 'broCommPayable', 'mastersName', 'windForce', 'cpSpeed', 'additInform', 'vesselImoId', 'vessel'];
+  const sentKeys = (body) => Object.keys(body.header).filter((key) => keys.includes(key));
+
+  it('sends each one only when changed; a figure typed differently is not a change', () => {
+    const same = formToCostSheetBody({ ...savePayload({ ...loadedHeader, windForce: '4', cpSpeed: '12' }), loadedHeader }, sheetMeta);
+    assert.deepEqual(sentKeys(same), []);
+    const changed = formToCostSheetBody({
+      ...savePayload({ ...loadedHeader, tcDate: '06-12-2026', broCommPayable: 'Charterer', additInform: 'new note' }),
+      loadedHeader,
+    }, sheetMeta);
+    assert.deepEqual(sentKeys(changed), ['tcDate', 'broCommPayable', 'additInform']);
+  });
+
+  it('a changed Vessel carries the particulars its pick refilled; an unchanged one sends none', () => {
+    const picked = { ...loadedHeader, vesselImoId: '57', vesselName: 'SEDNA', vesselType: 'SMALL TANKER', flag: 'MT', loa1: '183' };
+    const body = formToCostSheetBody({ ...savePayload(picked), loadedHeader }, sheetMeta);
+    assert.equal(body.header.vesselImoId, '57');
+    assert.equal(body.header.vessel.vesselType, 'SMALL TANKER');
+    assert.equal(body.header.vessel.loa1, '183');
+    assert.equal(body.header.vessel.imoNo, '');
+    const unchanged = formToCostSheetBody({ ...savePayload({ ...loadedHeader, vesselType: 'X' }), loadedHeader }, sheetMeta);
+    assert.equal(unchanged.header.vessel, undefined);
+  });
+});

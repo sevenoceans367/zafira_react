@@ -1097,7 +1097,7 @@ router.post('/ops/:comId/deactivate', asyncHandler(async (req, res) => {
 }));
 
 router.get('/ops/:comId/cost-sheets/:costSheetId', asyncHandler(async (req, res) => {
-  res.json(await getOpsVcCostSheet(req.params.comId, req.params.costSheetId));
+  res.json(await getOpsVcCostSheet(req.params.comId, req.params.costSheetId, { view: req.query.view === '1' }));
 }));
 
 router.get('/ops/:comId/cost-sheet-in', asyncHandler(async (req, res) => {

@@ -2997,6 +2997,17 @@ async function updateMasterEstimateFields(connection, fcaId, payload, opts = {})
     toDbDateTime(payload.tcRedeliveryDate),
   ];
 
+  // Compliance price inputs (Zafira Legacy updateTCICostSheetDetails writes CO2PRICE / EUAPRICE).
+  // Each only when sent, so a caller without one can't blank its stored price.
+  if ('co2Price' in payload) {
+    sets.push('CO2PRICE = ?');
+    values.push(numOrNull(payload.co2Price));
+  }
+  if ('euaPrice' in payload) {
+    sets.push('EUAPRICE = ?');
+    values.push(numOrNull(payload.euaPrice));
+  }
+
   if (opts.includeAttachment) {
     sets.push('ATTACHMENT = ?', 'ATTACHMENT_NAME = ?');
     values.push(opts.attachment || null, opts.attachmentName || null);
@@ -3345,8 +3356,8 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
     if (!seca.bunkerGradeId && !seca.qty) continue;
     await connection.query(
       `INSERT INTO freight_cost_estimete_slave2 (
-        FCAID, BUNKERGRADEID, EST_MT, EST_PRICE, EST_COST, IDENTIFY, CHK_IF_CAL, BUNKER_TYPE
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        FCAID, BUNKERGRADEID, EST_MT, EST_PRICE, EST_COST, IDENTIFY, CHK_IF_CAL, BUNKER_TYPE, ACTUAL_MT
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         fcaId,
         seca.bunkerGradeId || null,
@@ -3356,6 +3367,7 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
         seca.identify || 'SECA',
         seca.calc === false ? 0 : 1,
         seca.bunkerType || 'FO',
+        numOrNull(seca.actualQty),
       ],
     );
   }

@@ -11,6 +11,7 @@ import {
   accountOptions,
   recapExpensesForSave,
   savedExpenseTypeId,
+  seedVendorOnCharterer,
 } from './tcRecapExpenses.js';
 
 const EXPENSE_TYPES = [
@@ -137,5 +138,17 @@ describe('TC Recap Ref totals with an unknown Account', () => {
   it('a row with an unknown EXPENSETYPEID counts in neither Ref Charterers nor Ref Owners', () => {
     const totals = expensePartyTotals([], [{ expenseTypeId: '23', amount: '60', addToTotal: true }]);
     assert.deepEqual(totals, { refCharterers: 0, refOwners: 0, tcAddToTotal: 60, preTcTotal: 0 });
+  });
+});
+
+describe('TC Recap vendor when the CP Charterer changes', () => {
+  it('a row with data keeps a blank Vendor; only the untouched default row takes the CP Charterer', () => {
+    const filled = { expenseTypeId: '1', description: 'DE0057', amount: '1500', vendor: '', addToTotal: true };
+    assert.equal(seedVendorOnCharterer(filled, 'CH0012'), filled);
+    assert.equal(seedVendorOnCharterer({ ...filled, vendor: 'SM0001' }, 'CH0012').vendor, 'SM0001');
+    const blank = { expenseTypeId: '', description: '', amount: '', vendor: '', addToTotal: false };
+    assert.equal(seedVendorOnCharterer(blank, 'CH0012').vendor, 'CH0012');
+    const oldZero = { expenseTypeId: '', expenseTypeIdAsSaved: '0', description: '', amount: '', vendor: '' };
+    assert.equal(seedVendorOnCharterer(oldZero, 'CH0012'), oldZero);
   });
 });

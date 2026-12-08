@@ -50,6 +50,16 @@ export function accountOptions(expenseTypes, value) {
   return [...types, { id, name: `Unknown type (${id})` }];
 }
 
+/**
+ * When the CP Charterer changes, only a row nobody has filled in (the default blank row) takes it as
+ * its Vendor, like a row added with +. A row with data keeps its Vendor, even a blank one.
+ */
+export function seedVendorOnCharterer(row, charterer) {
+  const untouched = !str(row?.vendor) && !str(row?.description) && !str(row?.amount)
+    && !str(row?.expenseTypeId) && !str(row?.expenseTypeIdAsSaved);
+  return untouched ? { ...row, vendor: charterer || '' } : row;
+}
+
 /** A loaded slave2 STATUS=2 row as a recap form row. DESCRIPTION is kept as saved. */
 export function recapExpenseRowFromDetail(row = {}) {
   return {

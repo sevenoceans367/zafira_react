@@ -67,6 +67,7 @@ import {
   recapExpensesForSave,
   accountOptions,
   savedExpenseTypeId,
+  seedVendorOnCharterer,
 } from './tcRecapExpenses.js';
 import styles from './TcPages.module.css';
 
@@ -2733,7 +2734,7 @@ export default function TcFixtureFormPage({
                           charOperAdd: resolveChartererAddress(lookups, v),
                           // Empty Off Hire / TC Expenses charterer rows inherit CP Charterer (still editable).
                           offHires: (prev.offHires || []).map(seedVendor),
-                          otherExpenses: (prev.otherExpenses || []).map((row) => (row.vendor ? row : { ...row, vendor: v || '' })),
+                          otherExpenses: (prev.otherExpenses || []).map((row) => seedVendorOnCharterer(row, v)),
                           tcPeriodExtensions: (prev.tcPeriodExtensions || []).map((period) => ({
                             ...period,
                             offHires: (period.offHires || []).map(seedVendor),

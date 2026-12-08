@@ -3571,3 +3571,80 @@
 .wsVendorField {
   contain: inline-size;
 }
+
+/*
+ * TC Ops worksheet (TcWorksheetView) on tablets and phones. Every rule sits under .wsPage, which only the worksheet
+ * root carries, and inside a max-width query, so the TC Recap, the calculate pages and the desktop worksheet are
+ * unchanged. Row tables scroll sideways in their own container; field grids drop to 2 columns, then 1.
+ */
+@media (max-width: 1100px) {
+  /* The stacked left column takes the page width, so wide tables scroll inside it instead of widening it. */
+  .wsPage .estLayout {
+    align-items: stretch;
+  }
+
+  .wsPage .estLhs {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .wsPage .wsTableScroll,
+  .wsPage .wsTripScroll,
+  .wsPage .wsOffScroll,
+  .wsPage .oiOutline {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .wsPage .wsTableScroll > * {
+    min-width: var(--ws-min, 720px);
+  }
+
+  .wsPage .wsTripScroll > .fieldGrid {
+    min-width: 760px;
+  }
+
+  .wsPage .wsOffScroll > * {
+    min-width: 820px;
+  }
+
+  .wsPage .oiOutline > .fieldGrid {
+    min-width: 560px;
+  }
+
+  .wsPage .wsTableScroll > .rowTable {
+    min-width: 560px;
+  }
+
+  .wsPage .denseGrid,
+  .wsPage .dense7,
+  .wsPage .dense9,
+  .wsPage .cpInfoGrid,
+  .wsPage .tcDetailsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wsPage .cpInfoGrid > *,
+  .wsPage .tcDetailsGrid > * {
+    flex: none !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .wsPage .tcDetailsGrid > .laycanWide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .wsPage .denseGrid,
+  .wsPage .dense7,
+  .wsPage .dense9,
+  .wsPage .cpInfoGrid,
+  .wsPage .tcDetailsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

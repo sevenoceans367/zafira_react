@@ -535,7 +535,14 @@ export default function TcWorksheetView({
     </TsecCard>
   );
 
-  const expenseDescOptions = lookups?.ownerRelatedCosts || [];
+  // Expense Desc. / Pre-TC Expense Description: Legacy #selOwRel lists every active owner-related cost after
+  // "---Select from list---" (so a pick can be cleared). A cost saves its code (LASER_CODE); one without a code saves
+  // its name, as the TC Recap does (Legacy posts '' and loses the pick). Older lookups without the full list fall
+  // back to the coded list.
+  const expenseDescOptions = withVendorClear(lookups?.ownerRelatedCostList
+    ? lookups.ownerRelatedCostList.map((cost) => ({ id: String(cost.code || cost.name || ''), name: cost.name }))
+      .filter((option) => option.id)
+    : lookups?.ownerRelatedCosts || []);
 
   return (
     <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
@@ -771,10 +778,8 @@ export default function TcWorksheetView({
                         <TableCardSelect
                           options={withStoredOption(expenseDescOptions, row.description)}
                           value={row.description ? String(row.description) : ''}
-                          onChange={(v) => patchRows('otherExpenses', index, v
-                            // markCheckBox: picking an expense ticks Add to TTL; it never clears it.
-                            ? { description: v, addToTotal: true }
-                            : { description: '' })}
+                          // markCheckBox (updatecost_sheet_tc.php:954): any change ticks Add to TTL; nothing clears it.
+                          onChange={(v) => patchRows('otherExpenses', index, { description: v || '', addToTotal: true })}
                           disabled={readOnly}
                           placeholder="Select"
                           ariaLabel={`TC expense ${index + 1} description`}

@@ -75,6 +75,11 @@ const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amou
 const CONTRACT_TYPE_LABELS = { tcout: 'TC Out', tcinout: 'TC In/TC Out' };
 /** Bainbridge locks these TC Terms on the worksheet; they are edited on SOPF Edit TC. */
 const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable', 'brokerComm'];
+/**
+ * Add Period (Extension) blocks lock Laycan and Brokerage Paid By as Period 1 does. Their Brokerage % stays
+ * editable: an extension has no Bainbridge row to inherit it from, and its brokerage must be deducted.
+ */
+const EXT_LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable'];
 
 function lookupName(list, id) {
   if (id == null || id === '') return '';
@@ -820,9 +825,9 @@ export default function TcWorksheetView({
                       onRemove={() => removeTcPeriodExtension(extIndex)}
                       terms={{ ...emptyTcPeriodTerms(), ...period.terms }}
                       // Locked as on Period 1: the worksheet does not edit Laycan or Brokerage Paid By.
-                      lockedTerms={LOCKED_TERMS}
+                      lockedTerms={EXT_LOCKED_TERMS}
                       onTermChange={(key, value) => {
-                        if (!LOCKED_TERMS.includes(key)) patchExtensionTerm(extIndex, key, value);
+                        if (!EXT_LOCKED_TERMS.includes(key)) patchExtensionTerm(extIndex, key, value);
                       }}
                       hirePeriods={period.hirePeriods}
                       hireTotals={summarizeHirePeriodRows(period.hirePeriods, extRate)}

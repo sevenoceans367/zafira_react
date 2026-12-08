@@ -45,6 +45,30 @@ node scripts/record-maps.mjs http://127.0.0.1:5413 m1r2-grey=map-style-grey m2-d
 Modes: default (light then dark), `:light` (no dark style), `:markers` (adds the selected-vessel clip), `:routes`.
 Pages: `map-style-*` (map style round 2), `map-markers-*` (vessel icons), `map-routes-*` (route lines).
 
+## Chart and dashboard mockups (C2, C3)
+
+`c2-*.html` (colours and numbers) and `c3-*.html` (six dashboard layouts) are plain JavaScript pages on a small SVG
+chart kit (`src/dash-kit.js`), with V5's light tokens and the Harbour dark palette in `src/dash.css`. All numbers come
+from one seeded sample set (`src/dash-data.js`), so cards agree with each other. Number styles live in
+`src/dash-format.js`; pages take `?theme=dark`, and the C2 pages also take `?colours=` and `?numbers=a|b|c|d`.
+
+Colour sets were checked with the dataviz skill's validator against white and Harbour's `#161d28` card colour.
+Screenshots and checks (overflow at 1440/1280/768/390, console errors, a deuteranopia shot, one hover or click state):
+
+```sh
+npx vite --port 5332 --strictPort --host 127.0.0.1
+PW_MODULE=<bainbridge>/node_modules/playwright/index.js node scripts/capture-c2c3.mjs http://127.0.0.1:5332
+```
+
+The "Try it live" buttons open `prototypes/dist/c2-*.html` and `dist/c3-*.html` from the artifact, so run
+`npm run build` and publish `dist/` with the page.
+
+## Built from the doc
+
+The team's picks for map style, vessel icons and route lines are in PR #99 (`feat/maps-chosen-look`). Its screenshots
+are copied into `designs/built/` from the `pr-assets/maps-chosen-look` branch. Each decision's "Being built" block
+links the PR and the Razorcrest preview; the preview passcode is never written on the page.
+
 ## Team input stored with the artifact
 
 Each person's votes, notes, +1s and attachment ids live in one document, `people/<user id>`, in the artifact's

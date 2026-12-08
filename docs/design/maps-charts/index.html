@@ -1,12 +1,12 @@
-<title>Zafira Maps &amp; Dashboards</title>
+<title>V5 Maps &amp; Dashboards</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Hallmark · genre: modern-minimal · macrostructure: Workbench · theme: custom (Zafira navy, signal orange) · enrichment: none (real screenshots) · nav: N3 side rail + slim top bar · footer: Ft2 inline line
+/* Hallmark · genre: modern-minimal · macrostructure: Workbench · theme: custom (V5 navy, signal orange) · enrichment: none (real screenshots) · nav: N3 side rail + slim top bar · footer: Ft2 inline line
  * Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4
- * Design read: internal design-review doc for a small chartering team, plain and calm, in Zafira's own brand. */
+ * Design read: internal design-review doc for a small chartering team, plain and calm, in V5's own brand. */
 @font-face {
   font-family: 'Open Sauce One';
   font-style: normal;
@@ -375,11 +375,33 @@ table.where tbody th { font-weight: 600; }
 .fb-file:hover { border-color: var(--color-brand); }
 .fb-missing { display: grid; place-items: center; width: 120px; height: 80px; padding: 4px; text-align: center; border: 1px dashed var(--color-rule-strong); border-radius: 8px; font-size: var(--text-xs); color: var(--color-ink-2); }
 .fb-form .att { grid-column: 1 / -1; }
+
+/* Being built */
+.round.build { background: var(--color-surface); border-color: color-mix(in oklch, var(--color-brand) 38%, var(--color-rule)); }
+.round.build .round-title { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.round.build .round-title::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand); }
+.build-picks { list-style: none; margin: 0; padding: 0; display: grid; }
+.build-picks li { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--space-2xs) var(--space-md); padding: var(--space-xs) 0; border-bottom: 1px solid var(--color-rule); }
+.build-picks li:last-child { border-bottom: 0; }
+.build-picks b { font-weight: 600; }
+@media (max-width: 640px) { .build-picks li { grid-template-columns: minmax(0, 1fr); } }
+.build-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
+.built-strip { border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-surface); }
+.built-strip > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); padding: var(--space-sm) var(--space-md); }
+.built-strip > summary::-webkit-details-marker { display: none; }
+.built-strip > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--color-ink-2); border-bottom: 2px solid var(--color-ink-2); transform: rotate(45deg); transition: transform var(--dur-short) var(--ease-out); }
+.built-strip[open] > summary::after { transform: rotate(-135deg); }
+.built-strip > summary:hover { background: var(--color-surface-2); border-radius: var(--radius-card); }
+.built-body { display: grid; gap: var(--space-sm); padding: 0 var(--space-md) var(--space-md); }
+.built-body .build-picks a { font-weight: 600; }
+.vote-closed { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--color-ok-soft); }
+.vote-closed b { color: var(--color-ok); }
+.rail .built-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-brand); flex-shrink: 0; }
 </style>
 
 <header class="bar" id="top">
   <div class="bar-in">
-    <a class="wordmark" href="#overview"><b>Zafira</b><span>Maps and dashboards design</span></a>
+    <a class="wordmark" href="#overview"><b>V5</b><span>Maps and dashboards design</span></a>
     <div class="bar-votes" id="bar-votes"><span class="lbl">Open votes</span></div>
   </div>
 </header>
@@ -398,9 +420,9 @@ table.where tbody th { font-weight: 600; }
     <div>
       <p>Maps and routes</p>
       <ol>
-        <li><a href="#m1">Map style<span class="live" title="Voting open"></span></a></li>
-        <li><a href="#m2">Vessel icons<span class="live" title="Voting open"></span></a></li>
-        <li><a href="#m3">Route lines<span class="live" title="Voting open"></span></a></li>
+        <li><a href="#m1">Map style<span class="built-dot" title="Being built"></span></a></li>
+        <li><a href="#m2">Vessel icons<span class="built-dot" title="Being built"></span></a></li>
+        <li><a href="#m3">Route lines<span class="built-dot" title="Being built"></span></a></li>
         <li><a href="#m4">Distance calculator</a></li>
         <li><a href="#m5">Route and position data</a></li>
       </ol>
@@ -409,8 +431,8 @@ table.where tbody th { font-weight: 600; }
       <p>Charts</p>
       <ol>
         <li><a href="#c1">How charts are drawn<span class="live" title="Voting open"></span></a></li>
-        <li><a href="#c2">Colours and numbers</a></li>
-        <li><a href="#c3">Commercial dashboard</a></li>
+        <li><a href="#c2">Colours and numbers<span class="live" title="Voting open"></span></a></li>
+        <li><a href="#c3">Commercial dashboard<span class="live" title="Voting open"></span></a></li>
         <li><a href="#c4">Report charts</a></li>
         <li><a href="#c5">Chart states</a></li>
       </ol>
@@ -423,23 +445,34 @@ table.where tbody th { font-weight: 600; }
 
   <main>
     <section class="hero" id="overview">
-      <h1>Better maps and charts for Zafira</h1>
-      <p class="lede">We are redesigning Zafira’s maps, routes and charts one decision at a time. Vote on the open ones below.</p>
+      <h1>Better maps and charts for V5</h1>
+      <p class="lede">We are redesigning V5’s maps, routes and charts one decision at a time. Vote on the open ones below.</p>
       <div class="open-votes" id="open-votes"></div>
+      <details class="built-strip">
+        <summary><span class="chip built">Being built</span><span><b>Map style, vessel icons and route lines</b> from the team’s picks, in PR #99 with a preview running.</span></summary>
+        <div class="built-body">
+          <ul class="build-picks">
+            <li><b><a href="#m1">Map style</a></b><span>Ocean first in light mode, Night ops in dark mode.</span></li>
+            <li><b><a href="#m2">Vessel icons</a></b><span>Heading arrows. What clicking a vessel shows is a new vote.</span></li>
+            <li><b><a href="#m3">Route lines</a></b><span>Sailed and to go, with no card on the line.</span></li>
+          </ul>
+          <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
+        </div>
+      </details>
     </section>
 
     <section class="sec" id="decisions">
       <div class="sec-head">
         <h2>All decisions</h2>
-        <p>Each decision shows Zafira today, then the designs we tried, round by round.</p>
+        <p>Each decision shows V5 today, then the designs we tried, round by round.</p>
       </div>
       <div class="index">
         <div>
           <h3>Maps and routes</h3>
           <ol>
-            <li><a href="#m1"><span class="code-tag">M1</span><span class="t">Map style</span><span class="chip voting">Voting open</span><span class="q">The background map every Zafira map uses</span></a></li>
-            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip voting">Voting open</span><span class="q">How a vessel looks and what clicking it shows</span></a></li>
-            <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chip voting">Voting open</span><span class="q">How a voyage route is drawn</span></a></li>
+            <li><a href="#m1"><span class="code-tag">M1</span><span class="t">Map style</span><span class="chip built">Being built</span><span class="q">The background map every V5 map uses</span></a></li>
+            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip built">Being built</span><span class="q">How a vessel looks and what clicking it shows</span></a></li>
+            <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chip built">Being built</span><span class="q">How a voyage route is drawn</span></a></li>
             <li><a href="#m4"><span class="code-tag">M4</span><span class="t">Distance calculator</span><span class="chip">Not started</span><span class="q">The route calculator behind Sync on a port leg</span></a></li>
             <li><a href="#m5"><span class="code-tag">M5</span><span class="t">Route and position data</span><span class="chip">Not started</span><span class="q">Where route and position data comes from</span></a></li>
           </ol>
@@ -448,8 +481,8 @@ table.where tbody th { font-weight: 600; }
           <h3>Charts and dashboards</h3>
           <ol>
             <li><a href="#c1"><span class="code-tag">C1</span><span class="t">How charts are drawn</span><span class="chip voting">Voting open</span><span class="q">The tool behind every chart</span></a></li>
-            <li><a href="#c2"><span class="code-tag">C2</span><span class="t">Colours and numbers</span><span class="chip">Not started</span><span class="q">One colour set and one number format</span></a></li>
-            <li><a href="#c3"><span class="code-tag">C3</span><span class="t">Commercial dashboard</span><span class="chip">Not started</span><span class="q">What each dashboard tab should answer</span></a></li>
+            <li><a href="#c2"><span class="code-tag">C2</span><span class="t">Colours and numbers</span><span class="chip voting">Voting open</span><span class="q">One colour set and one number format</span></a></li>
+            <li><a href="#c3"><span class="code-tag">C3</span><span class="t">Commercial dashboard</span><span class="chip voting">Voting open</span><span class="q">What each dashboard tab should answer</span></a></li>
             <li><a href="#c4"><span class="code-tag">C4</span><span class="t">Report charts</span><span class="chip">Not started</span><span class="q">Which reports get a chart</span></a></li>
             <li><a href="#c5"><span class="code-tag">C5</span><span class="t">Chart states</span><span class="chip">Not started</span><span class="q">Loading, empty, error and sample data</span></a></li>
           </ol>
@@ -538,9 +571,9 @@ table.where tbody th { font-weight: 600; }
     <!-- M1 -->
     <section class="decision" id="m1">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M1</span><span class="chip voting">Voting open</span></div>
+        <div class="d-tags"><span class="code-tag">M1</span><span class="chip built">Being built</span></div>
         <h2>Map style</h2>
-        <p class="ask">Which background map should every Zafira map use?</p>
+        <p class="ask">Which background map should every V5 map use?</p>
         <p class="where">Used on Vessels on Water, Open Vessels and the route popup.</p>
       </div>
       <div class="part">
@@ -573,8 +606,8 @@ table.where tbody th { font-weight: 600; }
         </div>
       </div>
 
-      <details class="round" open>
-        <summary><span class="round-title">Round 2</span><span class="round-meta">4 Dec 2026, five looks, voting open</span></summary>
+      <details class="round">
+        <summary><span class="round-title">Round 2</span><span class="round-meta">4 Dec 2026, five looks · picked A for light and C for dark</span></summary>
         <div class="round-body">
           <p>Round 1 picked how the map is drawn. This round picks how it looks. All five use the same map data and the same vessels and routes, so only the background changes.</p>
           <div class="options">
@@ -696,6 +729,23 @@ table.where tbody th { font-weight: 600; }
         </div>
       </details>
 
+      <details class="round build" open>
+        <summary><span class="round-title">Being built</span><span class="round-meta">Picked 4 Dec 2026 · PR #99 open, preview running</span></summary>
+        <div class="round-body">
+          <ul class="build-picks">
+            <li><b>Picked</b><span>Light mode: A, Ocean first. Dark mode: C, Night ops. Sitaraah’s pick, taken as final.</span></li>
+            <li><b>Where it shows</b><span>Vessels on Water gets a Light and Dark switch. Open Vessels and the route popup use Ocean first.</span></li>
+            <li><b>Changed from the mockup</b><span>Nothing in the look. If a computer cannot draw the new map, the old one shows instead.</span></li>
+            <li><b>Map credit</b><span>The corner now credits OpenStreetMap and CARTO, as their terms ask.</span></li>
+          </ul>
+          <div class="shots">
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light.png" aria-label="Open full size: Vessels on Water in Ocean first"><img src="designs/built/pr99-live-light.png" alt="Vessels on Water built with the Ocean first map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light, as built</b></figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-dark.png" aria-label="Open full size: Vessels on Water in Night ops"><img src="designs/built/pr99-live-dark.png" alt="Vessels on Water built with the Night ops map" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark, as built</b></figcaption></figure>
+          </div>
+          <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
+        </div>
+      </details>
+
       <details class="round">
         <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, how the map is drawn, three options</span></summary>
         <div class="round-body">
@@ -718,7 +768,7 @@ table.where tbody th { font-weight: 600; }
             </article>
             <article class="option is-rec">
               <div class="option-shots">
-                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-light-world.png" aria-label="Open full size: option B light"><img src="designs/m1-b-light-world.png" alt="Option B, the same map provider restyled in Zafira blues" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-light-world.png" aria-label="Open full size: option B light"><img src="designs/m1-b-light-world.png" alt="Option B, the same map provider restyled in V5 blues" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
                 <div class="thumbs">
                   <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-dark-world.png" aria-label="Open full size: option B dark"><img src="designs/m1-b-dark-world.png" alt="Option B dark style with navy sea and slate land" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b>Navy sea, slate land</figcaption></figure>
                   <figure class="shot"><button class="shot-open" type="button" data-full="designs/m1-b-light-redsea.png" aria-label="Open full size: option B Red Sea"><img src="designs/m1-b-light-redsea.png" alt="Option B zoomed to the Red Sea with English sea names" width="1440" height="900" loading="lazy"></button><figcaption><b>Red Sea</b>Names in English</figcaption></figure>
@@ -727,7 +777,7 @@ table.where tbody th { font-weight: 600; }
               <div class="option-text">
                 <div class="option-name"><span class="letter">B</span><h4>Restyled in our colours</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m1-b.webm designs/video/m1-b-dark.webm" data-title="Option B, restyled in our colours">Watch it <span aria-hidden="true">▶</span></button></div>
                 <p>The same map provider, drawn in the browser so we choose the colours, labels and language.</p>
-                <div class="pros"><h5 class="good">Good</h5><ul><li>Sea names in English.</li><li>A dark mode in Zafira colours.</li><li>We can tune it so route lines stand out.</li></ul></div>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Sea names in English.</li><li>A dark mode in V5 colours.</li><li>We can tune it so route lines stand out.</li></ul></div>
                 <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Bigger first download, then cached.</li><li>About 2 seconds to appear the first time.</li><li>Adds a new map library.</li></ul></div>
               </div>
             </article>
@@ -766,7 +816,7 @@ table.where tbody th { font-weight: 600; }
 
           <div class="rec">
             <h4>Our recommendation: B</h4>
-            <p>It keeps today’s provider and licence, and makes the map ours: English names, a Zafira dark mode, and colours tuned for routes. Two conditions. Map screens load the new library only when opened, so the rest of Zafira stays fast. And we check our monthly map use against the free limit.</p>
+            <p>It keeps today’s provider and licence, and makes the map ours: English names, a V5 dark mode, and colours tuned for routes. Two conditions. Map screens load the new library only when opened, so the rest of V5 stays fast. And we check our monthly map use against the free limit.</p>
             <p>If we do not want a new library yet, A fixes the credit and dark mode quickly.</p>
           </div>
 
@@ -821,7 +871,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M2 -->
     <section class="decision" id="m2">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M2</span><span class="chip voting">Voting open</span></div>
+        <div class="d-tags"><span class="code-tag">M2</span><span class="chip built">Being built</span></div>
         <h2>Vessel icons</h2>
         <p class="ask">How should a vessel look on the map, and what should clicking it show?</p>
         <p class="where">Used on Vessels on Water and Open Vessels.</p>
@@ -854,8 +904,8 @@ table.where tbody th { font-weight: 600; }
           </div>
         </div>
       </div>
-      <details class="round" open>
-        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options, voting open</span></summary>
+      <details class="round">
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options · picked B, heading arrows</span></summary>
         <div class="round-body">
           <p>All four use the recommended map from Map style and show the same vessels. The selected vessel is POLYAIGOS, because its long port name broke today’s popup. Market vessels, statuses, speeds and ETAs are sample data and are marked as such on every page.</p>
           <div class="options">
@@ -885,7 +935,7 @@ table.where tbody th { font-weight: 600; }
                 <div class="option-name"><span class="letter">B</span><h4>Heading arrows</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-heading-arrows.webm designs/video/m2-heading-arrows-selected.webm designs/video/m2-heading-arrows-dark.webm" data-title="Heading arrows">Watch it <span aria-hidden="true">▶</span></button></div>
                 <p>Every vessel is an arrow along its course. Solid means laden, open means ballast, a square means in port. Our fleet sits on a ringed disc with its name.</p>
                 <div class="pros"><h5 class="good">Good</h5><ul><li>Course and status at a glance.</li><li>Status is shown by shape, so it works for colour-blind readers.</li></ul></div>
-                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The busiest map. Small arrows are hard to read zoomed out.</li><li>Zafira has no laden or ballast status data yet.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The busiest map. Small arrows are hard to read zoomed out.</li><li>V5 has no laden or ballast status data yet.</li></ul></div>
               </div>
             </article>
             <article class="option is-rec">
@@ -965,6 +1015,23 @@ table.where tbody th { font-weight: 600; }
         </div>
       </details>
 
+      <details class="round build" open>
+        <summary><span class="round-title">Being built</span><span class="round-meta">Picked 4 Dec 2026 · PR #99 open, preview running</span></summary>
+        <div class="round-body">
+          <ul class="build-picks">
+            <li><b>Picked</b><span>B, heading arrows. Sitaraah’s vote, with a note that the popup gets refined later. That refinement is now its own vote: Vessel card.</span></li>
+            <li><b>Where it shows</b><span>Vessels on Water and Open Vessels. A small key in the corner explains the shapes.</span></li>
+            <li><b>Changed from the mockup</b><span>V5 has no laden or ballast data, so there is no solid or open arrow. An arrow means under way, a square means moored or at anchor, a dot means the heading is not known.</span></li>
+            <li><b>After naki’s review</b><span>Smaller fleet discs. Names move to a free side so they never overlap, and hide until you point at the vessel when there is no room.</span></li>
+          </ul>
+          <div class="shots">
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light-selected.png" aria-label="Open full size: Heading arrows as built, vessel selected"><img src="designs/built/pr99-live-light-selected.png" alt="Vessels on Water with heading arrows and DORY selected" width="1440" height="900" loading="lazy"></button><figcaption><b>As built</b>DORY selected</figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-open-vessels.png" aria-label="Open full size: Open Vessels with heading arrows"><img src="designs/built/pr99-open-vessels.png" alt="Open Vessels search results drawn as arrows and squares" width="1440" height="900" loading="lazy"></button><figcaption><b>Open Vessels</b></figcaption></figure>
+          </div>
+          <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
+        </div>
+      </details>
+
       <details class="tech">
         <summary>Technical details</summary>
         <div class="tech-body"><ul>
@@ -979,7 +1046,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M3 -->
     <section class="decision" id="m3">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M3</span><span class="chip voting">Voting open</span></div>
+        <div class="d-tags"><span class="code-tag">M3</span><span class="chip built">Being built</span></div>
         <h2>Route lines</h2>
         <p class="ask">How should a voyage route be drawn everywhere we show one?</p>
         <p class="where">Used on Vessels on Water, the route popup and the Voyage Status port rotation.</p>
@@ -1012,8 +1079,8 @@ table.where tbody th { font-weight: 600; }
           </div>
         </div>
       </div>
-      <details class="round" open>
-        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options, voting open</span></summary>
+      <details class="round">
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options · picked B, sailed and to go</span></summary>
         <div class="round-body">
           <p>Each option draws the Mumbai to Aqaba estimate route and the CRANE voyage leg, on the recommended map from Map style. Routes and distances are real. Vessel positions, speeds and dates are sample data where an option needs them, and are marked on the page.</p>
           <div class="options">
@@ -1116,6 +1183,23 @@ table.where tbody th { font-weight: 600; }
               <p class="muted">Built for desktop width. Phone widths not checked yet.</p>
             </div>
           </details>
+        </div>
+      </details>
+
+      <details class="round build" open>
+        <summary><span class="round-title">Being built</span><span class="round-meta">Picked 4 Dec 2026 · PR #99 open, preview running</span></summary>
+        <div class="round-body">
+          <ul class="build-picks">
+            <li><b>Picked</b><span>B, sailed and to go, with no card on the line (Sitaraah’s note).</span></li>
+            <li><b>Where it shows</b><span>Vessels on Water, on the selected vessel’s leg. The route popup draws one solid line, because an estimate has no vessel yet.</span></li>
+            <li><b>How it reads</b><span>Solid for the part sailed, dashed for the part to sail, a ring at the start port and a square at the end port.</span></li>
+            <li><b>Still true</b><span>The sailed part is the planned route, not the vessel’s real track.</span></li>
+          </ul>
+          <div class="shots">
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-dark-selected.png" aria-label="Open full size: Sailed and to go in dark mode"><img src="designs/built/pr99-live-dark-selected.png" alt="A selected leg drawn solid for sailed and dashed for to go, in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>As built, dark</b></figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-route-popup.png" aria-label="Open full size: Route popup as built"><img src="designs/built/pr99-route-popup.png" alt="The route popup with the Ocean first map and the Mumbai to Aqaba route" width="1920" height="1080" loading="lazy"></button><figcaption><b>Route popup</b></figcaption></figure>
+          </div>
+          <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
         </div>
       </details>
 
@@ -1241,7 +1325,7 @@ table.where tbody th { font-weight: 600; }
       <div class="d-head">
         <div class="d-tags"><span class="code-tag">C1</span><span class="chip voting">Voting open</span></div>
         <h2>How charts are drawn</h2>
-        <p class="ask">What should draw Zafira’s charts?</p>
+        <p class="ask">What should draw V5’s charts?</p>
         <p class="where">Used on Commercial Performance, Sensitivity Analysis and the P&amp;L report.</p>
       </div>
       <div class="part">
@@ -1253,7 +1337,7 @@ table.where tbody th { font-weight: 600; }
           <div>
             <h4>What is wrong today</h4>
             <ul>
-              <li>Zafira has no chart tool. Every chart is drawn by hand on its own page.</li>
+              <li>V5 has no chart tool. Every chart is drawn by hand on its own page.</li>
               <li>The sensitivity chart’s axis uses odd numbers, from 113,439 to 129,593.</li>
               <li>Nothing is shared, so each page styles its charts from scratch.</li>
             </ul>
@@ -1273,7 +1357,7 @@ table.where tbody th { font-weight: 600; }
         <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, three options, voting open</span></summary>
         <div class="round-body">
           <p>The same four charts, drawn three ways with the same colours and fonts. Charts 1 to 3 reuse the dashboard’s sample numbers so they compare with today. Chart 4 is the real sensitivity result for KALYMNOS DAWN.</p>
-          <p class="callout">One finding matters for both votes. Zafira downloads as a single file today, 728 KB compressed. Anything we add loads on every screen, even login, unless screens load their own parts when opened.</p>
+          <p class="callout">One finding matters for both votes. V5 downloads as a single file today, 728 KB compressed. Anything we add loads on every screen, even login, unless screens load their own parts when opened.</p>
           <div class="options">
             <article class="option">
               <div class="option-shots">
@@ -1342,7 +1426,7 @@ table.where tbody th { font-weight: 600; }
 
           <div class="rec">
             <h4>Our recommendation: C</h4>
-            <p>Our charts are small and simple, rarely more than 50 points. C is the only option that is both light and usable by keyboard, and it follows Zafira’s colours with no extra code. It also tidies up what the dashboard already draws by hand.</p>
+            <p>Our charts are small and simple, rarely more than 50 points. C is the only option that is both light and usable by keyboard, and it follows V5’s colours with no extra code. It also tidies up what the dashboard already draws by hand.</p>
             <p>Switch to A, loaded only on the dashboard, if the dashboard redesign (C3) needs many complex chart types.</p>
           </div>
 
@@ -1380,7 +1464,7 @@ table.where tbody th { font-weight: 600; }
     <!-- C2 -->
     <section class="decision" id="c2">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">C2</span><span class="chip">Not started</span></div>
+        <div class="d-tags"><span class="code-tag">C2</span><span class="chip voting">Voting open</span></div>
         <h2>Chart colours and numbers</h2>
         <p class="ask">One colour set and one number format for every chart.</p>
         <p class="where">Used on every chart, plus the contract labels on maps and lists.</p>
@@ -1410,8 +1494,193 @@ table.where tbody th { font-weight: 600; }
             </ul>
           </div>
         </div>
-        <p class="empty-slot">No designs yet.</p>
       </div>
+
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">8 Dec 2026, five colour sets and four number styles, voting open</span></summary>
+        <div class="round-body">
+          <p>Every option draws the same charts from the same sample numbers. Open any option live: the switches at the top swap the colour set, the number style and light or dark, and every chart answers to hover, click and the keyboard. Dark mode uses the new Harbour dark palette.</p>
+          <div class="part">
+            <h3>Colours</h3>
+          </div>
+          <div class="options">
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-contract-light.png" aria-label="Open full size: Contract colours, light"><img src="designs/c2-contract-light-top.png" alt="Contract colours: the colours and numbers page in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-contract-dark.png" aria-label="Open full size: Contract colours, dark"><img src="designs/c2-contract-dark-top.png" alt="Contract colours in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-contract-state.png" aria-label="Open full size: Contract colours, pointing at a chart"><img src="designs/c2-contract-state.png" alt="Contract colours with the pointer on a chart" width="875" height="425" loading="lazy"></button><figcaption><b>Hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Contract colours</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-contract.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Each contract type keeps one bright colour everywhere, matching today’s tabs: Spot orange, Period blue, TC teal, COA purple. Every other chart is navy.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Familiar: the colours of today’s tabs.</li><li>Widest colour-blind margin of the five (22 against a target of 8).</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Orange and teal are below 3:1 on white, so they always need a label.</li><li>Today’s purple and blue look alike to colour-blind readers when they touch, so stacks keep them apart.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-navy-light.png" aria-label="Open full size: Navy and one highlight, light"><img src="designs/c2-navy-light-top.png" alt="Navy and one highlight: the colours and numbers page in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-navy-dark.png" aria-label="Open full size: Navy and one highlight, dark"><img src="designs/c2-navy-dark-top.png" alt="Navy and one highlight in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-navy-state.png" aria-label="Open full size: Navy and one highlight, pointing at a chart"><img src="designs/c2-navy-state.png" alt="Navy and one highlight with the pointer on a chart" width="875" height="482" loading="lazy"></button><figcaption><b>Hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Navy and one highlight</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-navy.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Every chart is navy. Orange marks the one thing to look at, such as this month or the biggest charterer. Contract types get small side-by-side charts instead of colours.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Calmest, and clearly V5’s brand.</li><li>Prints and photocopies well.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Comparing contract types takes more room.</li><li>Each small chart has its own scale, so heights do not compare across them.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-eight-light.png" aria-label="Open full size: Eight colours, light"><img src="designs/c2-eight-light-top.png" alt="Eight colours: the colours and numbers page in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-eight-dark.png" aria-label="Open full size: Eight colours, dark"><img src="designs/c2-eight-dark-top.png" alt="Eight colours in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-eight-state.png" aria-label="Open full size: Eight colours, pointing at a chart"><img src="designs/c2-eight-state.png" alt="Eight colours with the pointer on a chart" width="660" height="405" loading="lazy"></button><figcaption><b>Hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Eight colours</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-eight.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>A tested set of eight colours. Any chart can split by contract, cargo or desk, each with its own legend.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Most flexible: any split can be coloured.</li><li>Passes the colour-blind check for neighbours (11.8).</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The same colour means different things on different charts: orange is Spot in one and a cargo in another.</li><li>Four of the eight are below 3:1 on white.</li><li>The busiest look.</li></ul></div>
+              </div>
+            </article>
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-calm-light.png" aria-label="Open full size: Calm tones, light"><img src="designs/c2-calm-light-top.png" alt="Calm tones: the colours and numbers page in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-calm-dark.png" aria-label="Open full size: Calm tones, dark"><img src="designs/c2-calm-dark-top.png" alt="Calm tones in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-calm-state.png" aria-label="Open full size: Calm tones, pointing at a chart"><img src="designs/c2-calm-state.png" alt="Calm tones with the pointer on a chart" width="875" height="425" loading="lazy"></button><figcaption><b>Hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Calm tones</h4><span class="chip chip-rec">Recommended</span><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-calm.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>The contract colours of A, toned down, with a slate blue for every other chart.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Same meanings as the tabs, so nothing to relearn.</li><li>All four clear 3:1 on white and pass the colour-blind check (14.6).</li><li>Quieter on screens full of charts.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Less punchy on a projector.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-quiet-light.png" aria-label="Open full size: Grey until you point, light"><img src="designs/c2-quiet-light-top.png" alt="Grey until you point: the colours and numbers page in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-quiet-dark.png" aria-label="Open full size: Grey until you point, dark"><img src="designs/c2-quiet-dark-top.png" alt="Grey until you point in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-quiet-state.png" aria-label="Open full size: Grey until you point, pointing at a chart"><img src="designs/c2-quiet-state.png" alt="Grey until you point with the pointer on a chart" width="875" height="425" loading="lazy"></button><figcaption><b>Hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">E</span><h4>Grey until you point</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-quiet.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Charts rest in greys. The month, bar or legend item you point at lights up in its own colour.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>The calmest page of all.</li><li>Colour shows exactly where you look.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>At rest, three of the four greys are below 3:1 on white.</li><li>Phones have no pointer, so colour needs a tap.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Colours side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col">A · Contract</th><th scope="col">B · Navy</th><th scope="col">C · Eight</th><th scope="col" class="rec-col">D · Calm</th><th scope="col">E · Grey</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Matches today’s tabs</th><td><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>Partly</td><td class="rec-col"><span class="yes">Yes</span></td><td>When lit</td></tr>
+                  <tr><th scope="row">Colour-blind check, closest neighbours</th><td>22</td><td>Not needed</td><td>11.8</td><td class="rec-col">14.6</td><td>As A when lit</td></tr>
+                  <tr><th scope="row">Below 3:1 on white</th><td>2 of 4</td><td>None</td><td>4 of 8</td><td class="rec-col"><span class="yes">None</span></td><td>3 of 4 at rest</td></tr>
+                  <tr><th scope="row">Splits by cargo or desk in colour</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td class="rec-col"><span class="no">No</span></td><td><span class="no">No</span></td></tr>
+                  <tr><th scope="row">Calm on busy pages</th><td>Medium</td><td>High</td><td>Low</td><td class="rec-col">High</td><td>Highest</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: D</h4>
+            <p>It keeps the colour meanings people already know from the tabs, and it is the only set where every colour is readable on white without a label. B is a good second if we want the most restrained look.</p>
+          </div>
+
+          <div class="vote-host" id="c2-vote" data-vote-host="c2"></div>
+
+          <div class="part">
+            <h3>How numbers are written</h3>
+            <p>Four styles. Whichever wins, these rules hold: 1,234,567 grouping everywhere (the map panel’s 12,25,000 goes), tables show every digit, a loss has a minus sign, money per day is written in full, and distances keep two decimals like the estimate (2,924.96 NM).</p>
+          </div>
+          <div class="options">
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-contract-light-top.png" aria-label="Open full size: Short with $"><img src="designs/c2-contract-light-top.png" alt="The tiles and first chart written in the Short with $ style" width="1440" height="900" loading="lazy"></button><figcaption><b>Tiles and axis</b></figcaption></figure>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Short with $</h4><span class="chip chip-rec">Recommended</span><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-contract.html?numbers=a" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>$18.6m in tiles and hover boxes, $20m on axes, $385k for smaller amounts, $26,800/day per day.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Shortest, so tiles and axes stay uncluttered.</li><li>Reads the same everywhere.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Lowercase m and k are new for V5.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-numbers-b-light-top.png" aria-label="Open full size: Currency code"><img src="designs/c2-numbers-b-light-top.png" alt="The tiles and first chart written in the Currency code style" width="1440" height="900" loading="lazy"></button><figcaption><b>Tiles and axis</b></figcaption></figure>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Currency code</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-contract.html?numbers=b" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>USD 18.6M in tiles and hover boxes, USD 20M on axes, USD 385K for smaller amounts.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Ready if V5 ever shows other currencies.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Longer: crowds small tiles and axes.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-numbers-c-light-top.png" aria-label="Open full size: Millions as “mil”"><img src="designs/c2-numbers-c-light-top.png" alt="The tiles and first chart written in the Millions as “mil” style" width="1440" height="900" loading="lazy"></button><figcaption><b>Tiles and axis</b></figcaption></figure>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Millions as “mil”</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-contract.html?numbers=c" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Today’s dashboard word: 18.6 mil, with USD stated once per card. Everything from 100k up is in mil, so 385k reads 0.39 mil.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Matches today’s dashboard.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Uncommon outside V5.</li><li>Small amounts read oddly as fractions of a million.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c2-numbers-d-light-top.png" aria-label="Open full size: Every digit"><img src="designs/c2-numbers-d-light-top.png" alt="The tiles and first chart written in the Every digit style" width="1440" height="900" loading="lazy"></button><figcaption><b>Tiles and axis</b></figcaption></figure>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Every digit</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c2-contract.html?numbers=d" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>$18,640,000 everywhere, tiles and axes included.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Nothing is rounded.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Too long for tiles and axes.</li><li>Hard to compare at a glance.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: A</h4>
+            <p>Shortest and unambiguous. Tables still show every digit, so nothing is lost where exact amounts matter.</p>
+          </div>
+
+          <div class="vote-host" id="c2n-vote" data-vote-host="c2n"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 1</summary>
+            <div class="tech-body">
+              <h5>How the colours were checked</h5>
+              <ul>
+                <li>Every set ran through the dataviz palette validator against V5’s card colours (white, and Harbour’s #161d28): lightness band, colour strength, colour-blind separation for neighbours (protanopia and deuteranopia), normal-vision separation and contrast. Each option page shows the result for its own set.</li>
+                <li>Today’s four tab colours fail: COA purple and Period blue differ by 5.9 for colour-blind readers (target 8) and teal reads grey. A and D fix this by keeping blue and purple apart and moving teal.</li>
+                <li>Each option also has a deuteranopia screenshot from Chromium’s own simulation (<code>designs/c2-*-deutan.png</code>).</li>
+              </ul>
+              <h5>Sample data and checks</h5>
+              <ul>
+                <li>All numbers are sample, from a fixed seed: 12 vessels and about 200 voyages over 2025 and 2026, so every chart agrees with the others.</li>
+                <li>Checked in Chromium at 1440, 1280, 768 and 390 px wide: no sideways scroll, no console errors. Results: <code>designs/c2c3-checks.json</code>.</li>
+                <li>Code: <code>prototypes/src/c2-specimen.js</code>, colours in <code>dash.css</code>, number styles in <code>dash-format.js</code>, charts in <code>dash-kit.js</code> (the in-house kit from C1).</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
       <details class="tech">
         <summary>Technical details</summary>
         <div class="tech-body"><ul>
@@ -1425,7 +1694,7 @@ table.where tbody th { font-weight: 600; }
     <!-- C3 -->
     <section class="decision" id="c3">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">C3</span><span class="chip">Not started</span></div>
+        <div class="d-tags"><span class="code-tag">C3</span><span class="chip voting">Voting open</span></div>
         <h2>Commercial dashboard</h2>
         <p class="ask">What should each dashboard tab answer, and which charts stay?</p>
         <p class="where">The Spot, TC, COAs, Periods and All Contracts tabs of Commercial Performance.</p>
@@ -1458,8 +1727,142 @@ table.where tbody th { font-weight: 600; }
             </ul>
           </div>
         </div>
-        <p class="empty-slot">No designs yet.</p>
       </div>
+
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">8 Dec 2026, six layouts, voting open</span></summary>
+        <div class="round-body">
+          <p>Six ways to lay out Commercial Performance. Each is a working page: change the period, switch light and dark, point at anything for details and click to filter or open. Only the dashboard area is shown; V5’s sidebar and top bar stay as they are. All numbers are sample and agree across cards. Colours follow option A of the colour vote; they switch to the winner later.</p>
+          <div class="options">
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-scorecard-light.png" aria-label="Open full size: Scorecard, light"><img src="designs/c3-scorecard-light-top.png" alt="Scorecard layout of Commercial Performance in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-scorecard-dark.png" aria-label="Open full size: Scorecard, dark"><img src="designs/c3-scorecard-dark-top.png" alt="Scorecard in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-scorecard-state.png" aria-label="Open full size: Scorecard, after a click"><img src="designs/c3-scorecard-state.png" alt="Scorecard after a click and with the pointer on a chart" width="1440" height="900" loading="lazy"></button><figcaption><b>Click and hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Scorecard</h4><span class="chip chip-rec">Recommended</span><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c3-scorecard.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Answers “are we ahead of last year, and where does the money come from?” Five numbers with last year beside them, freight by month against last year, desks, vessel types and top charterers. Click a desk to filter the whole page.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>A few numbers first, then where they come from.</li><li>Every number has a comparison.</li><li>One click filters every card.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Says little about what needs doing today.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-pipeline-light.png" aria-label="Open full size: Pipeline, light"><img src="designs/c3-pipeline-light-top.png" alt="Pipeline layout of Commercial Performance in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-pipeline-dark.png" aria-label="Open full size: Pipeline, dark"><img src="designs/c3-pipeline-dark-top.png" alt="Pipeline in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-pipeline-state.png" aria-label="Open full size: Pipeline, after a click"><img src="designs/c3-pipeline-state.png" alt="Pipeline after a click and with the pointer on a chart" width="1440" height="900" loading="lazy"></button><figcaption><b>Click and hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Pipeline</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c3-pipeline.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Answers “where is every trade, and what needs action?” Columns from Fixed to Paid with each trade as a card. Voyages with no invoice after 7 days and invoices unpaid after 60 days are flagged.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Turns the dashboard into a to-do list.</li><li>Shows the money still to come in.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Columns get long when business is busy.</li><li>Needs live voyage and invoice status.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-fleet-light.png" aria-label="Open full size: Fleet timeline, light"><img src="designs/c3-fleet-light-top.png" alt="Fleet timeline layout of Commercial Performance in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-fleet-dark.png" aria-label="Open full size: Fleet timeline, dark"><img src="designs/c3-fleet-dark-top.png" alt="Fleet timeline in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-fleet-state.png" aria-label="Open full size: Fleet timeline, after a click"><img src="designs/c3-fleet-state.png" alt="Fleet timeline after a click and with the pointer on a chart" width="1440" height="900" loading="lazy"></button><figcaption><b>Click and hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Fleet timeline</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c3-fleet.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Answers “what is each vessel doing, and when is it free?” One row per vessel, bars for voyages and charters in contract colours, a today line, and the date and port each vessel comes free.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Answers the chartering question no tab answers today.</li><li>Shows every contract type at once, so it suits All Contracts.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Needs dates for every contract type.</li><li>Wide: on a phone the timeline is cramped.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-explorer-light.png" aria-label="Open full size: Explorer, light"><img src="designs/c3-explorer-light-top.png" alt="Explorer layout of Commercial Performance in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-explorer-dark.png" aria-label="Open full size: Explorer, dark"><img src="designs/c3-explorer-dark-top.png" alt="Explorer in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-explorer-state.png" aria-label="Open full size: Explorer, after a click"><img src="designs/c3-explorer-state.png" alt="Explorer after a click and with the pointer on a chart" width="1440" height="900" loading="lazy"></button><figcaption><b>Click and hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Explorer</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c3-explorer.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>One big chart you slice yourself: pick what to measure and how to split it. Replaces eight fixed cards. Click a bar for its trades; download the numbers as CSV.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Any question from one place.</li><li>CSV for anyone who wants Excel.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Takes clicks to find an answer.</li><li>Less to read at a glance.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-briefing-light.png" aria-label="Open full size: Briefing, light"><img src="designs/c3-briefing-light-top.png" alt="Briefing layout of Commercial Performance in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-briefing-dark.png" aria-label="Open full size: Briefing, dark"><img src="designs/c3-briefing-dark-top.png" alt="Briefing in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-briefing-state.png" aria-label="Open full size: Briefing, after a click"><img src="designs/c3-briefing-state.png" alt="Briefing after a click and with the pointer on a chart" width="912" height="358" loading="lazy"></button><figcaption><b>Click and hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">E</span><h4>Briefing</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c3-briefing.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>Reads like a short report: each finding is one sentence with the chart that proves it. Point at a number in the text to see it in the chart.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Easiest for management to read.</li><li>Says what changed in plain words.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Each finding needs its sentence written.</li><li>Less room for detail.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-ledger-light.png" aria-label="Open full size: Ledger, light"><img src="designs/c3-ledger-light-top.png" alt="Ledger layout of Commercial Performance in light mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b>Click for the whole page</figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-ledger-dark.png" aria-label="Open full size: Ledger, dark"><img src="designs/c3-ledger-dark-top.png" alt="Ledger in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/c3-ledger-state.png" aria-label="Open full size: Ledger, after a click"><img src="designs/c3-ledger-state.png" alt="Ledger after a click and with the pointer on a chart" width="1440" height="900" loading="lazy"></button><figcaption><b>Click and hover</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">F</span><h4>Ledger</h4><a class="btn btn-primary btn-sm live-link" href="prototypes/dist/c3-ledger.html" target="_blank" rel="noopener">Try it live <span aria-hidden="true">↗</span></a></div>
+                <p>One dense table with small charts inside the cells. Sort by any column, open a row for its voyages, and switch rows between vessel, charterer, desk and vessel type.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Most numbers per screen.</li><li>Familiar for spreadsheet users.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Dense, with little visual summary.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col" class="rec-col">A · Scorecard</th><th scope="col">B · Pipeline</th><th scope="col">C · Fleet</th><th scope="col">D · Explorer</th><th scope="col">E · Briefing</th><th scope="col">F · Ledger</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Main question</th><td class="rec-col">Ahead of last year?</td><td>What needs action?</td><td>When is each vessel free?</td><td>Any question</td><td>What changed?</td><td>Every number</td></tr>
+                  <tr><th scope="row">First thing you see</th><td class="rec-col">Five numbers</td><td>Trades by stage</td><td>One row per vessel</td><td>One big chart</td><td>A headline</td><td>A table</td></tr>
+                  <tr><th scope="row">A click</th><td class="rec-col">Filters the page</td><td>Opens a trade</td><td>Pins a voyage</td><td>Lists the trades</td><td>Points at the chart</td><td>Opens the voyages</td></tr>
+                  <tr><th scope="row">Best for</th><td class="rec-col">Management</td><td>Operations, accounts</td><td>Chartering</td><td>Analysts</td><td>Management</td><td>Spreadsheet users</td></tr>
+                  <tr><th scope="row">Data V5 has to add</th><td class="rec-col">Little</td><td>Voyage and invoice status</td><td>Dates for every contract</td><td>Little</td><td>Little</td><td>Little</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: A, with C as the All Contracts tab</h4>
+            <p>A follows how good dashboards work: a few numbers with a comparison, then where they come from, then a click to drill in. C answers a question none of today’s tabs answer, when each vessel is free, and it is the natural view of all contract types together. B is a strong candidate for Spot Ops rather than this dashboard.</p>
+          </div>
+
+          <div class="vote-host" id="c3-vote" data-vote-host="c3"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 1</summary>
+            <div class="tech-body">
+              <ul>
+                <li>Sample data: 12 vessels and about 200 voyages over 2025 and 2026 from a fixed seed (<code>prototypes/src/dash-data.js</code>). Vessel names come from V5 test data or are invented. Every card is computed from the same list, so totals agree.</li>
+                <li>Today’s dashboard shows sample numbers almost everywhere (ZAF-239). Which cards can go live first is a separate step after this vote.</li>
+                <li>Checks in Chromium at 1440, 1280, 768 and 390 px wide, light and dark: no sideways scroll, no console errors (<code>designs/c2c3-checks.json</code>). Phone shots: <code>designs/c3-*-phone.png</code>. Deuteranopia shots: <code>designs/c3-*-deutan.png</code>.</li>
+                <li>Keyboard: every chart is one tab stop; arrow keys walk the marks with the same hover box; Enter does what a click does.</li>
+                <li>Code: <code>prototypes/src/c3-*.js</code>, shared frame <code>dash-shell.js</code>.</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
       <details class="tech">
         <summary>Technical details</summary>
         <div class="tech-body"><ul>
@@ -1583,7 +1986,7 @@ table.where tbody th { font-weight: 600; }
           <summary>About the screenshots</summary>
           <div class="inner">
             <dl class="facts">
-              <div><dt>Taken</dt><dd>3 Dec 2026, on a test copy of Zafira at 1440 × 900.</dd></div>
+              <div><dt>Taken</dt><dd>3 Dec 2026, on a test copy of V5 at 1440 × 900.</dd></div>
               <div><dt>Data</dt><dd>A copy of our database. Route lookups are real.</dd></div>
               <div><dt>Positions</dt><dd>Approximate. The test copy has no live tracking feed.</dd></div>
               <div><dt>Not covered</dt><dd>Agent portal dashboard, TC decision charts, phone screens, Bainbridge Legacy.</dd></div>
@@ -1607,7 +2010,7 @@ table.where tbody th { font-weight: 600; }
   </main>
 </div>
 
-<footer>Zafira maps and dashboards design doc. Updated 4 Dec 2026.</footer>
+<footer>V5 maps and dashboards design doc. Updated 8 Dec 2026.</footer>
 
 <dialog class="lb" id="lb" aria-label="Preview">
   <div class="lb-bar"><span id="lb-title"></span><button type="button" id="lb-close">Close</button></div>
@@ -1686,41 +2089,62 @@ table.where tbody th { font-weight: 600; }
   // cta: shown as a card at the top and a button in the header. Older rounds keep their vote but drop the cta.
   // section: the decision section whose notes get a "None of these" reason, when it differs from the key.
   const DECISIONS = {
-    m1r2: { title: 'Map style', short: 'Map style', section: 'm1', cta: true, question: 'Which look should we build first?', blurb: 'Pick the look of every Zafira map. Five options; we recommend a light and dark pair.', round: 'Round 2', options: [
+    m1r2: { title: 'Map style', short: 'Map style', section: 'm1', closed: 'Decided 4 Dec 2026: A, Ocean first, for light mode and C, Night ops, for dark mode. Being built in PR #99.', question: 'Which look should we build first?', blurb: 'Pick the look of every V5 map. Five options; we recommend a light and dark pair.', round: 'Round 2', options: [
       { id: 'a', name: 'A · Ocean first', note: 'Blue sea, white land' },
       { id: 'b', name: 'B · Quiet grey', note: 'Colour only on our data', rec: true },
       { id: 'c', name: 'C · Night ops', note: 'Dark navy, for dark mode' },
       { id: 'd', name: 'D · Paper chart', note: 'Sea chart feel, grid' },
       { id: 'e', name: 'E · Satellite', note: 'Real imagery, Esri account' },
     ] },
-    m2: { title: 'Vessel icons', short: 'Vessels', cta: true, question: 'Which vessel icons should we build?', blurb: 'Pick how vessels look on the map and what clicking one shows. Four options, one recommended.', round: 'Round 1', options: [
+    m2: { title: 'Vessel icons', short: 'Vessels', closed: 'Decided 4 Dec 2026: B, heading arrows. Being built in PR #99.', question: 'Which vessel icons should we build?', blurb: 'Pick how vessels look on the map and what clicking one shows. Four options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Clean name pins', note: 'Today’s pins, tidied' },
       { id: 'b', name: 'B · Heading arrows', note: 'Course and status by shape' },
       { id: 'c', name: 'C · Dots and groups', note: 'Readable with many vessels', rec: true },
       { id: 'd', name: 'D · Status chips', note: 'Name, status and ETA on the map' },
     ] },
-    m3: { title: 'Route lines', short: 'Routes', cta: true, question: 'Which route style should we build?', blurb: 'Pick how voyage routes are drawn. Four options, one recommended.', round: 'Round 1', options: [
+    m3: { title: 'Route lines', short: 'Routes', closed: 'Decided 4 Dec 2026: B, sailed and to go, with no card on the line. Being built in PR #99.', question: 'Which route style should we build?', blurb: 'Pick how voyage routes are drawn. Four options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Port ends', note: 'Simple, real data only' },
       { id: 'b', name: 'B · Sailed and to go', note: 'Progress, distance to go, ETA', rec: true },
       { id: 'c', name: 'C · Passages', note: 'Direction, straits and capes' },
       { id: 'd', name: 'D · Stops timeline', note: 'Stops with dates under the map' },
     ] },
-    m1: { title: 'Map technology (round 1)', short: 'Map tech', question: 'How should the map be drawn?', round: 'Round 1', options: [
+    m1: { title: 'Map technology (round 1)', short: 'Map tech', closed: 'Settled by round 2 and PR #99: the map is drawn with MapLibre on CARTO map data, as B suggested.', question: 'How should the map be drawn?', round: 'Round 1', options: [
       { id: 'a', name: 'A · Tidied up', note: 'Today’s map, fixed' },
       { id: 'b', name: 'B · Our colours', note: 'Restyled, English names', rec: true },
       { id: 'c', name: 'C · Sea chart', note: 'Depth shading, no dark mode' },
     ] },
-    c1: { title: 'How charts are drawn', short: 'Charts', cta: true, question: 'Which chart approach should we build?', blurb: 'Pick what draws Zafira’s charts. Three options, one recommended.', round: 'Round 1', options: [
+    c1: { title: 'How charts are drawn', short: 'Charts', cta: true, question: 'Which chart approach should we build?', blurb: 'Pick what draws V5’s charts. Three options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Recharts', note: '+135 KB, keyboard works' },
       { id: 'b', name: 'B · ECharts', note: '+184 KB, no keyboard' },
       { id: 'c', name: 'C · Our own kit', note: '+5 KB, keyboard works', rec: true },
+    ] },
+    c2: { title: 'Chart colours', short: 'Colours', section: 'c2', cta: true, question: 'Which colour set should every chart use?', blurb: 'Five colour sets drawn on the same charts. Try each one live.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · Contract colours', note: 'Today’s tab colours, bright' },
+      { id: 'b', name: 'B · Navy and one highlight', note: 'Navy, orange for what matters' },
+      { id: 'c', name: 'C · Eight colours', note: 'Any split in colour' },
+      { id: 'd', name: 'D · Calm tones', note: 'Tab colours, toned down', rec: true },
+      { id: 'e', name: 'E · Grey until you point', note: 'Colour where you look' },
+    ] },
+    c2n: { title: 'How numbers are written', short: 'Numbers', section: 'c2', cta: true, question: 'How should money be written?', blurb: 'Four number styles on the same charts, from $18.6m to every digit.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · $18.6m', note: 'Short with $', rec: true },
+      { id: 'b', name: 'B · USD 18.6M', note: 'Currency code' },
+      { id: 'c', name: 'C · 18.6 mil', note: 'Today’s dashboard word' },
+      { id: 'd', name: 'D · $18,640,000', note: 'Every digit' },
+    ] },
+    c3: { title: 'Commercial dashboard', short: 'Dashboard', cta: true, question: 'Which dashboard layout should we build first?', blurb: 'Six working layouts for Commercial Performance. Try each one live.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · Scorecard', note: 'Five numbers, then where from', rec: true },
+      { id: 'b', name: 'B · Pipeline', note: 'Trades from fixed to paid' },
+      { id: 'c', name: 'C · Fleet timeline', note: 'When each vessel is free' },
+      { id: 'd', name: 'D · Explorer', note: 'One chart, slice it yourself' },
+      { id: 'e', name: 'E · Briefing', note: 'Reads like a short report' },
+      { id: 'f', name: 'F · Ledger', note: 'One dense table' },
     ] },
   };
   const NONE = { id: 'none', name: 'None of these', note: 'Tell us what you would want instead' };
   const TITLES = {
     general: 'General', m1: 'Map style', m2: 'Vessel icons', m3: 'Route lines', m4: 'Distance calculator',
     m5: 'Route and position data', c1: 'How charts are drawn', c2: 'Colours and numbers', c3: 'Commercial dashboard',
-    c4: 'Report charts', c5: 'Chart states',
+    c4: 'Report charts', c5: 'Chart states', m6: 'Vessel card',
   };
   const NOTE_KINDS = { ui: 'UI change', want: 'Feature I want', problem: 'Problem', question: 'Question' };
   const KINDS = { ...NOTE_KINDS, instead: 'Wants something else' };
@@ -1889,7 +2313,8 @@ table.where tbody th { font-weight: 600; }
     const dec = DECISIONS[id];
     const refs = { votes: [] };
     const grid = el('div', { class: 'vote-grid', role: 'group', 'aria-label': dec.question });
-    for (const opt of [...dec.options, NONE]) {
+    const closed = !!dec.closed;
+    for (const opt of closed ? dec.options : [...dec.options, NONE]) {
       const isNone = opt.id === 'none';
       const count = el('span', { class: 'vote-count', text: '0 votes' });
       const mine = el('span', { class: 'vote-mine' });
@@ -1900,9 +2325,15 @@ table.where tbody th { font-weight: 600; }
         opt.rec ? el('span', { class: 'chip chip-rec', text: 'Recommended' }) : null,
         el('span', { class: 'vote-foot' }, el('span', {}, count, ' ', mine), faces));
       refs.votes.push({ opt: opt.id, btn, count, mine, faces });
-      controls.push(btn);
+      if (!closed) controls.push(btn);
       grid.append(btn);
       if (isNone) refs.noneBtn = btn;
+    }
+    if (closed) {
+      host.append(el('div', { class: 'vote-block' }, el('div', { class: 'vote-head' }, el('h4', { text: 'Votes' })),
+        el('p', { class: 'vote-closed' }, el('b', { text: 'Voting closed. ' }), dec.closed), grid));
+      votePanels.set(id, refs);
+      return;
     }
     const whyId = `why-${id}`;
     const why = el('textarea', { id: whyId, rows: 3, maxlength: MAX_TEXT, 'aria-describedby': `${whyId}-help` });

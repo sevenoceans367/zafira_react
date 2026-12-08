@@ -1,0 +1,51 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { formToCostSheetBody } from './opsTcCostSheetBody.js';
+
+const sheetMeta = {
+  header: { periodId: '0', totalDays: '348.6', totalEarning: '1000.00' },
+  trips: [{ slave1Id: '10', randomId: '93761' }],
+};
+
+function savePayload(form = {}) {
+  return {
+    contractType: 'tcout',
+    calc: {},
+    totals: {},
+    detail: { periodId: '2', tripTc: '1' },
+    form: { calc: {}, hirePeriods: [], ...form },
+  };
+}
+
+describe('formToCostSheetBody header fields', () => {
+  it('sends the worksheet header fields the form has', () => {
+    const body = formToCostSheetBody(savePayload({
+      delRangePort: 'Singapore',
+      reDelRange: 'Port Kelang',
+      charterer: 'CH0004',
+      charteringTeam: '8',
+      charteringPic1: '76',
+      periodId: '3',
+    }), sheetMeta);
+    assert.equal(body.header.delRangePort, 'Singapore');
+    assert.equal(body.header.reDelRange, 'Port Kelang');
+    assert.equal(body.header.charterer, 'CH0004');
+    assert.equal(body.header.charteringTeam, '8');
+    assert.equal(body.header.charteringPic1, '76');
+    assert.equal(body.header.periodId, '3');
+  });
+
+  it('omits fields the form does not have, so the server keeps them', () => {
+    const body = formToCostSheetBody(savePayload(), sheetMeta);
+    for (const key of ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1']) {
+      assert.equal(Object.hasOwn(body.header, key), false, key);
+    }
+    assert.equal(body.header.periodId, '2');
+  });
+
+  it('sends a cleared field as empty', () => {
+    const body = formToCostSheetBody(savePayload({ reDelRange: null, periodId: '' }), sheetMeta);
+    assert.equal(body.header.reDelRange, '');
+    assert.equal(body.header.periodId, '');
+  });
+});

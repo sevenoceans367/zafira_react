@@ -47,6 +47,79 @@ function randomId() {
   return String(Math.floor(10000 + Math.random() * 90000));
 }
 
+function badRequest(message) {
+  const error = new Error(message);
+  error.status = 400;
+  return error;
+}
+
+// DEL_RANGE_PORT, RE_DEL_RANGE, SEL_CHARTERER and slave1 CHARTERERS_EST are varchar(150).
+const HEADER_TEXT_MAX = 150;
+const INT_MAX = 2147483647;
+
+function headerScalar(value, label) {
+  if (value != null && typeof value !== 'string' && typeof value !== 'number') {
+    throw badRequest(`${label} is not valid.`);
+  }
+  return nullIfEmpty(value);
+}
+
+function headerText(value, label) {
+  const text = headerScalar(value, label);
+  if (text != null && text.length > HEADER_TEXT_MAX) {
+    throw badRequest(`${label} must be at most ${HEADER_TEXT_MAX} characters.`);
+  }
+  return text;
+}
+
+/** An int(11) id from a picker (PERIODID, CHARTERING_PIC, CHARTERING_PIC_1); empty saves NULL. */
+function headerId(value, label) {
+  const text = headerScalar(value, label);
+  if (text != null && (!/^\d{1,10}$/.test(text) || Number(text) > INT_MAX)) {
+    throw badRequest(`${label} is not valid.`);
+  }
+  return text;
+}
+
+/**
+ * Header columns a worksheet save writes (updateTCCostSheetDetails F:25164-25176). Only posted keys are written,
+ * so an older client keeps the stored values. Charterers, Chartering Team and Chartering PIC 1 are readonly unless
+ * $_SESSION['iutype'] == 'mgmt_user' (updatecost_sheet_tc.php:231, :285, :300); for anyone else they stay as stored.
+ * `sheet` goes on the sheet's master row; `allRows` on every master row of the TC (F:25172 CHARTERING_PIC,
+ * F:25176 PERIODID; Legacy writes PERIODID nowhere else, so it reaches the sheet row this way too); `charterer`
+ * (when written) also goes on each trip's CHARTERERS_EST.
+ */
+export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
+  const has = (key) => header[key] !== undefined;
+  const sheet = {};
+  const allRows = {};
+  let charterer;
+  if (has('delRangePort')) sheet.DEL_RANGE_PORT = headerText(header.delRangePort, 'Delivery Range / Port');
+  if (has('reDelRange')) sheet.RE_DEL_RANGE = headerText(header.reDelRange, 'Redelivery Range');
+  if (has('periodId')) allRows.PERIODID = headerId(header.periodId, 'Period Contract');
+  if (mgmtUser) {
+    if (has('charterer')) {
+      charterer = headerText(header.charterer, 'Charterers');
+      sheet.SEL_CHARTERER = charterer;
+    }
+    if (has('charteringPic1')) sheet.CHARTERING_PIC_1 = headerId(header.charteringPic1, 'Chartering PIC 1');
+    if (has('charteringTeam')) allRows.CHARTERING_PIC = headerId(header.charteringTeam, 'Chartering Team');
+  }
+  return { sheet, allRows, charterer };
+}
+
+/** Columns Legacy writes on every master row of the TC (WHERE COMID), kept to this module and company. */
+async function writeAllTcMasterRows(connection, comId, fields) {
+  const cols = Object.keys(fields);
+  if (!cols.length) return;
+  await connection.query(
+    `UPDATE chartering_estimate_tc_master
+     SET ${cols.map((col) => `${col} = ?`).join(', ')}
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+    [...Object.values(fields), comId, MODULE_ID, COMPANY_ID],
+  );
+}
+
 /**
  * The worksheet's name row (cost_sheettc_name_master). A sheet ID that is not this nomination's worksheet
  * is refused, so a load or save can never create or edit a version for a sheet that doesn't exist.
@@ -567,6 +640,8 @@ export function tripSlave1Fields(trip, header = {}) {
     BUNKER_DIFF_AMT: nullIfEmpty(trip.bunkerDiffAmt),
     BALLAST_BONUS_AMT: nullIfEmpty(trip.ballastBonus),
     RANDOMID: nullIfEmpty(trip.randomId) || randomId(),
+    // The header Charterers, only when the save writes it (worksheetHeaderWrites).
+    ...(header.charterer !== undefined ? { CHARTERERS_EST: nullIfEmpty(header.charterer) } : {}),
   };
 }
 
@@ -733,15 +808,17 @@ async function cloneMasterRow(connection, source, overrides = {}) {
   return result.insertId;
 }
 
-/** POST create or update cost sheet. */
-export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
+/**
+ * POST create or update cost sheet. `mgmtUser` is the requester's management flag (resolveRequestIsMgmtUser);
+ * only a management user changes Charterers, Chartering Team and Chartering PIC 1.
+ */
+export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUser = false, pool = getPool() } = {}) {
   if (!comId || !costSheetId) {
     const error = new Error('COMID and cost sheet id are required.');
     error.status = 400;
     throw error;
   }
 
-  const pool = getPool();
   // Contract type is written as on the estimate save; refuse before any write if the column is absent.
   await requireTcContractTypeSchema(pool);
   const connection = await pool.getConnection();
@@ -756,7 +833,9 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
       throw error;
     }
 
-    const header = body.header || {};
+    const headerWrites = worksheetHeaderWrites(body.header || {}, { mgmtUser });
+    // Trips write CHARTERERS_EST only when the save writes the header Charterers.
+    const header = { ...(body.header || {}), charterer: headerWrites.charterer };
     const finalStatus = body.finalStatus != null ? Number(body.finalStatus) : 0;
     const totalDays = nullIfEmpty(header.totalDays);
     const totalEarning = nullIfEmpty(header.totalEarning);
@@ -777,7 +856,10 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
     if (trips[0]) trips[0] = { ...trips[0], tcPeriodExtensions: parseTcPeriodExtensions(source[TC_PERIOD_EXT_COLUMN]) };
     // Master column Legacy writes on both paths besides the sheet totals (F:24795, F:25164); CONTRACT_TYPE is
     // written by resolveCostSheetTcIn.
-    const masterExtras = header.ilohcUsd !== undefined ? { ILOHC_USD: nullIfEmpty(header.ilohcUsd) } : {};
+    const masterExtras = {
+      ...(header.ilohcUsd !== undefined ? { ILOHC_USD: nullIfEmpty(header.ilohcUsd) } : {}),
+      ...headerWrites.sheet,
+    };
 
     let tcOutId;
 
@@ -790,12 +872,12 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
         TRIP_TC: nullIfEmpty(header.tripTc),
         PERIOD: nullIfEmpty(header.period),
         NO_OF_TRIP: nullIfEmpty(header.noOfTrip),
-        PERIODID: nullIfEmpty(header.periodId),
         TOTAL_DAYS: totalDays,
         TOTAL_EARNING: totalEarning,
         UPDATE_ON_DATE: new Date(),
         ...masterExtras,
       });
+      await writeAllTcMasterRows(connection, comId, headerWrites.allRows);
 
       const [bunkerRows] = await connection.query(
         `SELECT BUNKERID, AMOUNT, BUNKER_DATE, QTY, PRICE, IDENTITY
@@ -835,7 +917,6 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
              TRIP_TC = ?,
              PERIOD = ?,
              NO_OF_TRIP = ?,
-             PERIODID = ?,
              FINAL_STATUS = ?,
              FIXED = 1,
              TOTAL_DAYS = ?,
@@ -847,7 +928,6 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
           nullIfEmpty(header.tripTc),
           nullIfEmpty(header.period),
           nullIfEmpty(header.noOfTrip),
-          nullIfEmpty(header.periodId),
           finalStatus,
           totalDays,
           totalEarning,
@@ -858,6 +938,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}) {
           COMPANY_ID,
         ],
       );
+      await writeAllTcMasterRows(connection, comId, headerWrites.allRows);
 
       const keepIds = await saveTrips(connection, tcOutId, trips, header, body.contractType);
 

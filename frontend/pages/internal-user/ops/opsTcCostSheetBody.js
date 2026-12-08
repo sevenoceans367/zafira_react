@@ -1,0 +1,85 @@
+/**
+ * Worksheet header fields the Legacy save writes (updateTCCostSheetDetails F:25164-25176). A key is sent only
+ * when the form has it, so the server keeps the stored value for a field the screen does not show.
+ */
+const WORKSHEET_HEADER_KEYS = ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1'];
+
+function worksheetHeaderFields(form = {}) {
+  const fields = {};
+  for (const key of WORKSHEET_HEADER_KEYS) {
+    if (form[key] !== undefined) fields[key] = form[key] ?? '';
+  }
+  return fields;
+}
+
+/** POST /api/vc/ops-tc/:comId/cost-sheets/:sheetId body from the TcCalculatePage save payload. */
+export function formToCostSheetBody(payload, sheetMeta) {
+  const { form, totals, detail } = payload;
+  const firstTrip = (sheetMeta.trips && sheetMeta.trips[0]) || {};
+  const restTrips = (sheetMeta.trips || []).slice(1);
+
+  const tripPayload = {
+    slave1Id: firstTrip.slave1Id || '',
+    randomId: firstTrip.randomId || '',
+    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars
+    // (tcFinalHireage, tcFinalVendor, tcCpDate, …) and the worksheet vendors.
+    ...payload.calc,
+    delDate: form.hirePeriods?.[0]?.delDate || form.calc?.delDate || '',
+    reDelDate: form.hirePeriods?.[0]?.reDelDate || form.calc?.reDelDate || '',
+    tcDays: totals.tcDays || form.hirePeriods?.[0]?.days || '',
+    utilisationDays: totals.utilisationDays || '',
+    hirePeriods: payload.hirePeriods || form.hirePeriods || [],
+    deliveryBunkers: form.deliveryBunkers || [],
+    redeliveryBunkers: form.redeliveryBunkers || [],
+    offHires: form.offHires || [],
+    otherIncome: form.otherIncome || [],
+    otherExpenses: form.otherExpenses || [],
+    itinerary: payload.itinerary,
+    itineraryExpenses: payload.itineraryExpenses,
+    otherIncomeTotal: String(payload.incomeTotal ?? ''),
+    totalRev: totals.totalRev || '',
+    totalExp: String(payload.totalExpenses ?? totals.totalExp ?? ''),
+    voyageEarn: totals.voyageEarn || '',
+    profitPerDay: totals.profitPerDay || '',
+    bunkerDiffAmt: totals.bunkerDiffAmt || '',
+    ballastBonus: form.calc?.ballastBonus || '',
+    cveMonth: form.calc?.cveMonth || '',
+    cve: totals.cve || '',
+    addCommPct: form.calc?.addCommPct || '',
+    addCommAmt: totals.addCommAmt || '',
+    brokerCommPct: form.calc?.brokerCommPct || '',
+    brokerCommAmt: totals.brokerCommAmt || '',
+    nettHire: totals.nettHire || '',
+    nettRev: totals.nettRev || '',
+    lessOffHire: totals.lessOffHire || '',
+    dailyGrossHire: form.calc?.dailyGrossHire || '',
+    exchangeRate: form.calc?.exchangeRate || '1',
+    exchangeCurrency: form.calc?.exchangeCurrency || 'USD',
+    nettHireInvoice: totals.nettHireInvoice || '',
+  };
+  // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
+  if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
+
+  return {
+    contractType: payload.contractType,
+    header: {
+      tripTc: form.calc?.tripTc || detail?.tripTc || '',
+      period: form.calc?.period || detail?.period || '',
+      noOfTrip: form.calc?.noOfTrip || detail?.noOfTrip || '',
+      periodId: form.periodId !== undefined
+        ? (form.periodId ?? '')
+        : (detail?.periodId || sheetMeta.header?.periodId || ''),
+      totalDays: totals.utilisationDays || sheetMeta.header?.totalDays || '',
+      totalEarning: totals.voyageEarn || sheetMeta.header?.totalEarning || '',
+      hireFixPer: detail?.hireFixPer || sheetMeta.header?.hireFixPer || '',
+      addComm: form.calc?.addCommPct || '',
+      brokerComm: form.calc?.brokerCommPct || '',
+      exchangeRate: form.calc?.exchangeRate || '1',
+      cveMonth: form.calc?.cveMonth || '',
+      ilohcUsd: form.calc?.ilohcAmt ?? '',
+      ...worksheetHeaderFields(form),
+    },
+    trips: [tripPayload, ...restTrips],
+    finalStatus: 0,
+  };
+}

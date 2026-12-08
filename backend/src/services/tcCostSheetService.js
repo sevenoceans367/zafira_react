@@ -97,8 +97,8 @@ export async function getTcCostSheet(comId, costSheetId) {
   };
 }
 
-export async function saveTcCostSheet(comId, costSheetId, body = {}) {
-  if (isDbConfigured()) return dbSaveTcCostSheet(comId, costSheetId, body);
+export async function saveTcCostSheet(comId, costSheetId, body = {}, { mgmtUser = false } = {}) {
+  if (isDbConfigured()) return dbSaveTcCostSheet(comId, costSheetId, body, { mgmtUser });
   if (String(MOCK_SHEET.header.finalStatus) === '1') {
     const error = new Error('This cost sheet is closed and cannot be edited.');
     error.status = 400;

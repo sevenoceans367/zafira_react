@@ -60,8 +60,11 @@ import styles from './TcPages.module.css';
 const EMPTY_WS_EXPENSE = { expenseTypeId: '', description: '', addToTotal: false, amount: '', vendor: '' };
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 const CONTRACT_TYPE_LABELS = { tcout: 'TC Out', tcinout: 'TC In/TC Out' };
-/** Bainbridge locks these TC Terms on the worksheet; they are edited on SOPF Edit TC. */
-const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable', 'brokerComm'];
+/**
+ * TC Terms the worksheet keeps locked. Brokerage (%) is editable on an open sheet, as on the Spot worksheet
+ * (owner rule, 8 Dec); Laycan follows once the sheet save writes it.
+ */
+const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable'];
 
 function lookupName(list, id) {
   if (id == null || id === '') return '';
@@ -659,13 +662,17 @@ export default function TcWorksheetView({
                       />
                     ),
                     afterBrokerComm: (
-                      // Legacy renders this picker readonly (updatecost_sheet_tc.php:775): it keeps the stored vendor.
+                      // Bainbridge renders this picker readonly (updatecost_sheet_tc.php:775); the owner's Spot rule
+                      // makes it editable on an open sheet, locked like Hire Income Vendor once a hire invoice is
+                      // sent for approval.
                       <VendorField
                         label="Charterers side Broker Vendor"
                         value={form.calc.brokerCommVendor}
                         options={vendorOptions}
-                        onChange={() => {}}
-                        disabled
+                        onChange={(v) => setCalc('brokerCommVendor', v)}
+                        disabled={readOnly || Boolean(vendorLocks?.hireIncome)}
+                        clearable
+                        note={vendorLocks?.hireIncome ? 'Locked: a hire invoice has been sent for approval.' : null}
                       />
                     ),
                     end: (

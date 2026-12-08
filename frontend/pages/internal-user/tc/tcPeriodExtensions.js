@@ -110,6 +110,23 @@ export function mergeOffHiresForCalc(offHires, xrate = 1) {
 const hasNumber = (value) => (Number(String(value ?? '').replace(/,/g, '')) || 0) !== 0;
 const hasText = (value) => String(value ?? '').trim() !== '';
 
+/**
+ * A Trip Schedule row the server keeps (backend isSavedHirePeriodRow: a date or a hire rate). A row with only
+ * days is dropped on save, so it is not counted either; worksheetSaveErrors asks for its rate or dates.
+ */
+export function isKeptHireRow(row = {}) {
+  return hasDateValue(row.delDate) || hasDateValue(row.reDelDate) || hasText(row.hireRate);
+}
+
+/** "Add Period N, row M" for each days-only Trip Schedule row (no dates, no hire rate). */
+export function daysOnlyExtensionRows(extensions = []) {
+  const found = [];
+  (extensions || []).forEach((period, p) => (period.hirePeriods || []).forEach((row, r) => {
+    if (!isKeptHireRow(row) && hasNumber(row.days)) found.push(`Add Period ${p + 2}, row ${r + 1}`);
+  }));
+  return found;
+}
+
 const DEFAULT_TERMS = emptyTcPeriodTerms();
 
 /** A term someone set: a non-zero number, a date or text that is not the new block's default. */
@@ -140,14 +157,15 @@ export function isEmptyExtension(period = {}) {
 
 /**
  * Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE.
- * An untouched block (isEmptyExtension) is left out, so it changes no total and is not saved.
+ * An untouched block (isEmptyExtension) is left out, so it changes no total and is not saved. Trip Schedule rows
+ * the server would drop (isKeptHireRow) are left out too, so the totals match what a reload shows.
  */
 export function extensionPeriodsForSave(extensions = []) {
   return (extensions || []).filter((period) => !isEmptyExtension(period)).map((period) => {
     const xrate = period.terms?.exchangeRate ?? 1;
     return {
       terms: period.terms || {},
-      hirePeriods: (period.hirePeriods || []).map((row) => resolveHirePeriod(row, xrate)),
+      hirePeriods: (period.hirePeriods || []).filter(isKeptHireRow).map((row) => resolveHirePeriod(row, xrate)),
       offHires: mergeOffHiresForCalc(period.offHires, xrate),
     };
   });

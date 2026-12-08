@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTcCalcSavePayload, computeTcCalcSums, initFromDetail } from './tcCalcForm.js';
 import {
+  daysOnlyExtensionRows,
   emptyTcPeriodExtension,
   extensionPeriodsForSave,
   isEmptyExtension,
@@ -207,6 +208,20 @@ describe('extension-only schedule', () => {
     const form = initFromDetail(detail);
     assert.equal(form.hirePeriods[0].days, '5');
     assert.equal(form.hirePeriods[0].hireRate, '1000');
+  });
+});
+
+describe('days-only extension row', () => {
+  it('is not counted, not sent, and named for the Save message', () => {
+    const detail = baseDetail();
+    const form = initFromDetail(detail);
+    const block = { ...emptyTcPeriodExtension(), hirePeriods: [{ delDate: '', reDelDate: '', days: '5', hireRate: '', amount: '' }] };
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withRow = computeTcCalcSums({ ...form, tcPeriodExtensions: [block] }, detail).totals;
+    assert.equal(withRow.utilisationDays, without.utilisationDays);
+    assert.deepEqual(extensionPeriodsForSave([block])[0].hirePeriods, []);
+    assert.deepEqual(daysOnlyExtensionRows([block]), ['Add Period 2, row 1']);
+    assert.deepEqual(daysOnlyExtensionRows([{ hirePeriods: [{ days: '5', hireRate: '7000' }] }]), []);
   });
 });
 

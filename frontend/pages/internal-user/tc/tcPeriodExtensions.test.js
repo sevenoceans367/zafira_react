@@ -6,6 +6,8 @@ import {
   emptyTcPeriodExtension,
   extensionPeriodsForSave,
   isEmptyExtension,
+  isKeptHireRow,
+  isKeptOffHireRow,
   normalizeLoadedExtensions,
   resolveOffHire,
   summarizeHirePeriodRows,
@@ -135,7 +137,6 @@ describe('empty Add Period block', () => {
     ]) {
       assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { ...emptyTcPeriodExtension().terms, ...terms } }), false, JSON.stringify(terms));
     }
-    assert.equal(isEmptyExtension({ offHires: [{ vendorId: 'CH0005' }] }), false);
   });
 
   it('counts a Ballast Bonus-only block in the totals and sends it', () => {
@@ -150,12 +151,43 @@ describe('empty Add Period block', () => {
     assert.equal(payload.tcPeriodExtensions[0].terms.ballastBonus, '1000');
   });
 
-  it('counts a block with days, a rate, a date or an off-hire entry as filled', () => {
-    assert.equal(isEmptyExtension({ hirePeriods: [{ days: '5' }] }), false);
+  it('counts a block as filled by the rows the server keeps, and only those', () => {
     assert.equal(isEmptyExtension({ hirePeriods: [{ hireRate: '7000' }] }), false);
     assert.equal(isEmptyExtension({ hirePeriods: [{ delDate: '31-12-2026 00:00' }] }), false);
     assert.equal(isEmptyExtension({ offHires: [{ reason: 'Delay' }] }), false);
-    assert.equal(isEmptyExtension({ offHires: [{ bunkers: [{ qty: '2' }] }] }), false);
+    assert.equal(isEmptyExtension({ offHires: [{ days: '1' }] }), false);
+    assert.equal(isEmptyExtension({ offHires: [{ bunkers: [{ bunkerId: '29', qty: '2' }] }] }), false);
+    // Dropped by the server (isSavedHirePeriodRow / isBlankOffHireRow), so they fill nothing here either.
+    assert.equal(isEmptyExtension({ hirePeriods: [{ days: '5' }] }), true);
+    assert.equal(isEmptyExtension({ offHires: [{ hireRate: '7000' }] }), true);
+    assert.equal(isEmptyExtension({ offHires: [{ vendorId: 'CH0005' }] }), true);
+    assert.equal(isEmptyExtension({ offHires: [{ bunkers: [{ qty: '2' }] }] }), true);
+  });
+
+  it('keeps a saved row at rate 0.00 with no dates, as the server does (A2)', () => {
+    const saved = { terms: { exchangeRate: '1' }, hirePeriods: [{ delDate: '', reDelDate: '', days: '0', hireRate: '0.00', amount: '0.00' }], offHires: [] };
+    assert.equal(isKeptHireRow(saved.hirePeriods[0]), true);
+    assert.equal(isEmptyExtension(saved), false);
+    const [sent] = extensionPeriodsForSave([saved]);
+    assert.equal(sent.hirePeriods.length, 1);
+    assert.equal(sent.hirePeriods[0].hireRate, '0.00');
+    assert.equal(isKeptOffHireRow({ reason: '', from: '', to: '', days: '0', amount: '0.00' }), false);
+  });
+
+  it('a Currency-only block leaves Net Hire/Day at full precision (A3)', () => {
+    const detail = goldenViolet();
+    const form = initFromDetail(detail);
+    const eurOnly = { ...emptyTcPeriodExtension(), terms: { ...emptyTcPeriodExtension().terms, exchangeCurrency: 'EUR' } };
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withBlock = computeTcCalcSums({ ...form, tcPeriodExtensions: [eurOnly] }, detail).totals;
+    assert.equal(without.netHirePerDay, '6175.00');
+    assert.equal(withBlock.netHirePerDay, '6175.00');
+    assert.equal(withBlock.nettRev, without.nettRev);
+    assert.equal(withBlock.utilisationDays, without.utilisationDays);
+    assert.equal(withBlock.profitPerDay, without.profitPerDay);
+    // Nothing extra reaches a save: the unrounded period values are not enumerable.
+    assert.equal(JSON.stringify(withBlock).includes('tcPeriodRaw'), false);
+    assert.deepEqual(Object.keys({ ...withBlock }).sort(), Object.keys(withBlock).sort());
   });
 
   it('changes no total and is not sent', () => {
@@ -241,6 +273,21 @@ describe('extension off hire with From = To', () => {
     const undated = resolveOffHire({ days: '2', hireRate: '1000' }, 1);
     assert.equal(undated.days, '2');
     assert.equal(undated.amount, '2000.00');
+  });
+});
+
+describe('Trip Schedule subtotal (A4)', () => {
+  it('counts only the rows the server keeps; a days-only row shows but adds nothing', () => {
+    const daysOnly = summarizeHirePeriodRows([{ delDate: '', reDelDate: '', days: '5', hireRate: '' }], 1);
+    assert.equal(daysOnly.rows.length, 1);
+    assert.equal(daysOnly.totalDays, 0);
+    assert.equal(daysOnly.totalAmt, '0.00');
+    const kept = summarizeHirePeriodRows([
+      { delDate: '', reDelDate: '', days: '5', hireRate: '7000' },
+      { delDate: '', reDelDate: '', days: '3', hireRate: '' },
+    ], 1);
+    assert.equal(kept.totalDays, 5);
+    assert.equal(kept.totalAmt, '35000.00');
   });
 });
 

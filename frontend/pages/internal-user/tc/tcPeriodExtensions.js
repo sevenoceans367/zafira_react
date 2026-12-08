@@ -85,14 +85,18 @@ export function resolveOffHire(row = {}, xrate = 1) {
   };
 }
 
-function summarize(rows) {
-  const totalDays = rows.reduce((sum, row) => sum + (Number(row.days) || 0), 0);
-  const totalAmt = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+function summarize(rows, counted = () => true) {
+  const totalDays = rows.reduce((sum, row) => sum + (counted(row) ? Number(row.days) || 0 : 0), 0);
+  const totalAmt = rows.reduce((sum, row) => sum + (counted(row) ? Number(row.amount) || 0 : 0), 0);
   return { rows, totalDays: totalDays ? Number(totalDays.toFixed(4)) : 0, totalAmt: totalAmt.toFixed(2) };
 }
 
+/** Trip Schedule subtotal: every row shown, only the rows the server keeps (isKeptHireRow) counted, as in P&L. */
 export function summarizeHirePeriodRows(hirePeriods = [], xrate = 1) {
-  return summarize((hirePeriods?.length ? hirePeriods : [{ ...EXT_EMPTY_HIRE }]).map((row) => resolveHirePeriod(row, xrate)));
+  return summarize(
+    (hirePeriods?.length ? hirePeriods : [{ ...EXT_EMPTY_HIRE }]).map((row) => resolveHirePeriod(row, xrate)),
+    isKeptHireRow,
+  );
 }
 
 export function summarizeOffHireRows(offHires = [], xrate = 1) {
@@ -118,6 +122,15 @@ export function isKeptHireRow(row = {}) {
   return hasDateValue(row.delDate) || hasDateValue(row.reDelDate) || hasText(row.hireRate);
 }
 
+/**
+ * An Off Hire row the server keeps (backend isBlankOffHireRow): a reason, a date, non-zero days or amount, or a
+ * bunker with a grade and a quantity. The rate alone does not count; Add Row pre-fills it.
+ */
+export function isKeptOffHireRow(row = {}) {
+  return hasText(row.reason) || hasDateValue(row.from) || hasDateValue(row.to) || hasNumber(row.days)
+    || hasNumber(row.amount) || (row.bunkers || []).some((b) => hasText(b.bunkerId) && hasText(b.qty));
+}
+
 /** "Add Period N, row M" for each days-only Trip Schedule row (no dates, no hire rate). */
 export function daysOnlyExtensionRows(extensions = []) {
   const found = [];
@@ -139,20 +152,16 @@ function termTouched(key, value) {
 }
 
 /**
- * A block nobody touched: every term still at the new block's default (USD, X-rate 1, nothing else), no Trip
- * Schedule row with a date, days, rate or amount, and no Off Hire row with a reason, date, days, rate, amount,
- * vendor or bunker quantity/price. A block with only a term set (a Ballast Bonus, CVE, ILOHC, commission, ...) is
- * kept, because its terms change the totals.
+ * A block nobody touched: every term still at the new block's default (USD, X-rate 1, nothing else) and no row the
+ * server would keep (isKeptHireRow / isKeptOffHireRow, the same rule the save and the totals use). A block with only
+ * a term set (a Ballast Bonus, CVE, ILOHC, commission, ...) is kept, because its terms change the totals; so is a
+ * saved row at rate 0.00 with no dates, which the server keeps too.
  */
 export function isEmptyExtension(period = {}) {
   const termsTouched = Object.entries(period.terms || {}).some(([key, value]) => termTouched(key, value));
-  const hireFilled = (period.hirePeriods || []).some((row) => hasDateValue(row.delDate) || hasDateValue(row.reDelDate)
-    || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount));
-  const offFilled = (period.offHires || []).some((row) => hasText(row.reason) || hasDateValue(row.from)
-    || hasDateValue(row.to) || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount)
-    || (hasText(row.vendorId) && String(row.vendorId).trim() !== '0')
-    || (row.bunkers || []).some((b) => hasNumber(b.qty) || hasNumber(b.price)));
-  return !termsTouched && !hireFilled && !offFilled;
+  const hireKept = (period.hirePeriods || []).some(isKeptHireRow);
+  const offKept = (period.offHires || []).some(isKeptOffHireRow);
+  return !termsTouched && !hireKept && !offKept;
 }
 
 /**

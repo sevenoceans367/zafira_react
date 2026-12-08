@@ -336,8 +336,11 @@ export default function TcWorksheetView({
       await alert({ title: 'Alert', message: 'This TC Worksheet sheet is already closed.', confirmLabel: 'OK' });
       return;
     }
+    // Re-Open sends the sheet as loaded (its fields are locked) and skips the Save/Submit checks, so a sheet
+    // closed with a missing vendor can still be re-opened.
+    const reopen = sheetClosed && finalStatus === 0;
     const payload = buildSavePayload();
-    const errors = validate ? validate(payload) : [];
+    const errors = validate && !reopen ? validate(payload) : [];
     if (errors.length) {
       await alert({ title: 'Missing Information', message: errors.join(' '), confirmLabel: 'OK' });
       return;
@@ -354,7 +357,7 @@ export default function TcWorksheetView({
 
     setSaving(true);
     try {
-      await onSave(payload, { finalStatus, reopen: sheetClosed && finalStatus === 0 });
+      await onSave(payload, { finalStatus, reopen });
       // Clear overlay before alert — LoadingOverlay sits above the dialog and would block OK.
       setSaving(false);
       await alert({

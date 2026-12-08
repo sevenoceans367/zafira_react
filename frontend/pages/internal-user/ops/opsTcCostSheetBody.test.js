@@ -57,6 +57,14 @@ describe('formToCostSheetBody status', () => {
     assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: '1' }).finalStatus, 1);
     assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0 }).finalStatus, 0);
   });
+
+  it('sends reopen only for Re-Open', () => {
+    assert.equal(Object.hasOwn(formToCostSheetBody(savePayload(), sheetMeta), 'reopen'), false);
+    assert.equal(Object.hasOwn(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0, reopen: false }), 'reopen'), false);
+    const body = formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0, reopen: true });
+    assert.equal(body.reopen, true);
+    assert.equal(body.finalStatus, 0);
+  });
 });
 
 describe('formToCostSheetBody Add Period (Extension)', () => {

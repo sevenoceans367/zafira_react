@@ -111,18 +111,26 @@ export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
 
 /**
  * FINAL_STATUS for a worksheet save, as the Spot worksheet footer (CostSheetEstimatePage handleSubmit): Save posts
- * 0, Submit posts 1 and closes the sheet, and on a closed sheet Re-Open posts 0. Submit on a closed sheet is
- * refused. No status saves 0, as before.
+ * 0, Submit posts 1 and closes the sheet, Re-Open posts 0 with `reopen: true`. No status saves 0, as before.
+ * `existing` is the sheet row read under a row lock in the save transaction. A closed sheet takes only an explicit
+ * Re-Open, so a Save from a tab opened before the Submit cannot reopen it and overwrite the submitted figures; a
+ * Re-Open of a sheet that is already open is refused for the same reason.
  */
-export function resolveWorksheetStatus(posted, existing) {
+export function resolveWorksheetStatus(posted, existing, reopen) {
   let status = 0;
   if (posted != null && posted !== '') {
     if (![0, 1, '0', '1'].includes(posted)) throw badRequest('Worksheet status must be 0 (Save) or 1 (Submit).');
     status = Number(posted);
   }
-  if (existing && Number(existing.FINAL_STATUS) === 1 && status === 1) {
-    throw badRequest('This TC Worksheet sheet is already closed.');
+  if (reopen != null && typeof reopen !== 'boolean') throw badRequest('Re-open must be true or false.');
+  const closed = Boolean(existing) && Number(existing.FINAL_STATUS) === 1;
+  if (reopen) {
+    if (status !== 0) throw badRequest('Re-open saves the worksheet with status 0 (Save).');
+    if (!closed) throw badRequest('This TC Worksheet sheet is already open. Reload it before saving.');
+    return 0;
   }
+  if (closed && status === 1) throw badRequest('This TC Worksheet sheet is already closed.');
+  if (closed) throw badRequest('This TC Worksheet sheet is closed. Re-open it first.');
   return status;
 }
 
@@ -407,12 +415,13 @@ async function mapHeader(pool, master, comId) {
   };
 }
 
-async function findSheetMaster(pool, comId, costSheetId) {
+/** `forUpdate` locks the row until the save transaction ends, so its FINAL_STATUS cannot change under the save. */
+async function findSheetMaster(pool, comId, costSheetId, { forUpdate = false } = {}) {
   const [[row]] = await pool.query(
     `SELECT * FROM chartering_estimate_tc_master
      WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO = ?
      ORDER BY TCOUTID DESC
-     LIMIT 1`,
+     LIMIT 1${forUpdate ? '\n     FOR UPDATE' : ''}`,
     [comId, MODULE_ID, COMPANY_ID, costSheetId],
   );
   return row || null;
@@ -893,8 +902,8 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
     await connection.beginTransaction();
 
     await requireSheetName(connection, comId, costSheetId);
-    const existing = await findSheetMaster(connection, comId, costSheetId);
-    const finalStatus = resolveWorksheetStatus(body.finalStatus, existing);
+    const existing = await findSheetMaster(connection, comId, costSheetId, { forUpdate: true });
+    const finalStatus = resolveWorksheetStatus(body.finalStatus, existing, body.reopen);
 
     const headerWrites = worksheetHeaderWrites(body.header || {}, { mgmtUser });
     // Trips write CHARTERERS_EST only when the save writes the header Charterers.

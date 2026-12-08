@@ -99,6 +99,6 @@ export async function getTcCostSheet(comId, costSheetId) {
 
 export async function saveTcCostSheet(comId, costSheetId, body = {}, { mgmtUser = false } = {}) {
   if (isDbConfigured()) return dbSaveTcCostSheet(comId, costSheetId, body, { mgmtUser });
-  resolveWorksheetStatus(body.finalStatus, { FINAL_STATUS: MOCK_SHEET.header.finalStatus });
+  resolveWorksheetStatus(body.finalStatus, { FINAL_STATUS: MOCK_SHEET.header.finalStatus }, body.reopen);
   return { msg: 0, tcOutId: 601, costSheetId: String(costSheetId), comId: String(comId) };
 }

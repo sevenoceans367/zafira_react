@@ -354,11 +354,29 @@ describe('worksheet Save / Submit / Re-Open (Spot worksheet footer)', () => {
     assert.equal(resolveWorksheetStatus('', sheetRow), 0);
     assert.equal(resolveWorksheetStatus(0, sheetRow), 0);
     assert.equal(resolveWorksheetStatus('1', sheetRow), 1);
-    assert.equal(resolveWorksheetStatus(0, closedSheet), 0);
+    assert.equal(resolveWorksheetStatus(0, closedSheet, true), 0);
     assert.equal(resolveWorksheetStatus(1, null), 1);
+    assert.equal(resolveWorksheetStatus(0, sheetRow, false), 0);
     for (const bad of [2, -1, 'closed', true, 0.5]) {
       assert.throws(() => resolveWorksheetStatus(bad, sheetRow), (e) => e.status === 400 && /0 \(Save\) or 1 \(Submit\)/.test(e.message), String(bad));
     }
+  });
+
+  it('a closed sheet takes only an explicit Re-Open', () => {
+    const refuses = (posted, existing, reopen, pattern) => assert.throws(
+      () => resolveWorksheetStatus(posted, existing, reopen),
+      (e) => e.status === 400 && pattern.test(e.message),
+      `${posted}/${existing?.FINAL_STATUS}/${reopen}`,
+    );
+    const reopenFirst = /^This TC Worksheet sheet is closed\. Re-open it first\.$/;
+    refuses(0, closedSheet, undefined, reopenFirst);
+    refuses(undefined, closedSheet, undefined, reopenFirst);
+    refuses(0, closedSheet, false, reopenFirst);
+    refuses(1, closedSheet, undefined, /^This TC Worksheet sheet is already closed\.$/);
+    refuses(1, closedSheet, true, /status 0/);
+    refuses(0, sheetRow, true, /already open/);
+    refuses(0, null, true, /already open/);
+    refuses(0, closedSheet, 'yes', /true or false/);
   });
 
   it('Save writes FINAL_STATUS 0 and Submit writes 1 on an open sheet', async () => {
@@ -381,22 +399,28 @@ describe('worksheet Save / Submit / Re-Open (Spot worksheet footer)', () => {
     assert.equal(insert.params[cols.indexOf('FINAL_STATUS')], 1);
   });
 
-  it('Re-Open (status 0) saves a closed sheet back to open', async () => {
+  it('Re-Open (reopen: true, status 0) saves a closed sheet back to open, deciding on a locked read', async () => {
     resetTcContractTypeMigrationStateForTests('ready');
     const pool = savePool({ existing: closedSheet });
-    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 0 }), { pool });
+    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 0, reopen: true }), { pool });
     assert.equal(finalStatusParam(pool), 0);
     assert.equal(pool.log.at(-1).sql, 'COMMIT');
+    const [read] = statements(pool, /^SELECT \* FROM chartering_estimate_tc_master .* AND SHEET_NO = \?/);
+    assert.match(read.sql, /LIMIT 1 FOR UPDATE$/);
+    assert.ok(pool.log.indexOf(read) < pool.log.indexOf(masterUpdate(pool)));
   });
 
-  it('refuses Submit on a closed sheet and a bad status, before any write', async () => {
+  it('refuses a stale Save or Submit on a closed sheet and a bad status, before any write', async () => {
     resetTcContractTypeMigrationStateForTests('ready');
-    for (const [existing, finalStatus, pattern] of [
-      [closedSheet, 1, /^This TC Worksheet sheet is already closed\.$/],
-      [sheetRow, 'x', /0 \(Save\) or 1 \(Submit\)/],
+    for (const [existing, extra, pattern] of [
+      [closedSheet, { finalStatus: 1 }, /^This TC Worksheet sheet is already closed\.$/],
+      [closedSheet, { finalStatus: 0 }, /^This TC Worksheet sheet is closed\. Re-open it first\.$/],
+      [closedSheet, {}, /Re-open it first/],
+      [sheetRow, { finalStatus: 0, reopen: true }, /already open/],
+      [sheetRow, { finalStatus: 'x' }, /0 \(Save\) or 1 \(Submit\)/],
     ]) {
       const pool = savePool({ existing });
-      await assert.rejects(() => dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus }), { pool }), (e) => e.status === 400 && pattern.test(e.message));
+      await assert.rejects(() => dbSaveTcCostSheet(1, 1, saveBody({}, extra), { pool }), (e) => e.status === 400 && pattern.test(e.message));
       assert.equal(statements(pool, /^(UPDATE|INSERT|DELETE)/).length, 0);
       assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
     }

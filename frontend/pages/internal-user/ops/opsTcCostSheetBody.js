@@ -14,9 +14,10 @@ function worksheetHeaderFields(form = {}) {
 
 /**
  * POST /api/vc/ops-tc/:comId/cost-sheets/:sheetId body from the TcCalculatePage save payload. `finalStatus` is the
- * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet), Re-Open 0.
+ * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet). Re-Open passes
+ * `{ finalStatus: 0, reopen: true }`; the server refuses any other save on a closed sheet.
  */
-export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0 } = {}) {
+export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reopen = false } = {}) {
   const { form, totals, detail } = payload;
   const firstTrip = (sheetMeta.trips && sheetMeta.trips[0]) || {};
   const restTrips = (sheetMeta.trips || []).slice(1);
@@ -86,5 +87,6 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0 } = {}
     },
     trips: [tripPayload, ...restTrips],
     finalStatus: Number(finalStatus) === 1 ? 1 : 0,
+    ...(reopen ? { reopen: true } : {}),
   };
 }

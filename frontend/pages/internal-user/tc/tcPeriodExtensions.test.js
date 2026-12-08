@@ -218,8 +218,11 @@ describe('days-only extension row', () => {
     const block = { ...emptyTcPeriodExtension(), hirePeriods: [{ delDate: '', reDelDate: '', days: '5', hireRate: '', amount: '' }] };
     const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
     const withRow = computeTcCalcSums({ ...form, tcPeriodExtensions: [block] }, detail).totals;
-    assert.equal(withRow.utilisationDays, without.utilisationDays);
-    assert.deepEqual(extensionPeriodsForSave([block])[0].hirePeriods, []);
+    // Nothing is left of the block once the row is dropped, so no total moves (Net Hire/Day stays 6175.00 on GV).
+    assert.deepEqual(withRow, without);
+    assert.deepEqual(extensionPeriodsForSave([block]), []);
+    const withTerms = { ...block, terms: { ...block.terms, ballastBonus: '1000' } };
+    assert.deepEqual(extensionPeriodsForSave([withTerms])[0].hirePeriods, []);
     assert.deepEqual(daysOnlyExtensionRows([block]), ['Add Period 2, row 1']);
     assert.deepEqual(daysOnlyExtensionRows([{ hirePeriods: [{ days: '5', hireRate: '7000' }] }]), []);
   });

@@ -21,8 +21,9 @@ import {
  * page (TcCalculatePage) and the TC Ops worksheet.
  *
  * initialDetail: the worksheet wrapper passes its estimate; the page remounts (key) when the sheet changes.
+ * extendForm(form, estimate): optional; the worksheet view adds the fields only it edits.
  */
-export function useTcCalcForm({ initialDetail = null, tcOutId = null } = {}) {
+export function useTcCalcForm({ initialDetail = null, tcOutId = null, extendForm = null } = {}) {
   const [detail, setDetail] = useState(initialDetail);
   const [lookups, setLookups] = useState(null);
   const [form, setForm] = useState(null);
@@ -49,6 +50,7 @@ export function useTcCalcForm({ initialDetail = null, tcOutId = null } = {}) {
         if (cancelled) return;
         setDetail(estimate);
         let nextForm = initFromDetail(estimate);
+        if (extendForm) nextForm = extendForm(nextForm, estimate);
         // Seed from period only when mode is/will be TC In/TC Out and no persisted Hire Recap.
         if (shouldSeedTcInFromPeriod(nextForm, estimate)) {
           try {

@@ -3566,3 +3566,8 @@
   border-color: #e4483b !important;
   box-shadow: 0 0 0 2px rgba(228, 72, 59, 0.18);
 }
+
+/* TC Ops worksheet vendor pickers: a long vendor name truncates instead of widening the column on phones. */
+.wsVendorField {
+  contain: inline-size;
+}

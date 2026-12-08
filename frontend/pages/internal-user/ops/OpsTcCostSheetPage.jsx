@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { fetchOpsTcCostSheet, saveOpsTcCostSheet } from '../../../services/opsTc.js';
 import { fetchTcEstimate } from '../../../services/tcEstimates.js';
-import TcCalculatePage from '../tc/TcCalculatePage.jsx';
+import TcWorksheetView from '../tc/TcWorksheetView.jsx';
 import { formToCostSheetBody } from './opsTcCostSheetBody.js';
 import styles from './OpsPages.module.css';
 
@@ -80,9 +80,8 @@ export function worksheetVendorErrors(payload) {
   return errors;
 }
 
-/** Ops TC Financials — reuses TcCalculatePage layout (updatetcestimatecal). */
+/** Ops TC Financials: the TC worksheet in the SOPF Edit TC Recap layout (TcWorksheetView). */
 export default function OpsTcCostSheetPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const comId = searchParams.get('comid') || searchParams.get('comId') || '';
   const costSheetId = searchParams.get('cost_sheet_id') || searchParams.get('costSheetId') || '';
@@ -149,14 +148,12 @@ export default function OpsTcCostSheetPage() {
     return () => { cancelled = true; };
   }, [comId, costSheetId]);
 
-  const handleSave = useCallback(async (payload) => {
+  // Save 0 keeps the sheet open, Submit 1 closes it, Re-Open sends 0 (Spot Ops worksheet footer).
+  const handleSave = useCallback(async (payload, finalStatus) => {
     if (!sheetMeta) return;
-    const errors = worksheetVendorErrors(payload);
-    if (errors.length) throw new Error(errors.join(' '));
-    const body = formToCostSheetBody(payload, sheetMeta);
+    const body = formToCostSheetBody(payload, sheetMeta, { finalStatus });
     await saveOpsTcCostSheet(comId, costSheetId, body);
-    navigate(`${backHref}?msg=0`);
-  }, [sheetMeta, comId, costSheetId, backHref, navigate]);
+  }, [sheetMeta, comId, costSheetId]);
 
   if (loading) {
     return (
@@ -187,18 +184,18 @@ export default function OpsTcCostSheetPage() {
       : `TC Cost Sheet — ${sheetLabel}`;
 
   return (
-    <TcCalculatePage
+    <TcWorksheetView
       key={`${comId}-${costSheetId}-${sheetMeta.tcOutId || 'new'}`}
       initialDetail={initialDetail}
       overrideTcOutId={sheetMeta.tcOutId || null}
       readOnly={readOnly}
+      sheetClosed={mode === 'closed'}
+      viewOnly={viewOnly}
+      sheetName={sheetLabel}
       listHref={backHref}
       pageTitle={title}
       onSave={handleSave}
-      hideEditFixture
-      stickyFooter
-      saveLabel="Submit"
-      worksheetVendors
+      validate={worksheetVendorErrors}
       vendorLocks={sheetMeta.vendorLocks || null}
     />
   );

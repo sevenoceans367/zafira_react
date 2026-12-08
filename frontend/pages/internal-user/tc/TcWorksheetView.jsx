@@ -333,7 +333,7 @@ export default function TcWorksheetView({
     if (viewOnly) return;
     setError('');
     if (sheetClosed && finalStatus === 1) {
-      await alert({ title: 'Alert', message: 'This Voyage Worksheet sheet is already closed.', confirmLabel: 'OK' });
+      await alert({ title: 'Alert', message: 'This TC Worksheet sheet is already closed.', confirmLabel: 'OK' });
       return;
     }
     const payload = buildSavePayload();
@@ -345,7 +345,7 @@ export default function TcWorksheetView({
     const confirmed = await confirm({
       title: 'Confirmation',
       message: sheetClosed && finalStatus === 0
-        ? 'Re-open this Voyage Worksheet sheet for editing?'
+        ? 'Re-open this TC Worksheet sheet for editing?'
         : 'Are you sure you have checked each entry ?',
       confirmLabel: 'OK',
       cancelLabel: 'Cancel',
@@ -360,10 +360,10 @@ export default function TcWorksheetView({
       await alert({
         title: 'Success',
         message: finalStatus === 1
-          ? 'Voyage Worksheet submitted successfully.'
+          ? 'TC Worksheet submitted successfully.'
           : sheetClosed
-            ? 'Voyage Worksheet re-opened for editing.'
-            : 'Voyage Worksheet saved successfully.',
+            ? 'TC Worksheet re-opened for editing.'
+            : 'TC Worksheet saved successfully.',
         confirmLabel: 'OK',
       });
       navigate(`${listHref}${listHref.includes('?') ? '&' : '?'}msg=0`, { replace: true });

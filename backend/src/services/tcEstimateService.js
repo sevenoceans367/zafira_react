@@ -36,6 +36,11 @@ const MOCK_LOOKUPS = {
     { id: '8', name: 'Pacific' },
     { id: '4', name: 'Southeast Asia' },
     { id: '1', name: 'India' },
+    { id: '2', name: 'Fareast' },
+    { id: '3', name: 'Indian Ocean' },
+    { id: '5', name: 'HANDY & STEEL' },
+    { id: '7', name: 'Tankers' },
+    { id: '9', name: 'BH Cape Holdings' },
   ],
   charteringPics: [
     { id: '101', name: 'Christos Matarangas' },

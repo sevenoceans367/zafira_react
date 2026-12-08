@@ -23,8 +23,10 @@ export function VendorSelect({ value, onChange, options, disabled = false, label
  * Legacy worksheet TC In vendors: the final hire-age vendor (selTCVendor, required on trip 1, U:1816) and each
  * TC In hire's add comm / broker comm vendor (selTCAddCoVendor / selTCBroComVendor, U:1235-1338).
  */
-export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnly = false }) {
+export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnly = false, tableWrapClassName = '' }) {
   const hires = tcIn?.hires || [];
+  // TC Ops worksheet phones: the table sits in its own scroll container when a class is given.
+  const wrapTable = (table) => (tableWrapClassName ? <div className={tableWrapClassName}>{table}</div> : table);
   const patchHire = (index, patch) => {
     const patchRows = (rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
     const periods = tcIn?.periods;
@@ -53,7 +55,7 @@ export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnl
           ) : null}
         </div>
       </div>
-      {hires.length ? (
+      {hires.length ? wrapTable(
         <table className={styles.rowTable}>
           <thead>
             <tr><th>TC In hire</th><th>Add Comm Vendor</th><th>Owner side Broker Vendor</th></tr>
@@ -83,7 +85,7 @@ export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnl
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>,
       ) : null}
     </div>
   );

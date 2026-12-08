@@ -129,10 +129,15 @@ export default function TcPeriodBlock({
   termSlots = {},
   /** TC Ops worksheet: no Charterer column on Off Hire (nothing stores it). */
   hideOffHireCharterer = false,
+  /** TC Ops worksheet: wraps the Trip Schedule grid in a div with this class (its phone scroll container). */
+  tripTableClassName = '',
+  /** TC Ops worksheet: extra class on the Off Hire list (its phone scroll container). */
+  offListClassName = '',
 }) {
   const isTcIn = variant === 'tcIn';
   const termLocked = (key) => readOnly || lockedTerms.includes(key);
   const showOffCharterer = !isTcIn && !hideOffHireCharterer;
+  const wrapTrip = (grid) => (tripTableClassName ? <div className={tripTableClassName}>{grid}</div> : grid);
   const hireRows = hirePeriods?.length ? hirePeriods : [emptyHire];
   const offRows = offHires?.length ? offHires : [emptyOff];
   const idPrefix = isPrimary ? '' : `ext${periodNumber}_`;
@@ -280,6 +285,7 @@ export default function TcPeriodBlock({
       </TsecCard>
 
       <TsecCard theme="tcdMid" tab="Trip Schedule" className={styles.tsecTripSchedule}>
+        {wrapTrip(
         <div
           className={styles.fieldGrid}
           style={{ '--cols': '1.3fr 1.3fr 0.6fr 0.9fr 1fr 64px', marginTop: 0 }}
@@ -355,7 +361,8 @@ export default function TcPeriodBlock({
               </React.Fragment>
             );
           })}
-        </div>
+        </div>,
+        )}
         <div className={styles.tsecTotalRow}>
           <span className={styles.tsecTotalLabel}>Total</span>
           {isTcIn ? (
@@ -376,7 +383,7 @@ export default function TcPeriodBlock({
       </TsecCard>
 
       <TsecCard theme="navy" tab="Off Hire">
-        <div className={styles.offhireList}>
+        <div className={offListClassName ? [styles.offhireList, offListClassName].join(' ') : styles.offhireList}>
           {offRows.map((row, index) => {
             const resolved = resolveOffHire(row);
             const showBunkers = row.bunkersOpen || (row.bunkers || []).length > 0;

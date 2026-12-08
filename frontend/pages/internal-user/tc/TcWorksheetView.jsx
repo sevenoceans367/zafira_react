@@ -508,6 +508,7 @@ export default function TcWorksheetView({
         </>
       )}
     >
+      <div className={styles.wsTableScroll} style={{ '--ws-min': '700px' }}>
       <div className={styles.fieldGrid} style={{ '--cols': '1fr 0.8fr 0.9fr 1.1fr 1fr 64px' }}>
         <div className={styles.fgHead}>Bunker Grade</div>
         <div className={styles.fgHead}>Qty (MT)</div>
@@ -580,6 +581,7 @@ export default function TcWorksheetView({
           );
         })}
       </div>
+      </div>
       <div className={styles.tsecTotalRow}>
         <span className={styles.tsecTotalLabel}>Total</span>
         <span>{(side === 'del' ? totals.delBunkerTotal : totals.reDelBunkerTotal) || '0.00'}</span>
@@ -590,7 +592,7 @@ export default function TcWorksheetView({
   const expenseDescOptions = lookups?.ownerRelatedCosts || [];
 
   return (
-    <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
+    <div className={`zafira-page ${styles.page} ${styles.worksheetPage} ${styles.wsPage}`}>
       <TcFormHeaderActions
         disabled={saving}
         showTcInRecap={isTcInOut}
@@ -798,6 +800,8 @@ export default function TcWorksheetView({
                   gradeSelectClass={gradeSelectClass}
                   sortBunkersVlsfoFirst={sortBunkersVlsfoFirst}
                   hideOffHireCharterer
+                  tripTableClassName={styles.wsTripScroll}
+                  offListClassName={styles.wsOffScroll}
                   readOnly={readOnly}
                 />
                 {form.tcPeriodExtensions.map((period, extIndex) => {
@@ -844,6 +848,8 @@ export default function TcWorksheetView({
                       gradeSelectClass={gradeSelectClass}
                       sortBunkersVlsfoFirst={sortBunkersVlsfoFirst}
                       hideOffHireCharterer
+                      tripTableClassName={styles.wsTripScroll}
+                      offListClassName={styles.wsOffScroll}
                       readOnly={readOnly}
                     />
                   );
@@ -856,6 +862,7 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="TC Expenses" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.expenses}>
               <TsecCard theme="navy" tab="TC Expenses">
+                <div className={styles.wsTableScroll} style={{ '--ws-min': '900px' }}>
                 <div className={styles.fieldGrid} style={{ '--cols': '1.4fr 1fr 0.7fr 0.9fr 1.3fr 64px' }}>
                   <div className={styles.fgHead}>Expense Desc.</div>
                   <div className={styles.fgHead}>Account</div>
@@ -930,6 +937,7 @@ export default function TcWorksheetView({
                     </React.Fragment>
                   ))}
                 </div>
+                </div>
 
                 <div className={styles.oiSection}>
                   <div className={styles.oiChipRow}>
@@ -999,6 +1007,7 @@ export default function TcWorksheetView({
                         options={vendorOptions}
                         finalLocked={Boolean(vendorLocks?.finalHireage)}
                         readOnly={readOnly}
+                        tableWrapClassName={styles.wsTableScroll}
                         onChange={(patch) => {
                           if (readOnly) return;
                           setForm((prev) => ({ ...prev, tcInExpenses: { ...prev.tcInExpenses, ...patch } }));
@@ -1059,6 +1068,7 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="Pre-TC Details" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.preTc}>
               <TsecCard theme="lblue" tab="Itinerary">
+                <div className={styles.wsTableScroll} style={{ '--ws-min': '600px' }}>
                 <div className={styles.tsecItineraryGrid}>
                   {['from', 'to'].map((side) => (
                     <React.Fragment key={side}>
@@ -1096,9 +1106,11 @@ export default function TcWorksheetView({
                     </React.Fragment>
                   ))}
                 </div>
+                </div>
               </TsecCard>
 
               <TsecCard theme="navy" tab="Expenses">
+                <div className={styles.wsTableScroll} style={{ '--ws-min': '720px' }}>
                 <div className={styles.fieldGrid} style={{ '--cols': '1fr 1.3fr 0.9fr 1.4fr 64px' }}>
                   <div className={styles.fgHead}>Expense Type</div>
                   <div className={styles.fgHead}>Expense Description</div>
@@ -1158,6 +1170,7 @@ export default function TcWorksheetView({
                       </div>
                     </React.Fragment>
                   ))}
+                </div>
                 </div>
                 <div className={styles.tsecTotalRow}>
                   <span className={styles.tsecTotalLabel}>Total</span>

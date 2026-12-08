@@ -1,3 +1,4 @@
+import { VESSEL_PREFILL_KEYS } from '../tc/tcVesselPrefill.js';
 import { hasDateValue } from '../../../services/tcEstimates.js';
 
 /**
@@ -12,10 +13,13 @@ const VOYAGE_TERM_KEYS = [
 const WORKSHEET_HEADER_KEYS = [
   'delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1', 'periodId', 'operatorId',
   'cpDate', 'laycanFrom', 'laycanTo', ...VOYAGE_TERM_KEYS,
+  // Fields the TC Recap lets the user edit, editable on the worksheet too (owner rule, 9 Dec).
+  'tcDate', 'cpType', 'lawArbit', 'broCommPayable', 'mastersName', 'windForce', 'cpSpeed',
+  'additInform', 'vesselImoId',
 ];
 // Picker ids; Legacy stores 0 for "none".
-const WORKSHEET_HEADER_IDS = new Set(['charteringTeam', 'charteringPic1', 'periodId', 'operatorId']);
-const WORKSHEET_HEADER_NUMBERS = new Set(VOYAGE_TERM_KEYS);
+const WORKSHEET_HEADER_IDS = new Set(['charteringTeam', 'charteringPic1', 'periodId', 'operatorId', 'vesselImoId']);
+const WORKSHEET_HEADER_NUMBERS = new Set([...VOYAGE_TERM_KEYS, 'windForce', 'cpSpeed']);
 
 function headerValue(key, value) {
   const text = String(value ?? '').trim();
@@ -78,6 +82,15 @@ export function blankWorksheetDates(detail) {
       }))
       : detail.tcPeriodExtensions,
   };
+}
+
+/**
+ * A changed Vessel carries the particulars its pick refilled (VESSEL_PREFILL_KEYS), saved with it on the sheet's row
+ * as the TC Recap saves them.
+ */
+function withVesselParticulars(form, fields) {
+  if (fields.vesselImoId === undefined) return fields;
+  return { ...fields, vessel: Object.fromEntries(VESSEL_PREFILL_KEYS.map((key) => [key, form[key] ?? ''])) };
 }
 
 /**
@@ -152,7 +165,7 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reope
       cveMonth: form.calc?.cveMonth || '',
       ilohcUsd: form.calc?.ilohcAmt ?? '',
       // Loaded values, key by key: payload.loadedHeader, the detail TcCalculatePage was opened with, the sheet GET header.
-      ...changedHeaderFields(form, [payload.loadedHeader, detail, sheetMeta.header]),
+      ...withVesselParticulars(form, changedHeaderFields(form, [payload.loadedHeader, detail, sheetMeta.header])),
     },
     trips: [tripPayload, ...restTrips],
     finalStatus: Number(finalStatus) === 1 ? 1 : 0,

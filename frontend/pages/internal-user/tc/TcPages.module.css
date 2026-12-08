@@ -3756,7 +3756,7 @@
 }
 
 .wsPage .wsOffScroll .offhireItem > .fieldGrid {
-  --cols: 1.1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
+  --cols: 1.1fr minmax(136px, 1.4fr) minmax(136px, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
 }
 
 /* TC Terms: a two-line label (Charterers side Broker Vendor) keeps its control level with the row's other controls. */

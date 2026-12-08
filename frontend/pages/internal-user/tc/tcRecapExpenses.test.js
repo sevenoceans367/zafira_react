@@ -24,7 +24,7 @@ describe('TC Recap expense rows: loader', () => {
   it('maps a saved slave2 row to Expense Desc., Account, Add to Total, Amount and Vendor', () => {
     assert.deepEqual(
       recapExpenseRowFromDetail({ expenseTypeId: '2', description: 'DE0057', addToTotal: true, amount: '1500.00', vendor: 'V001' }),
-      { expenseTypeId: '2', description: 'DE0057', descriptionCostId: '', addToTotal: true, amount: '1500.00', vendor: 'V001' },
+      { expenseTypeId: '2', expenseTypeIdAsSaved: '2', description: 'DE0057', descriptionCostId: '', addToTotal: true, amount: '1500.00', vendor: 'V001' },
     );
   });
 
@@ -43,16 +43,20 @@ describe('TC Recap expense rows: loader', () => {
 });
 
 describe('TC Recap expense rows: save payload', () => {
-  it('sends only the slave2 fields; an untouched unknown Account is saved unchanged, 0 saves as none', () => {
+  it('sends only the slave2 fields; an untouched unknown Account or an untouched 0 is saved unchanged', () => {
     const payload = recapExpensesForSave([
       { expenseTypeId: '1', description: 'DE0057', addToTotal: true, amount: '1500', vendor: 'V001', notes: 'Owner', vendorId: 'X', descriptionCostId: '12' },
       { expenseTypeId: '23', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
-      { expenseTypeId: '0', description: 'old row', addToTotal: false, amount: '10', vendor: '' },
+      recapExpenseRowFromDetail({ expenseTypeId: '0', description: 'old row', addToTotal: false, amount: '10', vendor: '' }),
+      { ...recapExpenseRowFromDetail({ expenseTypeId: '0', description: 'old row 2', amount: '5' }), expenseTypeId: '3' },
+      { expenseTypeId: '', description: 'new row', addToTotal: false, amount: '1', vendor: '' },
     ]);
     assert.deepEqual(payload, [
       { expenseTypeId: '1', description: 'DE0057', addToTotal: true, amount: '1500', vendor: 'V001' },
       { expenseTypeId: '23', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
-      { expenseTypeId: '', description: 'old row', addToTotal: false, amount: '10', vendor: '' },
+      { expenseTypeId: '0', description: 'old row', addToTotal: false, amount: '10', vendor: '' },
+      { expenseTypeId: '3', description: 'old row 2', addToTotal: false, amount: '5', vendor: '' },
+      { expenseTypeId: '', description: 'new row', addToTotal: false, amount: '1', vendor: '' },
     ]);
   });
 });

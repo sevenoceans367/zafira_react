@@ -813,7 +813,11 @@ export default function TcWorksheetView({
                       periodNumber={extIndex + 2}
                       onRemove={() => removeTcPeriodExtension(extIndex)}
                       terms={{ ...emptyTcPeriodTerms(), ...period.terms }}
-                      onTermChange={(key, value) => patchExtensionTerm(extIndex, key, value)}
+                      // Locked as on Period 1: the worksheet does not edit Laycan or Brokerage Paid By.
+                      lockedTerms={LOCKED_TERMS}
+                      onTermChange={(key, value) => {
+                        if (!LOCKED_TERMS.includes(key)) patchExtensionTerm(extIndex, key, value);
+                      }}
                       hirePeriods={period.hirePeriods}
                       hireTotals={summarizeHirePeriodRows(period.hirePeriods, extRate)}
                       onPatchHire={(hireIndex, patch) => patchExtensionHire(extIndex, hireIndex, patch)}

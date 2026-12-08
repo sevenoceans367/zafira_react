@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formToCostSheetBody } from './opsTcCostSheetBody.js';
+import {
+  blankPlaceholderDates,
+  blankWorksheetDates,
+  formToCostSheetBody,
+  loadedWorksheetHeader,
+} from './opsTcCostSheetBody.js';
 
 const sheetMeta = {
   header: { periodId: '0', totalDays: '348.6', totalEarning: '1000.00' },
@@ -18,35 +23,41 @@ function savePayload(form = {}) {
 }
 
 describe('formToCostSheetBody header fields', () => {
-  it('sends the worksheet header fields the form has', () => {
-    const body = formToCostSheetBody(savePayload({
-      delRangePort: 'Singapore',
-      reDelRange: 'Port Kelang',
-      charterer: 'CH0004',
-      charteringTeam: '8',
-      charteringPic1: '76',
-      periodId: '3',
-    }), sheetMeta);
-    assert.equal(body.header.delRangePort, 'Singapore');
-    assert.equal(body.header.reDelRange, 'Port Kelang');
-    assert.equal(body.header.charterer, 'CH0004');
-    assert.equal(body.header.charteringTeam, '8');
-    assert.equal(body.header.charteringPic1, '76');
-    assert.equal(body.header.periodId, '3');
+  const loadedHeader = {
+    delRangePort: 'Singapore', reDelRange: 'singapore', charterer: 'CH0003', charteringTeam: '7', charteringPic1: '75', periodId: '0',
+  };
+  const changed = {
+    delRangePort: 'Jurong', reDelRange: 'Port Kelang', charterer: 'CH0004', charteringTeam: '8', charteringPic1: '76', periodId: '3',
+  };
+  const headerKeys = (body) => ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1', 'periodId']
+    .filter((key) => Object.hasOwn(body.header, key));
+
+  it('sends the header fields the user changed against the loaded values', () => {
+    const body = formToCostSheetBody({ ...savePayload(changed), loadedHeader }, sheetMeta);
+    for (const [key, value] of Object.entries(changed)) assert.equal(body.header[key], value, key);
   });
 
-  it('omits fields the form does not have, so the server keeps them', () => {
-    const body = formToCostSheetBody(savePayload(), sheetMeta);
-    for (const key of ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1']) {
-      assert.equal(Object.hasOwn(body.header, key), false, key);
-    }
-    assert.equal(body.header.periodId, '2');
+  it('omits unchanged fields, so a stale tab cannot write back what it loaded', () => {
+    const body = formToCostSheetBody({ ...savePayload({ ...loadedHeader }), loadedHeader }, sheetMeta);
+    assert.deepEqual(headerKeys(body), []);
+    const one = formToCostSheetBody({ ...savePayload({ ...loadedHeader, reDelRange: 'Port Kelang' }), loadedHeader }, sheetMeta);
+    assert.deepEqual(headerKeys(one), ['reDelRange']);
   });
 
-  it('sends a cleared field as empty', () => {
-    const body = formToCostSheetBody(savePayload({ reDelRange: null, periodId: '' }), sheetMeta);
+  it('omits fields the form does not have', () => {
+    assert.deepEqual(headerKeys(formToCostSheetBody({ ...savePayload(), loadedHeader }, sheetMeta)), []);
+  });
+
+  it('treats a picker 0 as empty and sends a cleared text field as empty', () => {
+    const body = formToCostSheetBody({ ...savePayload({ ...loadedHeader, periodId: '', reDelRange: null }), loadedHeader }, sheetMeta);
+    assert.deepEqual(headerKeys(body), ['reDelRange']);
     assert.equal(body.header.reDelRange, '');
-    assert.equal(body.header.periodId, '');
+  });
+
+  it('compares against the loaded detail when no loadedHeader is passed', () => {
+    const payload = savePayload({ periodId: '2', charterer: 'CH0004' });
+    payload.detail = { ...payload.detail, charterer: 'CH0003' };
+    assert.deepEqual(headerKeys(formToCostSheetBody(payload, sheetMeta)), ['charterer']);
   });
 });
 
@@ -56,6 +67,14 @@ describe('formToCostSheetBody status', () => {
     assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 1 }).finalStatus, 1);
     assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: '1' }).finalStatus, 1);
     assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0 }).finalStatus, 0);
+  });
+
+  it('sends reopen only for Re-Open', () => {
+    assert.equal(Object.hasOwn(formToCostSheetBody(savePayload(), sheetMeta), 'reopen'), false);
+    assert.equal(Object.hasOwn(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0, reopen: false }), 'reopen'), false);
+    const body = formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0, reopen: true });
+    assert.equal(body.reopen, true);
+    assert.equal(body.finalStatus, 0);
   });
 });
 
@@ -68,5 +87,52 @@ describe('formToCostSheetBody Add Period (Extension)', () => {
     assert.deepEqual(cleared.trips[0].tcPeriodExtensions, []);
     const absent = formToCostSheetBody(savePayload(), sheetMeta);
     assert.equal(Object.hasOwn(absent.trips[0], 'tcPeriodExtensions'), false);
+  });
+});
+
+describe('loadedWorksheetHeader', () => {
+  it('keeps the six header values as loaded, as strings', () => {
+    const detail = {
+      delRangePort: 'SGP RANGE', reDelRange: '', charterer: 'CH0005', charteringTeam: 3, charteringPic1: null, periodId: 0,
+      tcNo: 'ignored',
+    };
+    assert.deepEqual(loadedWorksheetHeader(detail), {
+      delRangePort: 'SGP RANGE', reDelRange: '', charterer: 'CH0005', charteringTeam: '3', charteringPic1: '', periodId: '0',
+    });
+  });
+
+  it('lets an unchanged header go unsent and a changed one through', () => {
+    const detail = { delRangePort: 'SGP', reDelRange: 'KAN', charterer: 'CH1', charteringTeam: '3', charteringPic1: '7', periodId: '2' };
+    const loadedHeader = loadedWorksheetHeader(detail);
+    const same = formToCostSheetBody({ ...savePayload(detail), loadedHeader }, sheetMeta);
+    for (const key of Object.keys(loadedHeader)) assert.equal(Object.hasOwn(same.header, key), false, key);
+    const changed = formToCostSheetBody({ ...savePayload({ ...detail, reDelRange: 'JPN' }), loadedHeader }, sheetMeta);
+    assert.equal(changed.header.reDelRange, 'JPN');
+    assert.equal(Object.hasOwn(changed.header, 'delRangePort'), false);
+  });
+});
+
+describe('blankWorksheetDates', () => {
+  it('blanks the 01-01-1970 08:00 placeholder on hire and off-hire rows and keeps real dates', () => {
+    const detail = {
+      hirePeriods: [
+        { delDate: '01-01-1970 08:00', reDelDate: '01-01-1970 08:00', days: '10.0000', hireRate: '6500' },
+        { delDate: '04-12-2026 07:07', reDelDate: '31-12-2026 00:00' },
+      ],
+      offHires: [{ reason: 'Engine', from: '1970-01-01 08:00:00', to: '', days: '1.5' }],
+      tcNo: 'X',
+    };
+    const out = blankWorksheetDates(detail);
+    assert.deepEqual(out.hirePeriods[0], { delDate: '', reDelDate: '', days: '10.0000', hireRate: '6500' });
+    assert.deepEqual(out.hirePeriods[1], detail.hirePeriods[1]);
+    assert.equal(out.offHires[0].from, '');
+    assert.equal(out.offHires[0].days, '1.5');
+    assert.equal(out.tcNo, 'X');
+    assert.equal(detail.hirePeriods[0].delDate, '01-01-1970 08:00');
+  });
+
+  it('leaves missing lists and keys alone', () => {
+    assert.equal(blankPlaceholderDates(undefined, ['delDate']), undefined);
+    assert.deepEqual(blankPlaceholderDates([{ amount: '1' }], ['delDate']), [{ amount: '1' }]);
   });
 });

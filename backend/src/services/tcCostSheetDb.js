@@ -3,6 +3,7 @@ import { getPool } from '../db.js';
 import { requireTcContractTypeSchema } from '../migrations/tcContractTypeMigration.js';
 import { TC_PERIOD_EXT_COLUMN } from '../migrations/tcPeriodExtensionsMigration.js';
 import {
+  canonicalTcDateTime,
   formatDateDMY,
   formatDateTimeDMY,
   groupOffHireBunkers,
@@ -111,18 +112,26 @@ export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
 
 /**
  * FINAL_STATUS for a worksheet save, as the Spot worksheet footer (CostSheetEstimatePage handleSubmit): Save posts
- * 0, Submit posts 1 and closes the sheet, and on a closed sheet Re-Open posts 0. Submit on a closed sheet is
- * refused. No status saves 0, as before.
+ * 0, Submit posts 1 and closes the sheet, Re-Open posts 0 with `reopen: true`. No status saves 0, as before.
+ * `existing` is the sheet row read under a row lock in the save transaction. A closed sheet takes only an explicit
+ * Re-Open, so a Save from a tab opened before the Submit cannot reopen it and overwrite the submitted figures; a
+ * Re-Open of a sheet that is already open is refused for the same reason.
  */
-export function resolveWorksheetStatus(posted, existing) {
+export function resolveWorksheetStatus(posted, existing, reopen) {
   let status = 0;
   if (posted != null && posted !== '') {
     if (![0, 1, '0', '1'].includes(posted)) throw badRequest('Worksheet status must be 0 (Save) or 1 (Submit).');
     status = Number(posted);
   }
-  if (existing && Number(existing.FINAL_STATUS) === 1 && status === 1) {
-    throw badRequest('This TC Worksheet sheet is already closed.');
+  if (reopen != null && typeof reopen !== 'boolean') throw badRequest('Re-open must be true or false.');
+  const closed = Boolean(existing) && Number(existing.FINAL_STATUS) === 1;
+  if (reopen) {
+    if (status !== 0) throw badRequest('Re-open saves the worksheet with status 0 (Save).');
+    if (!closed) throw badRequest('This TC Worksheet sheet is already open. Reload it before saving.');
+    return 0;
   }
+  if (closed && status === 1) throw badRequest('This TC Worksheet sheet is already closed.');
+  if (closed) throw badRequest('This TC Worksheet sheet is closed. Re-open it first.');
   return status;
 }
 
@@ -132,6 +141,15 @@ const isScalar = (value) => value == null || typeof value === 'string' || typeof
 const isNumeric = (value) => value == null || value === ''
   || (typeof value === 'number' && Number.isFinite(value))
   || (typeof value === 'string' && /^\s*-?(\d+\.?\d*|\.\d+)\s*$/.test(value));
+// Empty, the 1970 placeholder, or a date toDbDate can read (dd-mm-yyyy [HH:MM] or ISO).
+const isParseableDate = (value) => !String(value ?? '').trim()
+  || canonicalTcDateTime(value) !== ''
+  || /^\s*(0?1-0?1-1970|1970-01-01)\b/.test(String(value));
+const withCanonicalDates = (row, dateFields) => {
+  const next = { ...row };
+  for (const field of dateFields) next[field] = canonicalTcDateTime(row[field]);
+  return next;
+};
 const EXTENSION_ROW_FIELDS = {
   hirePeriods: { dates: ['delDate', 'reDelDate'], numbers: ['days', 'hireRate', 'amount', 'randomId'] },
   offHires: { dates: ['from', 'to'], numbers: ['days', 'hireRate', 'amount'] },
@@ -161,7 +179,8 @@ export function postedTcPeriodExtensions(trip = {}) {
       rows.forEach((row, rowIndex) => {
         const where = `${at} ${key} row ${rowIndex + 1}`;
         if (!isPlainObject(row)) fail(where);
-        if (!fields.dates.every((f) => isScalar(row[f])) || !fields.numbers.every((f) => isNumeric(row[f]))) fail(where);
+        if (!fields.dates.every((f) => isScalar(row[f]) && isParseableDate(row[f]))) fail(`${where} date`);
+        if (!fields.numbers.every((f) => isNumeric(row[f]))) fail(where);
         if (key !== 'offHires' || row.bunkers == null) return;
         if (!Array.isArray(row.bunkers)) fail(`${where} bunkers`);
         for (const bunker of row.bunkers) {
@@ -172,7 +191,12 @@ export function postedTcPeriodExtensions(trip = {}) {
       });
     }
   });
-  return normalizeTcPeriodExtensions(list);
+  // One date format in the JSON and the rows, so the reload (splitTcPeriodExtensions) matches them up.
+  return normalizeTcPeriodExtensions(list.map((period) => ({
+    ...period,
+    hirePeriods: (period.hirePeriods || []).map((row) => withCanonicalDates(row, EXTENSION_ROW_FIELDS.hirePeriods.dates)),
+    offHires: (period.offHires || []).map((row) => withCanonicalDates(row, EXTENSION_ROW_FIELDS.offHires.dates)),
+  })));
 }
 
 /** Columns Legacy writes on every master row of the TC (WHERE COMID), kept to this module and company. */
@@ -407,12 +431,13 @@ async function mapHeader(pool, master, comId) {
   };
 }
 
-async function findSheetMaster(pool, comId, costSheetId) {
+/** `forUpdate` locks the row until the save transaction ends, so its FINAL_STATUS cannot change under the save. */
+async function findSheetMaster(pool, comId, costSheetId, { forUpdate = false } = {}) {
   const [[row]] = await pool.query(
     `SELECT * FROM chartering_estimate_tc_master
      WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO = ?
      ORDER BY TCOUTID DESC
-     LIMIT 1`,
+     LIMIT 1${forUpdate ? '\n     FOR UPDATE' : ''}`,
     [comId, MODULE_ID, COMPANY_ID, costSheetId],
   );
   return row || null;
@@ -707,8 +732,6 @@ export function tripSlave1Fields(trip, header = {}) {
     BUNKER_DIFF_AMT: nullIfEmpty(trip.bunkerDiffAmt),
     BALLAST_BONUS_AMT: nullIfEmpty(trip.ballastBonus),
     RANDOMID: nullIfEmpty(trip.randomId) || randomId(),
-    // The header Charterers, only when the save writes it (worksheetHeaderWrites).
-    ...(header.charterer !== undefined ? { CHARTERERS_EST: nullIfEmpty(header.charterer) } : {}),
   };
 }
 
@@ -876,6 +899,35 @@ async function cloneMasterRow(connection, source, overrides = {}) {
 }
 
 /**
+ * The posted trips must be the sheet's own (the trip-ID guard of #98, for the save). The first is the sheet's lowest
+ * stored trip, which carries the TC-In section and the Add Period (Extension) rows; the others are stored trips of
+ * the sheet, each once, or new trips without an id. On a new sheet the stored trips are the cloned estimate's.
+ */
+async function requireSheetTripIds(connection, tcOutId, trips) {
+  if (!trips.length) return;
+  const [rows] = await connection.query(
+    `SELECT TC_SLAVE1ID FROM chartering_tc_estimate_slave1
+     WHERE TCOUTID = ?
+     ORDER BY TC_SLAVE1ID ASC
+     FOR UPDATE`,
+    [tcOutId],
+  );
+  const stored = rows.map((row) => String(row.TC_SLAVE1ID));
+  const idOf = (trip) => String(trip?.slave1Id ?? '').trim();
+  if (idOf(trips[0]) !== (stored[0] ?? '')) {
+    throw badRequest("The worksheet's first trip is not this sheet's first trip. Reload the sheet and try again.");
+  }
+  const seen = new Set();
+  for (const trip of trips) {
+    const id = idOf(trip);
+    if (!id) continue;
+    if (!stored.includes(id)) throw badRequest(`Trip ${id} is not a trip of this sheet.`);
+    if (seen.has(id)) throw badRequest(`Trip ${id} is repeated.`);
+    seen.add(id);
+  }
+}
+
+/**
  * POST create or update cost sheet. `mgmtUser` is the requester's management flag (resolveRequestIsMgmtUser);
  * only a management user changes Charterers, Chartering Team and Chartering PIC 1.
  */
@@ -893,12 +945,11 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
     await connection.beginTransaction();
 
     await requireSheetName(connection, comId, costSheetId);
-    const existing = await findSheetMaster(connection, comId, costSheetId);
-    const finalStatus = resolveWorksheetStatus(body.finalStatus, existing);
+    const existing = await findSheetMaster(connection, comId, costSheetId, { forUpdate: true });
+    const finalStatus = resolveWorksheetStatus(body.finalStatus, existing, body.reopen);
 
     const headerWrites = worksheetHeaderWrites(body.header || {}, { mgmtUser });
-    // Trips write CHARTERERS_EST only when the save writes the header Charterers.
-    const header = { ...(body.header || {}), charterer: headerWrites.charterer };
+    const header = body.header || {};
     const totalDays = nullIfEmpty(header.totalDays);
     const totalEarning = nullIfEmpty(header.totalEarning);
 
@@ -911,6 +962,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
     const postedTrips = Array.isArray(body.trips) ? body.trips : [];
     // Validated before any write; only the first trip carries extensions.
     const postedExtensions = postedTcPeriodExtensions(postedTrips[0]);
+    await requireSheetTripIds(connection, source.TCOUTID, postedTrips);
     const locks = await loadVendorLocks(connection, comId);
     const trips = [];
     for (const [index, trip] of postedTrips.entries()) {
@@ -1035,6 +1087,15 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
           );
         }
       }
+    }
+
+    // Legacy writes the header Charterers on each trip (CHARTERERS_EST); every stored trip of the sheet gets it, so
+    // the sheet row and its trips cannot disagree.
+    if (headerWrites.charterer !== undefined) {
+      await connection.query(
+        'UPDATE chartering_tc_estimate_slave1 SET CHARTERERS_EST = ? WHERE TCOUTID = ?',
+        [headerWrites.charterer, tcOutId],
+      );
     }
 
     await connection.commit();

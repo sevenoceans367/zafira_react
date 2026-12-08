@@ -5,7 +5,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { fetchOpsTcCostSheet, saveOpsTcCostSheet } from '../../../services/opsTc.js';
 import { fetchTcEstimate } from '../../../services/tcEstimates.js';
 import TcWorksheetView from '../tc/TcWorksheetView.jsx';
-import { formToCostSheetBody } from './opsTcCostSheetBody.js';
+import { blankWorksheetDates, formToCostSheetBody, loadedWorksheetHeader } from './opsTcCostSheetBody.js';
 import styles from './OpsPages.module.css';
 
 const BACK_BY_PAGE = {
@@ -138,7 +138,7 @@ export default function OpsTcCostSheetPage() {
             noOfTrip: detail.noOfTrip || '',
           };
         }
-        if (!cancelled) setInitialDetail(detail);
+        if (!cancelled) setInitialDetail(blankWorksheetDates(detail));
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load TC Cost Sheet.');
       } finally {
@@ -148,12 +148,18 @@ export default function OpsTcCostSheetPage() {
     return () => { cancelled = true; };
   }, [comId, costSheetId]);
 
-  // Save 0 keeps the sheet open, Submit 1 closes it, Re-Open sends 0 (Spot Ops worksheet footer).
-  const handleSave = useCallback(async (payload, finalStatus) => {
+  // Save { finalStatus: 0 } keeps the sheet open, Submit { finalStatus: 1 } closes it, Re-Open sends
+  // { finalStatus: 0, reopen: true }. The server refuses anything but Re-Open on a closed sheet (400 message shown).
+  // Header fields go only when changed against the values loaded with the sheet.
+  const handleSave = useCallback(async (payload, { finalStatus = 0, reopen = false } = {}) => {
     if (!sheetMeta) return;
-    const body = formToCostSheetBody(payload, sheetMeta, { finalStatus });
+    const body = formToCostSheetBody(
+      { ...payload, loadedHeader: loadedWorksheetHeader(initialDetail || {}) },
+      sheetMeta,
+      { finalStatus, reopen },
+    );
     await saveOpsTcCostSheet(comId, costSheetId, body);
-  }, [sheetMeta, comId, costSheetId]);
+  }, [sheetMeta, initialDetail, comId, costSheetId]);
 
   if (loading) {
     return (

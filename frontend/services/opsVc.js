@@ -573,9 +573,9 @@ export async function deactivateOpsVcEntry(comId) {
 }
 
 /** PHP cost_sheet_tci / updatecost_sheet_tci — resolve FCAID for Voyage Worksheet. */
-export async function fetchOpsVcCostSheet(comId, costSheetId) {
+export async function fetchOpsVcCostSheet(comId, costSheetId, { view = false } = {}) {
   const response = await fetch(
-    `${BASE}/ops/${encodeURIComponent(comId)}/cost-sheets/${encodeURIComponent(costSheetId)}`,
+    `${BASE}/ops/${encodeURIComponent(comId)}/cost-sheets/${encodeURIComponent(costSheetId)}${view ? '?view=1' : ''}`,
   );
   return parseJson(response, 'Failed to load Voyage Worksheet cost sheet.');
 }

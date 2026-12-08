@@ -1,22 +1,69 @@
-/**
- * Worksheet header fields the Legacy save writes (updateTCCostSheetDetails F:25164-25176). A key is sent only
- * when the form has it, so the server keeps the stored value for a field the screen does not show.
- */
-const WORKSHEET_HEADER_KEYS = ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1'];
+import { hasDateValue } from '../../../services/tcEstimates.js';
 
-function worksheetHeaderFields(form = {}) {
+/**
+ * Worksheet header fields the Legacy save writes (updateTCCostSheetDetails F:25164-25176). Period Contract and
+ * Chartering Team go on every row of the TC, so a tab left open must not write back values it loaded earlier.
+ */
+const WORKSHEET_HEADER_KEYS = ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1', 'periodId'];
+// Picker ids; Legacy stores 0 for "none".
+const WORKSHEET_HEADER_IDS = new Set(['charteringTeam', 'charteringPic1', 'periodId']);
+
+function headerValue(key, value) {
+  const text = String(value ?? '').trim();
+  return WORKSHEET_HEADER_IDS.has(key) && text === '0' ? '' : text;
+}
+
+/**
+ * The header keys the user changed: a key is sent only when the form has it and its value differs from the one
+ * loaded with the sheet (`loaded`), so the server keeps what is stored for every other field.
+ */
+function changedHeaderFields(form = {}, loaded = {}) {
   const fields = {};
   for (const key of WORKSHEET_HEADER_KEYS) {
-    if (form[key] !== undefined) fields[key] = form[key] ?? '';
+    if (form[key] === undefined) continue;
+    if (headerValue(key, form[key]) !== headerValue(key, loaded[key])) fields[key] = form[key] ?? '';
   }
   return fields;
 }
 
+/** The six header values as loaded with the sheet, sent as `payload.loadedHeader` on every save. */
+export function loadedWorksheetHeader(detail = {}) {
+  return Object.fromEntries(WORKSHEET_HEADER_KEYS.map((key) => [key, detail[key] == null ? '' : String(detail[key])]));
+}
+
+/** Rows with every `keys` date that is empty or the 01-01-1970 08:00 placeholder set to ''. */
+export function blankPlaceholderDates(rows, keys) {
+  if (!Array.isArray(rows)) return rows;
+  return rows.map((row) => {
+    const next = { ...row };
+    keys.forEach((key) => {
+      if (key in next && !hasDateValue(next[key])) next[key] = '';
+    });
+    return next;
+  });
+}
+
+/**
+ * The server stores an empty worksheet date as 01-01-1970 08:00. The worksheet shows such a date blank, and it is
+ * blanked before the form is built so the hire days are not counted from 1970.
+ */
+export function blankWorksheetDates(detail) {
+  return {
+    ...detail,
+    hirePeriods: blankPlaceholderDates(detail.hirePeriods, ['delDate', 'reDelDate']),
+    offHires: blankPlaceholderDates(detail.offHires, ['from', 'to']),
+  };
+}
+
 /**
  * POST /api/vc/ops-tc/:comId/cost-sheets/:sheetId body from the TcCalculatePage save payload. `finalStatus` is the
- * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet), Re-Open 0.
+ * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet). Re-Open passes
+ * `{ finalStatus: 0, reopen: true }`; the server refuses any other save on a closed sheet.
+ * Header fields are sent only when changed against `payload.loadedHeader` (the values loaded with the sheet:
+ * delRangePort, reDelRange, charterer, charteringTeam, charteringPic1, periodId); without it, against
+ * `payload.detail`.
  */
-export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0 } = {}) {
+export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reopen = false } = {}) {
   const { form, totals, detail } = payload;
   const firstTrip = (sheetMeta.trips && sheetMeta.trips[0]) || {};
   const restTrips = (sheetMeta.trips || []).slice(1);
@@ -71,9 +118,6 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0 } = {}
       tripTc: form.calc?.tripTc || detail?.tripTc || '',
       period: form.calc?.period || detail?.period || '',
       noOfTrip: form.calc?.noOfTrip || detail?.noOfTrip || '',
-      periodId: form.periodId !== undefined
-        ? (form.periodId ?? '')
-        : (detail?.periodId || sheetMeta.header?.periodId || ''),
       totalDays: totals.utilisationDays || sheetMeta.header?.totalDays || '',
       totalEarning: totals.voyageEarn || sheetMeta.header?.totalEarning || '',
       hireFixPer: detail?.hireFixPer || sheetMeta.header?.hireFixPer || '',
@@ -82,9 +126,11 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0 } = {}
       exchangeRate: form.calc?.exchangeRate || '1',
       cveMonth: form.calc?.cveMonth || '',
       ilohcUsd: form.calc?.ilohcAmt ?? '',
-      ...worksheetHeaderFields(form),
+      // Loaded values: payload.loadedHeader, else the detail TcCalculatePage was opened with.
+      ...changedHeaderFields(form, payload.loadedHeader || detail || {}),
     },
     trips: [tripPayload, ...restTrips],
     finalStatus: Number(finalStatus) === 1 ? 1 : 0,
+    ...(reopen ? { reopen: true } : {}),
   };
 }

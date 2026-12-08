@@ -2868,7 +2868,7 @@ export default function TcFixtureFormPage({
                 <TsecCard theme="navy" tab="TC Expenses">
                 <div
                   className={styles.fieldGrid}
-                  style={{ '--cols': '1.4fr 1fr 0.7fr 0.9fr 1.2fr 64px' }}
+                  style={{ '--cols': '1.4fr 1fr 0.9fr 0.9fr 1.2fr 64px' }}
                 >
                   <div className={styles.fgHead}>Expense Desc.</div>
                   <div className={styles.fgHead}>Account</div>

@@ -149,6 +149,43 @@ describe('empty Add Period block', () => {
   });
 });
 
+describe('extension-only schedule', () => {
+  // Period 1 has no saved row; Period 2 holds 5 days at 7000. The fixture rate is 1000/day.
+  function extensionOnly() {
+    return {
+      ...baseDetail(),
+      hireFixPer: '1000',
+      calc: { ...baseDetail().calc, dailyGrossHire: '1000', tcDays: '5', addCommPct: '', brokerCommPct: '' },
+      hirePeriods: [],
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '1' },
+        hirePeriods: [{ delDate: '', reDelDate: '', days: '5', hireRate: '7000', amount: '35000.00' }],
+        offHires: [],
+      }],
+    };
+  }
+
+  it('keeps Period 1 empty after a reload instead of inventing a row at the fixture rate', () => {
+    const detail = extensionOnly();
+    const form = initFromDetail(detail);
+    assert.equal(form.hirePeriods.length, 1);
+    assert.equal(form.hirePeriods[0].days, '');
+    assert.equal(form.hirePeriods[0].hireRate, '');
+    const worksheet = computeTcCalcSums({ ...form, tcPeriodExtensions: normalizeLoadedExtensions(detail.tcPeriodExtensions) }, detail).totals;
+    assert.equal(Number(worksheet.utilisationDays), 5);
+    assert.equal(Number(worksheet.nettRev), 35000);
+    const calcPage = computeTcCalcSums(form, detail).totals;
+    assert.equal(Number(calcPage.utilisationDays), 5);
+  });
+
+  it('still seeds Period 1 from the trip when nothing is saved in extensions', () => {
+    const detail = { ...extensionOnly(), tcPeriodExtensions: [] };
+    const form = initFromDetail(detail);
+    assert.equal(form.hirePeriods[0].days, '5');
+    assert.equal(form.hirePeriods[0].hireRate, '1000');
+  });
+});
+
 describe('summarizeHirePeriodRows', () => {
   it('totals days and amounts', () => {
     const s = summarizeHirePeriodRows(EXTENSION.hirePeriods, 1);

@@ -3,6 +3,7 @@ import { getPool } from '../db.js';
 import { requireTcContractTypeSchema } from '../migrations/tcContractTypeMigration.js';
 import { TC_PERIOD_EXT_COLUMN } from '../migrations/tcPeriodExtensionsMigration.js';
 import {
+  canonicalTcDateTime,
   formatDateDMY,
   formatDateTimeDMY,
   groupOffHireBunkers,
@@ -140,6 +141,15 @@ const isScalar = (value) => value == null || typeof value === 'string' || typeof
 const isNumeric = (value) => value == null || value === ''
   || (typeof value === 'number' && Number.isFinite(value))
   || (typeof value === 'string' && /^\s*-?(\d+\.?\d*|\.\d+)\s*$/.test(value));
+// Empty, the 1970 placeholder, or a date toDbDate can read (dd-mm-yyyy [HH:MM] or ISO).
+const isParseableDate = (value) => !String(value ?? '').trim()
+  || canonicalTcDateTime(value) !== ''
+  || /^\s*(0?1-0?1-1970|1970-01-01)\b/.test(String(value));
+const withCanonicalDates = (row, dateFields) => {
+  const next = { ...row };
+  for (const field of dateFields) next[field] = canonicalTcDateTime(row[field]);
+  return next;
+};
 const EXTENSION_ROW_FIELDS = {
   hirePeriods: { dates: ['delDate', 'reDelDate'], numbers: ['days', 'hireRate', 'amount', 'randomId'] },
   offHires: { dates: ['from', 'to'], numbers: ['days', 'hireRate', 'amount'] },
@@ -169,7 +179,8 @@ export function postedTcPeriodExtensions(trip = {}) {
       rows.forEach((row, rowIndex) => {
         const where = `${at} ${key} row ${rowIndex + 1}`;
         if (!isPlainObject(row)) fail(where);
-        if (!fields.dates.every((f) => isScalar(row[f])) || !fields.numbers.every((f) => isNumeric(row[f]))) fail(where);
+        if (!fields.dates.every((f) => isScalar(row[f]) && isParseableDate(row[f]))) fail(`${where} date`);
+        if (!fields.numbers.every((f) => isNumeric(row[f]))) fail(where);
         if (key !== 'offHires' || row.bunkers == null) return;
         if (!Array.isArray(row.bunkers)) fail(`${where} bunkers`);
         for (const bunker of row.bunkers) {
@@ -180,7 +191,12 @@ export function postedTcPeriodExtensions(trip = {}) {
       });
     }
   });
-  return normalizeTcPeriodExtensions(list);
+  // One date format in the JSON and the rows, so the reload (splitTcPeriodExtensions) matches them up.
+  return normalizeTcPeriodExtensions(list.map((period) => ({
+    ...period,
+    hirePeriods: (period.hirePeriods || []).map((row) => withCanonicalDates(row, EXTENSION_ROW_FIELDS.hirePeriods.dates)),
+    offHires: (period.offHires || []).map((row) => withCanonicalDates(row, EXTENSION_ROW_FIELDS.offHires.dates)),
+  })));
 }
 
 /** Columns Legacy writes on every master row of the TC (WHERE COMID), kept to this module and company. */

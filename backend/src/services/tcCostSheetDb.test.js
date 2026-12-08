@@ -5,6 +5,7 @@ import {
   worksheetHeaderWrites,
 } from './tcCostSheetDb.js';
 import { resetTcContractTypeMigrationStateForTests } from '../migrations/tcContractTypeMigration.js';
+import { formatDateTimeDMY, splitTcPeriodExtensions } from './tcEstimateMappers.js';
 import { loadTcItinerary } from './tcEstimateDb.js';
 
 const trip = {
@@ -530,5 +531,49 @@ describe('worksheet Add Period (Extension) save', () => {
     await assert.rejects(() => dbSaveTcCostSheet(1, 1, bodyWith({ periods: [] }), { pool }), (e) => e.status === 400);
     assert.equal(statements(pool, /^(UPDATE|INSERT|DELETE)/).length, 0);
     assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
+  });
+});
+
+describe('worksheet Add Period (Extension) save -> reload dates', () => {
+  // mysql2 hands DATETIME columns back as Date objects; loadTripExtras formats them with formatDateTimeDMY.
+  const reloadRow = (params) => ({
+    delDate: formatDateTimeDMY(new Date(params[1])),
+    reDelDate: formatDateTimeDMY(new Date(params[2])),
+    hireRate: params[4],
+  });
+
+  for (const [label, delDate, reDelDate] of [
+    ['ISO', '2026-10-22', '2026-11-21'],
+    ['dd-mm-yyyy', '22-10-2026', '21-11-2026'],
+    ['dd-mm-yyyy hh:mm', '22-10-2026 00:01', '21-11-2026 00:01'],
+    ['empty dates', '', ''],
+  ]) {
+    it(`an extension posted with ${label} dates reloads in its own block`, async () => {
+      resetTcContractTypeMigrationStateForTests('ready');
+      const pool = savePool();
+      const body = saveBody();
+      body.trips[0] = {
+        ...body.trips[0],
+        hirePeriods: [{ delDate: '07-11-2025 09:00', reDelDate: '22-10-2026 00:01', hireRate: '15000' }],
+        tcPeriodExtensions: [{ terms: { exchangeRate: '1' }, hirePeriods: [{ delDate, reDelDate, hireRate: '16000' }], offHires: [] }],
+      };
+      await dbSaveTcCostSheet(1, 1, body, { pool });
+
+      const master = masterUpdate(pool);
+      const json = master.params.find((p) => typeof p === 'string' && p.startsWith('{"version"'));
+      const rows = statements(pool, /^INSERT INTO chartering_estimate_tc_slave8 /).map(({ params }) => reloadRow(params));
+      const split = splitTcPeriodExtensions({ hirePeriods: rows, offHires: [] }, json);
+      assert.equal(split.hirePeriods.length, 1, 'Period 1 keeps only its own row');
+      assert.equal(split.tcPeriodExtensions.length, 1);
+      assert.deepEqual(split.tcPeriodExtensions[0].hirePeriods.map((r) => r.hireRate), ['16000']);
+      if (delDate) assert.equal(JSON.parse(json).periods[0].hirePeriods[0].delDate.slice(0, 10), '22-10-2026');
+    });
+  }
+
+  it('refuses an extension date it cannot read', () => {
+    assert.throws(
+      () => postedTcPeriodExtensions({ tcPeriodExtensions: [{ hirePeriods: [{ delDate: '31/31/2026', hireRate: '1' }] }] }),
+      (e) => e.status === 400 && /date is not valid/.test(e.message),
+    );
   });
 });

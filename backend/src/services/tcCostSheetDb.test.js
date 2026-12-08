@@ -569,16 +569,63 @@ describe('worksheet Add Period (Extension) save -> reload dates', () => {
       const split = splitTcPeriodExtensions({ hirePeriods: rows, offHires: [] }, json);
       assert.equal(split.hirePeriods.length, 1, 'Period 1 keeps only its own row');
       assert.equal(split.tcPeriodExtensions.length, 1);
-      assert.deepEqual(split.tcPeriodExtensions[0].hirePeriods.map((r) => r.hireRate), ['16000']);
+      assert.deepEqual(split.tcPeriodExtensions[0].hirePeriods.map((r) => r.hireRate), ['16000.00']);
       if (delDate) assert.equal(JSON.parse(json).periods[0].hirePeriods[0].delDate.slice(0, 10), '22-10-2026');
     });
   }
 
-  it('refuses an extension date it cannot read', () => {
-    assert.throws(
-      () => postedTcPeriodExtensions({ tcPeriodExtensions: [{ hirePeriods: [{ delDate: '31/31/2026', hireRate: '1' }] }] }),
-      (e) => e.status === 400 && /date is not valid/.test(e.message),
-    );
+  it('refuses an extension date it cannot read, or a date that does not exist', () => {
+    for (const bad of ['31/31/2026', '31-02-2026', '29-02-2026 10:00', '2026-02-30', '01-01-2026 24:00']) {
+      assert.throws(
+        () => postedTcPeriodExtensions({ tcPeriodExtensions: [{ hirePeriods: [{ delDate: bad, hireRate: '1' }] }] }),
+        (e) => e.status === 400 && e.message.includes(`"${bad}" is not a valid date`),
+        bad,
+      );
+    }
+  });
+
+  it('stores the off-hire reason trimmed and figures at column scale, and reloads them in the extension', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool();
+    const body = saveBody();
+    body.trips[0] = {
+      ...body.trips[0],
+      hirePeriods: [{ delDate: '07-11-2025 09:00', reDelDate: '22-10-2026 00:01', hireRate: '15000' }],
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '1' },
+        hirePeriods: [{ delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', days: '30.000005', hireRate: '1.005', amount: '30.155' }],
+        offHires: [{ reason: '  Engine failure  ', from: '01-11-2026 06:00', to: '01-11-2026 18:00', days: '0.50005', hireRate: '1.005', amount: '0.505',
+          bunkers: [{ bunkerId: '29', qty: '10.0005', price: '600.005', amount: '6000.055' }] }],
+      }],
+    };
+    await dbSaveTcCostSheet(1, 1, body, { pool });
+
+    const json = JSON.parse(masterUpdate(pool).params.find((p) => typeof p === 'string' && p.startsWith('{"version"')));
+    assert.deepEqual(json.periods[0].hirePeriods[0], {
+      delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', days: '30.00001', hireRate: '1.01', amount: '30.16',
+    });
+    const off = json.periods[0].offHires[0];
+    assert.equal(off.reason, 'Engine failure');
+    assert.deepEqual([off.days, off.hireRate, off.amount], ['0.5001', '1.01', '0.51']);
+    assert.deepEqual(off.bunkers[0], { bunkerId: '29', qty: '10.001', price: '600.01', amount: '6000.06' });
+
+    // Rows carry the same values the JSON does.
+    const [s8] = statements(pool, /^INSERT INTO chartering_estimate_tc_slave8 /).slice(1);
+    assert.deepEqual(s8.params.slice(3, 6), ['30.00001', '1.01', '30.16']);
+    const [s3] = statements(pool, /^INSERT INTO chartering_estimate_tc_slave3 /);
+    assert.deepEqual([s3.params[1], s3.params[4], s3.params[5], s3.params[6]], ['Engine failure', '0.5001', '1.01', '0.51']);
+
+    // Reload: rows as the DB returns them, split against the stored JSON.
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [
+        { delDate: '07-11-2025 09:00', reDelDate: '22-10-2026 00:01', hireRate: '15000.00' },
+        { delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', hireRate: '1.01' },
+      ],
+      offHires: [{ reason: 'Engine failure', from: '01-11-2026 06:00', to: '01-11-2026 18:00', days: '0.5001', hireRate: '1.01' }],
+    }, JSON.stringify(json));
+    assert.equal(split.tcPeriodExtensions.length, 1);
+    assert.equal(split.hirePeriods.length, 1);
+    assert.equal(split.offHires.length, 0);
   });
 });
 

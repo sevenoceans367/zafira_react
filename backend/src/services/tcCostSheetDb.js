@@ -4,6 +4,7 @@ import { requireTcContractTypeSchema } from '../migrations/tcContractTypeMigrati
 import { TC_PERIOD_EXT_COLUMN } from '../migrations/tcPeriodExtensionsMigration.js';
 import {
   canonicalTcDateTime,
+  roundToColumnScale,
   formatDateDMY,
   formatDateTimeDMY,
   groupOffHireBunkers,
@@ -145,15 +146,36 @@ const isNumeric = (value) => value == null || value === ''
 const isParseableDate = (value) => !String(value ?? '').trim()
   || canonicalTcDateTime(value) !== ''
   || /^\s*(0?1-0?1-1970|1970-01-01)\b/.test(String(value));
-const withCanonicalDates = (row, dateFields) => {
+// Column scale of each figure: slave8 HIRE_DAYS (12,5), HIRE_RATE (12,2), HIRE_AMT (18,2); slave3 OFF_DAYS (12,4),
+// HIRE_RATE (12,2), OFF_HIRE (12,2); slave5 QTY (12,3), PRICE (12,2), AMOUNT (12,2).
+const EXTENSION_ROW_FIELDS = {
+  hirePeriods: { dates: ['delDate', 'reDelDate'], numbers: ['days', 'hireRate', 'amount', 'randomId'], scales: { days: 5, hireRate: 2, amount: 2 } },
+  offHires: { dates: ['from', 'to'], numbers: ['days', 'hireRate', 'amount'], scales: { days: 4, hireRate: 2, amount: 2 } },
+};
+const BUNKER_SCALES = { qty: 3, price: 2, amount: 2 };
+
+const roundFields = (row, scales) => {
   const next = { ...row };
-  for (const field of dateFields) next[field] = canonicalTcDateTime(row[field]);
+  for (const [field, scale] of Object.entries(scales)) {
+    if (row[field] != null && String(row[field]).trim() !== '') next[field] = roundToColumnScale(row[field], scale);
+  }
   return next;
 };
-const EXTENSION_ROW_FIELDS = {
-  hirePeriods: { dates: ['delDate', 'reDelDate'], numbers: ['days', 'hireRate', 'amount', 'randomId'] },
-  offHires: { dates: ['from', 'to'], numbers: ['days', 'hireRate', 'amount'] },
-};
+
+/**
+ * An extension row as the save stores it: one date format, figures rounded to their column scale, the off-hire
+ * reason trimmed. The JSON is written from the same row, so the reload (splitTcPeriodExtensions) matches it up.
+ */
+function storedExtensionRow(row, key) {
+  const fields = EXTENSION_ROW_FIELDS[key];
+  const next = roundFields(row, fields.scales);
+  for (const field of fields.dates) next[field] = canonicalTcDateTime(row[field]);
+  if (key === 'offHires') {
+    next.reason = String(row.reason ?? '').trim();
+    if (Array.isArray(row.bunkers)) next.bunkers = row.bunkers.map((bunker) => roundFields(bunker, BUNKER_SCALES));
+  }
+  return next;
+}
 
 /**
  * Add Period (Extension) blocks posted on the worksheet's first trip, in the shape the TC Recap save sends
@@ -179,7 +201,12 @@ export function postedTcPeriodExtensions(trip = {}) {
       rows.forEach((row, rowIndex) => {
         const where = `${at} ${key} row ${rowIndex + 1}`;
         if (!isPlainObject(row)) fail(where);
-        if (!fields.dates.every((f) => isScalar(row[f]) && isParseableDate(row[f]))) fail(`${where} date`);
+        for (const field of fields.dates) {
+          if (!isScalar(row[field])) fail(`${where} ${field}`);
+          if (!isParseableDate(row[field])) {
+            throw badRequest(`Add Period (Extension) ${where}: "${String(row[field]).trim()}" is not a valid date.`);
+          }
+        }
         if (!fields.numbers.every((f) => isNumeric(row[f]))) fail(where);
         if (key !== 'offHires' || row.bunkers == null) return;
         if (!Array.isArray(row.bunkers)) fail(`${where} bunkers`);
@@ -191,11 +218,11 @@ export function postedTcPeriodExtensions(trip = {}) {
       });
     }
   });
-  // One date format in the JSON and the rows, so the reload (splitTcPeriodExtensions) matches them up.
+  // The JSON and the rows are written from the same stored form, so the reload matches them up.
   return normalizeTcPeriodExtensions(list.map((period) => ({
     ...period,
-    hirePeriods: (period.hirePeriods || []).map((row) => withCanonicalDates(row, EXTENSION_ROW_FIELDS.hirePeriods.dates)),
-    offHires: (period.offHires || []).map((row) => withCanonicalDates(row, EXTENSION_ROW_FIELDS.offHires.dates)),
+    hirePeriods: (period.hirePeriods || []).map((row) => storedExtensionRow(row, 'hirePeriods')),
+    offHires: (period.offHires || []).map((row) => storedExtensionRow(row, 'offHires')),
   })));
 }
 

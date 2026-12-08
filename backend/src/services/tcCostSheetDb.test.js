@@ -854,3 +854,36 @@ describe('worksheet sheet Date', () => {
     assert.equal(await loadSheetTcDate(datePool('1970-01-01'), { TC_DATE: null, SHEET_NO: 6 }, 5), '');
   });
 });
+
+describe('worksheetHeaderWrites: fields the TC Recap lets the user edit', () => {
+  it('writes Date, CP Type, Law, Brokerage Paid By, Masters Name, Wind Force, CP Speed and More Info on the sheet row for any user', () => {
+    const { sheet, allRows } = worksheetHeaderWrites({
+      tcDate: '05-12-2026', cpType: '2', lawArbit: '1', broCommPayable: 'Owner', mastersName: 'A. Master',
+      windForce: '4', cpSpeed: '12.345', additInform: 'More info',
+    }, { mgmtUser: false });
+    assert.deepEqual(sheet, {
+      TC_DATE: '2026-12-05', SEL_CP_TYPE: '2', LAW_ARBITRA: '1', BRO_COMM_PAYABLE: 'Owner', MASTERS_NAME: 'A. Master',
+      WIND_FORCE_TCCP: '4.00', CP_SPD_TCCP: '12.35', ADDIT_INFORM: 'More info',
+    });
+    assert.deepEqual(allRows, {});
+  });
+
+  it('refuses an impossible Date and a non-numeric CP Speed', () => {
+    assert.throws(() => worksheetHeaderWrites({ tcDate: '31-02-2026' }), (e) => e.status === 400);
+    assert.throws(() => worksheetHeaderWrites({ cpSpeed: 'fast' }), (e) => e.status === 400);
+  });
+
+  it('a changed Vessel writes its id, business type and the particulars its pick refilled; empty is refused', () => {
+    const { sheet } = worksheetHeaderWrites({
+      vesselImoId: '57',
+      vessel: { businessTypeId: '2', vesselType: 'SMALL TANKER', flag: 'MT', loa1: '183', lastDd: '01-06-2025', bFullSpeedCp: '13.5' },
+    });
+    assert.equal(sheet.VESSEL_IMO_ID, '57');
+    assert.equal(sheet.ESTIMATE_TYPE, '2');
+    assert.equal(sheet.VESSEL_TYPE, 'SMALL TANKER');
+    assert.equal(sheet.LOA1, '183');
+    assert.equal(sheet.LAST_DD, '2025-06-01');
+    assert.equal(sheet.B_FULL_SPEED_CP, '13.50');
+    assert.throws(() => worksheetHeaderWrites({ vesselImoId: '' }), (e) => e.status === 400 && /Vessel/.test(e.message));
+  });
+});

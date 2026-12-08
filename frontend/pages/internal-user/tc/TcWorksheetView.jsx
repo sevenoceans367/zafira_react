@@ -19,7 +19,9 @@ import { periodContractAppPath } from '../../../constants/periodContractModule.j
 import { fetchOpsTcOperators } from '../../../services/opsTc.js';
 import { fetchTcBusinessTypes, hasDateValue, hireRateForOffHireEvent, resolveXRate } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
+import { fetchVesselEstimatePrefill } from '../../../services/estimateDetail.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
+import VesselSearchSelect from '../sopf/VesselSearchSelect.jsx';
 import CollapsiblePanel from '../sopf/CollapsiblePanel.jsx';
 import WorksheetActionFooter from '../WorksheetActionFooter.jsx';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
@@ -67,19 +69,23 @@ import {
   sortBunkersVlsfoFirst,
 } from './tcRecapUi.jsx';
 import { useTcCalcForm } from './useTcCalcForm.js';
+import { applyVesselPrefill, clearVesselParticulars, VESSEL_PREFILL_KEYS } from './tcVesselPrefill.js';
 import styles from './TcPages.module.css';
 
 /** Legacy worksheet TC Expense rows start with Add to TTL unchecked (updatecost_sheet_tc.php). */
 const EMPTY_WS_EXPENSE = { expenseTypeId: '', description: '', addToTotal: false, amount: '', vendor: '' };
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
-const CONTRACT_TYPE_LABELS = { tcout: 'TC Out', tcinout: 'TC In/TC Out' };
+const CONTRACT_TYPE_OPTIONS = [
+  { id: 'tcout', name: 'TC Out' },
+  { id: 'tcinout', name: 'TC In/TC Out' },
+];
 /**
- * TC Terms the worksheet keeps locked. Laycan and Brokerage (%) are editable on an open sheet, as on the Spot
- * worksheet (owner rule, 8 Dec); Brokerage Paid By stays locked.
+ * TC Terms the worksheet keeps locked: none. Every term the TC Recap lets the user edit is editable on an open sheet
+ * (owner rule, 9 Dec: "whatever the recap allows"), Brokerage Paid By included; a closed sheet locks them all.
  */
-const LOCKED_TERMS = ['broCommPayable'];
-/** Add Period (Extension) blocks: the same rule; Laycan and Brokerage (%) saved in the extension JSON. */
-const EXT_LOCKED_TERMS = ['broCommPayable'];
+const LOCKED_TERMS = [];
+/** Add Period (Extension) blocks: the same rule; the terms are saved in the extension JSON. */
+const EXT_LOCKED_TERMS = [];
 /** TC Terms for Voyage the sheet saves (PR #107 keys), editable on an open sheet as on Spot. */
 const VOYAGE_TERMS = [
   ['speedLaden', 'Speed Laden (kts)'], ['speedBallast', 'Speed Ballast (kts)'],
@@ -138,6 +144,16 @@ export function extendWorksheetForm(form, estimate = {}) {
     laycanFrom: estimate.laycanFrom ?? '',
     laycanTo: estimate.laycanTo ?? '',
     ...Object.fromEntries(VOYAGE_TERMS.map(([key]) => [key, estimate[key] ?? ''])),
+    // Fields the TC Recap lets the user edit, editable here too and saved on this sheet's row (owner rule, 9 Dec).
+    tcDate: estimate.tcDate ?? '',
+    cpType: estimate.cpType ?? '',
+    lawArbit: estimate.lawArbit ?? '',
+    broCommPayable: estimate.broCommPayable ?? '',
+    mastersName: estimate.mastersName ?? '',
+    windForce: estimate.windForce ?? '',
+    cpSpeed: estimate.cpSpeed ?? '',
+    additInform: estimate.additInform ?? '',
+    ...Object.fromEntries(VESSEL_PREFILL_KEYS.map((key) => [key, estimate[key] ?? ''])),
     operatorId: estimate.operatorId != null && String(estimate.operatorId) !== '0' ? String(estimate.operatorId) : '',
     otherExpenses: estimate.otherExpenses?.length ? form.otherExpenses : [{ ...EMPTY_WS_EXPENSE }],
     // Add Period (Extension) blocks: editable here and saved with the sheet (TC_PERIOD_EXT_JSON).
@@ -228,7 +244,7 @@ export default function TcWorksheetView({
   const isMgmt = getUser()?.userType === 'mgmt_user';
   const businessTypeId = String(detail?.businessTypeId || '');
   const isDry = businessTypeId === '3';
-  const vesselId = String(detail?.vesselImoId || detail?.vesselCode || '').trim();
+  const vesselId = String(form?.vesselImoId || detail?.vesselImoId || detail?.vesselCode || '').trim();
 
   useEffect(() => {
     if (!businessTypeId) return undefined;
@@ -299,6 +315,27 @@ export default function TcWorksheetView({
     if (readOnly) return;
     setCalcField(key, value);
   };
+  // Vessel pick, as on the TC Recap (handleSelectVessel): identity first, then the vessel's particulars.
+  const handleSelectVessel = async (vessel) => {
+    if (readOnly) return;
+    if (!vessel) {
+      setForm((prev) => clearVesselParticulars(prev));
+      return;
+    }
+    const pickedId = vessel.id || vessel.vesselImoId;
+    const pickedName = vessel.name || vessel.vesselName;
+    setForm((prev) => applyVesselPrefill(clearVesselParticulars(prev), null, {
+      id: pickedId,
+      name: pickedName,
+      businessTypeId: vessel.businessTypeId,
+    }));
+    try {
+      const prefill = await fetchVesselEstimatePrefill(pickedId);
+      if (prefill) setForm((prev) => applyVesselPrefill(prev, prefill, { id: pickedId, name: pickedName }));
+    } catch {
+      // Keep the vessel identity if the prefill fails.
+    }
+  };
   const setRows = (key, rows) => setForm((prev) => ({ ...prev, [key]: rows }));
   const patchRows = (key, index, patch) => {
     if (readOnly) return;
@@ -328,7 +365,7 @@ export default function TcWorksheetView({
     ilohcUsd: form.calc.ilohcAmt,
     addComm: form.calc.addCommPct,
     brokerComm: form.calc.brokerCommPct,
-    broCommPayable: detail?.broCommPayable || '',
+    broCommPayable: form.broCommPayable || '',
   };
   const TERM_TO_CALC = {
     exchangeCurrency: 'exchangeCurrency',
@@ -709,14 +746,27 @@ export default function TcWorksheetView({
             <CollapsiblePanel title="Recap Identifiers" defaultOpen className={styles.estCard} icon={SECTION_ICONS.identifiers}>
               <div className={`${styles.denseGrid} ${styles.dense7}`}>
                 <Field label="Contract Type">
-                  <input value={CONTRACT_TYPE_LABELS[form.contractType] || 'TC Out'} readOnly className={styles.inputReadonly} />
+                  <CardSelect
+                    options={CONTRACT_TYPE_OPTIONS}
+                    value={form.contractType || 'tcout'}
+                    onChange={(v) => setField('contractType', v || 'tcout')}
+                    placeholder="Select contract type"
+                    ariaLabel="Contract type"
+                    disabled={readOnly}
+                  />
                   {isTcInOut ? (
                     <div className={styles.subCharterBadge} aria-live="polite">⚠ Sub-Charter</div>
                   ) : null}
                 </Field>
                 <TextInput label="Business Type" value={businessTypeLabel} readOnly />
-                <TextInput label="Vessel" value={detail?.vesselName || ''} readOnly />
-                <TextInput label="Vessel Type" value={detail?.vesselType || ''} readOnly />
+                <Field label="Vessel *">
+                  {readOnly ? (
+                    <input value={form.vesselName || detail?.vesselName || ''} readOnly className={styles.inputReadonly} />
+                  ) : (
+                    <VesselSearchSelect value={form.vesselImoId} label={form.vesselName} onSelect={handleSelectVessel} />
+                  )}
+                </Field>
+                <TextInput label="Vessel Type" value={form.vesselType || ''} readOnly />
                 <DateField label="CP Date" value={form.cpDate} onChange={(v) => setField('cpDate', v || '')} disabled={readOnly} />
                 <TextInput label="TC No." value={detail?.tcNo || ''} readOnly />
                 {/* Management users only (updatecost_sheet_tc.php:285, :300); others see the saved name. */}
@@ -768,7 +818,7 @@ export default function TcWorksheetView({
               </div>
               <div className={`${styles.denseGrid} ${styles.dense7}`} style={{ marginTop: 12 }}>
                 <TextInput label="Sheet" value={sheetName} readOnly />
-                <TextInput label="Date" value={detail?.tcDate || ''} readOnly />
+                <DateField label="Date" value={form.tcDate} onChange={(v) => setField('tcDate', v || '')} disabled={readOnly} />
                 <TextInput label="Trip TC" value={form.calc.tripTc} onChange={(v) => setCalc('tripTc', v)} readOnly={readOnly} />
                 <TextInput label="Period" value={form.calc.period} onChange={(v) => setCalc('period', v)} readOnly={readOnly} />
                 <TextInput label="No. of Trips" value={form.calc.noOfTrip} onChange={(v) => setCalc('noOfTrip', v)} readOnly={readOnly} />
@@ -777,13 +827,26 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="CP Information" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.cp}>
               <div className={styles.cpInfoGrid}>
-                <TextInput label="CP Type" value={lookupName(lookups?.cpTypes, detail?.cpType)} readOnly className={styles.cpNarrowItem} />
-                <TextInput
-                  label="Law / Arbitration"
-                  value={lookupName(lookups?.lawArbitration, detail?.lawArbit)}
-                  readOnly
-                  className={styles.cpNarrowItem}
-                />
+                <Field label="CP Type" className={styles.cpNarrowItem}>
+                  <CardSelect
+                    options={withStoredOption(lookups?.cpTypes || [], form.cpType)}
+                    value={form.cpType || ''}
+                    onChange={(v) => setField('cpType', v || '')}
+                    placeholder="Select CP type"
+                    ariaLabel="CP type"
+                    disabled={readOnly}
+                  />
+                </Field>
+                <Field label="Law / Arbitration" className={styles.cpNarrowItem}>
+                  <CardSelect
+                    options={withStoredOption(lookups?.lawArbitration || [], form.lawArbit)}
+                    value={form.lawArbit || ''}
+                    onChange={(v) => setField('lawArbit', v || '')}
+                    placeholder="Select"
+                    ariaLabel="Law arbitration"
+                    disabled={readOnly}
+                  />
+                </Field>
                 <Field label="Charterer" className={styles.cpChartererItem}>
                   {/* Management users only (updatecost_sheet_tc.php:231). */}
                   <CardSelect
@@ -1120,27 +1183,28 @@ export default function TcWorksheetView({
             <CollapsiblePanel title="Vessel Particulars" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.vessel}>
               <div className={`${styles.subBlockLabel} ${styles.subBlockLabelFirst}`}>Primary Data</div>
               <div className={`${styles.denseGrid} ${styles.dense9}`}>
-                <TextInput label="Master's Name" value={detail?.mastersName} readOnly />
-                <TextInput label="Vessel Code" value={detail?.vesselCode || detail?.vesselImoId || ''} readOnly />
-                <TextInput label="IMO Number" value={detail?.imoNo} readOnly />
-                <TextInput label="Year Built" value={detail?.yearBuild} readOnly />
-                <TextInput label="Flag" value={detail?.flag1 || detail?.flag} readOnly />
-                <TextInput label="Summer DWT (MT)" value={detail?.summerDwt} readOnly />
-                <TextInput label="Summer Draft (M)" value={detail?.summerDraft} readOnly />
-                <TextInput label="LOA (M)" value={detail?.loa1} readOnly />
-                <TextInput label="Extreme Breadth (M)" value={detail?.breadth} readOnly />
-                <TextInput label="GRT" value={detail?.grossTonn} readOnly />
-                <TextInput label="NRT" value={detail?.netTonn} readOnly />
+                <TextInput label="Master's Name" value={form.mastersName} onChange={(v) => setField('mastersName', v)} readOnly={readOnly} />
+                {/* The rest follow the Vessel pick, as on the TC Recap. */}
+                <TextInput label="Vessel Code" value={form.vesselCode || form.vesselImoId || ''} readOnly />
+                <TextInput label="IMO Number" value={form.imoNo} readOnly />
+                <TextInput label="Year Built" value={form.yearBuild} readOnly />
+                <TextInput label="Flag" value={form.flag1 || form.flag} readOnly />
+                <TextInput label="Summer DWT (MT)" value={form.summerDwt} readOnly />
+                <TextInput label="Summer Draft (M)" value={form.summerDraft} readOnly />
+                <TextInput label="LOA (M)" value={form.loa1} readOnly />
+                <TextInput label="Extreme Breadth (M)" value={form.breadth} readOnly />
+                <TextInput label="GRT" value={form.grossTonn} readOnly />
+                <TextInput label="NRT" value={form.netTonn} readOnly />
               </div>
               {!isDry ? (
                 <>
                   <div className={`${styles.subBlockLabel} ${styles.subBlockLabelPadAbove}`}>Tanker Particulars</div>
                   <div className={`${styles.denseGrid} ${styles.dense9}`}>
-                    <TextInput label="Cargo Tank Capacity (CBM)" value={detail?.cargoTankCap} readOnly />
-                    <TextInput label="No. of Grades (Double V/V Seg)" value={detail?.noOfGrades} readOnly />
-                    <TextInput label="No. of Cargo Pump (Main)" value={detail?.noOfCargoPumps} readOnly />
-                    <TextInput label="Total SBT Capacity (CBM)" value={detail?.totalSbtCap} readOnly />
-                    <TextInput label="Cargo Pump Main Cap (CBM/HR)" value={detail?.cargoPumpCap} readOnly />
+                    <TextInput label="Cargo Tank Capacity (CBM)" value={form.cargoTankCap} readOnly />
+                    <TextInput label="No. of Grades (Double V/V Seg)" value={form.noOfGrades} readOnly />
+                    <TextInput label="No. of Cargo Pump (Main)" value={form.noOfCargoPumps} readOnly />
+                    <TextInput label="Total SBT Capacity (CBM)" value={form.totalSbtCap} readOnly />
+                    <TextInput label="Cargo Pump Main Cap (CBM/HR)" value={form.cargoPumpCap} readOnly />
                   </div>
                 </>
               ) : null}
@@ -1277,10 +1341,10 @@ export default function TcWorksheetView({
             <CollapsiblePanel title="TC Terms for Voyage" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.terms}>
               <div className={`${styles.subBlockLabel} ${styles.subBlockLabelFirst}`}>Sea Passage</div>
               <div className={styles.denseGrid}>
-                <TextInput label="Wind Force" value={detail?.windForce} readOnly />
+                <TextInput label="Wind Force" value={form.windForce} onChange={(v) => setField('windForce', v)} readOnly={readOnly} />
                 {voyageInput('speedLaden')}
                 {voyageInput('speedBallast')}
-                <TextInput label="CP Speed" value={detail?.cpSpeed} readOnly />
+                <TextInput label="CP Speed" value={form.cpSpeed} onChange={(v) => setField('cpSpeed', v)} readOnly={readOnly} />
                 {voyageInput('foConsLaden')}
                 {voyageInput('doConsLaden')}
                 {voyageInput('foConsBallast')}
@@ -1303,9 +1367,10 @@ export default function TcWorksheetView({
               <div className={styles.docsSectionStack}>
                 <Field label="More Info" className={styles.moreInfoField}>
                   <textarea
-                    value={detail?.additInform || ''}
-                    readOnly
-                    className={`${styles.moreInfoTextarea} ${styles.inputReadonly}`}
+                    value={form.additInform || ''}
+                    onChange={(e) => { if (!readOnly) setField('additInform', e.target.value); }}
+                    readOnly={readOnly}
+                    className={readOnly ? `${styles.moreInfoTextarea} ${styles.inputReadonly}` : styles.moreInfoTextarea}
                     rows={4}
                   />
                 </Field>

@@ -1422,7 +1422,7 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
   }
 }
 
-async function replaceCalcChildren(connection, slave1Id, body = {}) {
+export async function replaceCalcChildren(connection, slave1Id, body = {}) {
   // Add Period (Extension) rows are saved after Period 1's rows, so Legacy screens and hire invoices see them.
   const extensions = normalizeTcPeriodExtensions(body.tcPeriodExtensions);
   const replaceIncome = Object.prototype.hasOwnProperty.call(body, 'otherIncome');
@@ -1504,18 +1504,21 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     }
   }
   if (replaceExpenses) {
+    // DESCRIPTION = owner-related cost code, EXPENSETYPEID = expense type, OTHER_EXP_VENDOR = vendor
+    // (Legacy selExpOwnerRelated / selExpenseType / selOthExpVendor, functions_internal_user_dryout.inc.php:25306).
     for (const row of body.otherExpenses || []) {
       if (!row.amount && !row.description) continue;
       await connection.query(
         `INSERT INTO chartering_estimate_tc_slave2
-         (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, STATUS)
-         VALUES (?, ?, ?, ?, ?, 2)`,
+         (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR, STATUS)
+         VALUES (?, ?, ?, ?, ?, ?, 2)`,
         [
           slave1Id,
           nullIfEmpty(row.expenseTypeId),
           nullIfEmpty(row.description),
           (row.addToTotal === true || row.addToTotal === 1) ? 1 : 0,
           nullIfEmpty(row.amount),
+          nullIfEmpty(row.vendor),
         ],
       );
     }

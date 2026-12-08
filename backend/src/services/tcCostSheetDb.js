@@ -153,8 +153,8 @@ export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
   }
   // Ops PIC (Operator) is required on the Bainbridge TC worksheet (updatecost_sheet_tc.php:337); any user sets it.
   if (has('operatorId')) {
-    operatorId = headerId(header.operatorId, 'Ops PIC');
-    if (operatorId == null || operatorId === '0') throw badRequest('Select the Ops PIC.');
+    operatorId = headerId(header.operatorId, 'Operator');
+    if (operatorId == null || operatorId === '0') throw badRequest('Select the Operator.');
   }
   if (mgmtUser) {
     if (has('charterer')) {
@@ -178,7 +178,7 @@ async function writeOpsPic(connection, comId, operatorId) {
     `SELECT LOGINID FROM login WHERE LOGINID = ? AND USER_TYPE IN ('internal_user', 'mgmt_user') LIMIT 1`,
     [operatorId],
   );
-  if (!user) throw badRequest('Ops PIC is not an internal or management user.');
+  if (!user) throw badRequest('Operator is not an internal or management user.');
   const [result] = await connection.query(
     `UPDATE chartering_estimate_tc_compare
      SET OPERATOR = ?

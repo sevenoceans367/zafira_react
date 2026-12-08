@@ -1133,7 +1133,6 @@ export default function TcWorksheetView({
                     value={detail?.additInform || ''}
                     readOnly
                     className={`${styles.moreInfoTextarea} ${styles.inputReadonly}`}
-                    placeholder="Description"
                     rows={4}
                   />
                 </Field>

@@ -32,22 +32,28 @@ function str(value) {
 }
 
 /**
- * The saved EXPENSETYPEID when it is a real expense type, else ''. The old v5 binding saved an
- * owner-related cost code here (stored as 0 in the int column), so those rows show Account empty.
- * Before the lookups load, any non-zero id is kept so a save cannot blank it.
+ * The saved EXPENSETYPEID, or '' for none. The old v5 binding saved an owner-related cost code here
+ * (stored as 0 in the int column), so 0 reads as no Account. Any other id is kept as saved, even one
+ * that is not an active expense type, so an untouched save never erases it.
  */
-export function validExpenseTypeId(value, expenseTypes) {
+export function savedExpenseTypeId(value) {
   const id = str(value);
-  if (!id || id === '0') return '';
-  if (!Array.isArray(expenseTypes) || expenseTypes.length === 0) return id;
-  return expenseTypes.some((type) => str(type.id) === id) ? id : '';
+  return !id || id === '0' ? '' : id;
+}
+
+/** Account options: the active expense types, plus the row's saved id when it is not one of them. */
+export function accountOptions(expenseTypes, value) {
+  const types = expenseTypes || [];
+  const id = savedExpenseTypeId(value);
+  if (!id || types.some((type) => str(type.id) === id)) return types;
+  return [...types, { id, name: `Unknown type (${id})` }];
 }
 
 /** A loaded slave2 STATUS=2 row as a recap form row. DESCRIPTION is kept as saved. */
 export function recapExpenseRowFromDetail(row = {}) {
   return {
     ...EMPTY_TC_EXPENSE,
-    expenseTypeId: validExpenseTypeId(row.expenseTypeId),
+    expenseTypeId: savedExpenseTypeId(row.expenseTypeId),
     description: row.description == null ? '' : String(row.description),
     addToTotal: row.addToTotal === true || row.addToTotal === 1 || row.addToTotal === '1',
     amount: row.amount == null ? '' : String(row.amount),
@@ -115,9 +121,9 @@ export function patchForExpenseDescription(row, optionId, costList) {
 }
 
 /** Rows as the calc save writes them (tcEstimateDb.js replaceCalcChildren). */
-export function recapExpensesForSave(rows, expenseTypes) {
+export function recapExpensesForSave(rows) {
   return (rows || []).map((row) => ({
-    expenseTypeId: validExpenseTypeId(row.expenseTypeId, expenseTypes),
+    expenseTypeId: savedExpenseTypeId(row.expenseTypeId),
     description: row.description == null ? '' : String(row.description),
     addToTotal: row.addToTotal === true,
     amount: row.amount == null ? '' : String(row.amount),
@@ -143,7 +149,7 @@ export function expensePartyTotals(itineraryExpenses, otherExpenses) {
   let tcCharterers = 0;
   let tcAddToTotal = 0;
   for (const row of otherExpenses || []) {
-    const typeId = validExpenseTypeId(row.expenseTypeId);
+    const typeId = savedExpenseTypeId(row.expenseTypeId);
     if (typeId === EXPENSE_TYPE_SHIPOWNER) tcOwners += amount(row);
     else if (typeId === EXPENSE_TYPE_CHARTERER) tcCharterers += amount(row);
     if (row.addToTotal === true) tcAddToTotal += amount(row);

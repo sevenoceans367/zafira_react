@@ -65,7 +65,8 @@ import {
   patchForExpenseDescription,
   recapExpenseRowFromDetail,
   recapExpensesForSave,
-  validExpenseTypeId,
+  accountOptions,
+  savedExpenseTypeId,
 } from './tcRecapExpenses.js';
 import styles from './TcPages.module.css';
 
@@ -1936,7 +1937,7 @@ export default function TcFixtureFormPage({
         hireFixPer: firstHire.hireRate || form.hireFixPer,
         hirePeriods,
         offHires,
-        otherExpenses: recapExpensesForSave(form.otherExpenses, lookups?.expenseTypes),
+        otherExpenses: recapExpensesForSave(form.otherExpenses),
         keepAttachment: attachments.map((item) => item.file).filter(Boolean).join(','),
         keepAttachmentName: attachments.map((item) => item.name || item.file).filter(Boolean).join(','),
       };
@@ -2022,7 +2023,6 @@ export default function TcFixtureFormPage({
         otherIncome: form.otherIncome?.length ? form.otherIncome : (existing?.otherIncome || []),
         otherExpenses: recapExpensesForSave(
           form.otherExpenses?.length ? form.otherExpenses : (existing?.otherExpenses || []),
-          lookups?.expenseTypes,
         ),
         offHires,
         tcPeriodExtensions: extensionPeriodsForSave(form.tcPeriodExtensions),
@@ -2880,7 +2880,7 @@ export default function TcFixtureFormPage({
                     // Expense Desc. = owner_related_cost_master LASER_CODE, saved to DESCRIPTION (Legacy selExpOwnerRelated).
                     const costList = lookups?.ownerRelatedCostList || [];
                     const expenseDesc = expenseDescSelection(row, costList);
-                    const accountValue = validExpenseTypeId(row.expenseTypeId, lookups?.expenseTypes);
+                    const accountValue = savedExpenseTypeId(row.expenseTypeId);
                     return (
                     <React.Fragment key={`exp-${index}`}>
                       <div className={styles.fgCell}>
@@ -2898,7 +2898,7 @@ export default function TcFixtureFormPage({
                       </div>
                       <div className={styles.fgCell}>
                         <TableCardSelect
-                          options={lookups?.expenseTypes || []}
+                          options={accountOptions(lookups?.expenseTypes, accountValue)}
                           value={accountValue}
                           onChange={(v) => patchOtherExpense(index, { expenseTypeId: v })}
                           disabled={readOnly}

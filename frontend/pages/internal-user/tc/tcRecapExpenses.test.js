@@ -8,8 +8,9 @@ import {
   ownerCostName,
   patchForExpenseDescription,
   recapExpenseRowFromDetail,
+  accountOptions,
   recapExpensesForSave,
-  validExpenseTypeId,
+  savedExpenseTypeId,
 } from './tcRecapExpenses.js';
 
 const EXPENSE_TYPES = [
@@ -32,22 +33,25 @@ describe('TC Recap expense rows: loader', () => {
     assert.equal(row.description, 'Port dues paid by owner');
   });
 
-  it('treats an EXPENSETYPEID that is not an expense type as empty once the lookups are loaded', () => {
-    assert.equal(validExpenseTypeId('41', EXPENSE_TYPES), '');
-    assert.equal(validExpenseTypeId('3', EXPENSE_TYPES), '3');
-    assert.equal(validExpenseTypeId('41', []), '41', 'kept until the lookups load, so a save cannot blank it');
+  it('keeps an EXPENSETYPEID that is not an active expense type and offers it as "Unknown type (id)"', () => {
+    assert.equal(savedExpenseTypeId('23'), '23');
+    assert.deepEqual(accountOptions(EXPENSE_TYPES, '23').map((o) => o.name), ['Charterer', 'Shipowner', 'Technical', 'Unknown type (23)']);
+    assert.deepEqual(accountOptions(EXPENSE_TYPES, '3'), EXPENSE_TYPES);
+    assert.deepEqual(accountOptions(EXPENSE_TYPES, ''), EXPENSE_TYPES);
   });
 });
 
 describe('TC Recap expense rows: save payload', () => {
-  it('sends only the slave2 fields; Account is dropped when it is not an expense type', () => {
+  it('sends only the slave2 fields; an untouched unknown Account is saved unchanged, 0 saves as none', () => {
     const payload = recapExpensesForSave([
-      { expenseTypeId: '1', description: 'DE0057', addToTotal: true, amount: '1500', vendor: 'V001', notes: 'Owner', vendorId: 'X' },
-      { expenseTypeId: '41', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
-    ], EXPENSE_TYPES);
+      { expenseTypeId: '1', description: 'DE0057', addToTotal: true, amount: '1500', vendor: 'V001', notes: 'Owner', vendorId: 'X', descriptionCostId: '12' },
+      { expenseTypeId: '23', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
+      { expenseTypeId: '0', description: 'old row', addToTotal: false, amount: '10', vendor: '' },
+    ]);
     assert.deepEqual(payload, [
       { expenseTypeId: '1', description: 'DE0057', addToTotal: true, amount: '1500', vendor: 'V001' },
-      { expenseTypeId: '', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
+      { expenseTypeId: '23', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
+      { expenseTypeId: '', description: 'old row', addToTotal: false, amount: '10', vendor: '' },
     ]);
   });
 });
@@ -121,5 +125,12 @@ describe('TC Recap Ref Charterers / Ref Owners / Total Expenses', () => {
       tcAddToTotal: 1500 + 2500 + 75,
       preTcTotal: 700,
     });
+  });
+});
+
+describe('TC Recap Ref totals with an unknown Account', () => {
+  it('a row with an unknown EXPENSETYPEID counts in neither Ref Charterers nor Ref Owners', () => {
+    const totals = expensePartyTotals([], [{ expenseTypeId: '23', amount: '60', addToTotal: true }]);
+    assert.deepEqual(totals, { refCharterers: 0, refOwners: 0, tcAddToTotal: 60, preTcTotal: 0 });
   });
 });

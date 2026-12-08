@@ -37,6 +37,7 @@
 }
 
 /* Map Style — top LHS overlay, no section card (Agent Portal segToggle) */
+/* One white pill, like the toolbar at the top right, so the label never sits on map text. */
 .mapStyleBar {
   position: absolute;
   top: 12px;
@@ -44,7 +45,12 @@
   z-index: 500;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  padding: 3px 3px 3px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(15, 25, 40, 0.16);
   pointer-events: auto;
 }
 
@@ -53,16 +59,13 @@
   font-weight: 700;
   color: var(--text-mid);
   white-space: nowrap;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .segToggle {
   display: inline-flex;
-  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 2px 10px rgba(15, 25, 40, 0.12);
 }
 
 .segBtn {
@@ -86,23 +89,6 @@
 .segBtnActive:hover {
   background: var(--navy);
   color: #fff;
-}
-
-.introBar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
-  padding: 12px 20px 14px;
-  margin-bottom: 20px;
-}
-
-.introMain {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .headerTitleStack {
@@ -206,7 +192,6 @@
   stroke-dasharray: 2, 8;
 }
 
-
 .controlsRow {
   display: flex;
   flex-wrap: wrap;
@@ -235,7 +220,6 @@
   text-transform: uppercase;
   color: var(--text-light);
 }
-
 
 .searchForm {
   flex: 1 1 240px;
@@ -466,18 +450,19 @@
   background: var(--green);
 }
 
+/* The map fills the page under the title row, edge to edge (components/maps/MapFrame). */
 .mapWrap {
   position: relative;
-  margin: 0 0 28px;
-  border-radius: var(--radius);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  background: #e8eef5;
+  background: #93c5e8;
 }
 
 .mapWrapDark {
-  border-color: #1a2438;
-  background: #0b1323;
+  background: #0d2540;
 }
 
 /* Night ops sea colour, shown while the basemap loads */
@@ -511,15 +496,18 @@
   color: #fff !important;
 }
 
-.mapWrapDark .mapStyleLabel {
-  color: #c5cdd8;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-}
-
-.mapWrapDark .segToggle {
+.mapWrapDark .mapStyleBar {
   border-color: #2a3650;
   background: #152038;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.mapWrapDark .mapStyleLabel {
+  color: #c5cdd8;
+}
+
+.mapWrapDark .segToggle {
+  background: #152038;
 }
 
 .mapWrapDark .segBtn {
@@ -539,10 +527,9 @@
 
 /* Ocean first sea colour, shown while the basemap loads */
 .map {
+  flex: 1 1 auto;
   width: 100%;
-  height: 70vh;
-  min-height: 360px;
-  max-height: 80vh;
+  min-height: 0;
   background: #93c5e8;
 }
 
@@ -597,69 +584,6 @@
   margin-left: 8px;
 }
 
-.bubble {
-  position: absolute;
-  z-index: 650;
-  width: 240px;
-  max-width: calc(100% - 24px);
-  --bubble-arrow-shift: 0px;
-  transform: translate(-50%, calc(-100% - 28px));
-  background: #fff;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-  padding: 12px 13px;
-  pointer-events: auto;
-  overflow: hidden;
-}
-
-.bubble::after {
-  content: '';
-  position: absolute;
-  left: calc(50% + var(--bubble-arrow-shift));
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  background: #fff;
-  border-right: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-strong);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.bubbleBelow {
-  transform: translate(-50%, 28px);
-}
-
-.bubbleBelow::after {
-  top: -7px;
-  bottom: auto;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 1px solid var(--line-strong);
-  border-top: 1px solid var(--line-strong);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.bubbleTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.bubbleVessel {
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 12.5px;
-  color: var(--text-dark);
-  line-height: 1.25;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .contractChip {
   display: inline-block;
   flex: none;
@@ -700,27 +624,6 @@
   background: #f1f2f4;
   color: #5b6472;
   border: 1px solid #d8dce3;
-}
-
-.bubbleLegLabel {
-  margin: 0 0 4px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-light);
-}
-
-.bubbleLeg {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-mid);
-  margin-bottom: 9px;
-  min-width: 0;
 }
 
 .tag {
@@ -841,51 +744,6 @@
   font-size: 9px;
   color: var(--text-light);
   line-height: 1.25;
-}
-
-.bubbleMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.bubbleMetaRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-}
-
-.bubbleMetaRow span:first-child {
-  color: var(--text-light);
-}
-
-.bubbleMetaRow span:last-child {
-  color: var(--text-dark);
-  font-weight: 600;
-  text-align: right;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.btnDetails {
-  display: block;
-  width: 100%;
-  text-align: center;
-  font-weight: 700;
-  font-size: 11.5px;
-  color: #fff;
-  background: var(--navy);
-  border: none;
-  border-radius: 999px;
-  padding: 7px 0;
-  cursor: pointer;
-}
-
-.btnDetails:hover {
-  background: #1d3759;
 }
 
 .scrim {
@@ -1286,13 +1144,24 @@
 }
 
 @media (max-width: 768px) {
-  .introBar {
-    flex-direction: column;
-    align-items: stretch;
+  .mapWrap {
+    min-height: 360px;
   }
+}
 
-  .map {
-    height: 55vh;
-    min-height: 280px;
-  }
+/* Vessel card (components/maps/MapFrame): the metrics and agent blocks get card-sized type. */
+.cardMetrics {
+  margin: 14px 0 0;
+}
+
+.cardMetrics .bmetricLabel {
+  font-size: 10.5px;
+}
+
+.cardMetrics .bmetricValue {
+  font-size: 16px;
+}
+
+.cardAgent {
+  margin: 10px 0 0;
 }

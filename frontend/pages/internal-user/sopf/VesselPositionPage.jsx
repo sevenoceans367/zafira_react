@@ -19,6 +19,15 @@ import {
 import { attachBasemap } from '../../../components/maps/basemap.js';
 import { attachNameDeclutter, syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
 import MapLegend from '../../../components/maps/MapLegend.jsx';
+import {
+  CardAction,
+  CardFacts,
+  CardLeg,
+  MAP_PAGE_CLASS,
+  MapToolbar,
+  VesselCard,
+} from '../../../components/maps/MapFrame.jsx';
+import { observeMapSize, useMapFullscreen } from '../../../components/maps/useMapFullscreen.js';
 import styles from './VesselPositionPage.module.css';
 
 delete L.Icon.Default.prototype._getIconUrl;
@@ -30,6 +39,10 @@ L.Icon.Default.mergeOptions({
 
 /** This page has no map style switch: it uses the light look ("Ocean first"). */
 const MAP_THEME_ID = 'light';
+/** Width of the vessel card docked at the top right, plus its margins (components/maps/MapFrame). */
+const CARD_SPACE = 320 + 24;
+/** Below this map width the card sits along the bottom instead (MapFrame.module.css). */
+const CARD_SIDE_MIN_WIDTH = 600;
 
 const EYE_OPEN = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -109,48 +122,44 @@ export default function VesselPositionPage() {
   const [navStatus, setNavStatus] = useState([]);
   const [selectedVessel, setSelectedVessel] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [bubblePos, setBubblePos] = useState(null);
+  const { fullscreen, toggleFullscreen } = useMapFullscreen(mapRef);
   const [hiddenBlocks, setHiddenBlocks] = useState({
     voyage: false,
     position: false,
     ship: false,
   });
 
-  const updateBubblePosition = useCallback((vessel) => {
+  // The vessel card is docked at the top right; pan just enough that the vessel stays clear of it.
+  const keepVesselClearOfCard = useCallback((vessel) => {
     const map = mapRef.current;
-    const wrap = mapWrapRef.current;
-    if (!map || !wrap || !vessel) {
-      setBubblePos(null);
-      return;
-    }
-    const lat = Number(vessel.Latitude);
-    const lng = Number(vessel.Longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      setBubblePos(null);
-      return;
-    }
-    const point = map.latLngToContainerPoint([lat, lng]);
-    setBubblePos({ left: point.x, top: point.y });
+    const lat = Number(vessel?.Latitude);
+    const lng = Number(vessel?.Longitude);
+    if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const size = map.getSize();
+    const sideCard = size.x >= CARD_SIDE_MIN_WIDTH;
+    map.panInside([lat, lng], {
+      paddingTopLeft: [60, 60],
+      paddingBottomRight: [sideCard ? CARD_SPACE + 40 : 60, sideCard ? 60 : size.y * 0.55 + 20],
+    });
   }, []);
 
   const selectVessel = useCallback((vessel) => {
     selectedVesselRef.current = vessel;
     setSelectedVessel(vessel);
     setPanelOpen(false);
-    updateBubblePosition(vessel);
+    keepVesselClearOfCard(vessel);
 
     vesselMarkersRef.current.forEach((marker, key) => {
       const active = key === vesselKey(vessel);
       marker.setIcon(createVesselIcon(marker.vesselData || vessel, active));
       marker.setZIndexOffset(active ? 1000 : 0);
     });
-  }, [updateBubblePosition]);
+  }, [keepVesselClearOfCard]);
 
   const clearSelection = useCallback(() => {
     selectedVesselRef.current = null;
     setSelectedVessel(null);
     setPanelOpen(false);
-    setBubblePos(null);
     vesselMarkersRef.current.forEach((marker) => {
       marker.setIcon(createVesselIcon(marker.vesselData, false));
       marker.setZIndexOffset(0);
@@ -308,48 +317,37 @@ export default function VesselPositionPage() {
     if (!mapContainerRef.current || mapRef.current) return undefined;
 
     const map = L.map(mapContainerRef.current, {
-      zoomControl: true,
+      zoomControl: false,
       // MapLibre's basemap loses sync with Leaflet at zoom 0.
       minZoom: 1,
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.attributionControl.setPrefix(false);
     const basemap = attachBasemap(map, MAP_THEME_ID, { attribution: MAP_ATTRIBUTION });
 
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', handleMapClick);
 
-    const syncBubble = () => {
-      if (selectedVesselRef.current) {
-        updateBubblePosition(selectedVesselRef.current);
-      }
-    };
     // Search results open at RESULT_MAP_ZOOM; vessel names show from there in.
-    const onZoomEnd = () => {
-      syncBubble();
-      syncMarketNames(map, { minZoom: RESULT_MAP_ZOOM });
-    };
-    map.on('move', syncBubble);
-    map.on('zoom', syncBubble);
-    map.on('moveend', syncBubble);
+    const onZoomEnd = () => syncMarketNames(map, { minZoom: RESULT_MAP_ZOOM });
     map.on('zoomend', onZoomEnd);
 
     mapRef.current = map;
     syncMarketNames(map, { minZoom: RESULT_MAP_ZOOM });
     const stopDeclutter = attachNameDeclutter(map);
+    const stopSizeWatch = observeMapSize(map);
 
     return () => {
       map.off('click', handleMapClick);
-      map.off('move', syncBubble);
-      map.off('zoom', syncBubble);
-      map.off('moveend', syncBubble);
       map.off('zoomend', onZoomEnd);
       stopDeclutter();
+      stopSizeWatch();
       basemap.remove();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
     };
-  }, [handleMapClick, updateBubblePosition]);
+  }, [handleMapClick]);
 
   const origin = vesselField(selectedVessel, 'OriginDeclared');
   const dest = vesselField(selectedVessel, 'DestDeclared');
@@ -363,7 +361,7 @@ export default function VesselPositionPage() {
   const lngStr = vesselField(selectedVessel, 'Longitude');
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page} ${MAP_PAGE_CLASS}`}>
       <PageHeaderActions deps={[showReset]}>
         {showReset ? (
           <HeaderFilterControls>
@@ -374,6 +372,11 @@ export default function VesselPositionPage() {
       <LoadingOverlay show={loading} />
 
       <div ref={mapWrapRef} className={styles.mapWrap}>
+        <MapToolbar fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen}>
+          {fullscreen && showReset ? (
+            <Button variant="primary" label="Reset" onClick={handleReset} />
+          ) : null}
+        </MapToolbar>
         <div ref={mapContainerRef} className={styles.map} aria-label="Vessel positions map" />
         {!showReset && !modalOpen ? (
           // Same prompt as Legacy vessel_positions.php: the map stays empty until a search.
@@ -381,65 +384,22 @@ export default function VesselPositionPage() {
         ) : null}
         <MapLegend themeId={MAP_THEME_ID} />
 
-        {selectedVessel && bubblePos && !panelOpen ? (
-          <div
-            className={styles.bubble}
-            style={{ left: bubblePos.left, top: bubblePos.top }}
-            role="dialog"
-            aria-label={`${vesselDisplayName(selectedVessel)} summary`}
+        {selectedVessel && !panelOpen ? (
+          <VesselCard
+            title={vesselDisplayName(selectedVessel)}
+            subtitle={[imo && `IMO ${imo}`, mmsi && `MMSI ${mmsi}`, flag].filter(Boolean).join(' · ')}
+            onClose={clearSelection}
           >
-            <div className={styles.bubbleTop}>
-              <div className={styles.bubbleVessel}>{vesselDisplayName(selectedVessel)}</div>
-            </div>
-
-            {(origin || dest) ? (
-              <>
-                <p className={styles.bubbleLegLabel}>Current leg</p>
-                <div className={styles.bubbleLeg}>
-                  {origin ? <span className={`${styles.tag} ${styles.tagFrom}`}>{origin}</span> : null}
-                  {origin && dest ? <span className={styles.bubbleArrow}>→</span> : null}
-                  {dest ? <span className={`${styles.tag} ${styles.tagTo}`}>{dest}</span> : null}
-                </div>
-              </>
-            ) : null}
-
-            <div className={styles.bubbleMeta}>
-              {eta ? (
-                <div className={styles.bubbleMetaRow}>
-                  <span>ETA</span>
-                  <span>{eta}</span>
-                </div>
-              ) : null}
-              {imo ? (
-                <div className={styles.bubbleMetaRow}>
-                  <span>IMO</span>
-                  <span>{imo}</span>
-                </div>
-              ) : null}
-              {lastPos ? (
-                <div className={styles.bubbleMetaRow}>
-                  <span>Last pos</span>
-                  <span>{lastPos}</span>
-                </div>
-              ) : null}
-              {!eta && !imo && !lastPos ? (
-                <div className={styles.bubbleMetaRow}>
-                  <span>Position</span>
-                  <span>
-                    {latStr || '—'}, {lngStr || '—'}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-
-            <button
-              type="button"
-              className={styles.btnDetails}
-              onClick={() => setPanelOpen(true)}
-            >
-              View Full Details
-            </button>
-          </div>
+            <CardLeg from={origin} to={dest} />
+            <CardFacts
+              rows={[
+                ['ETA', eta],
+                ['Last position', lastPos],
+                ['Position', !eta && !lastPos ? `${latStr || '—'}, ${lngStr || '—'}` : ''],
+              ]}
+            />
+            <CardAction onClick={() => setPanelOpen(true)}>View Full Details</CardAction>
+          </VesselCard>
         ) : null}
       </div>
 

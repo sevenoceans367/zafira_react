@@ -803,8 +803,8 @@ describe('worksheet CP Date, Laycan, voyage terms and Ops PIC (Spot flow, owner 
   it('Ops PIC is required, must be an internal or management user, and needs a compare row', async () => {
     resetTcContractTypeMigrationStateForTests('ready');
     for (const [operatorId, options, status, pattern] of [
-      ['', {}, 400, /Select the Ops PIC/],
-      ['0', {}, 400, /Select the Ops PIC/],
+      ['', {}, 400, /Select the Operator/],
+      ['0', {}, 400, /Select the Operator/],
       ['999', {}, 400, /not an internal or management user/],
       ['83', { compareRows: 0 }, 404, /Ops TC entry not found/],
     ]) {

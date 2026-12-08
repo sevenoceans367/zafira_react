@@ -6,6 +6,9 @@ export const mapFrameStyles = styles;
 /** Class names for a map page root: fills the page and stays visible in full screen. */
 export const MAP_PAGE_CLASS = `${styles.page} zafira-map-page`;
 
+/** Class for the map's own box (the element holding the map, toolbar, key and card). */
+export const MAP_FRAME_CLASS = styles.frame;
+
 const ENTER_ICON = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
@@ -24,7 +27,7 @@ const EXIT_ICON = (
  */
 export function MapToolbar({ fullscreen, onToggleFullscreen, children = null }) {
   return (
-    <div className={styles.toolbar}>
+    <div className={`${styles.toolbar}${children ? ` ${styles.toolbarWide}` : ''}`}>
       {children}
       <button
         type="button"

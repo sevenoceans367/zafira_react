@@ -20,6 +20,11 @@
   padding: 0;
 }
 
+/* The map's own box: narrow-map rules below follow its width, not the window's. */
+.frame {
+  container-type: inline-size;
+}
+
 /* Top-right row: the full screen button, plus the page's own controls while in full screen. */
 .toolbar {
   position: absolute;
@@ -267,6 +272,21 @@
 .cardAction:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(39, 70, 112, 0.3);
+}
+
+/* On a narrow map the toolbar with the page controls (full screen) would cover the Map Style switch
+   at the top left, so it drops to a second row and the card moves down with it. */
+@container (max-width: 720px) {
+  .toolbarWide {
+    top: 58px;
+  }
+}
+
+/* Phones keep the card along the bottom (media query below). */
+@container (min-width: 601px) and (max-width: 720px) {
+  .toolbarWide ~ .card {
+    top: 106px;
+  }
 }
 
 @media (max-width: 600px) {

@@ -61,6 +61,7 @@ import {
   CardAction,
   CardFacts,
   CardLeg,
+  MAP_FRAME_CLASS,
   MAP_PAGE_CLASS,
   MapToolbar,
   VesselCard,
@@ -1222,7 +1223,7 @@ export default function LiveVesselMapPage() {
 
       <div
         ref={mapWrapRef}
-        className={`${styles.mapWrap}${mapStyle === 'dark' ? ` ${styles.mapWrapDark}` : ''}`}
+        className={`${styles.mapWrap} ${MAP_FRAME_CLASS}${mapStyle === 'dark' ? ` ${styles.mapWrapDark}` : ''}`}
       >
         <LiveVesselMapControls
           mapStyle={mapStyle}

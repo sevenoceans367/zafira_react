@@ -23,6 +23,7 @@ import {
   CardAction,
   CardFacts,
   CardLeg,
+  MAP_FRAME_CLASS,
   MAP_PAGE_CLASS,
   MapToolbar,
   VesselCard,
@@ -371,7 +372,7 @@ export default function VesselPositionPage() {
       </PageHeaderActions>
       <LoadingOverlay show={loading} />
 
-      <div ref={mapWrapRef} className={styles.mapWrap}>
+      <div ref={mapWrapRef} className={`${styles.mapWrap} ${MAP_FRAME_CLASS}`}>
         <MapToolbar fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen}>
           {fullscreen && showReset ? (
             <Button variant="primary" label="Reset" onClick={handleReset} />

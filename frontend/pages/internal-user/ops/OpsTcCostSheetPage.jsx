@@ -5,6 +5,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { fetchOpsTcCostSheet, saveOpsTcCostSheet } from '../../../services/opsTc.js';
 import { fetchTcEstimate } from '../../../services/tcEstimates.js';
 import TcWorksheetView from '../tc/TcWorksheetView.jsx';
+import { daysOnlyExtensionRows } from '../tc/tcPeriodExtensions.js';
 import { blankWorksheetDates, formToCostSheetBody, loadedWorksheetHeader } from './opsTcCostSheetBody.js';
 import styles from './OpsPages.module.css';
 
@@ -82,6 +83,18 @@ export function worksheetVendorErrors(payload) {
     if (row.description && row.amount && !row.vendor) errors.push(`Select the vendor for TC expense row ${index + 1}.`);
   });
   return errors;
+}
+
+/**
+ * Save/Submit checks: the vendors above, and no Add Period Trip Schedule row with days only. The server keeps a
+ * row only with a date or a hire rate, so a days-only row would vanish on reload.
+ */
+export function worksheetSaveErrors(payload) {
+  const rows = daysOnlyExtensionRows(payload.form?.tcPeriodExtensions);
+  return [
+    ...worksheetVendorErrors(payload),
+    ...(rows.length ? [`Enter the delivery dates or the hire rate for ${rows.join('; ')}.`] : []),
+  ];
 }
 
 /** Ops TC Financials: the TC worksheet in the SOPF Edit TC Recap layout (TcWorksheetView). */
@@ -209,7 +222,7 @@ export default function OpsTcCostSheetPage() {
       listHref={backHref}
       pageTitle={title}
       onSave={handleSave}
-      validate={worksheetVendorErrors}
+      validate={worksheetSaveErrors}
       vendorLocks={sheetMeta.vendorLocks || null}
     />
   );

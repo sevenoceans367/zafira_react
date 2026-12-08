@@ -17,7 +17,7 @@ import { getUser } from '@bainbridge/shared-auth';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import { periodContractAppPath } from '../../../constants/periodContractModule.js';
 import { fetchOpsTcOperators } from '../../../services/opsTc.js';
-import { fetchTcBusinessTypes, hasDateValue, resolveXRate } from '../../../services/tcEstimates.js';
+import { fetchTcBusinessTypes, hasDateValue, hireRateForOffHireEvent, resolveXRate } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
 import { fetchVesselEstimatePrefill } from '../../../services/estimateDetail.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
@@ -38,6 +38,19 @@ import {
   EMPTY_OFF,
   updateRow,
 } from './tcCalcForm.js';
+import {
+  EXT_EMPTY_HIRE,
+  EXT_EMPTY_OFF,
+  EXT_EMPTY_OFF_BUNKER,
+  emptyTcPeriodExtension,
+  emptyTcPeriodTerms,
+  normalizeLoadedExtensions,
+  resolveHirePeriod,
+  resolveOffHire,
+  summarizeHirePeriodRows,
+  summarizeOffHireRows,
+} from './tcPeriodExtensions.js';
+import { getTcAddRowBlockMessage } from './tcRecapValidation.js';
 import { buildTcResultsRows, formatResult, tcResultsPanels } from './tcResultsRows.js';
 import {
   DateField,
@@ -71,6 +84,8 @@ const CONTRACT_TYPE_OPTIONS = [
  * (owner rule, 9 Dec: "whatever the recap allows"), Brokerage Paid By included; a closed sheet locks them all.
  */
 const LOCKED_TERMS = [];
+/** Add Period (Extension) blocks: the same rule; the terms are saved in the extension JSON. */
+const EXT_LOCKED_TERMS = [];
 /** TC Terms for Voyage the sheet saves (PR #107 keys), editable on an open sheet as on Spot. */
 const VOYAGE_TERMS = [
   ['speedLaden', 'Speed Laden (kts)'], ['speedBallast', 'Speed Ballast (kts)'],
@@ -141,6 +156,8 @@ export function extendWorksheetForm(form, estimate = {}) {
     ...Object.fromEntries(VESSEL_PREFILL_KEYS.map((key) => [key, estimate[key] ?? ''])),
     operatorId: estimate.operatorId != null && String(estimate.operatorId) !== '0' ? String(estimate.operatorId) : '',
     otherExpenses: estimate.otherExpenses?.length ? form.otherExpenses : [{ ...EMPTY_WS_EXPENSE }],
+    // Add Period (Extension) blocks: editable here and saved with the sheet (TC_PERIOD_EXT_JSON).
+    tcPeriodExtensions: normalizeLoadedExtensions(estimate.tcPeriodExtensions),
   };
 }
 
@@ -410,6 +427,106 @@ export default function TcWorksheetView({
       return { ...prev, offHires };
     });
   };
+
+  // Add Period (Extension) blocks: the TC Recap's handlers (TcFixtureFormPage.jsx patchExtension … addTcPeriodExtension).
+  const blockAlert = async (kind, rows) => {
+    const block = getTcAddRowBlockMessage(kind, rows || []);
+    if (block) await alert({ title: 'Alert', message: block, confirmLabel: 'OK' });
+    return Boolean(block);
+  };
+  const patchExtension = (extIndex, updater) => {
+    if (readOnly) return;
+    setForm((prev) => {
+      const list = [...(prev.tcPeriodExtensions || [])];
+      list[extIndex] = updater(list[extIndex] || emptyTcPeriodExtension());
+      return { ...prev, tcPeriodExtensions: list };
+    });
+  };
+  const addTcPeriodExtension = () => {
+    if (readOnly) return;
+    setForm((prev) => ({ ...prev, tcPeriodExtensions: [...(prev.tcPeriodExtensions || []), emptyTcPeriodExtension()] }));
+  };
+  const removeTcPeriodExtension = (extIndex) => {
+    if (readOnly) return;
+    setForm((prev) => ({
+      ...prev,
+      tcPeriodExtensions: (prev.tcPeriodExtensions || []).filter((_, i) => i !== extIndex),
+    }));
+  };
+  const patchExtensionTerm = (extIndex, key, value) => patchExtension(extIndex, (period) => ({
+    ...period,
+    terms: { ...emptyTcPeriodTerms(), ...period.terms, [key]: value },
+  }));
+  const patchExtensionHire = (extIndex, hireIndex, patch) => patchExtension(extIndex, (period) => ({
+    ...period,
+    hirePeriods: updateRow(period.hirePeriods || [{ ...EXT_EMPTY_HIRE }], hireIndex, patch)
+      .map((row) => resolveHirePeriod(row, period.terms?.exchangeRate ?? 1)),
+  }));
+  const addExtensionHire = async (extIndex) => {
+    if (readOnly || await blockAlert('hirePeriods', form.tcPeriodExtensions?.[extIndex]?.hirePeriods)) return;
+    patchExtension(extIndex, (period) => ({ ...period, hirePeriods: [...(period.hirePeriods || []), { ...EXT_EMPTY_HIRE }] }));
+  };
+  const patchExtensionOffHire = (extIndex, offIndex, patch) => patchExtension(extIndex, (period) => {
+    const current = (period.offHires || [{ ...EXT_EMPTY_OFF }])[offIndex] || { ...EXT_EMPTY_OFF };
+    const nextPatch = { ...patch };
+    const has = (key) => Object.prototype.hasOwnProperty.call(patch, key);
+    if ((has('from') || has('to')) && !has('hireRate')) {
+      nextPatch.hireRate = hireRateForOffHireEvent({
+        from: has('from') ? patch.from : current.from,
+        to: has('to') ? patch.to : current.to,
+        hirePeriods: period.hirePeriods,
+        fallback: '',
+      });
+    }
+    return {
+      ...period,
+      offHires: updateRow(period.offHires || [{ ...EXT_EMPTY_OFF }], offIndex, nextPatch)
+        .map((row) => resolveOffHire(row, period.terms?.exchangeRate ?? 1)),
+    };
+  });
+  const addExtensionOffHire = async (extIndex) => {
+    const period = form.tcPeriodExtensions?.[extIndex] || emptyTcPeriodExtension();
+    if (readOnly || await blockAlert('offHires', period.offHires)) return;
+    patchExtension(extIndex, (p) => ({
+      ...p,
+      offHires: [
+        ...(p.offHires || []),
+        resolveOffHire({
+          ...EXT_EMPTY_OFF,
+          vendorId: form.charterer || '',
+          hireRate: hireRateForOffHireEvent({ hirePeriods: p.hirePeriods, fallback: '' }),
+        }),
+      ],
+    }));
+  };
+  const patchExtensionOffBunker = (extIndex, offIndex, bunkerIndex, patch) => patchExtension(extIndex, (period) => {
+    const offHires = [...(period.offHires || [{ ...EXT_EMPTY_OFF }])];
+    const offRow = { ...offHires[offIndex] };
+    const bunkers = updateRow(offRow.bunkers || [], bunkerIndex, patch).map((row) => ({
+      ...row,
+      amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
+    }));
+    offHires[offIndex] = resolveOffHire({ ...offRow, bunkers });
+    return { ...period, offHires };
+  });
+  const addExtensionOffBunkers = (extIndex, offIndex) => patchExtension(extIndex, (period) => {
+    const offHires = [...(period.offHires || [{ ...EXT_EMPTY_OFF }])];
+    const offRow = { ...offHires[offIndex] };
+    const existing = offRow.bunkers || [];
+    offHires[offIndex] = {
+      ...offRow,
+      bunkers: existing.length ? [...existing, { ...EXT_EMPTY_OFF_BUNKER }] : defaultOffHireBunkers(lookups?.bunkers),
+      bunkersOpen: true,
+    };
+    return { ...period, offHires };
+  });
+  const removeExtensionOffBunker = (extIndex, offIndex, bunkerIndex) => patchExtension(extIndex, (period) => {
+    const offHires = [...(period.offHires || [{ ...EXT_EMPTY_OFF }])];
+    const offRow = { ...offHires[offIndex] };
+    const bunkers = (offRow.bunkers || []).filter((_, i) => i !== bunkerIndex);
+    offHires[offIndex] = { ...offRow, bunkers, bunkersOpen: bunkers.length > 0 ? offRow.bunkersOpen : false };
+    return { ...period, offHires };
+  });
 
   const onChartererChange = (value) => {
     if (readOnly || !isMgmt) return;
@@ -845,7 +962,63 @@ export default function TcWorksheetView({
                   hideOffHireCharterer
                   readOnly={readOnly}
                 />
+                {form.tcPeriodExtensions.map((period, extIndex) => {
+                  const extRate = period.terms?.exchangeRate ?? form.calc.exchangeRate;
+                  return (
+                    <TcPeriodBlock
+                      key={`tc-period-ext-${extIndex}`}
+                      periodNumber={extIndex + 2}
+                      onRemove={() => removeTcPeriodExtension(extIndex)}
+                      terms={{ ...emptyTcPeriodTerms(), ...period.terms }}
+                      // Locked as on Period 1: the worksheet does not edit Laycan or Brokerage Paid By.
+                      lockedTerms={EXT_LOCKED_TERMS}
+                      laycanWithTime={false}
+                      onTermChange={(key, value) => {
+                        if (!EXT_LOCKED_TERMS.includes(key)) patchExtensionTerm(extIndex, key, value);
+                      }}
+                      hirePeriods={period.hirePeriods}
+                      hireTotals={summarizeHirePeriodRows(period.hirePeriods, extRate)}
+                      onPatchHire={(hireIndex, patch) => patchExtensionHire(extIndex, hireIndex, patch)}
+                      onAddHire={() => addExtensionHire(extIndex)}
+                      onRemoveHire={(hireIndex) => patchExtension(extIndex, (p) => ({
+                        ...p,
+                        hirePeriods: (p.hirePeriods || []).length > 1
+                          ? p.hirePeriods.filter((_, i) => i !== hireIndex)
+                          : [{ ...EXT_EMPTY_HIRE }],
+                      }))}
+                      offHires={period.offHires}
+                      offTotals={summarizeOffHireRows(period.offHires, extRate)}
+                      onPatchOff={(offIndex, patch) => patchExtensionOffHire(extIndex, offIndex, patch)}
+                      onAddOff={() => addExtensionOffHire(extIndex)}
+                      onRemoveOff={(offIndex) => patchExtension(extIndex, (p) => ({
+                        ...p,
+                        offHires: (p.offHires || []).length > 1
+                          ? p.offHires.filter((_, i) => i !== offIndex)
+                          : [{ ...EXT_EMPTY_OFF }],
+                      }))}
+                      onPatchOffBunker={(offIndex, bIndex, patch) => patchExtensionOffBunker(extIndex, offIndex, bIndex, patch)}
+                      onAddOffBunkers={(offIndex) => addExtensionOffBunkers(extIndex, offIndex)}
+                      onRemoveOffBunker={(offIndex, bIndex) => removeExtensionOffBunker(extIndex, offIndex, bIndex)}
+                      resolveHirePeriod={(row) => resolveHirePeriod(row, extRate)}
+                      resolveOffHire={(row) => resolveOffHire(row, extRate)}
+                      emptyHire={{ ...EXT_EMPTY_HIRE }}
+                      emptyOff={{ ...EXT_EMPTY_OFF }}
+                      emptyOffBunker={{ ...EXT_EMPTY_OFF_BUNKER }}
+                      currencyOptions={lookups?.currencies || []}
+                      payableByOptions={lookups?.payableBy || []}
+                      vendorOptions={vendorOptions}
+                      bunkerOptions={lookups?.bunkers || []}
+                      gradeSelectClass={gradeSelectClass}
+                      sortBunkersVlsfoFirst={sortBunkersVlsfoFirst}
+                      hideOffHireCharterer
+                      readOnly={readOnly}
+                    />
+                  );
+                })}
               </div>
+              {!readOnly ? (
+                <RowAddButton label="Add Period (Extension)" className={styles.addPeriodBtn} onClick={addTcPeriodExtension} />
+              ) : null}
             </CollapsiblePanel>
 
             <CollapsiblePanel title="TC Expenses" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.expenses}>

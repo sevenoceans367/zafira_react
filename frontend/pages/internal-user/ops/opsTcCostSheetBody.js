@@ -65,14 +65,22 @@ export function blankPlaceholderDates(rows, keys) {
 }
 
 /**
- * The server stores an empty worksheet date as 01-01-1970 08:00. The worksheet shows such a date blank, and it is
- * blanked before the form is built so the hire days are not counted from 1970.
+ * The server stores an empty worksheet date as 01-01-1970 08:00. The worksheet shows such a date blank, in Period 1
+ * and in every Add Period (Extension) block, and it is blanked before the form is built so the hire days are not
+ * counted from 1970.
  */
 export function blankWorksheetDates(detail) {
   return {
     ...detail,
     hirePeriods: blankPlaceholderDates(detail.hirePeriods, ['delDate', 'reDelDate']),
     offHires: blankPlaceholderDates(detail.offHires, ['from', 'to']),
+    tcPeriodExtensions: Array.isArray(detail.tcPeriodExtensions)
+      ? detail.tcPeriodExtensions.map((period) => ({
+        ...period,
+        hirePeriods: blankPlaceholderDates(period.hirePeriods, ['delDate', 'reDelDate']),
+        offHires: blankPlaceholderDates(period.offHires, ['from', 'to']),
+      }))
+      : detail.tcPeriodExtensions,
   };
 }
 

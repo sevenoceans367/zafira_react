@@ -137,6 +137,24 @@ describe('blankWorksheetDates', () => {
     assert.equal(detail.hirePeriods[0].delDate, '01-01-1970 08:00');
   });
 
+  it('blanks the placeholder in Add Period (Extension) blocks too', () => {
+    const detail = {
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '1' },
+        hirePeriods: [{ delDate: '01-01-1970 08:00', reDelDate: '01-01-1970 08:00', days: '5', hireRate: '15000' }],
+        offHires: [{ reason: 'Delay', from: '01-01-1970 08:00', to: '02-01-2027 10:00' }],
+      }],
+    };
+    const [period] = blankWorksheetDates(detail).tcPeriodExtensions;
+    assert.deepEqual(period.terms, { exchangeRate: '1' });
+    assert.equal(period.hirePeriods[0].delDate, '');
+    assert.equal(period.hirePeriods[0].reDelDate, '');
+    assert.equal(period.hirePeriods[0].days, '5');
+    assert.equal(period.offHires[0].from, '');
+    assert.equal(period.offHires[0].to, '02-01-2027 10:00');
+    assert.equal(blankWorksheetDates({}).tcPeriodExtensions, undefined);
+  });
+
   it('leaves missing lists and keys alone', () => {
     assert.equal(blankPlaceholderDates(undefined, ['delDate']), undefined);
     assert.deepEqual(blankPlaceholderDates([{ amount: '1' }], ['delDate']), [{ amount: '1' }]);

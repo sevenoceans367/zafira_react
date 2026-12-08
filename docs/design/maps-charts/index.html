@@ -423,8 +423,9 @@ table.where tbody th { font-weight: 600; }
         <li><a href="#m1">Map style<span class="built-dot" title="Being built"></span></a></li>
         <li><a href="#m2">Vessel icons<span class="built-dot" title="Being built"></span></a></li>
         <li><a href="#m3">Route lines<span class="built-dot" title="Being built"></span></a></li>
-        <li><a href="#m4">Distance calculator</a></li>
+        <li><a href="#m4">Distance calculator<span class="live" title="Voting open"></span></a></li>
         <li><a href="#m5">Route and position data</a></li>
+        <li><a href="#m6">Vessel card<span class="live" title="Voting open"></span></a></li>
       </ol>
     </div>
     <div>
@@ -453,7 +454,7 @@ table.where tbody th { font-weight: 600; }
         <div class="built-body">
           <ul class="build-picks">
             <li><b><a href="#m1">Map style</a></b><span>Ocean first in light mode, Night ops in dark mode.</span></li>
-            <li><b><a href="#m2">Vessel icons</a></b><span>Heading arrows. What clicking a vessel shows is a new vote.</span></li>
+            <li><b><a href="#m2">Vessel icons</a></b><span>Heading arrows. What clicking a vessel shows is a new vote, <a href="#m6">Vessel card</a>.</span></li>
             <li><b><a href="#m3">Route lines</a></b><span>Sailed and to go, with no card on the line.</span></li>
           </ul>
           <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
@@ -471,10 +472,11 @@ table.where tbody th { font-weight: 600; }
           <h3>Maps and routes</h3>
           <ol>
             <li><a href="#m1"><span class="code-tag">M1</span><span class="t">Map style</span><span class="chip built">Being built</span><span class="q">The background map every V5 map uses</span></a></li>
-            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip built">Being built</span><span class="q">How a vessel looks and what clicking it shows</span></a></li>
+            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip built">Being built</span><span class="q">How a vessel looks on the map</span></a></li>
             <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chip built">Being built</span><span class="q">How a voyage route is drawn</span></a></li>
-            <li><a href="#m4"><span class="code-tag">M4</span><span class="t">Distance calculator</span><span class="chip">Not started</span><span class="q">The route calculator behind Sync on a port leg</span></a></li>
+            <li><a href="#m4"><span class="code-tag">M4</span><span class="t">Distance calculator</span><span class="chip voting">Voting open</span><span class="q">The route calculator behind Sync on a port leg</span></a></li>
             <li><a href="#m5"><span class="code-tag">M5</span><span class="t">Route and position data</span><span class="chip">Not started</span><span class="q">Where route and position data comes from</span></a></li>
+            <li><a href="#m6"><span class="code-tag">M6</span><span class="t">Vessel card</span><span class="chip voting">Voting open</span><span class="q">What clicking a vessel shows</span></a></li>
           </ol>
         </div>
         <div>
@@ -504,7 +506,7 @@ table.where tbody th { font-weight: 600; }
               <td><code>/internal-user/live-vessels</code><span class="sub"><code>live-vessel-map/LiveVesselMapPage.jsx</code></span></td>
               <td>Leaflet 1.9, CARTO raster tiles</td>
               <td>Fleet from DB; positions from NavAPI AIS; routes from SeaMetrix <span class="flag live">Live</span></td>
-              <td><a class="tag" href="#m1">M1</a><a class="tag" href="#m2">M2</a><a class="tag" href="#m3">M3</a><a class="tag" href="#m5">M5</a></td>
+              <td><a class="tag" href="#m1">M1</a><a class="tag" href="#m2">M2</a><a class="tag" href="#m3">M3</a><a class="tag" href="#m5">M5</a><a class="tag" href="#m6">M6</a></td>
             </tr>
             <tr>
               <th scope="row">Open Vessels<span class="sub">SOPF menu</span></th>
@@ -1219,7 +1221,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M4 -->
     <section class="decision" id="m4">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M4</span><span class="chip">Not started</span></div>
+        <div class="d-tags"><span class="code-tag">M4</span><span class="chip voting">Voting open</span></div>
         <h2>Distance calculator</h2>
         <p class="ask">How should the route calculator behind Sync on a port leg work?</p>
         <p class="where">Used in Spot Estimate add and edit, and on voyage cost sheet legs.</p>
@@ -1249,8 +1251,129 @@ table.where tbody th { font-weight: 600; }
             </ul>
           </div>
         </div>
-        <p class="empty-slot">No designs yet.</p>
       </div>
+
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">8 Dec 2026, five options, voting open</span></summary>
+        <div class="round-body">
+          <p>The route popup that Sync opens on a port leg. Each option works with the same six settings V5 has today. Routes and distances are real SeaMetrix results for Mumbai to Rotterdam via Suez and via the Cape, and for Estimate 39. Speeds and anything else made up are marked sample on the page.</p>
+          <div class="options">
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-calculator-light.png" aria-label="Open full size: Calculator panel"><img src="designs/m4-calculator-light.png" alt="Settings in a column on the left, the distance, sea days, SECA distance and canals pinned above the map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-calculator-dark.png" aria-label="Open full size: Calculator panel, dark"><img src="designs/m4-calculator-dark.png" alt="Calculator panel in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-calculator-state.png" aria-label="Open full size: Calculator panel, settings changed"><img src="designs/m4-calculator-state.png" alt="Suez Canal unticked: a banner says the figures are for the old settings and the Calculate button turns orange" width="1440" height="900" loading="lazy"></button><figcaption><b>Settings changed</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Calculator panel</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m4-calculator.webm designs/video/m4-calculator-dark.webm" data-title="Calculator panel">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Settings sit in a column, the result is pinned above the map. Change a setting and the result is marked out of date until you press Calculate.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Always clear whether the figures match the settings.</li><li>Result, map and settings on one screen.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>One route at a time, so comparing means noting numbers down.</li><li>The 15 passages are still a checklist.</li></ul></div>
+              </div>
+            </article>
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-compare-light.png" aria-label="Open full size: Compare routes"><img src="designs/m4-compare-light.png" alt="Via Suez and via the Cape drawn together, with a table that sets their distance, sea days, SECA distance and canals side by side" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-compare-dark.png" aria-label="Open full size: Compare routes, dark"><img src="designs/m4-compare-dark.png" alt="Compare routes in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-compare-state.png" aria-label="Open full size: Compare routes, add a route"><img src="designs/m4-compare-state.png" alt="The settings for a new route open over the table" width="1440" height="900" loading="lazy"></button><figcaption><b>Add a route</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Compare routes</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m4-compare.webm designs/video/m4-compare-dark.webm" data-title="Compare routes">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Up to three routes for the same leg sit side by side, on the map and in a table. Add a route by changing a setting, then pick the one that goes into the estimate.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Suez or the Cape in one look, with the difference in NM and sea days.</li><li>Hover a column to light its line, or a line to light its column.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Each extra route is one more SeaMetrix call.</li><li>On a phone the table scrolls sideways.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-map-first-light.png" aria-label="Open full size: Map first"><img src="designs/m4-map-first-light.png" alt="The map fills the popup, ports in a floating bar, canals and straits as buttons on the map, the result in a bar along the bottom" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-map-first-dark.png" aria-label="Open full size: Map first, dark"><img src="designs/m4-map-first-dark.png" alt="Map first in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-map-first-state.png" aria-label="Open full size: Map first, suez blocked"><img src="designs/m4-map-first-state.png" alt="Suez Canal crossed out on the map, the route goes round the Cape, and the bar shows 4,630.51 NM longer with Undo" width="1440" height="900" loading="lazy"></button><figcaption><b>Suez blocked</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Map first</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m4-map-first.webm designs/video/m4-map-first-dark.webm" data-title="Map first">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>The map fills the popup. Click a canal or strait on the map to block it. The route recalculates at once, with Undo.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Passages are shown where they are, not in a list.</li><li>No Calculate step.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Every click is a SeaMetrix call.</li><li>Passages outside the view sit in a separate list.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-inline-light.png" aria-label="Open full size: In the leg row"><img src="designs/m4-inline-light.png" alt="Estimate 39 port rotation with each leg showing distance, a small route drawing and canals; leg 2 open with a map and settings" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-inline-dark.png" aria-label="Open full size: In the leg row, dark"><img src="designs/m4-inline-dark.png" alt="In the leg row in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-inline-state.png" aria-label="Open full size: In the leg row, out of date"><img src="designs/m4-inline-state.png" alt="A changed setting strikes through the leg 2 distance and marks it out of date" width="1440" height="900" loading="lazy"></button><figcaption><b>Out of date</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>In the leg row</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m4-inline.webm designs/video/m4-inline-dark.webm" data-title="In the leg row">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>No popup. Each leg row on the estimate shows its distance, a small route drawing and its canals. Route opens the row in place with a map and the settings.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>All legs and the total in one table. The total matches V5: 3,371.40 NM.</li><li>An out of date distance is marked in its own row.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The map is small.</li><li>Changes the Spot Estimate page, not just the popup.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-log-light.png" aria-label="Open full size: Results log"><img src="designs/m4-log-light.png" alt="Settings as chips above the map, and a log of three results beside it, one marked as going into the estimate" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-log-dark.png" aria-label="Open full size: Results log, dark"><img src="designs/m4-log-dark.png" alt="Results log in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m4-log-state.png" aria-label="Open full size: Results log, changing a chip"><img src="designs/m4-log-state.png" alt="The passages chip open with Suez Canal unticked; the Calculate button counts one change" width="1440" height="900" loading="lazy"></button><figcaption><b>Changing a chip</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">E</span><h4>Results log</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m4-log.webm designs/video/m4-log-dark.webm" data-title="Results log">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Settings are chips above the map; each opens just that setting. Every Calculate adds a row to a results log, and any row can go into the estimate.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Earlier results stay one click away.</li><li>Hover a row to see its line on the map.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>The log is lost when the popup closes, unless we save it.</li><li>A chip hides what the setting means until you open it.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col">A · Calculator</th><th scope="col" class="rec-col">B · Compare</th><th scope="col">C · Map first</th><th scope="col">D · Leg row</th><th scope="col">E · Log</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Result without scrolling</th><td><span class="yes">Yes</span></td><td class="rec-col"><span class="yes">Yes</span></td><td>Bottom bar</td><td>In the row</td><td><span class="yes">Yes</span></td></tr>
+                  <tr><th scope="row">NM, two decimals like the estimate</th><td><span class="yes">Yes</span></td><td class="rec-col"><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+                  <tr><th scope="row">Routes side by side</th><td><span class="no">No</span></td><td class="rec-col">Up to 3</td><td>Undo only</td><td><span class="no">No</span></td><td>One after another</td></tr>
+                  <tr><th scope="row">Settings changed signal</th><td>Banner, orange Calculate</td><td class="rec-col">Column shows Calculating</td><td>Recalculates at once</td><td>Out of date in the row</td><td>Calculate counts changes</td></tr>
+                  <tr><th scope="row">SeaMetrix calls</th><td>One per Calculate</td><td class="rec-col">One per route</td><td>One per click</td><td>One per Calculate</td><td>One per Calculate</td></tr>
+                  <tr><th scope="row">Where it lives</th><td>Popup</td><td class="rec-col">Popup</td><td>Full-size popup</td><td>Estimate page</td><td>Popup</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: B</h4>
+            <p>It answers the question the team asks most, Suez or the Cape, without writing numbers down, and the result is in view the whole time. It should open with only the saved route, so it costs no extra SeaMetrix call until someone adds one.</p>
+          </div>
+
+          <div class="vote-host" id="m4-vote" data-vote-host="m4"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 1</summary>
+            <div class="tech-body">
+              <h5>Research</h5>
+              <ul><li>Netpas Distance lets users pick alternative routes through its routing points and has piracy avoidance options. <a href="https://netpas.net/products/detail/nd" target="_blank" rel="noopener">Netpas Distance</a></li><li>Netpas takes up to 21 ports or positions in one distance request. <a href="https://netpas.net/support/quickHelp/nd" target="_blank" rel="noopener">Netpas quick help</a></li>
+              </ul>
+              <h5>Sample data and checks</h5>
+              <ul><li>Real, from SeaMetrix through the backend's port distance service on clone 13337 (8 Dec, 10 calls): Mumbai to Rotterdam via Suez 6,408.352 NM (SECA 2,379.896 NM), via the Cape with Suez not allowed 11,038.858 NM (SECA 418.155 NM), via Suez with SECA avoidance 100% 6,410.838 NM (SECA 2,373.186 NM). Somalia zone 1 and no Somalia avoidance gave the same line, for Mumbai to Rotterdam and for Mumbai to Aqaba (2,924.961 NM).</li><li>Real, from clone 13337: Estimate 39 legs. Kandla to Mumbai 446.439 NM, 1.50 days; Mumbai to Aqaba 2,924.961 NM, 9.48 days. Total 3,371.40 NM, as V5 shows.</li><li>Sample: the 12.5 kn speed for sea days, the Mumbai to Rotterdam leg itself (not on an estimate in the test data), the hand-drawn line for leg 1 in D, leg 3 in D (its line joins the real Suez route at the Gulf of Suez), and result times in E. Other setting changes show the nearest real route.</li><li>Checks: 0 console errors and no sideways scroll at 1440 and 1280 on all 15 shots. Escape closes each popup and each popover. Deuteranopia check on B: the routes stay apart by line pattern (solid, dashed, dotted) as well as colour. Code: <code>prototypes/src/map-distance-*.js</code>, shared <code>map-distance-kit.js</code>; clips from <code>scripts/record-maps.mjs</code> with <code>:demo</code>.</li>
+              </ul>
+              <p class="muted">Phone width checked for B only (390 px): it works, but the table scrolls sideways and the map is 240 px high. A phone version would stack the routes as cards.</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
       <details class="tech">
         <summary>Technical details</summary>
         <div class="tech-body"><ul>
@@ -1318,6 +1441,167 @@ table.where tbody th { font-weight: 600; }
         </div>
       </details>
       <div data-notes-host="m5"></div>
+    </section>
+
+    <!-- M6 -->
+    <section class="decision" id="m6">
+      <div class="d-head">
+        <div class="d-tags"><span class="code-tag">M6</span><span class="chip voting">Voting open</span></div>
+        <h2>Vessel card</h2>
+        <p class="ask">What should clicking a vessel show?</p>
+        <p class="where">Used on Vessels on Water. It follows the vessel icons being built in PR #99.</p>
+      </div>
+      <div class="part">
+        <h3>Today</h3>
+        <div class="shots">
+          <figure class="shot"><button class="shot-open" type="button" data-full="baseline/live-map-selected.png" aria-label="Open full size: selected vessel popup today"><img src="baseline/live-map-selected.png" alt="POLYAIGOS selected, with a summary popup above its orange pin" width="1440" height="900" loading="lazy"></button><figcaption><b>V5 today</b>Summary popup</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="baseline/live-map-details.png" aria-label="Open full size: vessel details panel today"><img src="baseline/live-map-details.png" alt="Full Details side panel with Voyage, Commercial Info, Financials and Agent sections" width="1440" height="900" loading="lazy"></button><figcaption><b>V5 today</b>Full Details panel</figcaption></figure>
+          <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light-selected.png" aria-label="Open full size: selected vessel in PR #99"><img src="designs/built/pr99-live-light-selected.png" alt="The PR #99 map with a heading arrow selected and today's popup on top" width="1440" height="900" loading="lazy"></button><figcaption><b>In PR #99</b>New map and icons, same popup</figcaption></figure>
+        </div>
+        <div class="two">
+          <div>
+            <h4>What is wrong today</h4>
+            <ul>
+              <li>The popup and the Full Details panel repeat each other, and neither shows how far along the leg the vessel is.</li>
+              <li>A long port name pushes the leg arrow onto its own line.</li>
+              <li>The details panel shows a dash for TCE and P&amp;L on this voyage.</li>
+              <li>Nothing says how old the position is.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>What we need to decide</h4>
+            <ul class="todo-list">
+              <li>Where the card opens, and how much map it covers.</li>
+              <li>What it shows first, and what moves behind All details.</li>
+              <li>How to reach the next vessel, by keyboard too.</li>
+              <li>How it works on a phone.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">8 Dec 2026, five options, voting open</span></summary>
+        <div class="round-body">
+          <p>What clicking a vessel shows on Vessels on Water, on the look and vessel icons being built in PR #99. Every option uses only fields V5 has today. ETA and port dates are not in V5 yet and are labelled so. There is no AIS feed on the test stack, so positions, speed, course and position age are sample, and so are TCE and P&amp;L.</p>
+          <div class="options">
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-anchored-light.png" aria-label="Open full size: Card at the vessel"><img src="designs/m6-anchored-light.png" alt="A card beside POLYAIGOS with the leg as progress, speed, course, position age, TCE, P&L and two buttons; the route stays visible" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-anchored-dark.png" aria-label="Open full size: Card at the vessel, dark"><img src="designs/m6-anchored-dark.png" alt="Card at the vessel in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-anchored-state.png" aria-label="Open full size: Card at the vessel, all details"><img src="designs/m6-anchored-state.png" alt="All details opens every V5 field for POLYAIGOS in a side drawer" width="1440" height="900" loading="lazy"></button><figcaption><b>All details</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Card at the vessel</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m6-anchored.webm designs/video/m6-anchored-dark.webm" data-title="Card at the vessel">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Today's popup, rebuilt. It opens at the corner of the vessel that keeps the route clear, and shows progress, speed, course, position age, TCE and P&amp;L. All details opens every field.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>The smallest change from today.</li><li>The map stays usable around it, and Escape closes it.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>It covers part of the map while open.</li><li>On a phone it covers most of the screen.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-docked-light.png" aria-label="Open full size: Docked panel"><img src="designs/m6-docked-light.png" alt="A panel on the right with POLYAIGOS: progress, AIS values, TCE and P&L, voyage and commercial details, beside the working map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-docked-dark.png" aria-label="Open full size: Docked panel, dark"><img src="designs/m6-docked-dark.png" alt="Docked panel in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-docked-state.png" aria-label="Open full size: Docked panel, nothing selected"><img src="designs/m6-docked-state.png" alt="With no vessel selected the panel lists the fleet" width="1440" height="900" loading="lazy"></button><figcaption><b>Nothing selected</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>Docked panel</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m6-docked.webm designs/video/m6-docked-dark.webm" data-title="Docked panel">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>One panel on the right replaces both the popup and Full Details. Previous and Next step through the fleet; with nothing selected it lists the fleet.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Everything in one place, with no dark overlay on the map.</li><li>Step through the fleet with the arrows or the [ and ] keys.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Takes 400 px of map width all the time.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-sheet-light.png" aria-label="Open full size: Voyage sheet"><img src="designs/m6-sheet-light.png" alt="A sheet along the bottom with the voyage as a port timeline: Lalang Terminal, Ptsc Bien Dong 1, the vessel, then Map Ta Phut" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-sheet-dark.png" aria-label="Open full size: Voyage sheet, dark"><img src="designs/m6-sheet-dark.png" alt="Voyage sheet in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-sheet-state.png" aria-label="Open full size: Voyage sheet, folded"><img src="designs/m6-sheet-state.png" alt="The sheet folded to one line with name, leg, progress and distance to go" width="1440" height="900" loading="lazy"></button><figcaption><b>Folded</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Voyage sheet</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m6-sheet.webm designs/video/m6-sheet-dark.webm" data-title="Voyage sheet">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>A sheet slides up with the voyage as a port timeline drawn to distance. Hover a port to light it on the map. Fold shrinks it to one line.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>The voyage reads left to right, like a port rotation.</li><li>Folds out of the way without losing the vessel.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Port dates are not in V5 yet.</li><li>V5 knows only the passage start and the current leg, not the full rotation.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-pinned-light.png" aria-label="Open full size: Hover and pin"><img src="designs/m6-pinned-light.png" alt="POLYAIGOS and CRANE cards pinned in a column on the left, numbered 1 and 2, with matching badges on the map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-pinned-dark.png" aria-label="Open full size: Hover and pin, dark"><img src="designs/m6-pinned-dark.png" alt="Hover and pin in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-pinned-state.png" aria-label="Open full size: Hover and pin, hover preview"><img src="designs/m6-pinned-state.png" alt="Hovering CRANE shows a short preview card next to it" width="1440" height="900" loading="lazy"></button><figcaption><b>Hover preview</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">D</span><h4>Hover and pin</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m6-pinned.webm designs/video/m6-pinned-dark.webm" data-title="Hover and pin">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>Hover a vessel for a short preview. Click to pin its card. Pin two to read them side by side; numbered badges tie each card to its vessel.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Compare two vessels at once.</li><li>Quick questions answered without a click.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Hover does not exist on touch screens.</li><li>Two cards take 360 px of the map.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-list-light.png" aria-label="Open full size: Fleet list"><img src="designs/m6-list-light.png" alt="A list of the three fleet vessels on the left with POLYAIGOS opened into its card, and the map flown to its leg" width="1440" height="900" loading="lazy"></button><figcaption><b>Light</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-list-dark.png" aria-label="Open full size: Fleet list, dark"><img src="designs/m6-list-dark.png" alt="Fleet list in dark mode" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark</b></figcaption></figure>
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m6-list-state.png" aria-label="Open full size: Fleet list, search"><img src="designs/m6-list-state.png" alt="Typing kandla in the search leaves only CRANE" width="1440" height="900" loading="lazy"></button><figcaption><b>Search</b></figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">E</span><h4>Fleet list</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m6-list.webm designs/video/m6-list-dark.webm" data-title="Fleet list">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>A list of our vessels beside the map. Selecting a row or a vessel opens the row into the card and flies the map there. Search by vessel, port or voyage.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Find a vessel by name without hunting on the map.</li><li>Hovering links the list and the map both ways.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>A 380 px list is always on.</li><li>A large fleet would need filters.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="part">
+            <h3>Side by side</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col" class="rec-col">A · At the vessel</th><th scope="col">B · Panel</th><th scope="col">C · Sheet</th><th scope="col">D · Pin</th><th scope="col">E · List</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Where it opens</th><td class="rec-col">At the vessel</td><td>Right panel</td><td>Bottom sheet</td><td>Left column</td><td>Left list</td></tr>
+                  <tr><th scope="row">Map space</th><td class="rec-col">316 px card while open</td><td>400 px always</td><td>About 230 px high, folds to one line</td><td>360 px while pinned</td><td>380 px always</td></tr>
+                  <tr><th scope="row">First thing you read</th><td class="rec-col">Leg progress</td><td>Leg progress</td><td>Port timeline</td><td>Leg progress</td><td>Name and leg</td></tr>
+                  <tr><th scope="row">Every V5 field</th><td class="rec-col">One click</td><td><span class="yes">Yes</span></td><td>One click</td><td><span class="no">No</span></td><td>Inside the row</td></tr>
+                  <tr><th scope="row">Two vessels at once</th><td class="rec-col"><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td><td><span class="no">No</span></td></tr>
+                  <tr><th scope="row">Keyboard</th><td class="rec-col">Enter opens, Esc closes</td><td>[ and ] step, Esc</td><td>Esc folds, then closes</td><td>Enter pins, Esc unpins</td><td>Up and Down, Esc</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: A</h4>
+            <p>It answers where the vessel is going, how far along it is and how the voyage is doing, right where the user clicked, and keeps the map free. All details keeps every other field one click away. On phones it should turn into a bottom sheet like C.</p>
+          </div>
+
+          <div class="vote-host" id="m6-vote" data-vote-host="m6"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 1</summary>
+            <div class="tech-body">
+              <h5>Research</h5>
+              <ul><li>In Maritime Optima ShipIntel, hovering a vessel shows a small card and clicking opens a fuller card on the left. <a href="https://help.maritimeoptima.com/shipintel/en/articles/8394435-how-to-access-manage-vessel-cards-in-shipintel" target="_blank" rel="noopener">ShipIntel help</a></li><li>The ShipAtlas card shows the current voyage, last and next port, departure date and ETA, with More details for the full screen. <a href="https://help.maritimeoptima.com/en/articles/9669869-access-vessel-information-cards-shipatlas-web" target="_blank" rel="noopener">ShipAtlas help</a></li><li>MarineTraffic keeps the full voyage data on a separate vessel details page. <a href="https://support.marinetraffic.com/en/articles/9552757-vessel-details-page" target="_blank" rel="noopener">MarineTraffic support</a></li>
+              </ul>
+              <h5>Sample data and checks</h5>
+              <ul><li>Fields V5 has (PR #99 code): from AIS, name, IMO, position, speed, course, navigation status, last position time, draught and flag; from the voyage, contract, voyage number, cargo, laycan, passage start and end, current leg start and end, freight or hire, charterer, owner, terms, TCE, P&amp;L, agents and brokers, and the Voyage Worksheet link.</li><li>Real: the three fleet vessels, their voyages, legs and routes (data/maps.json, clone 13337). POLYAIGOS's cargo, laycan, passage, freight, charterer and owner are the values V5 shows on clone 13337. CRANE and OCEAN CHARM have none of these in the test data, so the cards show them as not entered.</li><li>Sample: every position, speed, course, position age, status, draught and flag; distance sailed and to go (they follow from the sample position); TCE and P&amp;L for all three vessels. Not in V5 yet: ETA and port dates.</li><li>Checks: 0 console errors and no sideways scroll at 1440 and 1280 on all 15 shots. Deuteranopia check on A: underway and stopped vessels stay apart by shape; profit and loss lose their green and red, so the minus sign carries the meaning. Code: <code>prototypes/src/map-card-*.js</code>, shared <code>map-card-kit.js</code>.</li>
+              </ul>
+              <p class="muted">Phone width checked for A only (390 px): the card fits the width but covers most of the map. B to E were not checked at phone width.</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <div data-notes-host="m6"></div>
     </section>
 
     <!-- C1 -->
@@ -2112,6 +2396,20 @@ table.where tbody th { font-weight: 600; }
       { id: 'a', name: 'A · Tidied up', note: 'Today’s map, fixed' },
       { id: 'b', name: 'B · Our colours', note: 'Restyled, English names', rec: true },
       { id: 'c', name: 'C · Sea chart', note: 'Depth shading, no dark mode' },
+    ] },
+    m4: { title: 'Distance calculator', short: 'Distance', section: 'm4', cta: true, question: 'Which distance calculator should we build?', blurb: 'Pick how the route popup works. Five options, one recommended.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · Calculator panel', note: 'Settings column, explicit Calculate' },
+      { id: 'b', name: 'B · Compare routes', note: 'Suez against the Cape, side by side', rec: true },
+      { id: 'c', name: 'C · Map first', note: 'Click straits on the map' },
+      { id: 'd', name: 'D · In the leg row', note: 'No popup, opens in the row' },
+      { id: 'e', name: 'E · Results log', note: 'Every result kept in a list' },
+    ] },
+    m6: { title: 'Vessel card', short: 'Vessel card', section: 'm6', cta: true, question: 'What should clicking a vessel show?', blurb: 'Pick the vessel card on Vessels on Water. Five options, one recommended.', round: 'Round 1', options: [
+      { id: 'a', name: 'A · Card at the vessel', note: 'Today’s popup, rebuilt', rec: true },
+      { id: 'b', name: 'B · Docked panel', note: 'One panel, steps through the fleet' },
+      { id: 'c', name: 'C · Voyage sheet', note: 'Port timeline along the bottom' },
+      { id: 'd', name: 'D · Hover and pin', note: 'Preview, pin two to compare' },
+      { id: 'e', name: 'E · Fleet list', note: 'List beside the map' },
     ] },
     c1: { title: 'How charts are drawn', short: 'Charts', cta: true, question: 'Which chart approach should we build?', blurb: 'Pick what draws V5’s charts. Three options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Recharts', note: '+135 KB, keyboard works' },

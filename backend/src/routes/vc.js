@@ -1197,7 +1197,10 @@ router.get('/ops-tc/:comId/cost-sheets/:costSheetId', asyncHandler(async (req, r
 }));
 
 router.post('/ops-tc/:comId/cost-sheets/:costSheetId', asyncHandler(async (req, res) => {
-  res.json(await saveTcCostSheet(req.params.comId, req.params.costSheetId, req.body || {}));
+  // updatecost_sheet_tc.php: Charterers, Chartering Team and PIC 1 are editable only for a management user.
+  res.json(await saveTcCostSheet(req.params.comId, req.params.costSheetId, req.body || {}, {
+    mgmtUser: resolveRequestIsMgmtUser(req),
+  }));
 }));
 
 router.get('/ops-tc/finalised-fixtures', asyncHandler(async (req, res) => {

@@ -539,6 +539,14 @@ export default function TcWorksheetView({
   // "---Select from list---" (so a pick can be cleared). A cost saves its code (LASER_CODE); one without a code saves
   // its name, as the TC Recap does (Legacy posts '' and loses the pick). Older lookups without the full list fall
   // back to the coded list.
+  // TC In popup: a stored PIC / Ops PIC who is no longer active keeps its name (active list + that user).
+  const tcInIds = form.tcInExpenses?.identifiers || {};
+  const tcInLookups = lookups && {
+    ...lookups,
+    charteringPics: [tcInIds.charteringPic, tcInIds.opsPic]
+      .reduce((list, id) => withStoredOption(list, id, allUsers), lookups.charteringPics || []),
+  };
+
   const expenseDescOptions = withVendorClear(lookups?.ownerRelatedCostList
     ? lookups.ownerRelatedCostList.map((cost) => ({ id: String(cost.code || cost.name || ''), name: cost.name }))
       .filter((option) => option.id)
@@ -1224,7 +1232,7 @@ export default function TcWorksheetView({
         open={tcInOpen}
         value={form.tcInExpenses}
         detail={detail}
-        lookups={lookups}
+        lookups={tcInLookups}
         readOnly={readOnly}
         onClose={() => setTcInOpen(false)}
         onApply={(next) => {

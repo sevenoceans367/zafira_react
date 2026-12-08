@@ -17,6 +17,8 @@ export const EXPENSE_TYPE_SHIPOWNER = '2';
 
 export const EMPTY_TC_EXPENSE = {
   expenseTypeId: '',
+  // EXPENSETYPEID exactly as loaded (screen only): an old row's 0 shows as no Account but saves as 0.
+  expenseTypeIdAsSaved: '',
   description: '',
   // The cost picked this session (screen only, not saved): several costs can share one code.
   descriptionCostId: '',
@@ -50,11 +52,22 @@ export function accountOptions(expenseTypes, value) {
   return [...types, { id, name: `Unknown type (${id})` }];
 }
 
+/**
+ * When the CP Charterer changes, only a row nobody has filled in (the default blank row) takes it as
+ * its Vendor, like a row added with +. A row with data keeps its Vendor, even a blank one.
+ */
+export function seedVendorOnCharterer(row, charterer) {
+  const untouched = !str(row?.vendor) && !str(row?.description) && !str(row?.amount)
+    && !str(row?.expenseTypeId) && !str(row?.expenseTypeIdAsSaved);
+  return untouched ? { ...row, vendor: charterer || '' } : row;
+}
+
 /** A loaded slave2 STATUS=2 row as a recap form row. DESCRIPTION is kept as saved. */
 export function recapExpenseRowFromDetail(row = {}) {
   return {
     ...EMPTY_TC_EXPENSE,
     expenseTypeId: savedExpenseTypeId(row.expenseTypeId),
+    expenseTypeIdAsSaved: str(row.expenseTypeId),
     description: row.description == null ? '' : String(row.description),
     addToTotal: row.addToTotal === true || row.addToTotal === 1 || row.addToTotal === '1',
     amount: row.amount == null ? '' : String(row.amount),
@@ -144,10 +157,14 @@ export function patchForExpenseDescription(row, optionId, costList) {
   return { description: costSavedValue(cost), descriptionCostId: str(cost.costId), addToTotal: true };
 }
 
-/** Rows as the calc save writes them (tcEstimateDb.js replaceCalcChildren). */
+/**
+ * Rows as the calc save writes them (tcEstimateDb.js replaceCalcChildren). A row loaded with
+ * EXPENSETYPEID 0 and no Account picked since saves 0 again, not NULL.
+ */
 export function recapExpensesForSave(rows) {
   return (rows || []).map((row) => ({
-    expenseTypeId: savedExpenseTypeId(row.expenseTypeId),
+    expenseTypeId: savedExpenseTypeId(row.expenseTypeId)
+      || (str(row.expenseTypeIdAsSaved ?? row.expenseTypeId) === '0' ? '0' : ''),
     description: row.description == null ? '' : String(row.description),
     addToTotal: row.addToTotal === true,
     amount: row.amount == null ? '' : String(row.amount),

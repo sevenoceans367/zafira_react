@@ -23,6 +23,8 @@ import {
   mapTcListRow,
   computeTcListStats,
   normalizeContractType,
+  tcDateForSave,
+  todayDbDate,
 } from './tcEstimateMappers.js';
 
 const MOCK_LOOKUPS = {
@@ -413,7 +415,7 @@ export async function createTcEstimate(body = {}, upload = {}) {
     VESSEL_IMO_ID: body.vesselImoId || '',
     VESSEL_TYPE: body.vesselType || '',
     FLAG: body.flag || '',
-    TC_DATE: parseDmy(body.tcDate) || '1970-01-01',
+    TC_DATE: tcDateForSave(body.tcDate) || todayDbDate(),
     TC_NO: body.tcNo || `TC-${id}`,
     ESTIMATE_NO: Number(body.estimateNo) > 0 ? Number(body.estimateNo) : 1,
     CP_DATE1: parseDmy(body.cpDate) || '1970-01-01',
@@ -556,7 +558,7 @@ export async function updateTcEstimate(tcOutId, body = {}, upload = {}) {
     VESSEL_IMO_ID: body.vesselImoId ?? current.VESSEL_IMO_ID,
     VESSEL_TYPE: body.vesselType ?? current.VESSEL_TYPE,
     FLAG: body.flag ?? current.FLAG,
-    TC_DATE: parseDmy(body.tcDate) || current.TC_DATE,
+    TC_DATE: tcDateForSave(body.tcDate) || current.TC_DATE,
     TC_NO: body.tcNo ?? current.TC_NO,
     ESTIMATE_NO: body.estimateNo != null
       ? (Number(body.estimateNo) > 0 ? Number(body.estimateNo) : 1)

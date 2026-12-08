@@ -42,6 +42,34 @@ export function toDbDate(value, withTime = false) {
   return `${parsed} 00:00:00`;
 }
 
+/**
+ * The recap's Date (TC_DATE) for a save: '' or absent is null (create stores today, update keeps the stored date);
+ * dd-mm-yyyy or ISO becomes yyyy-mm-dd; anything else, or a date that does not exist (31-02-2026), is a 400.
+ */
+export function tcDateForSave(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  const stored = toDbDate(text);
+  const parts = stored.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let real = false;
+  if (parts && !stored.startsWith('1970-01-01')) {
+    const [y, m, d] = parts.slice(1).map(Number);
+    const day = new Date(Date.UTC(y, m - 1, d));
+    real = day.getUTCFullYear() === y && day.getUTCMonth() === m - 1 && day.getUTCDate() === d;
+  }
+  if (!real) {
+    const error = new Error(`Date: "${text}" is not a valid date.`);
+    error.status = 400;
+    throw error;
+  }
+  return stored;
+}
+
+/** Today as yyyy-mm-dd in the server's time zone (Bainbridge addtcestimate.php:155 date("d-m-Y")). */
+export function todayDbDate(now = new Date()) {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 /** An off-hire date nobody entered: empty, or the 1970 sentinel toDbDate stores for an empty date. */
 function isUnsetOffHireDate(value) {
   if (value == null) return true;

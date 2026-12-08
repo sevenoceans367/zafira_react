@@ -1132,15 +1132,8 @@ export default function TcWorksheetView({
                 {vpLoading ? <LoadingOverlay active label="Loading vessel particulars…" /> : null}
                 {vpError ? <div className={styles.error}>{vpError}</div> : null}
                 {!vpLoading && vpData ? (
-                  <VesselParticularsReadonlyContent
-                    data={vpData}
-                    vesselId={vesselId}
-                    canUpload
-                    onRefresh={async () => {
-                      if (!vesselId) return;
-                      setVpData(await fetchTankerParticulars(vesselId));
-                    }}
-                  />
+                  // Read-only here: certificates are uploaded from the vessel's own page, not from a worksheet.
+                  <VesselParticularsReadonlyContent data={vpData} vesselId={vesselId} />
                 ) : null}
                 {!vpLoading && !vpError && !vpData ? (
                   <div className={styles.thdSubtitle}>No vessel particulars available.</div>

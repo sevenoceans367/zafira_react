@@ -848,7 +848,7 @@ table.where tbody th { font-weight: 600; }
             <li><b>Picked</b><span>Light mode: A, Ocean first. Dark mode: C, Night ops. Sitaraah’s pick, taken as final.</span></li>
             <li><b>Where it shows</b><span>Vessels on Water gets a Light and Dark switch. Open Vessels and the route popup use Ocean first.</span></li>
             <li><b>Changed from the mockup</b><span>Nothing in the look. If a computer cannot draw the new map, the old one shows instead.</span></li>
-            <li><b>Map credit</b><span>The corner now credits OpenStreetMap and CARTO, as their terms ask.</span></li>
+            <li><b>Map credit</b><span>The corner reads Seven Oceans only (naki, 8 Dec). OpenStreetMap and CARTO ask to be credited; this was a deliberate call.</span></li>
           </ul>
           <div class="shots">
             <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light.png" aria-label="Open full size: Vessels on Water in Ocean first"><img src="designs/built/pr99-live-light.png" alt="Vessels on Water built with the Ocean first map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light, as built</b></figcaption></figure>
@@ -1019,6 +1019,69 @@ table.where tbody th { font-weight: 600; }
         </div>
       </details>
 
+      <details class="round" open>
+        <summary><span class="round-title">Round 2 · Map key</span><span class="round-meta">8 Dec 2026, three layouts, voting open</span></summary>
+        <div class="round-body">
+          <p>Sitaraah asked for a smaller key so most of the screen is map and journey. These three layouts are built in the real Vessels on Water page, with DORY selected so the route rows show. A is what the preview shows now.</p>
+          <div class="options">
+            <article class="option is-rec">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-key-chip.png" aria-label="Open full size: Key button"><img src="designs/m2-key-chip.png" alt="Vessels on Water with only a small Key button at the bottom left" width="1440" height="900" loading="lazy"></button><figcaption><b>Closed</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-key-chip-open.png" aria-label="Open full size: Key button, open"><img src="designs/m2-key-chip-open.png" alt="The key opened above the Key button" width="1440" height="900" loading="lazy"></button><figcaption><b>Pointed at</b>The key opens above it</figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">A</span><h4>Key button</h4><span class="chip chip-rec">Recommended</span><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-key-chip.webm" data-title="Key button">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>A small Key button at the bottom left. Point at it, tab to it or tap it and the full key opens above it. Click keeps it open until you click elsewhere.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Takes almost no space.</li><li>Full words when you need them.</li><li>Works with a mouse, a keyboard and a phone.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>New users must open it once to learn the shapes.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-key-strip.png" aria-label="Open full size: One-line strip"><img src="designs/m2-key-strip.png" alt="The key as one slim line along the bottom of the map" width="1440" height="900" loading="lazy"></button><figcaption><b>Always on</b>One line along the bottom</figcaption></figure>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">B</span><h4>One-line strip</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-key-strip.webm" data-title="One-line strip">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>The whole key stretched into one slim line along the bottom, with short words. Point at an item for the full wording.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>Always visible, nothing to open.</li><li>One line tall.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>Short words only (Underway, No heading).</li><li>Wraps to two lines on narrow screens.</li></ul></div>
+              </div>
+            </article>
+            <article class="option">
+              <div class="option-shots">
+                <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-key-info.png" aria-label="Open full size: Info button by the zoom"><img src="designs/m2-key-info.png" alt="An i button above the zoom buttons at the bottom right" width="1440" height="900" loading="lazy"></button><figcaption><b>Closed</b></figcaption></figure>
+                <div class="thumbs">
+                  <figure class="shot"><button class="shot-open" type="button" data-full="designs/m2-key-info-open.png" aria-label="Open full size: Info button, open"><img src="designs/m2-key-info-open.png" alt="The key opened above the i button" width="1440" height="900" loading="lazy"></button><figcaption><b>Pointed at</b>The key opens above it</figcaption></figure>
+                </div>
+              </div>
+              <div class="option-text">
+                <div class="option-name"><span class="letter">C</span><h4>Info button by the zoom</h4><button type="button" class="btn btn-primary btn-sm live-link" data-video="designs/video/m2-key-info.webm" data-title="Info button by the zoom">Watch it <span aria-hidden="true">▶</span></button></div>
+                <p>An "i" button sits with the zoom buttons at the bottom right and opens the same key. The bottom left stays empty.</p>
+                <div class="pros"><h5 class="good">Good</h5><ul><li>All map buttons in one place.</li><li>The map's left side stays fully clear.</li></ul></div>
+                <div class="pros"><h5 class="watch">Watch out</h5><ul><li>An icon with no word is easy to miss.</li><li>Opens next to the vessel card side of the map.</li></ul></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="rec">
+            <h4>Our recommendation: A</h4>
+            <p>It gives the most room to the map and keeps the full words one point away. B suits people who want the key always in view; C suits a map with buttons only at the right.</p>
+          </div>
+
+          <div class="vote-host" id="m2key-vote" data-vote-host="m2key"></div>
+
+          <details class="tech">
+            <summary>Technical details for round 2</summary>
+            <div class="tech-body"><ul>
+              <li>One component with three layouts: <code>components/maps/MapLegend.jsx</code>, <code>variant</code> chip, strip or info. Chip is in use; the other two go once the team picks.</li>
+              <li>Shots from the real app on a test copy of the database at 1440 × 900, light map, DORY selected.</li>
+            </ul></div>
+          </details>
+        </div>
+      </details>
+
       <details class="round build" open>
         <summary><span class="round-title">Being built</span><span class="round-meta">Picked 4 Dec 2026 · PR #99 open, preview running</span></summary>
         <div class="round-body">
@@ -1027,10 +1090,13 @@ table.where tbody th { font-weight: 600; }
             <li><b>Where it shows</b><span>Vessels on Water and Open Vessels. A small key in the corner explains the shapes.</span></li>
             <li><b>Changed from the mockup</b><span>V5 has no laden or ballast data, so there is no solid or open arrow. An arrow means under way, a square means moored or at anchor, a dot means the heading is not known.</span></li>
             <li><b>After naki’s review</b><span>Smaller fleet discs. Names move to a free side so they never overlap, and hide until you point at the vessel when there is no room.</span></li>
+            <li><b>After Sitaraah’s review, 8 Dec</b><span>The map fills the page, with no box around it. A Full screen button grows it up to the top bar while the menu stays usable; Esc or Exit full screen leaves. Clicking a vessel opens its card at the top right, as in the Heading arrows mockup, so the route stays clear. The key is now a small Key button; the layout is the round 2 vote above. Same on Open Vessels.</span></li>
           </ul>
           <div class="shots">
-            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light-selected.png" aria-label="Open full size: Heading arrows as built, vessel selected"><img src="designs/built/pr99-live-light-selected.png" alt="Vessels on Water with heading arrows and DORY selected" width="1440" height="900" loading="lazy"></button><figcaption><b>As built</b>DORY selected</figcaption></figure>
-            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-open-vessels.png" aria-label="Open full size: Open Vessels with heading arrows"><img src="designs/built/pr99-open-vessels.png" alt="Open Vessels search results drawn as arrows and squares" width="1440" height="900" loading="lazy"></button><figcaption><b>Open Vessels</b></figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-r3-full-page.png" aria-label="Open full size: Vessels on Water as built, vessel selected"><img src="designs/built/pr99-r3-full-page.png" alt="Vessels on Water filling the page, DOLPHIN 08 selected with its card at the top right" width="1440" height="900" loading="lazy"></button><figcaption><b>As built</b>Map fills the page, card top right</figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-r3-full-screen.png" aria-label="Open full size: Full screen"><img src="designs/built/pr99-r3-full-screen.png" alt="Full screen: the map reaches the top bar, the page controls sit in the map, the menu stays" width="1440" height="900" loading="lazy"></button><figcaption><b>Full screen</b>Menu and top bar stay</figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-r3-open-vessels.png" aria-label="Open full size: Open Vessels as built"><img src="designs/built/pr99-r3-open-vessels.png" alt="Open Vessels filling the page with a vessel card at the top right" width="1440" height="900" loading="lazy"></button><figcaption><b>Open Vessels</b></figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-r3-phone.png" aria-label="Open full size: Phone"><img src="designs/built/pr99-r3-phone.png" alt="On a phone the vessel card sits along the bottom" width="390" height="844" loading="lazy"></button><figcaption><b>Phone</b>Card along the bottom</figcaption></figure>
           </div>
           <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
         </div>
@@ -2387,6 +2453,11 @@ table.where tbody th { font-weight: 600; }
       { id: 'b', name: 'B · Heading arrows', note: 'Course and status by shape' },
       { id: 'c', name: 'C · Dots and groups', note: 'Readable with many vessels', rec: true },
       { id: 'd', name: 'D · Status chips', note: 'Name, status and ETA on the map' },
+    ] },
+    m2key: { title: 'Map key', short: 'Map key', section: 'm2', cta: true, question: 'How should the map key show?', blurb: 'Sitaraah asked for a smaller key. Three layouts built in the real page; A is on the preview now.', round: 'Round 2', options: [
+      { id: 'a', name: 'A · Key button', note: 'Opens on hover or tap', rec: true },
+      { id: 'b', name: 'B · One-line strip', note: 'Always on, one line' },
+      { id: 'c', name: 'C · Info button by the zoom', note: 'Opens from an i button' },
     ] },
     m3: { title: 'Route lines', short: 'Routes', cta: true, question: 'Which route style should we build?', blurb: 'Pick how voyage routes are drawn. Four options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Port ends', note: 'Simple, real data only' },

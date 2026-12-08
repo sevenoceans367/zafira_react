@@ -9,6 +9,7 @@ import {
   isBlankOffHireRow,
   mapCalcRow,
   normalizeContractType,
+  normalizeTcPeriodExtensions,
   nullIfEmpty,
   offHireBunkerInserts,
   parseTcPeriodExtensions,
@@ -123,6 +124,55 @@ export function resolveWorksheetStatus(posted, existing) {
     throw badRequest('This TC Worksheet sheet is already closed.');
   }
   return status;
+}
+
+const isPlainObject = (value) => value != null && typeof value === 'object' && !Array.isArray(value);
+const isScalar = (value) => value == null || typeof value === 'string' || typeof value === 'number';
+// Strict mode rejects anything else in the DECIMAL / INT columns these rows are written to.
+const isNumeric = (value) => value == null || value === ''
+  || (typeof value === 'number' && Number.isFinite(value))
+  || (typeof value === 'string' && /^\s*-?(\d+\.?\d*|\.\d+)\s*$/.test(value));
+const EXTENSION_ROW_FIELDS = {
+  hirePeriods: { dates: ['delDate', 'reDelDate'], numbers: ['days', 'hireRate', 'amount', 'randomId'] },
+  offHires: { dates: ['from', 'to'], numbers: ['days', 'hireRate', 'amount'] },
+};
+
+/**
+ * Add Period (Extension) blocks posted on the worksheet's first trip, in the shape the TC Recap save sends
+ * (TcFixtureFormPage extensionPeriodsForSave): [{ terms: {...}, hirePeriods: [...], offHires: [{ ..., bunkers }] }].
+ * Returns undefined when the trip has no `tcPeriodExtensions` key (the stored ones are kept); a malformed list is
+ * refused with 400. Blank rows are dropped as on the TC Recap save (normalizeTcPeriodExtensions).
+ */
+export function postedTcPeriodExtensions(trip = {}) {
+  const list = trip?.tcPeriodExtensions;
+  if (list === undefined) return undefined;
+  const fail = (where) => { throw badRequest(`Add Period (Extension) ${where} is not valid.`); };
+  if (!Array.isArray(list)) fail('list');
+  list.forEach((period, index) => {
+    const at = `${index + 1}`;
+    if (!isPlainObject(period)) fail(at);
+    if (period.terms != null && (!isPlainObject(period.terms) || !Object.values(period.terms).every(isScalar))) {
+      fail(`${at} terms`);
+    }
+    for (const [key, fields] of Object.entries(EXTENSION_ROW_FIELDS)) {
+      const rows = period[key];
+      if (rows == null) continue;
+      if (!Array.isArray(rows)) fail(`${at} ${key}`);
+      rows.forEach((row, rowIndex) => {
+        const where = `${at} ${key} row ${rowIndex + 1}`;
+        if (!isPlainObject(row)) fail(where);
+        if (!fields.dates.every((f) => isScalar(row[f])) || !fields.numbers.every((f) => isNumeric(row[f]))) fail(where);
+        if (key !== 'offHires' || row.bunkers == null) return;
+        if (!Array.isArray(row.bunkers)) fail(`${where} bunkers`);
+        for (const bunker of row.bunkers) {
+          if (!isPlainObject(bunker) || !['bunkerId', 'qty', 'price', 'amount'].every((f) => isNumeric(bunker[f]))) {
+            fail(`${where} bunkers`);
+          }
+        }
+      });
+    }
+  });
+  return normalizeTcPeriodExtensions(list);
 }
 
 /** Columns Legacy writes on every master row of the TC (WHERE COMID), kept to this module and company. */
@@ -858,19 +908,29 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
       error.status = 404;
       throw error;
     }
+    const postedTrips = Array.isArray(body.trips) ? body.trips : [];
+    // Validated before any write; only the first trip carries extensions.
+    const postedExtensions = postedTcPeriodExtensions(postedTrips[0]);
     const locks = await loadVendorLocks(connection, comId);
     const trips = [];
-    for (const [index, trip] of (Array.isArray(body.trips) ? body.trips : []).entries()) {
+    for (const [index, trip] of postedTrips.entries()) {
       trips.push(await keepLockedVendors(connection, trip, locks, source.TCOUTID, index === 0));
     }
-    // The worksheet does not edit Add Period (Extension) blocks: keep the sheet's (or, on a new sheet, the
-    // estimate's) extensions, whose JSON the master row carries, and write their rows back on the first trip.
-    if (trips[0]) trips[0] = { ...trips[0], tcPeriodExtensions: parseTcPeriodExtensions(source[TC_PERIOD_EXT_COLUMN]) };
+    // Add Period (Extension): save the posted blocks (their rows follow the first trip's own rows, their terms go in
+    // the master JSON, as the TC Recap saves them). Without the key, keep the sheet's (or, on a new sheet, the
+    // estimate's) extensions and write their rows back.
+    const extensions = postedExtensions ?? parseTcPeriodExtensions(source[TC_PERIOD_EXT_COLUMN]);
+    trips.forEach((trip, index) => {
+      trips[index] = { ...trip, tcPeriodExtensions: index === 0 ? extensions : [] };
+    });
     // Master column Legacy writes on both paths besides the sheet totals (F:24795, F:25164); CONTRACT_TYPE is
     // written by resolveCostSheetTcIn.
     const masterExtras = {
       ...(header.ilohcUsd !== undefined ? { ILOHC_USD: nullIfEmpty(header.ilohcUsd) } : {}),
       ...headerWrites.sheet,
+      ...(postedExtensions !== undefined
+        ? { [TC_PERIOD_EXT_COLUMN]: postedExtensions.length ? JSON.stringify({ version: 1, periods: postedExtensions }) : null }
+        : {}),
     };
 
     let tcOutId;

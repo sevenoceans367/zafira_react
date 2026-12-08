@@ -62,6 +62,8 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0 } = {}
   };
   // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
   if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
+  // Add Period (Extension) blocks, resolved as the TC Recap saves them. Not sent: the server keeps the stored ones.
+  if (Array.isArray(payload.tcPeriodExtensions)) tripPayload.tcPeriodExtensions = payload.tcPeriodExtensions;
 
   return {
     contractType: payload.contractType,

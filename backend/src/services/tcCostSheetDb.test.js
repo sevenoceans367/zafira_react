@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dbSaveTcCostSheet, replaceTripChildren, resolveWorksheetStatus, tripSlave1Fields, worksheetHeaderWrites,
+  dbSaveTcCostSheet, postedTcPeriodExtensions, replaceTripChildren, resolveWorksheetStatus, tripSlave1Fields,
+  worksheetHeaderWrites,
 } from './tcCostSheetDb.js';
 import { resetTcContractTypeMigrationStateForTests } from '../migrations/tcContractTypeMigration.js';
 import { loadTcItinerary } from './tcEstimateDb.js';
@@ -399,5 +400,111 @@ describe('worksheet Save / Submit / Re-Open (Spot worksheet footer)', () => {
       assert.equal(statements(pool, /^(UPDATE|INSERT|DELETE)/).length, 0);
       assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
     }
+  });
+});
+
+describe('worksheet Add Period (Extension) save', () => {
+  const storedJson = JSON.stringify({ version: 1, periods: [{
+    terms: { exchangeRate: '1' },
+    hirePeriods: [{ delDate: '01-01-2026 00:00', reDelDate: '02-01-2026 00:00', hireRate: '900', amount: '900.00' }],
+    offHires: [],
+  }] });
+  const posted = [{
+    terms: { exchangeRate: '2', addComm: '3.75', delRangePort: 'Singapore' },
+    hirePeriods: [
+      { delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', days: '30', hireRate: '15000', amount: '900000.00', randomId: '' },
+      { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '' },
+    ],
+    offHires: [{ reason: 'ext', from: '01-11-2026 06:00', to: '01-11-2026 18:00', days: '0.5', hireRate: '15000', amount: '15000.00',
+      bunkers: [{ bunkerId: '29', qty: '10', price: '600', amount: '6000.00' }] }],
+  }];
+  const extPool = (existing) => {
+    const pool = savePool({ existing: { ...existing, TC_PERIOD_EXT_JSON: storedJson } });
+    return pool;
+  };
+  const bodyWith = (tcPeriodExtensions) => {
+    const body = saveBody();
+    body.trips[0] = { ...body.trips[0], hirePeriods: [{ delDate: '07-11-2025 09:00', reDelDate: '22-10-2026 00:01', hireRate: '15000' }] };
+    if (tcPeriodExtensions !== undefined) body.trips[0].tcPeriodExtensions = tcPeriodExtensions;
+    return body;
+  };
+  const slave8Amounts = (pool) => statements(pool, /^INSERT INTO chartering_estimate_tc_slave8 /).map(({ params }) => params[5]);
+
+  it('validates the TC Recap shape', () => {
+    assert.equal(postedTcPeriodExtensions({}), undefined);
+    assert.deepEqual(postedTcPeriodExtensions({ tcPeriodExtensions: [] }), []);
+    const saved = postedTcPeriodExtensions({ tcPeriodExtensions: posted });
+    assert.equal(saved[0].hirePeriods.length, 1, 'the blank hire row is dropped');
+    assert.deepEqual(saved[0].terms, posted[0].terms);
+    for (const bad of [
+      null,
+      {},
+      'x',
+      [null],
+      [{ terms: 'x' }],
+      [{ terms: { exchangeRate: { a: 1 } } }],
+      [{ hirePeriods: {} }],
+      [{ hirePeriods: ['x'] }],
+      [{ hirePeriods: [{ hireRate: '15,000' }] }],
+      [{ hirePeriods: [{ delDate: ['x'] }] }],
+      [{ offHires: [{ days: 'abc' }] }],
+      [{ offHires: [{ reason: 'x', bunkers: 'x' }] }],
+      [{ offHires: [{ reason: 'x', bunkers: [{ qty: 'ten' }] }] }],
+    ]) {
+      assert.throws(() => postedTcPeriodExtensions({ tcPeriodExtensions: bad }), (e) => e.status === 400 && /Add Period \(Extension\)/.test(e.message), JSON.stringify(bad));
+    }
+  });
+
+  it('posted extensions: rows follow the trip rows and the JSON goes on the sheet row (update)', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = extPool(sheetRow);
+    await dbSaveTcCostSheet(1, 1, bodyWith(posted), { pool });
+    const master = masterUpdate(pool);
+    assert.match(master.sql, /TC_PERIOD_EXT_JSON = \?, UPDATE_ON_DATE = NOW\(\)/);
+    const json = JSON.parse(master.params.find((p) => typeof p === 'string' && p.startsWith('{"version"')));
+    assert.equal(json.version, 1);
+    assert.deepEqual(json.periods[0].terms, posted[0].terms);
+    assert.equal(json.periods[0].hirePeriods.length, 1);
+    assert.equal(slave8Amounts(pool).length, 2);
+    assert.equal(slave8Amounts(pool)[1], '900000.00');
+    assert.deepEqual(statements(pool, /^INSERT INTO chartering_estimate_tc_slave3 /).map(({ params }) => params[1]), ['ext']);
+    assert.deepEqual(statements(pool, /^INSERT INTO chartering_estimate_tc_slave5 /).map(({ params }) => params[6]), ['OFF0']);
+  });
+
+  it('posted extensions on a first save override the cloned JSON', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, bodyWith(posted), { pool });
+    const [insert] = statements(pool, /^INSERT INTO chartering_estimate_tc_master /);
+    const cols = insert.sql.match(/\(([^)]*)\) VALUES/)[1].split(', ');
+    assert.equal(cols.filter((c) => c === 'TC_PERIOD_EXT_JSON').length, 1);
+    assert.equal(JSON.parse(insert.params[cols.indexOf('TC_PERIOD_EXT_JSON')]).periods[0].terms.exchangeRate, '2');
+    assert.equal(slave8Amounts(pool)[1], '900000.00');
+  });
+
+  it('an empty list removes the extensions', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = extPool(sheetRow);
+    await dbSaveTcCostSheet(1, 1, bodyWith([]), { pool });
+    const master = masterUpdate(pool);
+    const sets = master.sql.split(' WHERE ')[0].split(', ').slice(1).filter((s) => s.endsWith('?'));
+    assert.equal(master.params[sets.indexOf('TC_PERIOD_EXT_JSON = ?')], null);
+    assert.equal(slave8Amounts(pool).length, 1);
+  });
+
+  it('absent key keeps the stored extensions and writes their rows back', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = extPool(sheetRow);
+    await dbSaveTcCostSheet(1, 1, bodyWith(undefined), { pool });
+    assert.doesNotMatch(masterUpdate(pool).sql, /TC_PERIOD_EXT_JSON/);
+    assert.deepEqual(slave8Amounts(pool), [null, '900.00']);
+  });
+
+  it('malformed extensions are refused before any write', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = extPool(sheetRow);
+    await assert.rejects(() => dbSaveTcCostSheet(1, 1, bodyWith({ periods: [] }), { pool }), (e) => e.status === 400);
+    assert.equal(statements(pool, /^(UPDATE|INSERT|DELETE)/).length, 0);
+    assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
   });
 });

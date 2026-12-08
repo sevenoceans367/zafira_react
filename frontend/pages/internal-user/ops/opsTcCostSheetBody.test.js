@@ -58,3 +58,15 @@ describe('formToCostSheetBody status', () => {
     assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0 }).finalStatus, 0);
   });
 });
+
+describe('formToCostSheetBody Add Period (Extension)', () => {
+  it('sends the resolved extensions on the first trip only when the payload has them', () => {
+    const extensions = [{ terms: { exchangeRate: '1' }, hirePeriods: [{ hireRate: '15000' }], offHires: [] }];
+    const withExt = formToCostSheetBody({ ...savePayload(), tcPeriodExtensions: extensions }, sheetMeta);
+    assert.deepEqual(withExt.trips[0].tcPeriodExtensions, extensions);
+    const cleared = formToCostSheetBody({ ...savePayload(), tcPeriodExtensions: [] }, sheetMeta);
+    assert.deepEqual(cleared.trips[0].tcPeriodExtensions, []);
+    const absent = formToCostSheetBody(savePayload(), sheetMeta);
+    assert.equal(Object.hasOwn(absent.trips[0], 'tcPeriodExtensions'), false);
+  });
+});

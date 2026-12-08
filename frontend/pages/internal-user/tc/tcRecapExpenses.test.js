@@ -72,10 +72,15 @@ describe('TC Recap Expense Desc. options (Legacy #selOwRel)', () => {
     assert.equal(new Set(options.map((o) => o.id)).size, options.length, 'option ids are unique even when costs share a code');
   });
 
-  it('picking a cost saves its code and ticks Add to Total; picking a cost without a code saves an empty description', () => {
+  it('picking a cost saves its code and ticks Add to Total; a cost without a code saves its name', () => {
     const empty = { description: '', descriptionCostId: '', addToTotal: false };
     assert.deepEqual(patchForExpenseDescription(empty, 'cost:11', COSTS), { description: 'DE0009', descriptionCostId: '11', addToTotal: true });
-    assert.deepEqual(patchForExpenseDescription(empty, 'cost:13', COSTS), { description: '', descriptionCostId: '13', addToTotal: true });
+    assert.deepEqual(patchForExpenseDescription(empty, 'cost:13', COSTS), { description: 'EU ETS', descriptionCostId: '13', addToTotal: true });
+  });
+
+  it('a saved code-less cost name re-selects that cost after reload and shows its name', () => {
+    assert.deepEqual(expenseDescSelection({ description: 'EU ETS', descriptionCostId: '' }, COSTS), { value: 'cost:13', extra: null });
+    assert.equal(ownerCostName('EU ETS', COSTS), 'EU ETS');
   });
 
   it('any change ticks Add to Total, nothing clears it, re-picking the shown option changes nothing (markCheckBox)', () => {

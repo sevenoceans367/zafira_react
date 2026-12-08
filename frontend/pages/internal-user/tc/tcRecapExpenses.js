@@ -17,10 +17,15 @@ export const EXPENSE_TYPE_SHIPOWNER = '2';
 export const EMPTY_TC_EXPENSE = {
   expenseTypeId: '',
   description: '',
+  // The cost picked this session (screen only, not saved): several costs can share one code.
+  descriptionCostId: '',
   addToTotal: false,
   amount: '',
   vendor: '',
 };
+
+/** Legacy #selOwRel first option (getOwnerRelatedCostListForTallyInvoice, dryout.inc.php:23165). */
+export const SELECT_FROM_LIST = '---Select from list---';
 
 function str(value) {
   return value == null ? '' : String(value).trim();
@@ -50,12 +55,63 @@ export function recapExpenseRowFromDetail(row = {}) {
   };
 }
 
-/** Legacy markCheckBox (updatetcestimatecal.php:2627): picking a description ticks Add to TTL, never clears it. */
-export function patchForExpenseDescription(row, code) {
-  const description = code == null ? '' : String(code);
-  return description
-    ? { description, addToTotal: true }
-    : { description, addToTotal: row?.addToTotal === true };
+const costOptionId = (cost) => `cost:${cost.costId}`;
+
+/**
+ * Expense Desc. options as Legacy builds them (dryout.inc.php:23161): "---Select from list---", then every
+ * active owner-related cost by NAME. Options are keyed by cost id; the saved value is the cost's code
+ * (LASER_CODE), empty for a cost without one.
+ */
+export function expenseDescOptions(costList) {
+  return [
+    { id: '', name: SELECT_FROM_LIST },
+    ...(costList || []).map((cost) => ({ id: costOptionId(cost), name: cost.name })),
+  ];
+}
+
+/** The cost Legacy shows for a saved code: jQuery 1.8.3 .val() keeps the last option with that value. */
+export function costForCode(code, costList) {
+  const wanted = str(code);
+  if (!wanted) return null;
+  let found = null;
+  for (const cost of costList || []) {
+    if (str(cost.code) === wanted) found = cost;
+  }
+  return found;
+}
+
+/** Display text for a saved DESCRIPTION: the cost name for a code, else the saved text as it is. */
+export function ownerCostName(description, costList) {
+  const cost = costForCode(description, costList);
+  return cost ? cost.name : (description == null ? '' : String(description));
+}
+
+/**
+ * Which option shows for a row. A saved description that is no cost code (old rows stored a name)
+ * gets an extra option carrying the saved text.
+ */
+export function expenseDescSelection(row, costList) {
+  const description = str(row?.description);
+  const picked = (costList || []).find((cost) => str(cost.costId) === str(row?.descriptionCostId));
+  if (picked && str(picked.code) === description) return { value: costOptionId(picked), extra: null };
+  if (!description) return { value: '', extra: null };
+  const cost = costForCode(description, costList);
+  if (cost) return { value: costOptionId(cost), extra: null };
+  const id = `text:${description}`;
+  return { value: id, extra: { id, name: description } };
+}
+
+/**
+ * Picking an option saves the cost's code. Like Legacy markCheckBox (updatetcestimatecal.php:2627),
+ * any change ticks Add to TTL and never clears it; picking the option already shown changes nothing.
+ */
+export function patchForExpenseDescription(row, optionId, costList) {
+  const id = str(optionId);
+  if (id === expenseDescSelection(row, costList).value) return {};
+  if (!id) return { description: '', descriptionCostId: '', addToTotal: true };
+  const cost = (costList || []).find((c) => costOptionId(c) === id);
+  if (!cost) return {};
+  return { description: str(cost.code), descriptionCostId: str(cost.costId), addToTotal: true };
 }
 
 /** Rows as the calc save writes them (tcEstimateDb.js replaceCalcChildren). */

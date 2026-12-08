@@ -1,7 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SELECT_FROM_LIST,
+  expenseDescOptions,
+  expenseDescSelection,
   expensePartyTotals,
+  ownerCostName,
   patchForExpenseDescription,
   recapExpenseRowFromDetail,
   recapExpensesForSave,
@@ -18,7 +22,7 @@ describe('TC Recap expense rows: loader', () => {
   it('maps a saved slave2 row to Expense Desc., Account, Add to Total, Amount and Vendor', () => {
     assert.deepEqual(
       recapExpenseRowFromDetail({ expenseTypeId: '2', description: 'DE0057', addToTotal: true, amount: '1500.00', vendor: 'V001' }),
-      { expenseTypeId: '2', description: 'DE0057', addToTotal: true, amount: '1500.00', vendor: 'V001' },
+      { expenseTypeId: '2', description: 'DE0057', descriptionCostId: '', addToTotal: true, amount: '1500.00', vendor: 'V001' },
     );
   });
 
@@ -46,11 +50,54 @@ describe('TC Recap expense rows: save payload', () => {
       { expenseTypeId: '', description: 'free text', addToTotal: false, amount: '75', vendor: '' },
     ]);
   });
+});
 
-  it('picking an Expense Desc. ticks Add to Total and never clears it (Legacy markCheckBox)', () => {
-    assert.deepEqual(patchForExpenseDescription({ addToTotal: false }, 'DE0009'), { description: 'DE0009', addToTotal: true });
-    assert.deepEqual(patchForExpenseDescription({ addToTotal: true }, ''), { description: '', addToTotal: true });
-    assert.deepEqual(patchForExpenseDescription({ addToTotal: false }, ''), { description: '', addToTotal: false });
+// owner_related_cost_master STATUS=1 by NAME, as the lookups return it (clone 13377 has the same shapes).
+const COSTS = [
+  { costId: '11', code: 'DE0009', name: 'Bunker Duty' },
+  { costId: '12', code: 'DE0057', name: 'Canal Dues' },
+  { costId: '13', code: '', name: 'EU ETS' },
+  { costId: '14', code: 'DE0009', name: 'Final Bunker Duty' },
+  { costId: '15', code: '', name: 'Turkish Straits Levy' },
+];
+
+describe('TC Recap Expense Desc. options (Legacy #selOwRel)', () => {
+  it('lists "---Select from list---" first, then every cost incl. those without a code, keyed by cost id', () => {
+    const options = expenseDescOptions(COSTS);
+    assert.deepEqual(options.map((o) => o.name), [SELECT_FROM_LIST, 'Bunker Duty', 'Canal Dues', 'EU ETS', 'Final Bunker Duty', 'Turkish Straits Levy']);
+    assert.equal(new Set(options.map((o) => o.id)).size, options.length, 'option ids are unique even when costs share a code');
+  });
+
+  it('picking a cost saves its code and ticks Add to Total; picking a cost without a code saves an empty description', () => {
+    const empty = { description: '', descriptionCostId: '', addToTotal: false };
+    assert.deepEqual(patchForExpenseDescription(empty, 'cost:11', COSTS), { description: 'DE0009', descriptionCostId: '11', addToTotal: true });
+    assert.deepEqual(patchForExpenseDescription(empty, 'cost:13', COSTS), { description: '', descriptionCostId: '13', addToTotal: true });
+  });
+
+  it('any change ticks Add to Total, nothing clears it, re-picking the shown option changes nothing (markCheckBox)', () => {
+    const picked = { description: 'DE0057', descriptionCostId: '12', addToTotal: false };
+    assert.deepEqual(patchForExpenseDescription(picked, '', COSTS), { description: '', descriptionCostId: '', addToTotal: true });
+    assert.deepEqual(patchForExpenseDescription(picked, 'cost:12', COSTS), {});
+  });
+
+  it('keeps the picked cost on screen when two costs share a code', () => {
+    const row = { description: 'DE0009', descriptionCostId: '11' };
+    assert.deepEqual(expenseDescSelection(row, COSTS), { value: 'cost:11', extra: null });
+  });
+
+  it('a loaded code shows the last cost with that code, as Legacy jQuery 1.8.3 .val() does', () => {
+    assert.deepEqual(expenseDescSelection({ description: 'DE0009' }, COSTS), { value: 'cost:14', extra: null });
+    assert.equal(ownerCostName('DE0009', COSTS), 'Final Bunker Duty');
+    assert.equal(ownerCostName('DE0057', COSTS), 'Canal Dues');
+  });
+
+  it('an old row that saved a name shows it as it is', () => {
+    assert.deepEqual(expenseDescSelection({ description: 'Canal Dues' }, COSTS), {
+      value: 'text:Canal Dues',
+      extra: { id: 'text:Canal Dues', name: 'Canal Dues' },
+    });
+    assert.equal(ownerCostName('Canal Dues', COSTS), 'Canal Dues');
+    assert.equal(ownerCostName('', COSTS), '');
   });
 });
 

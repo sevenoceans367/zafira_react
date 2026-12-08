@@ -59,6 +59,8 @@ import {
   EMPTY_TC_EXPENSE,
   EXPENSE_TYPE_CHARTERER,
   EXPENSE_TYPE_SHIPOWNER,
+  expenseDescOptions,
+  expenseDescSelection,
   expensePartyTotals as sumExpenseParties,
   patchForExpenseDescription,
   recapExpenseRowFromDetail,
@@ -2876,22 +2878,19 @@ export default function TcFixtureFormPage({
                   <div className={styles.fgHead} />
                   {(form.otherExpenses?.length ? form.otherExpenses : [{ ...EMPTY_EXPENSE }]).map((row, index) => {
                     // Expense Desc. = owner_related_cost_master LASER_CODE, saved to DESCRIPTION (Legacy selExpOwnerRelated).
-                    const expenseDescOptions = lookups?.ownerRelatedCosts || [];
-                    const expenseDescValue = String(row.description || '').trim();
+                    const costList = lookups?.ownerRelatedCostList || [];
+                    const expenseDesc = expenseDescSelection(row, costList);
                     const accountValue = validExpenseTypeId(row.expenseTypeId, lookups?.expenseTypes);
                     return (
                     <React.Fragment key={`exp-${index}`}>
                       <div className={styles.fgCell}>
                         <TableCardSelect
                           options={[
-                            ...expenseDescOptions,
-                            ...(expenseDescValue
-                              && !expenseDescOptions.some((opt) => String(opt.id) === expenseDescValue)
-                              ? [{ id: expenseDescValue, name: expenseDescValue }]
-                              : []),
+                            ...expenseDescOptions(costList),
+                            ...(expenseDesc.extra ? [expenseDesc.extra] : []),
                           ]}
-                          value={expenseDescValue}
-                          onChange={(v) => patchOtherExpense(index, patchForExpenseDescription(row, v))}
+                          value={expenseDesc.value}
+                          onChange={(v) => patchOtherExpense(index, patchForExpenseDescription(row, v, costList))}
                           disabled={readOnly}
                           placeholder="Select from"
                           ariaLabel="Expense description"

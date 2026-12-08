@@ -1,0 +1,33 @@
+/* M6 E: fleet list. */
+.m6e-page { display: grid; grid-template-columns: 380px minmax(0, 1fr); }
+.m6e-mapcol { position: relative; min-width: 0; }
+.m6e-side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; background: var(--surface); border-right: 1px solid var(--line); }
+.m6e-top { padding: 14px 14px 10px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+.m6e-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin-left: 4px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); font: 600 11.5px var(--font); vertical-align: 2px; }
+.m6e-search input { height: 34px; }
+.m6e-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 6px; align-content: start; overflow: auto; }
+.m6e-row { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: border-color .12s cubic-bezier(.2, 0, 0, 1), background-color .12s cubic-bezier(.2, 0, 0, 1); }
+.m6e-row:hover, .m6e-row.is-hot { border-color: color-mix(in srgb, var(--navy) 70%, var(--line)); background: var(--hover); }
+.m6e-row.is-open { border-color: var(--navy); background: var(--surface); box-shadow: inset 3px 0 0 var(--navy); }
+.m6e-rowbtn { width: 100%; display: grid; gap: 4px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.m6e-r1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m6e-r1 b { font: 600 14px/1.2 var(--font-head); white-space: nowrap; }
+.m6e-age { margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.m6e-r2 { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m6e-r3 { font-size: 11.5px; color: var(--muted); }
+.m6e-mini { position: relative; display: block; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px); }
+.m6e-mini i { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--f)); border-radius: 2px; background: var(--navy); }
+.m6e-row.is-open .m6e-mini, .m6e-row.is-open .m6e-r3 { display: none; }
+.m6e-card { display: grid; gap: 12px; padding: 0 12px 12px; }
+.m6e-card > .ck-sub { margin-top: -6px; white-space: normal; }
+.m6e-more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 2px 0 6px; }
+.m6e-more summary:hover { color: var(--navy); }
+.m6e-none { padding: 16px; color: var(--muted); font-size: 13px; }
+.m6e-foot { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .m6e-page { grid-template-columns: 1fr; grid-template-rows: 40% 60%; }
+  .m6e-mapcol { order: -1; }
+  .m6e-side { border-right: 0; border-top: 1px solid var(--line); }
+}

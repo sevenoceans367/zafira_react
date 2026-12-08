@@ -1,0 +1,33 @@
+/* M6 A: card at the vessel. */
+.m6a-anchor { z-index: 4; }
+.m6a-card {
+  width: 316px; box-sizing: border-box; padding: 12px 14px 14px; display: grid; gap: 12px; position: relative;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); cursor: default;
+}
+/* The pointer to the vessel. */
+/* A short leader from the card's corner to the vessel. */
+.m6a-card::after { content: ''; position: absolute; width: 30px; height: 2px; background: color-mix(in srgb, var(--ink) 55%, transparent); transform-origin: 0 50%; }
+.is-top-left .m6a-card::after { left: 0; top: 0; transform: rotate(225deg); }
+.is-top-right .m6a-card::after { right: 0; top: 0; transform-origin: 100% 50%; transform: rotate(-225deg); }
+.is-bottom-left .m6a-card::after { left: 0; bottom: 0; transform: rotate(135deg); }
+.is-bottom-right .m6a-card::after { right: 0; bottom: 0; transform-origin: 100% 50%; transform: rotate(-135deg); }
+.m6a-head { display: flex; align-items: flex-start; gap: 8px; }
+.m6a-title { flex: 1; min-width: 0; }
+.m6a-head .ck-chip { margin-top: 2px; }
+.m6a-head .ck-x { margin: -4px -6px 0 0; }
+.m6a-hint {
+  position: absolute; left: 16px; top: 16px; margin: 0; padding: 8px 12px; z-index: 3; border-radius: 8px; font-size: 12.5px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--muted);
+}
+.m6a-drawer {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 400px; z-index: 10; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(20, 32, 52, .18);
+}
+.m6a-dhead { display: flex; justify-content: space-between; gap: 10px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.m6a-dbody { overflow: auto; padding: 12px 18px 20px; display: grid; gap: 6px; align-content: start; }
+.m6a-dbody .ck-h { margin-top: 10px; }
+.m6a-dbody .ck-h:first-child { margin-top: 0; }
+@media (max-width: 640px) {
+  .m6a-card { width: min(316px, calc(100vw - 24px)); }
+  .m6a-drawer { width: 100%; }
+}

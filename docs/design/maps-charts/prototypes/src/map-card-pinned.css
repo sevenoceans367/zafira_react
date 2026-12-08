@@ -1,0 +1,33 @@
+/* M6 D: hover and pin. */
+.m6d-col { position: absolute; top: 16px; left: 16px; bottom: 16px; width: 360px; z-index: 6; display: flex; flex-direction: column; gap: 10px; overflow: auto; pointer-events: none; }
+.m6d-col > * { pointer-events: auto; }
+.m6d-empty, .m6d-note { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.m6d-note { box-shadow: none; background: color-mix(in srgb, var(--surface) 85%, transparent); }
+.m6d-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); flex: none; gap: 11px; padding: 12px 14px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+  transition: border-color .12s cubic-bezier(.2, 0, 0, 1);
+}
+.m6d-card:hover, .m6d-card.is-hot { border-color: var(--navy); }
+.m6d-card.is-flash { animation: m6d-flash .6s cubic-bezier(.2, 0, 0, 1); }
+@keyframes m6d-flash { 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent), var(--shadow); } }
+.m6d-head { display: flex; align-items: flex-start; gap: 10px; }
+.m6d-title { flex: 1; min-width: 0; }
+.m6d-head .ck-chip { margin-top: 2px; }
+.m6d-head .ck-x { margin: -4px -6px 0 -4px; }
+.m6d-badge { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: var(--navy-ink); font: 700 12.5px/1 var(--font); }
+.m6d-badge-root { pointer-events: none; }
+.m6d-mapbadge { width: 20px; height: 20px; font-size: 11.5px; box-shadow: 0 0 0 2px var(--surface); }
+
+.m6d-prev-root { pointer-events: none; z-index: 5; }
+.m6d-prev { width: 250px; box-sizing: border-box; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.m6d-prev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.m6d-prev-top b { font: 600 14px/1.2 var(--font-head); }
+.m6d-prev p { margin: 0; font-size: 12px; }
+.m6d-prev-meta { color: var(--ink); }
+.m6d-prev-hint { color: var(--muted); }
+
+.m6d-toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 8; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 500; box-shadow: var(--shadow); }
+
+@media (max-width: 640px) {
+  .m6d-col { left: 8px; right: 8px; width: auto; top: auto; max-height: 55%; }
+}

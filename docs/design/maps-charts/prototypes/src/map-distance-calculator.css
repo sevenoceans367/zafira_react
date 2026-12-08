@@ -1,0 +1,73 @@
+/* M4 A: calculator panel. */
+.ca-page { display: grid; place-items: center; padding: 20px; box-sizing: border-box; background: var(--scrim); }
+:root:not([data-map-style='dark']) .ca-page { background: color-mix(in srgb, var(--page) 70%, #8796aa); }
+.ca-dialog {
+  width: min(1320px, 100%); height: 100%; max-height: 820px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+}
+.ca-head { display: flex; align-items: center; gap: 24px; padding: 14px 20px; border-bottom: 1px solid var(--line); min-width: 0; }
+.ca-head h1 { margin: 0; font: 600 18px/1.2 var(--font-head); white-space: nowrap; }
+.ca-ports { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.ca-arrow { width: 28px; height: 0; border-top: 2px solid var(--muted); position: relative; flex: none; }
+.ca-arrow::after { content: ''; position: absolute; right: -1px; top: -6px; border: 5px solid transparent; border-left: 7px solid var(--muted); border-right: 0; }
+.ca-close { margin-left: auto; width: 34px; padding: 0; font-size: 16px; }
+
+.ca-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 0; }
+.ca-settings { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-right: 1px solid var(--line); overflow: auto; background: var(--surface-2); }
+.ca-group { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; min-width: 0; }
+.ca-group legend { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0 0 2px; font: 600 13px/1.3 var(--font-head); }
+.ca-count { margin-left: auto; font: 500 12px var(--font); color: var(--muted); }
+.ca-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.ca-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.ca-seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; height: 32px; background: var(--surface); }
+.ca-seg label { position: relative; display: grid; place-items: center; cursor: pointer; font-size: 12px; font-weight: 600; }
+.ca-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ca-seg span { white-space: nowrap; }
+.ca-hint { font-size: 11.5px; color: var(--muted); }
+.ca-seg label:has(input:checked) { background: var(--navy); color: var(--navy-ink); }
+.ca-seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ca-pass-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; }
+.ca-region h3 { margin: 0 0 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.ca-region .dk-check { font-size: 12px; padding: 1px 0; }
+.ca-calc { margin-top: auto; display: grid; gap: 8px; justify-items: center; position: sticky; bottom: 0; padding-top: 8px; background: var(--surface-2); }
+.ca-calc .dk-btn { width: 100%; height: 38px; }
+
+.ca-right { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.ca-result { padding: 14px 20px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.ca-figs { margin: 0; display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 20px; align-items: end; }
+.ca-fig { min-width: 0; }
+.ca-fig dt { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ca-fig dd { margin: 2px 0 0; font: 600 20px/1.2 var(--font-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca-main dd { font-size: 30px; color: var(--ink); letter-spacing: -.01em; }
+.ca-delta { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.ca-result.is-stale .ca-fig dd { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.ca-stale { padding: 8px 12px; border-radius: var(--r-ctl); background: var(--stale-bg); border: 1px solid var(--stale-line); color: var(--ink); font-size: 13px; }
+.ca-stale b { color: var(--stale); }
+
+.ca-mapwrap { position: relative; min-height: 0; }
+.ca-map { position: absolute; inset: 0; }
+.ca-busy {
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 3; padding: 7px 14px; border-radius: 99px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 12.5px;
+}
+.ca-busy[hidden] { display: none; }
+.ca-foot { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.ca-foot .dk-note { margin: 0; max-width: 70ch; }
+.ca-actions { margin-left: auto; display: flex; gap: 8px; }
+.ca-use { min-width: 170px; }
+
+@media (max-width: 900px) {
+  .ca-page { padding: 0; }
+  .ca-dialog { border-radius: 0; max-height: none; border: 0; }
+  .ca-head { flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; }
+  .ca-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(260px, 1fr) auto; overflow: auto; }
+  .ca-right { display: contents; }
+  .ca-result { order: 1; padding: 12px 14px; }
+  .ca-mapwrap { order: 2; min-height: 260px; }
+  .ca-settings { order: 3; border-right: 0; overflow: visible; }
+  .ca-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+  .ca-main { grid-column: 1 / -1; }
+  .ca-foot { flex-wrap: wrap; padding: 10px 14px; }
+  .ca-actions { width: 100%; }
+  .ca-actions .dk-btn { flex: 1; }
+}

@@ -61,7 +61,28 @@ PW_MODULE=<bainbridge>/node_modules/playwright/index.js node scripts/capture-c2c
 ```
 
 The "Try it live" buttons open `prototypes/dist/c2-*.html` and `dist/c3-*.html` from the artifact, so run
-`npm run build` and publish `dist/` with the page.
+`npm run build` and publish those pages with the doc.
+
+## Publish the chart pages, never the map pages
+
+Publish only `dist/c2-*.html`, `dist/c3-*.html`, `dist/charts-*.html` and the files they load. The map pages' bundles
+contain the CARTO key, so they never go into the artifact. Vite merges the five C2 pages' identical entry scripts, and
+their entries then drop out of `dist/.vite/manifest.json`, so list the files by following each built page's
+`src`/`href` and its chunks' imports, not from the manifest. Scan every text file in the list for the key first.
+
+## Distance calculator and vessel card mockups (M4, M6)
+
+`map-distance-*.html` are five route popups for Sync on a port leg; `map-card-*.html` are five vessel cards for Vessels
+on Water. They share `src/map-distance-kit.js` and `src/map-card-kit.js`. Routes in `data/m4-routes.json` are real
+SeaMetrix results taken through the backend's port distance service on the 13337 clone (10 calls); the fleet comes from
+`data/maps.json`. Anything made up (speeds, AIS values, TCE and P&L) is marked sample on the page.
+
+```sh
+PW_MODULE=<bainbridge>/node_modules/playwright/index.js BASE=http://127.0.0.1:5331 node scripts/capture-m4m6.mjs
+node scripts/record-maps.mjs http://127.0.0.1:5413 m4-compare=map-distance-compare:demo m6-anchored=map-card-anchored:demo
+```
+
+The `:demo` mode plays the scripted clicks and hovers in `scripts/demo-steps-m4m6.mjs` with a visible cursor.
 
 ## Built from the doc
 

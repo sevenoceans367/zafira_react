@@ -1,0 +1,64 @@
+/* M6 C: voyage sheet. */
+.m6c-sheet {
+  position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 6; box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+  animation: m6c-up .22s cubic-bezier(.2, 0, 0, 1);
+}
+@keyframes m6c-up { from { transform: translateY(24px); opacity: 0; } }
+.m6c-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 8px auto 0; }
+.m6c-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 24px; padding: 6px 20px 18px; }
+.m6c-tools { position: absolute; top: 8px; right: 10px; display: flex; gap: 4px; align-items: center; }
+.m6c-idtop { display: flex; align-items: center; gap: 8px; }
+.m6c-id { display: grid; gap: 2px; align-content: start; padding-top: 10px; }
+.m6c-btns { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.m6c-side { display: grid; gap: 12px; align-content: start; padding-top: 30px; }
+.m6c-side .ck-money b { font-size: 15px; }
+
+/* Timeline, drawn to the leg's distance. --pct is how far along the vessel is. */
+.m6c-mid { padding-top: 38px; }
+.m6c-tl { position: relative; height: 150px; --left: 0%; }
+.m6c-tl.has-earlier { --left: 22%; }
+.m6c-track { position: absolute; left: 0; right: 0; top: 18px; height: 4px; }
+.m6c-track span { position: absolute; top: 0; height: 4px; border-radius: 2px; }
+.m6c-gap { left: 0; width: var(--left); background: repeating-linear-gradient(90deg, var(--muted) 0 3px, transparent 3px 8px); opacity: .6; }
+.m6c-sailed { left: var(--left); width: calc((100% - var(--left)) * var(--f)); background: var(--navy); }
+.m6c-togo { right: 0; left: calc(var(--left) + (100% - var(--left)) * var(--f)); background: repeating-linear-gradient(90deg, var(--navy) 0 8px, transparent 8px 13px); }
+.m6c-stop {
+  position: absolute; top: 0; display: grid; justify-items: start; gap: 1px; padding: 30px 8px 6px; border: 0; border-radius: 8px; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; max-width: 200px;
+}
+.m6c-stop:disabled { cursor: default; }
+.m6c-stop:not(:disabled):hover { background: var(--hover); }
+.m6c-stop i { position: absolute; top: 12px; left: 2px; width: 16px; height: 16px; box-sizing: border-box; }
+.m6c-stop b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.m6c-stop small { font-size: 11.5px; color: var(--muted); }
+.m6c-date { white-space: nowrap; }
+.m6c-earlier { left: -6px; }
+.m6c-earlier i { border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.m6c-from { left: calc(var(--left) - 6px); }
+.m6c-from i { border-radius: 50%; background: var(--surface); border: 3.5px solid var(--navy); }
+.m6c-to { right: -6px; justify-items: end; text-align: right; }
+.m6c-to i { left: auto; right: 2px; border-radius: 3px; background: var(--navy); border: 2px solid var(--surface); }
+.m6c-now { position: absolute; top: 6px; left: calc(var(--left) + (100% - var(--left)) * var(--f)); transform: translateX(-50%); display: grid; justify-items: center; gap: 30px; pointer-events: none; }
+.m6c-boat { width: 26px; height: 26px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2.2px var(--ink); display: grid; place-items: center; }
+.m6c-boat svg { display: block; }
+.m6c-now small { margin-top: 40px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); font-size: 11.5px; white-space: nowrap; }
+
+.m6c-glow-root { pointer-events: none; }
+.m6c-glow { display: block; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* Folded: one line. */
+.m6c-sheet.is-folded { left: 50%; right: auto; transform: translateX(-50%); width: min(900px, calc(100% - 32px)); animation: none; }
+.m6c-peek { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; }
+.m6c-peek .ck-name { font-size: 15px; }
+.m6c-peek-leg { font-size: 13px; white-space: nowrap; }
+.m6c-peek-bar { position: relative; flex: 1; min-width: 80px; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px); }
+.m6c-peek-bar i { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--f)); background: var(--navy); border-radius: 2px; }
+.m6c-peek-num { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+@media (max-width: 1100px) {
+  .m6c-grid { grid-template-columns: 1fr; gap: 10px; }
+  .m6c-side { padding-top: 0; }
+  .m6c-mid { padding-top: 6px; }
+  .m6c-sheet { max-height: 70%; overflow: auto; }
+}

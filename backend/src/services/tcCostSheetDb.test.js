@@ -685,3 +685,32 @@ describe('worksheet trips belong to the sheet', () => {
     assert.equal(ok.log.at(-1).sql, 'COMMIT');
   });
 });
+
+describe('new trip rows start with the sheet charterer', () => {
+  const insertedCharterers = (pool) => statements(pool, /^INSERT INTO chartering_tc_estimate_slave1 /).map(({ sql, params }) => {
+    const cols = sql.match(/\(TCOUTID, UPDATE_ON_DATE, ([^)]*)\)/)[1].split(', ');
+    return params[1 + cols.indexOf('CHARTERERS_EST')];
+  });
+
+  it('a first save seeds the inherited master charterer, or the one it writes', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const inherited = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, asFirstSave(saveBody()), { mgmtUser: true, pool: inherited });
+    assert.deepEqual(insertedCharterers(inherited), ['CH0003']);
+    const changed = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, asFirstSave(saveBody({ charterer: 'CH0004' })), { mgmtUser: true, pool: changed });
+    assert.deepEqual(insertedCharterers(changed), ['CH0004']);
+  });
+
+  it('a trip added to a stored sheet gets the stored charterer; stored trips keep theirs', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool({ existing: { ...sheetRow, SEL_CHARTERER: 'CH0007' } });
+    const body = saveBody();
+    body.trips = [{ slave1Id: '10', hirePeriods: [] }, { slave1Id: '', hirePeriods: [] }];
+    await dbSaveTcCostSheet(1, 1, body, { pool });
+    assert.deepEqual(insertedCharterers(pool), ['CH0007']);
+    const [update] = statements(pool, /^UPDATE chartering_tc_estimate_slave1 SET .* WHERE TC_SLAVE1ID = \? AND TCOUTID = \?$/);
+    assert.doesNotMatch(update.sql, /CHARTERERS_EST/);
+    assert.equal(chartererWrites(pool).length, 0);
+  });
+});

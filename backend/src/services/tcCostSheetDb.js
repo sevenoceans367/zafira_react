@@ -767,7 +767,8 @@ function sumAmounts(rows = []) {
   return total ? total.toFixed(2) : '';
 }
 
-async function upsertTrip(connection, tcOutId, trip, header, extraFields = {}) {
+/** `newTripFields` go only on a trip row this save inserts. */
+async function upsertTrip(connection, tcOutId, trip, header, extraFields = {}, newTripFields = {}) {
   let fields = { ...tripSlave1Fields(trip, header), ...extraFields };
   let slave1Id = trip.slave1Id ? Number(trip.slave1Id) : null;
 
@@ -779,6 +780,7 @@ async function upsertTrip(connection, tcOutId, trip, header, extraFields = {}) {
     );
     if (!existing) slave1Id = null;
   }
+  if (!slave1Id) fields = { ...fields, ...newTripFields };
 
   async function write(fieldMap) {
     const cols = Object.keys(fieldMap);
@@ -880,11 +882,11 @@ async function keepLockedVendors(connection, trip, locks, tcOutId, isFirstTrip) 
  * Upsert sheet trips; the first carries the TC-In section, saved as dbSaveTcCalculation saves it
  * (contract type, slave1 TC_* columns, TC In child rows, Hire Recap JSON).
  */
-async function saveTrips(connection, tcOutId, trips, header, contractType) {
+async function saveTrips(connection, tcOutId, trips, header, contractType, newTripFields = {}) {
   const ids = [];
   for (const [index, trip] of trips.entries()) {
     if (index > 0) {
-      ids.push(await upsertTrip(connection, tcOutId, trip, header));
+      ids.push(await upsertTrip(connection, tcOutId, trip, header, {}, newTripFields));
       continue;
     }
     const tcIn = await resolveCostSheetTcIn(connection, {
@@ -901,7 +903,7 @@ async function saveTrips(connection, tcOutId, trips, header, contractType) {
         tcIn.activeTcInExpenses = { ...tcIn.activeTcInExpenses, finalVendor: trip.lockedFinalVendor };
       }
     }
-    const slave1Id = await upsertTrip(connection, tcOutId, trip, header, tcIn.fields);
+    const slave1Id = await upsertTrip(connection, tcOutId, trip, header, tcIn.fields, newTripFields);
     await persistCostSheetTcIn(connection, tcOutId, slave1Id, tcIn);
     ids.push(slave1Id);
   }
@@ -1025,6 +1027,12 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
         : {}),
     };
 
+    // A trip row this save inserts starts with the sheet's charterer: the one this save writes, else the stored master's
+    // (the cloned estimate's on a first save). Stored trips keep theirs unless the charterer changes (below).
+    const newTripFields = {
+      CHARTERERS_EST: headerWrites.charterer !== undefined ? headerWrites.charterer : nullIfEmpty(source.SEL_CHARTERER),
+    };
+
     let tcOutId;
 
     if (!existing) {
@@ -1071,6 +1079,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
         trips.map((trip) => ({ ...trip, slave1Id: null })),
         header,
         body.contractType,
+        newTripFields,
       );
     } else {
       tcOutId = existing.TCOUTID;
@@ -1104,7 +1113,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
       );
       await writeAllTcMasterRows(connection, comId, headerWrites.allRows);
 
-      const keepIds = await saveTrips(connection, tcOutId, trips, header, body.contractType);
+      const keepIds = await saveTrips(connection, tcOutId, trips, header, body.contractType, newTripFields);
 
       if (keepIds.length) {
         const placeholders = keepIds.map(() => '?').join(',');

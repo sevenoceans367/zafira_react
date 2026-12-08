@@ -41,7 +41,7 @@ export default function OpsVcCostSheetPage() {
       setLoading(true);
       setError('');
       try {
-        const data = await fetchOpsVcCostSheet(comId, costSheetId);
+        const data = await fetchOpsVcCostSheet(comId, costSheetId, { view: viewOnly });
         if (cancelled) return;
         if (!data?.fcaId) {
           setError('Cost sheet estimate not found for this Voyage Worksheet entry.');
@@ -58,7 +58,7 @@ export default function OpsVcCostSheetPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [comId, costSheetId]);
+  }, [comId, costSheetId, viewOnly]);
 
   if (loading) {
     return (

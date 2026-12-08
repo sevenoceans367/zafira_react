@@ -1188,7 +1188,7 @@ async function copyEstimateSlaveRows(connection, tableName, sourceId, targetId) 
  * PHP updateTCICostSheetDetails creates the SHEET_NO estimate on first save.
  * React opens Update Estimate by FCAID, so seed that row on first open.
  */
-async function ensureCostSheetEstimate(pool, comId, costSheetId) {
+export async function ensureCostSheetEstimate(pool, comId, costSheetId, { create = true } = {}) {
   const [[existing]] = await pool.query(
     `SELECT FCAID, ESTIMATE_TYPE, FINAL_STATUS, VOYAGE_NO
      FROM freight_cost_estimete_master
@@ -1212,6 +1212,15 @@ async function ensureCostSheetEstimate(pool, comId, costSheetId) {
     const error = new Error('Cost sheet estimate not found for this Voyage Worksheet entry.');
     error.status = 404;
     throw error;
+  }
+  // View mode never writes: show the estimate a first open would copy (Legacy creates it on first save).
+  if (!create) {
+    return {
+      FCAID: source.FCAID,
+      ESTIMATE_TYPE: source.ESTIMATE_TYPE,
+      FINAL_STATUS: 0,
+      VOYAGE_NO: source.VOYAGE_NO,
+    };
   }
 
   const connection = await pool.getConnection();
@@ -1288,7 +1297,7 @@ async function ensureCostSheetEstimate(pool, comId, costSheetId) {
 }
 
 /** PHP getTCICostSheetID + sheet name — open updatecost_sheet_tci. */
-export async function dbGetOpsVcCostSheet(comId, costSheetId) {
+export async function dbGetOpsVcCostSheet(comId, costSheetId, { view = false } = {}) {
   const pool = getPool();
   const safeComId = Number(comId);
   const safeSheetId = Number(costSheetId);
@@ -1311,7 +1320,7 @@ export async function dbGetOpsVcCostSheet(comId, costSheetId) {
     throw error;
   }
 
-  const estimate = await ensureCostSheetEstimate(pool, safeComId, safeSheetId);
+  const estimate = await ensureCostSheetEstimate(pool, safeComId, safeSheetId, { create: !view });
 
   return {
     comId: safeComId,

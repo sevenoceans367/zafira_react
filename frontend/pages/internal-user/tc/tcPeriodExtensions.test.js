@@ -4,6 +4,7 @@ import { buildTcCalcSavePayload, computeTcCalcSums, initFromDetail } from './tcC
 import {
   emptyTcPeriodExtension,
   extensionPeriodsForSave,
+  isEmptyExtension,
   normalizeLoadedExtensions,
   summarizeHirePeriodRows,
 } from './tcPeriodExtensions.js';
@@ -90,7 +91,8 @@ describe('worksheet totals and save with Add Period (Extension)', () => {
     const detail = baseDetail();
     const form = { ...initFromDetail(detail), tcPeriodExtensions: [EXTENSION, emptyTcPeriodExtension()] };
     const payload = buildTcCalcSavePayload(form, detail, computeTcCalcSums(form, detail));
-    assert.equal(payload.tcPeriodExtensions.length, 2);
+    // The untouched block is left out (isEmptyExtension).
+    assert.equal(payload.tcPeriodExtensions.length, 1);
     const body = formToCostSheetBody(payload, { trips: [{ slave1Id: 5 }] }, { finalStatus: 0 });
     assert.deepEqual(body.trips[0].tcPeriodExtensions, extensionPeriodsForSave(form.tcPeriodExtensions));
 
@@ -103,6 +105,47 @@ describe('worksheet totals and save with Add Period (Extension)', () => {
     const form = { ...initFromDetail(detail), tcPeriodExtensions: [] };
     const payload = buildTcCalcSavePayload(form, detail, computeTcCalcSums(form, detail));
     assert.deepEqual(formToCostSheetBody(payload, { trips: [{}] }).trips[0].tcPeriodExtensions, []);
+  });
+});
+
+describe('empty Add Period block', () => {
+  // GOLDEN VIOLET: 04-12-2026 07:07 to 31-12-2026 00:00 at 6500, AD Comm 3.75, Brokerage 1.25.
+  function goldenViolet() {
+    return {
+      ...baseDetail(),
+      calc: { ...baseDetail().calc, cveMonth: '1500', ilohcAmt: '5000' },
+      hirePeriods: [{ delDate: '04-12-2026 07:07', reDelDate: '31-12-2026 00:00', hireRate: '6500' }],
+    };
+  }
+
+  it('counts an untouched block, or one with terms only, as empty', () => {
+    assert.equal(isEmptyExtension(emptyTcPeriodExtension()), true);
+    assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { exchangeRate: '1', addComm: '3.75' } }), true);
+    assert.equal(isEmptyExtension({ hirePeriods: [{ delDate: '01-01-1970 08:00', reDelDate: '', days: '0', hireRate: '' }] }), true);
+    assert.equal(isEmptyExtension({ offHires: [{ reason: '', bunkers: [{ bunkerId: '29', qty: '', price: '' }] }] }), true);
+  });
+
+  it('counts a block with days, a rate, a date or an off-hire entry as filled', () => {
+    assert.equal(isEmptyExtension({ hirePeriods: [{ days: '5' }] }), false);
+    assert.equal(isEmptyExtension({ hirePeriods: [{ hireRate: '7000' }] }), false);
+    assert.equal(isEmptyExtension({ hirePeriods: [{ delDate: '31-12-2026 00:00' }] }), false);
+    assert.equal(isEmptyExtension({ offHires: [{ reason: 'Delay' }] }), false);
+    assert.equal(isEmptyExtension({ offHires: [{ bunkers: [{ qty: '2' }] }] }), false);
+  });
+
+  it('changes no total and is not sent', () => {
+    const detail = goldenViolet();
+    const form = initFromDetail(detail);
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withEmpty = computeTcCalcSums({ ...form, tcPeriodExtensions: [emptyTcPeriodExtension()] }, detail).totals;
+    assert.deepEqual(withEmpty, without);
+    assert.equal(without.netHirePerDay, '6175.00');
+    const payload = buildTcCalcSavePayload(
+      { ...form, tcPeriodExtensions: [emptyTcPeriodExtension()] },
+      detail,
+      computeTcCalcSums({ ...form, tcPeriodExtensions: [emptyTcPeriodExtension()] }, detail),
+    );
+    assert.deepEqual(payload.tcPeriodExtensions, []);
   });
 });
 

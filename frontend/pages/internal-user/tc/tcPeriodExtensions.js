@@ -106,9 +106,29 @@ export function mergeOffHiresForCalc(offHires, xrate = 1) {
   });
 }
 
-/** Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE. */
+const hasNumber = (value) => (Number(String(value ?? '').replace(/,/g, '')) || 0) !== 0;
+const hasText = (value) => String(value ?? '').trim() !== '';
+
+/**
+ * A block nobody filled in: no Trip Schedule row with a date, days, rate or amount, and no Off Hire row with a
+ * reason, date, days, rate, amount or bunker quantity/price. Its terms alone (an untouched block keeps USD at
+ * X-rate 1) do not count.
+ */
+export function isEmptyExtension(period = {}) {
+  const hireFilled = (period.hirePeriods || []).some((row) => hasDateValue(row.delDate) || hasDateValue(row.reDelDate)
+    || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount));
+  const offFilled = (period.offHires || []).some((row) => hasText(row.reason) || hasDateValue(row.from)
+    || hasDateValue(row.to) || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount)
+    || (row.bunkers || []).some((b) => hasNumber(b.qty) || hasNumber(b.price)));
+  return !hireFilled && !offFilled;
+}
+
+/**
+ * Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE.
+ * An empty block (isEmptyExtension) is left out, so it changes no total and is not saved.
+ */
 export function extensionPeriodsForSave(extensions = []) {
-  return (extensions || []).map((period) => {
+  return (extensions || []).filter((period) => !isEmptyExtension(period)).map((period) => {
     const xrate = period.terms?.exchangeRate ?? 1;
     return {
       terms: period.terms || {},

@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dbSaveTcCostSheet, replaceTripChildren, tripSlave1Fields, worksheetHeaderWrites } from './tcCostSheetDb.js';
+import {
+  dbSaveTcCostSheet, replaceTripChildren, resolveWorksheetStatus, tripSlave1Fields, worksheetHeaderWrites,
+} from './tcCostSheetDb.js';
 import { resetTcContractTypeMigrationStateForTests } from '../migrations/tcContractTypeMigration.js';
 import { loadTcItinerary } from './tcEstimateDb.js';
 
@@ -334,5 +336,68 @@ describe('worksheet header fields (updateTCCostSheetDetails F:25164-25176)', () 
     await assert.rejects(() => dbSaveTcCostSheet(1, 1, saveBody({ periodId: 'x' }), { mgmtUser: true, pool }), (e) => e.status === 400);
     assert.equal(statements(pool, /^(UPDATE|INSERT|DELETE)/).length, 0);
     assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
+  });
+});
+
+describe('worksheet Save / Submit / Re-Open (Spot worksheet footer)', () => {
+  const closedSheet = { ...sheetRow, FINAL_STATUS: 1 };
+  const finalStatusParam = (pool) => {
+    const master = masterUpdate(pool);
+    const sets = master.sql.split(' WHERE ')[0].split(', ');
+    // FINAL_DATETIME = NOW() is first and takes no parameter.
+    return master.params[sets.slice(1).filter((s) => s.endsWith('?')).findIndex((s) => s.startsWith('FINAL_STATUS'))];
+  };
+
+  it('maps the posted status', () => {
+    assert.equal(resolveWorksheetStatus(undefined, sheetRow), 0);
+    assert.equal(resolveWorksheetStatus('', sheetRow), 0);
+    assert.equal(resolveWorksheetStatus(0, sheetRow), 0);
+    assert.equal(resolveWorksheetStatus('1', sheetRow), 1);
+    assert.equal(resolveWorksheetStatus(0, closedSheet), 0);
+    assert.equal(resolveWorksheetStatus(1, null), 1);
+    for (const bad of [2, -1, 'closed', true, 0.5]) {
+      assert.throws(() => resolveWorksheetStatus(bad, sheetRow), (e) => e.status === 400 && /0 \(Save\) or 1 \(Submit\)/.test(e.message), String(bad));
+    }
+  });
+
+  it('Save writes FINAL_STATUS 0 and Submit writes 1 on an open sheet', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const save = savePool();
+    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 0 }), { pool: save });
+    assert.equal(finalStatusParam(save), 0);
+    const submit = savePool();
+    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 1 }), { pool: submit });
+    assert.equal(finalStatusParam(submit), 1);
+    assert.equal(submit.log.at(-1).sql, 'COMMIT');
+  });
+
+  it('Submit on a new sheet clones the row closed', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, saveBody({}, { finalStatus: 1 }), { pool });
+    const [insert] = statements(pool, /^INSERT INTO chartering_estimate_tc_master /);
+    const cols = insert.sql.match(/\(([^)]*)\) VALUES/)[1].split(', ');
+    assert.equal(insert.params[cols.indexOf('FINAL_STATUS')], 1);
+  });
+
+  it('Re-Open (status 0) saves a closed sheet back to open', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool({ existing: closedSheet });
+    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 0 }), { pool });
+    assert.equal(finalStatusParam(pool), 0);
+    assert.equal(pool.log.at(-1).sql, 'COMMIT');
+  });
+
+  it('refuses Submit on a closed sheet and a bad status, before any write', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    for (const [existing, finalStatus, pattern] of [
+      [closedSheet, 1, /^This TC Worksheet sheet is already closed\.$/],
+      [sheetRow, 'x', /0 \(Save\) or 1 \(Submit\)/],
+    ]) {
+      const pool = savePool({ existing });
+      await assert.rejects(() => dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus }), { pool }), (e) => e.status === 400 && pattern.test(e.message));
+      assert.equal(statements(pool, /^(UPDATE|INSERT|DELETE)/).length, 0);
+      assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
+    }
   });
 });

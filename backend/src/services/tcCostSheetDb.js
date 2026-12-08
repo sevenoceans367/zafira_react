@@ -108,6 +108,23 @@ export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
   return { sheet, allRows, charterer };
 }
 
+/**
+ * FINAL_STATUS for a worksheet save, as the Spot worksheet footer (CostSheetEstimatePage handleSubmit): Save posts
+ * 0, Submit posts 1 and closes the sheet, and on a closed sheet Re-Open posts 0. Submit on a closed sheet is
+ * refused. No status saves 0, as before.
+ */
+export function resolveWorksheetStatus(posted, existing) {
+  let status = 0;
+  if (posted != null && posted !== '') {
+    if (![0, 1, '0', '1'].includes(posted)) throw badRequest('Worksheet status must be 0 (Save) or 1 (Submit).');
+    status = Number(posted);
+  }
+  if (existing && Number(existing.FINAL_STATUS) === 1 && status === 1) {
+    throw badRequest('This TC Worksheet sheet is already closed.');
+  }
+  return status;
+}
+
 /** Columns Legacy writes on every master row of the TC (WHERE COMID), kept to this module and company. */
 async function writeAllTcMasterRows(connection, comId, fields) {
   const cols = Object.keys(fields);
@@ -827,16 +844,11 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
 
     await requireSheetName(connection, comId, costSheetId);
     const existing = await findSheetMaster(connection, comId, costSheetId);
-    if (existing && Number(existing.FINAL_STATUS) === 1) {
-      const error = new Error('This cost sheet is closed and cannot be edited.');
-      error.status = 400;
-      throw error;
-    }
+    const finalStatus = resolveWorksheetStatus(body.finalStatus, existing);
 
     const headerWrites = worksheetHeaderWrites(body.header || {}, { mgmtUser });
     // Trips write CHARTERERS_EST only when the save writes the header Charterers.
     const header = { ...(body.header || {}), charterer: headerWrites.charterer };
-    const finalStatus = body.finalStatus != null ? Number(body.finalStatus) : 0;
     const totalDays = nullIfEmpty(header.totalDays);
     const totalEarning = nullIfEmpty(header.totalEarning);
 

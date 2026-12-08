@@ -49,3 +49,12 @@ describe('formToCostSheetBody header fields', () => {
     assert.equal(body.header.periodId, '');
   });
 });
+
+describe('formToCostSheetBody status', () => {
+  it('sends 0 by default and the footer button status when given', () => {
+    assert.equal(formToCostSheetBody(savePayload(), sheetMeta).finalStatus, 0);
+    assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 1 }).finalStatus, 1);
+    assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: '1' }).finalStatus, 1);
+    assert.equal(formToCostSheetBody(savePayload(), sheetMeta, { finalStatus: 0 }).finalStatus, 0);
+  });
+});

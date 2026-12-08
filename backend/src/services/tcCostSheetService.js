@@ -1,5 +1,5 @@
 import { isDbConfigured } from '../config.js';
-import { dbGetTcCostSheet, dbSaveTcCostSheet } from './tcCostSheetDb.js';
+import { dbGetTcCostSheet, dbSaveTcCostSheet, resolveWorksheetStatus } from './tcCostSheetDb.js';
 
 const MOCK_SHEET = {
   mode: 'create',
@@ -99,10 +99,6 @@ export async function getTcCostSheet(comId, costSheetId) {
 
 export async function saveTcCostSheet(comId, costSheetId, body = {}, { mgmtUser = false } = {}) {
   if (isDbConfigured()) return dbSaveTcCostSheet(comId, costSheetId, body, { mgmtUser });
-  if (String(MOCK_SHEET.header.finalStatus) === '1') {
-    const error = new Error('This cost sheet is closed and cannot be edited.');
-    error.status = 400;
-    throw error;
-  }
+  resolveWorksheetStatus(body.finalStatus, { FINAL_STATUS: MOCK_SHEET.header.finalStatus });
   return { msg: 0, tcOutId: 601, costSheetId: String(costSheetId), comId: String(comId) };
 }

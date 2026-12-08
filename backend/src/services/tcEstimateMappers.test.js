@@ -30,6 +30,7 @@ import {
   daysBetween,
   splitTcPeriodExtensions,
   canonicalTcDateTime,
+  roundToColumnScale,
   tcExtensionCalcInputs,
 } from './tcEstimateMappers.js';
 import {
@@ -1064,5 +1065,40 @@ describe('Add Period (Extension) dates on reload', () => {
     const split = splitTcPeriodExtensions(rowsAsReloaded, saved);
     assert.equal(split.hirePeriods.length, 1);
     assert.deepEqual(split.tcPeriodExtensions.map((p) => p.hirePeriods.map((r) => r.hireRate)), [['1500.00'], ['900.00']]);
+  });
+});
+
+describe('Add Period (Extension) reload: column rounding and trimming', () => {
+  it('roundToColumnScale rounds half away from zero, as DECIMAL columns do', () => {
+    assert.deepEqual(
+      ['1.005', '-1.005', '0.00005', '12', '1000.999', '-0.001', ''].map((v, i) => roundToColumnScale(v, [2, 2, 4, 2, 2, 2, 2][i])),
+      ['1.01', '-1.01', '0.0001', '12.00', '1001.00', '0.00', ''],
+    );
+    assert.equal(roundToColumnScale(1.005, 2), '1.01');
+  });
+
+  it('canonicalTcDateTime refuses a date that does not exist instead of rolling it over', () => {
+    for (const bad of ['31-02-2026', '29-02-2026', '2026-04-31', '01-01-2026 24:00', '01-01-2026 10:60']) {
+      assert.equal(canonicalTcDateTime(bad), '', bad);
+    }
+    assert.equal(canonicalTcDateTime('29-02-2028 23:59'), '29-02-2028 23:59');
+  });
+
+  it('keeps an extension whose saved JSON has a padded reason and a rate the column rounds', () => {
+    const saved = JSON.stringify({ version: 1, periods: [{
+      terms: {},
+      hirePeriods: [{ delDate: '01-02-2026 00:00', reDelDate: '01-03-2026 00:00', hireRate: '1.005' }],
+      offHires: [{ reason: '  Engine failure  ', from: '02-02-2026 00:00', to: '03-02-2026 00:00', days: '1.00005', hireRate: '1.005', amount: '1.01' }],
+    }] });
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [
+        { delDate: '01-01-2026 00:00', reDelDate: '01-02-2026 00:00', hireRate: '1000.00' },
+        { delDate: '01-02-2026 00:00', reDelDate: '01-03-2026 00:00', hireRate: '1.01' },
+      ],
+      offHires: [{ reason: 'Engine failure', from: '02-02-2026 00:00', to: '03-02-2026 00:00', days: '1.0001', hireRate: '1.01' }],
+    }, saved);
+    assert.equal(split.tcPeriodExtensions.length, 1);
+    assert.equal(split.hirePeriods.length, 1);
+    assert.equal(split.offHires.length, 0);
   });
 });

@@ -16,6 +16,7 @@ import { attachmentUrl } from '@bainbridge/shared-routing';
 import { getUser } from '@bainbridge/shared-auth';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import { periodContractAppPath } from '../../../constants/periodContractModule.js';
+import { fetchOpsTcOperators } from '../../../services/opsTc.js';
 import { fetchTcBusinessTypes, hireRateForOffHireEvent } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
@@ -81,11 +82,14 @@ function lookupName(list, id) {
   return found?.name || String(id);
 }
 
-/** Vendor options with a stored code that is no longer listed, so a save never drops it silently. */
-function withStoredOption(options, value) {
+/**
+ * Options with a stored value that is no longer listed, so a save never drops it silently. `names` (e.g. every
+ * user, active or not) gives that value its name instead of its code.
+ */
+function withStoredOption(options, value, names = []) {
   const current = value == null ? '' : String(value);
   if (!current || current === '0' || options.some((opt) => String(opt.id) === current)) return options;
-  return [...options, { id: current, name: current }];
+  return [...options, { id: current, name: lookupName(names, current) }];
 }
 
 /** Recap "Add Bunkers" on an off-hire row: VLSFO and LSMGO rows first (TcFixtureFormPage defaultOffHireBunkers). */
@@ -178,6 +182,16 @@ export default function TcWorksheetView({
   const [tcInOpen, setTcInOpen] = useState(false);
   const [businessTypes, setBusinessTypes] = useState([]);
   const [vpModalOpen, setVpModalOpen] = useState(false);
+  // Every internal / management user, active or not (Legacy getUserListForOp): names a saved PIC or Ops PIC
+  // that the active-only lists no longer carry.
+  const [allUsers, setAllUsers] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchOpsTcOperators()
+      .then((rows) => { if (!cancelled) setAllUsers(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [vpData, setVpData] = useState(null);
   const [vpLoading, setVpLoading] = useState(false);
   const [vpError, setVpError] = useState('');
@@ -629,43 +643,32 @@ export default function TcWorksheetView({
                 <TextInput label="Vessel Type" value={detail?.vesselType || ''} readOnly />
                 <TextInput label="CP Date" value={detail?.cpDate || ''} readOnly />
                 <TextInput label="TC No." value={detail?.tcNo || ''} readOnly />
+                {/* Management users only (updatecost_sheet_tc.php:285, :300); others see the saved name. */}
                 <Field label="Chartering Team">
-                  {isMgmt && !readOnly ? (
-                    <CardSelect
-                      options={lookups?.charteringTeams || []}
-                      value={normalizeCharteringTeam(form.charteringTeam)}
-                      onChange={(v) => setField('charteringTeam', normalizeCharteringTeam(v))}
-                      placeholder="Select chartering team"
-                      ariaLabel="Chartering team"
-                    />
-                  ) : (
-                    <input
-                      value={lookupName(lookups?.charteringTeams, normalizeCharteringTeam(form.charteringTeam))}
-                      readOnly
-                      className={styles.inputReadonly}
-                    />
-                  )}
+                  <CardSelect
+                    options={lookups?.charteringTeams || []}
+                    value={normalizeCharteringTeam(form.charteringTeam)}
+                    onChange={(v) => setField('charteringTeam', normalizeCharteringTeam(v))}
+                    placeholder="Select chartering team"
+                    ariaLabel="Chartering team"
+                    disabled={!isMgmt || readOnly}
+                  />
                 </Field>
                 <Field label="Chartering PIC">
-                  {isMgmt && !readOnly ? (
-                    <CardSelect
-                      options={lookups?.charteringPics || []}
-                      value={form.charteringPic1 || ''}
-                      onChange={(v) => setField('charteringPic1', v || '')}
-                      placeholder="Select PIC"
-                      ariaLabel="Chartering PIC"
-                    />
-                  ) : (
-                    <input
-                      value={lookupName(lookups?.charteringPics, form.charteringPic1)}
-                      readOnly
-                      className={styles.inputReadonly}
-                    />
-                  )}
+                  <CardSelect
+                    // Active users (getUserListForChartering); a saved inactive user keeps its name.
+                    options={withStoredOption(lookups?.charteringPics || [], form.charteringPic1, allUsers)}
+                    value={form.charteringPic1 && String(form.charteringPic1) !== '0' ? String(form.charteringPic1) : ''}
+                    onChange={(v) => setField('charteringPic1', v || '')}
+                    placeholder="Select PIC"
+                    ariaLabel="Chartering PIC"
+                    disabled={!isMgmt || readOnly}
+                  />
                 </Field>
                 <TextInput
                   label="Ops PIC"
-                  value={lookupName(lookups?.charteringPics, detail?.charOperation)}
+                  // Every user, active or not, as Legacy's operator list (getUserListForOp).
+                  value={lookupName(allUsers.length ? allUsers : lookups?.charteringPics, detail?.charOperation)}
                   readOnly
                   className={styles.opsPicItem}
                 />
@@ -700,17 +703,15 @@ export default function TcWorksheetView({
                   className={styles.cpNarrowItem}
                 />
                 <Field label="Charterer" className={styles.cpChartererItem}>
-                  {isMgmt && !readOnly ? (
-                    <CardSelect
-                      options={withStoredOption(lookups?.charterers || [], form.charterer)}
-                      value={form.charterer || ''}
-                      onChange={(v) => onChartererChange(v || '')}
-                      placeholder="Select charterer"
-                      ariaLabel="Charterer"
-                    />
-                  ) : (
-                    <input value={lookupName(lookups?.charterers, form.charterer)} readOnly className={styles.inputReadonly} />
-                  )}
+                  {/* Management users only (updatecost_sheet_tc.php:231). */}
+                  <CardSelect
+                    options={withStoredOption(lookups?.charterers || [], form.charterer)}
+                    value={form.charterer || ''}
+                    onChange={(v) => onChartererChange(v || '')}
+                    placeholder="Select charterer"
+                    ariaLabel="Charterer"
+                    disabled={!isMgmt || readOnly}
+                  />
                 </Field>
                 <Field label="Charterers' Address" className={styles.cpAddressItem}>
                   <input
@@ -870,7 +871,7 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="TC Expenses" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.expenses}>
               <TsecCard theme="navy" tab="TC Expenses">
-                <div className={styles.fieldGrid} style={{ '--cols': '1.4fr 1fr 0.7fr 0.9fr 1.3fr 64px' }}>
+                <div className={styles.fieldGrid} style={{ '--cols': '1.4fr 1fr 0.9fr 0.9fr 1.3fr 64px' }}>
                   <div className={styles.fgHead}>Expense Desc.</div>
                   <div className={styles.fgHead}>Account</div>
                   <div className={styles.fgHead}>Add to Total</div>
@@ -888,7 +889,7 @@ export default function TcWorksheetView({
                             ? { description: v, addToTotal: true }
                             : { description: '' })}
                           disabled={readOnly}
-                          placeholder="Select from"
+                          placeholder="Select"
                           ariaLabel={`TC expense ${index + 1} description`}
                         />
                       </div>
@@ -898,7 +899,7 @@ export default function TcWorksheetView({
                           value={row.expenseTypeId ? String(row.expenseTypeId) : ''}
                           onChange={(v) => patchRows('otherExpenses', index, { expenseTypeId: v || '' })}
                           disabled={readOnly}
-                          placeholder="Select from"
+                          placeholder="Select"
                           ariaLabel={`TC expense ${index + 1} account`}
                         />
                       </div>

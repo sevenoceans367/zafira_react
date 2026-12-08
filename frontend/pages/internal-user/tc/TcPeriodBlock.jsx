@@ -129,6 +129,8 @@ export default function TcPeriodBlock({
   termSlots = {},
   /** TC Ops worksheet: no Charterer column on Off Hire (nothing stores it). */
   hideOffHireCharterer = false,
+  /** Laycan From/To take a time (TC Recap). The TC Ops worksheet passes false: its sheet reload is date only. */
+  laycanWithTime = true,
 }) {
   const isTcIn = variant === 'tcIn';
   const termLocked = (key) => readOnly || lockedTerms.includes(key);
@@ -159,14 +161,14 @@ export default function TcPeriodBlock({
                 id={isPrimary ? 'laycanFrom' : undefined}
                 value={terms.laycanFrom || ''}
                 onChange={(v) => onTermChange('laycanFrom', v)}
-                enableTime
+                enableTime={laycanWithTime}
                 disabled={termLocked('laycanFrom')}
               />
               <DmyDateInput
                 id={isPrimary ? 'laycanTo' : undefined}
                 value={terms.laycanTo || ''}
                 onChange={(v) => onTermChange('laycanTo', v)}
-                enableTime
+                enableTime={laycanWithTime}
                 disabled={termLocked('laycanTo')}
               />
             </div>

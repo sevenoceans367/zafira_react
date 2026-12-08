@@ -61,10 +61,20 @@ const EMPTY_WS_EXPENSE = { expenseTypeId: '', description: '', addToTotal: false
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 const CONTRACT_TYPE_LABELS = { tcout: 'TC Out', tcinout: 'TC In/TC Out' };
 /**
- * TC Terms the worksheet keeps locked. Brokerage (%) is editable on an open sheet, as on the Spot worksheet
- * (owner rule, 8 Dec); Laycan follows once the sheet save writes it.
+ * TC Terms the worksheet keeps locked. Laycan and Brokerage (%) are editable on an open sheet, as on the Spot
+ * worksheet (owner rule, 8 Dec); Brokerage Paid By stays locked.
  */
-const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable'];
+const LOCKED_TERMS = ['broCommPayable'];
+/** TC Terms for Voyage the sheet saves (PR #107 keys), editable on an open sheet as on Spot. */
+const VOYAGE_TERMS = [
+  ['speedLaden', 'Speed Laden (kts)'], ['speedBallast', 'Speed Ballast (kts)'],
+  ['foConsLaden', 'FO Cons Laden (MT/day)'], ['doConsLaden', 'DO Cons Laden (MT/day)'],
+  ['foConsBallast', 'FO Cons Ballast (MT/day)'], ['doConsBallast', 'DO Cons Ballast (MT/day)'],
+  ['foConsLdg', 'FO Cons Ldg (MT/day)'], ['doConsLdg', 'DO Cons Ldg (MT/day)'],
+  ['foConsDisch', 'FO Cons Disch (MT/day)'], ['doConsDisch', 'DO Cons Disch (MT/day)'],
+  ['foConsIdle', 'FO Cons Idle (MT/day)'], ['doConsIdle', 'DO Cons Idle (MT/day)'],
+  ['loadRate', 'Load Rate (MT/day)'], ['dischRate', 'Disch Rate (MT/day)'],
+];
 
 function lookupName(list, id) {
   if (id == null || id === '') return '';
@@ -107,6 +117,13 @@ export function extendWorksheetForm(form, estimate = {}) {
     charteringTeam: estimate.charteringTeam ?? '',
     charteringPic1: estimate.charteringPic1 ?? '',
     periodId: estimate.periodId != null ? String(estimate.periodId) : '',
+    // Spot-flow fields saved on this sheet's row (PR #107): CP Date, Laycan and the voyage terms; Ops PIC is the
+    // nomination's Operator (sheet GET header.operatorId).
+    cpDate: estimate.cpDate ?? '',
+    laycanFrom: estimate.laycanFrom ?? '',
+    laycanTo: estimate.laycanTo ?? '',
+    ...Object.fromEntries(VOYAGE_TERMS.map(([key]) => [key, estimate[key] ?? ''])),
+    operatorId: estimate.operatorId != null && String(estimate.operatorId) !== '0' ? String(estimate.operatorId) : '',
     otherExpenses: estimate.otherExpenses?.length ? form.otherExpenses : [{ ...EMPTY_WS_EXPENSE }],
   };
 }
@@ -283,8 +300,8 @@ export default function TcWorksheetView({
   };
 
   const termValues = {
-    laycanFrom: detail?.laycanFrom || '',
-    laycanTo: detail?.laycanTo || '',
+    laycanFrom: form.laycanFrom,
+    laycanTo: form.laycanTo,
     exchangeCurrency: form.calc.exchangeCurrency,
     exchangeRate: form.calc.exchangeRate,
     delRangePort: form.delRangePort,
@@ -332,6 +349,10 @@ export default function TcWorksheetView({
       }),
     };
   });
+  const voyageLabels = Object.fromEntries(VOYAGE_TERMS);
+  const voyageInput = (key) => (
+    <TextInput key={key} label={voyageLabels[key]} value={form[key]} onChange={(v) => setField(key, v)} readOnly={readOnly} />
+  );
   const sumRows = (rows, key) => rows.reduce((sum, row) => sum + (Number(row[key]) || 0), 0);
   const hireTotals = {
     rows: hireRows,
@@ -551,7 +572,7 @@ export default function TcWorksheetView({
                 <TextInput label="Business Type" value={businessTypeLabel} readOnly />
                 <TextInput label="Vessel" value={detail?.vesselName || ''} readOnly />
                 <TextInput label="Vessel Type" value={detail?.vesselType || ''} readOnly />
-                <TextInput label="CP Date" value={detail?.cpDate || ''} readOnly />
+                <DateField label="CP Date" value={form.cpDate} onChange={(v) => setField('cpDate', v || '')} disabled={readOnly} />
                 <TextInput label="TC No." value={detail?.tcNo || ''} readOnly />
                 {/* Management users only (updatecost_sheet_tc.php:285, :300); others see the saved name. */}
                 <Field label="Chartering Team">
@@ -575,13 +596,18 @@ export default function TcWorksheetView({
                     disabled={!isMgmt || readOnly}
                   />
                 </Field>
-                <TextInput
-                  label="Ops PIC"
-                  // Every user, active or not, as Legacy's operator list (getUserListForOp).
-                  value={lookupName(allUsers.length ? allUsers : lookups?.charteringPics, detail?.charOperation)}
-                  readOnly
-                  className={styles.opsPicItem}
-                />
+                {/* Ops PIC = the Operator Bainbridge's worksheet saves (updatecost_sheet_tc.php:337), required, any
+                    user; the Ops TC grid's operator list (getUserListForOp: internal and management users). */}
+                <Field label="Ops PIC *" className={styles.opsPicItem}>
+                  <CardSelect
+                    options={withStoredOption(allUsers, form.operatorId)}
+                    value={form.operatorId || ''}
+                    onChange={(v) => setField('operatorId', v || '')}
+                    placeholder="Select Ops PIC"
+                    ariaLabel="Ops PIC"
+                    disabled={readOnly}
+                  />
+                </Field>
                 <Field label="Link Period Contract" className={styles.lpcItem}>
                   <PeriodConnectSelect
                     options={lookups?.periodContracts || []}
@@ -641,6 +667,7 @@ export default function TcWorksheetView({
                   terms={termValues}
                   onTermChange={onTermChange}
                   lockedTerms={LOCKED_TERMS}
+                  laycanWithTime={false}
                   termSlots={{
                     afterExchangeRate: (
                       // updatecost_sheet_tc.php:745 txtDailyGrossHireUSD_ is editable; saved as DAILY_GROSS_HIRE_EST.
@@ -1051,24 +1078,24 @@ export default function TcWorksheetView({
               <div className={`${styles.subBlockLabel} ${styles.subBlockLabelFirst}`}>Sea Passage</div>
               <div className={styles.denseGrid}>
                 <TextInput label="Wind Force" value={detail?.windForce} readOnly />
-                <TextInput label="Speed Laden (kts)" value={detail?.speedLaden} readOnly />
-                <TextInput label="Speed Ballast (kts)" value={detail?.speedBallast} readOnly />
+                {voyageInput('speedLaden')}
+                {voyageInput('speedBallast')}
                 <TextInput label="CP Speed" value={detail?.cpSpeed} readOnly />
-                <TextInput label="FO Cons Laden (MT/day)" value={detail?.foConsLaden} readOnly />
-                <TextInput label="DO Cons Laden (MT/day)" value={detail?.doConsLaden} readOnly />
-                <TextInput label="FO Cons Ballast (MT/day)" value={detail?.foConsBallast} readOnly />
-                <TextInput label="DO Cons Ballast (MT/day)" value={detail?.doConsBallast} readOnly />
+                {voyageInput('foConsLaden')}
+                {voyageInput('doConsLaden')}
+                {voyageInput('foConsBallast')}
+                {voyageInput('doConsBallast')}
               </div>
               <div className={styles.subBlockLabel}>Port</div>
               <div className={styles.denseGrid}>
-                <TextInput label="FO Cons Ldg (MT/day)" value={detail?.foConsLdg} readOnly />
-                <TextInput label="DO Cons Ldg (MT/day)" value={detail?.doConsLdg} readOnly />
-                <TextInput label="FO Cons Disch (MT/day)" value={detail?.foConsDisch} readOnly />
-                <TextInput label="DO Cons Disch (MT/day)" value={detail?.doConsDisch} readOnly />
-                <TextInput label="FO Cons Idle (MT/day)" value={detail?.foConsIdle} readOnly />
-                <TextInput label="DO Cons Idle (MT/day)" value={detail?.doConsIdle} readOnly />
-                <TextInput label="Load Rate (MT/day)" value={detail?.loadRate} readOnly />
-                <TextInput label="Disch Rate (MT/day)" value={detail?.dischRate} readOnly />
+                {voyageInput('foConsLdg')}
+                {voyageInput('doConsLdg')}
+                {voyageInput('foConsDisch')}
+                {voyageInput('doConsDisch')}
+                {voyageInput('foConsIdle')}
+                {voyageInput('doConsIdle')}
+                {voyageInput('loadRate')}
+                {voyageInput('dischRate')}
               </div>
             </CollapsiblePanel>
 

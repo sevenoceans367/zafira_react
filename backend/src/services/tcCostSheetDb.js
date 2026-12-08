@@ -732,8 +732,6 @@ export function tripSlave1Fields(trip, header = {}) {
     BUNKER_DIFF_AMT: nullIfEmpty(trip.bunkerDiffAmt),
     BALLAST_BONUS_AMT: nullIfEmpty(trip.ballastBonus),
     RANDOMID: nullIfEmpty(trip.randomId) || randomId(),
-    // The header Charterers, only when the save writes it (worksheetHeaderWrites).
-    ...(header.charterer !== undefined ? { CHARTERERS_EST: nullIfEmpty(header.charterer) } : {}),
   };
 }
 
@@ -901,6 +899,35 @@ async function cloneMasterRow(connection, source, overrides = {}) {
 }
 
 /**
+ * The posted trips must be the sheet's own (the trip-ID guard of #98, for the save). The first is the sheet's lowest
+ * stored trip, which carries the TC-In section and the Add Period (Extension) rows; the others are stored trips of
+ * the sheet, each once, or new trips without an id. On a new sheet the stored trips are the cloned estimate's.
+ */
+async function requireSheetTripIds(connection, tcOutId, trips) {
+  if (!trips.length) return;
+  const [rows] = await connection.query(
+    `SELECT TC_SLAVE1ID FROM chartering_tc_estimate_slave1
+     WHERE TCOUTID = ?
+     ORDER BY TC_SLAVE1ID ASC
+     FOR UPDATE`,
+    [tcOutId],
+  );
+  const stored = rows.map((row) => String(row.TC_SLAVE1ID));
+  const idOf = (trip) => String(trip?.slave1Id ?? '').trim();
+  if (idOf(trips[0]) !== (stored[0] ?? '')) {
+    throw badRequest("The worksheet's first trip is not this sheet's first trip. Reload the sheet and try again.");
+  }
+  const seen = new Set();
+  for (const trip of trips) {
+    const id = idOf(trip);
+    if (!id) continue;
+    if (!stored.includes(id)) throw badRequest(`Trip ${id} is not a trip of this sheet.`);
+    if (seen.has(id)) throw badRequest(`Trip ${id} is repeated.`);
+    seen.add(id);
+  }
+}
+
+/**
  * POST create or update cost sheet. `mgmtUser` is the requester's management flag (resolveRequestIsMgmtUser);
  * only a management user changes Charterers, Chartering Team and Chartering PIC 1.
  */
@@ -922,8 +949,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
     const finalStatus = resolveWorksheetStatus(body.finalStatus, existing, body.reopen);
 
     const headerWrites = worksheetHeaderWrites(body.header || {}, { mgmtUser });
-    // Trips write CHARTERERS_EST only when the save writes the header Charterers.
-    const header = { ...(body.header || {}), charterer: headerWrites.charterer };
+    const header = body.header || {};
     const totalDays = nullIfEmpty(header.totalDays);
     const totalEarning = nullIfEmpty(header.totalEarning);
 
@@ -936,6 +962,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
     const postedTrips = Array.isArray(body.trips) ? body.trips : [];
     // Validated before any write; only the first trip carries extensions.
     const postedExtensions = postedTcPeriodExtensions(postedTrips[0]);
+    await requireSheetTripIds(connection, source.TCOUTID, postedTrips);
     const locks = await loadVendorLocks(connection, comId);
     const trips = [];
     for (const [index, trip] of postedTrips.entries()) {
@@ -1060,6 +1087,15 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
           );
         }
       }
+    }
+
+    // Legacy writes the header Charterers on each trip (CHARTERERS_EST); every stored trip of the sheet gets it, so
+    // the sheet row and its trips cannot disagree.
+    if (headerWrites.charterer !== undefined) {
+      await connection.query(
+        'UPDATE chartering_tc_estimate_slave1 SET CHARTERERS_EST = ? WHERE TCOUTID = ?',
+        [headerWrites.charterer, tcOutId],
+      );
     }
 
     await connection.commit();

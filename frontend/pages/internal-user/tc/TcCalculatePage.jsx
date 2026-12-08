@@ -1,75 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { RowAddButton, RowDelButton, Button, DmyDateInput, LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { useTcModule } from '../../../hooks/useTcModule.js';
-import {
-  calcTcTotals,
-  tcExtensionCalcInputs,
-  daysBetween,
-  fetchPeriodTcInDetails,
-  fetchTcEstimate,
-  fetchTcLookups,
-  mergeTcCalcForSave,
-  resolveXRate,
-  saveTcCalculation,
-  withMidnightTime,
-} from '../../../services/tcEstimates.js';
+import { saveTcCalculation } from '../../../services/tcEstimates.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
 import WorksheetActionFooter from '../WorksheetActionFooter.jsx';
-import TcInHireRecapModal, {
-  EMPTY_TC_IN_BUNKER,
-  EMPTY_TC_IN_HIRE,
-  EMPTY_TC_IN_OFF,
-  calcTcInFinalHireage,
-} from './TcInHireRecapModal.jsx';
+import TcInHireRecapModal from './TcInHireRecapModal.jsx';
+import { shouldIncludeTcInInPayload } from './tcInRecapCalcs.js';
+import { displayHireAmount } from './tcPeriodAmounts.js';
 import {
-  hasTcInRecapSignal,
-  isRetainedTcInRecap,
-  resolveLoadedTcInRecapSource,
-  shouldIncludeTcInInPayload,
-  TC_IN_RECAP_SOURCE,
-} from './tcInRecapCalcs.js';
-import {
-  displayHireAmount,
-  formatDaysRateAmount,
-  resolveBunkerProductAmount,
-} from './tcPeriodAmounts.js';
+  EMPTY_BUNKER,
+  EMPTY_EXPENSE,
+  EMPTY_HIRE,
+  EMPTY_INCOME,
+  EMPTY_ITIN_EXP,
+  EMPTY_OFF,
+  updateRow,
+} from './tcCalcForm.js';
+import { useTcCalcForm } from './useTcCalcForm.js';
 import styles from './TcPages.module.css';
-
-const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
-const EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '' };
-const EMPTY_OFF = { reason: '', from: '', to: '', days: '', hireRate: '', amount: '' };
-const EMPTY_INCOME = { description: '', amount: '', vendor: '' };
-const EMPTY_EXPENSE = { expenseTypeId: '', description: '', addToTotal: true, amount: '', vendor: '' };
-
-/**
- * Legacy getTimeDiff (updatecost_sheet_tc.php:1983, updatetcestimatecal.php:1953) rounds days to 5 decimals,
- * and hire and off-hire amounts are rate × those days.
- */
-function legacyDays(end, start) {
-  const days = daysBetween(end, start);
-  return Number.isFinite(days) ? Number(days.toFixed(5)) : 0;
-}
-
-/** Off-hire Days and Amount: dated rows take the 4-decimal Days box, as PHP prices the row from it. */
-function priceOffHireRow(row) {
-  let days = Number(row.days) || 0;
-  const hasFrom = row.from != null && String(row.from).trim() !== '';
-  const dated = Boolean(hasFrom && row.to);
-  if (dated) {
-    days = legacyDays(row.to, row.from);
-  }
-  return {
-    ...row,
-    days: days ? days.toFixed(4) : row.days,
-    amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, row.hireRate, {
-      priorAmount: row.amount,
-      daysRaw: days ? days.toFixed(4) : row.days,
-      rateRaw: row.hireRate,
-    }),
-  };
-}
 
 /**
  * A Legacy vendor picker (#selVendor: active vendors, value CODE, label "NAME ( CODE )").
@@ -171,203 +121,10 @@ function OwnerRelatedSelect({ value, onChange, options, label }) {
     </select>
   );
 }
-const EMPTY_ITIN_EXP = { expenseType: '', description: '', amount: '', notes: '' };
-
-function emptyTcIn(detail = {}, calc = {}) {
-  return {
-    recapSource: TC_IN_RECAP_SOURCE.SYNTHETIC,
-    cpDate: calc.tcCpDate || detail.cpDate || '',
-    contractRef: calc.tcCpNumber || detail.tcNo || '',
-    deliveryPort: calc.tcDeliveryPort || detail.delRangePort || '',
-    redeliveryPort: calc.tcRedeliveryPort || detail.reDelRange || '',
-    hires: [{
-      ...EMPTY_TC_IN_HIRE,
-      deliveryDate: withMidnightTime(detail.delDateTime || detail.delDate),
-      redeliveryDate: withMidnightTime(detail.reDelDateTime || detail.reDelDate),
-      // Hire stays blank until the user enters it in Hire Recap.
-      dailyHire: '',
-      addCommPct: detail.addComm || '',
-    }],
-    deliveryBunkers: [{ ...EMPTY_TC_IN_BUNKER }],
-    redeliveryBunkers: [{ ...EMPTY_TC_IN_BUNKER }],
-    offHires: [{ ...EMPTY_TC_IN_OFF }],
-    offHireCveMonth: calc.tcOffHireCveMonth || '',
-    bunkerOnOwner: calc.tcBunkerOnOwner || '',
-    ilohc: calc.tcIlohc || detail.ilohcUsd || '',
-    awrpCost: calc.awrpCost || '',
-    finalVendor: calc.tcFinalVendor || '',
-    finalHireage: calc.tcFinalHireage || '0.00',
-  };
-}
-
-/** Persisted Hire Recap only — ignore fixture-seeded deliveryDate/dailyHire defaults. */
-const hasSavedTcInHires = hasTcInRecapSignal;
-
-function applyPeriodTcIn(baseTcIn, periodData) {
-  if (!periodData) return baseTcIn;
-  const hires = (periodData.hires || []).map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }));
-  const deliveryBunkers = (periodData.deliveryBunkers || []).map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }));
-  const redeliveryBunkers = (periodData.redeliveryBunkers || []).map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }));
-  const offHires = (periodData.offHires || []).map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }));
-  return {
-    ...baseTcIn,
-    recapSource: TC_IN_RECAP_SOURCE.PERIOD,
-    hires: hires.length ? hires : baseTcIn.hires,
-    deliveryBunkers: deliveryBunkers.length ? deliveryBunkers : baseTcIn.deliveryBunkers,
-    redeliveryBunkers: redeliveryBunkers.length ? redeliveryBunkers : baseTcIn.redeliveryBunkers,
-    offHires: offHires.length ? offHires : baseTcIn.offHires,
-    bunkerOnOwner: periodData.bunkerOnOwner || baseTcIn.bunkerOnOwner || '',
-  };
-}
-
 function lookupName(list, id) {
   if (id == null || id === '') return '';
   const found = (list || []).find((opt) => String(opt.id) === String(id));
   return found?.name || String(id);
-}
-
-function initFromDetail(detail) {
-  const hire = Number(detail?.hireFixPer || 0);
-  const exchange = resolveXRate(detail?.exchangeRate ?? 1);
-  const base = detail?.calc || {};
-  const dailyGross = base.dailyGrossHire || String((hire * exchange).toFixed(2));
-  const hireRate = detail?.hireFixPer || dailyGross;
-
-  let hirePeriods = detail?.hirePeriods?.length
-    ? detail.hirePeriods.map((row) => ({ ...EMPTY_HIRE, ...row }))
-    : [];
-  if (!hirePeriods.length) {
-    const delDate = withMidnightTime(base.delDate || detail?.delDateTime || detail?.delDate);
-    const reDelDate = withMidnightTime(base.reDelDate || detail?.reDelDateTime || detail?.reDelDate);
-    // Prefer date-derived days (PHP always recomputes from del/redel). Never treat fixture Period as TC days.
-    const daysFromDates = delDate && reDelDate ? legacyDays(reDelDate, delDate) : 0;
-    hirePeriods = [{
-      ...EMPTY_HIRE,
-      delDate,
-      reDelDate,
-      days: daysFromDates
-        ? daysFromDates.toFixed(4)
-        : (base.tcDays || ''),
-      hireRate: String(hireRate || ''),
-    }];
-  } else {
-    hirePeriods = hirePeriods.map((row) => {
-      if (row.delDate && row.reDelDate) {
-        const days = legacyDays(row.reDelDate, row.delDate);
-        const amount = days * (Number(row.hireRate) || 0);
-        return {
-          ...row,
-          days: days ? days.toFixed(4) : '0.0000',
-          amount: amount.toFixed(2),
-        };
-      }
-      return row;
-    });
-  }
-
-  const deliveryBunkers = (base.deliveryBunkers?.length
-    ? base.deliveryBunkers
-    : detail?.deliveryBunkers?.length
-      ? detail.deliveryBunkers
-      : [EMPTY_BUNKER]).map((row) => ({ ...EMPTY_BUNKER, ...row }));
-
-  const redeliveryBunkers = (base.redeliveryBunkers?.length
-    ? base.redeliveryBunkers
-    : detail?.redeliveryBunkers?.length
-      ? detail.redeliveryBunkers
-      : [EMPTY_BUNKER]).map((row) => ({ ...EMPTY_BUNKER, ...row }));
-
-  return {
-    calc: {
-      tripTc: base.tripTc || detail?.tripTc || '',
-      period: base.period || detail?.period || '',
-      noOfTrip: base.noOfTrip || detail?.noOfTrip || '',
-      cpDate: base.cpDate || detail?.cpDate || '',
-      cpType: base.cpType || detail?.cpType || '',
-      charterers: base.charterers || detail?.charterer || '',
-      dailyGrossHire: dailyGross,
-      hireFixPer: detail?.hireFixPer || '',
-      exchangeCurrency: base.exchangeCurrency || detail?.exchangeCurrency || 'USD',
-      exchangeRate: base.exchangeRate || detail?.exchangeRate || '1',
-      addCommPct: base.addCommPct || detail?.addComm || '0',
-      brokerCommPct: base.brokerCommPct || detail?.brokerComm || '0',
-      ballastBonus: base.ballastBonus || '0',
-      cveMonth: base.cveMonth || detail?.cveMonth || '0',
-      ilohcAmt: base.ilohcAmt || detail?.ilohcUsd || '0',
-      delHfoMt: base.delHfoMt || '',
-      delHfoUsd: base.delHfoUsd || '',
-      delMgoMt: base.delMgoMt || '',
-      delMgoUsd: base.delMgoUsd || '',
-      reDelHfoMt: base.reDelHfoMt || '',
-      reDelHfoUsd: base.reDelHfoUsd || '',
-      reDelMgoMt: base.reDelMgoMt || '',
-      reDelMgoUsd: base.reDelMgoUsd || '',
-      tcFinalHireage: base.tcFinalHireage || '',
-      totalExp: base.totalExp || '',
-      tcDeliveryPort: base.tcDeliveryPort || detail?.delRangePort || '',
-      tcRedeliveryPort: base.tcRedeliveryPort || detail?.reDelRange || '',
-      tcCpNumber: base.tcCpNumber || detail?.tcNo || '',
-      addCommVendor: base.addCommVendor || '',
-      brokerCommVendor: base.brokerCommVendor || '',
-      // setVendorForNetHire (updatecost_sheet_tc.php:3064): an empty hire income vendor defaults to the
-      // charterer's vendor CODE (master SEL_CHARTERER); slave1 CHARTERERS_EST holds a name, not a code.
-      ttlRevVendor: base.ttlRevVendor || detail?.charterer || '',
-    },
-    hirePeriods,
-    deliveryBunkers,
-    redeliveryBunkers,
-    otherIncome: detail?.otherIncome?.length
-      ? detail.otherIncome.map((row) => ({ ...EMPTY_INCOME, ...row }))
-      : [{ ...EMPTY_INCOME }],
-    otherExpenses: detail?.otherExpenses?.length
-      ? detail.otherExpenses.map((row) => ({ ...EMPTY_EXPENSE, ...row }))
-      : [{ ...EMPTY_EXPENSE }],
-    // Loaded rows are re-priced like an edited row, so an amount saved before the rounding fix is not kept.
-    offHires: detail?.offHires?.length
-      ? detail.offHires.map((row) => priceOffHireRow({ ...EMPTY_OFF, ...row }))
-      : [{ ...EMPTY_OFF }],
-    itinerary: {
-      from: { place: '', date: '', notes: '', ...(detail?.itinerary?.from || {}) },
-      to: { place: '', date: '', notes: '', ...(detail?.itinerary?.to || {}) },
-    },
-    itineraryExpenses: detail?.itineraryExpenses?.length
-      ? detail.itineraryExpenses.map((row) => ({ ...EMPTY_ITIN_EXP, ...row }))
-      : [{ ...EMPTY_ITIN_EXP }],
-    contractType: detail?.contractType
-      || ((detail?.periodId && String(detail.periodId) !== '0') || hasSavedTcInHires(detail?.tcInExpenses)
-        ? 'tcinout'
-        : 'tcout'),
-    tcInExpenses: (() => {
-      const seeded = emptyTcIn(detail, base);
-      if (!detail?.tcInExpenses) return seeded;
-      const recapSource = resolveLoadedTcInRecapSource(detail.tcInExpenses);
-      const tagged = { ...detail.tcInExpenses, recapSource };
-      if (!isRetainedTcInRecap(tagged)) return seeded;
-      return {
-        ...seeded,
-        ...detail.tcInExpenses,
-        hires: detail.tcInExpenses.hires?.length
-          ? detail.tcInExpenses.hires.map((row) => ({ ...EMPTY_TC_IN_HIRE, ...row }))
-          : [],
-        deliveryBunkers: detail.tcInExpenses.deliveryBunkers?.length
-          ? detail.tcInExpenses.deliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
-          : [{ ...EMPTY_TC_IN_BUNKER }],
-        redeliveryBunkers: detail.tcInExpenses.redeliveryBunkers?.length
-          ? detail.tcInExpenses.redeliveryBunkers.map((row) => ({ ...EMPTY_TC_IN_BUNKER, ...row }))
-          : [{ ...EMPTY_TC_IN_BUNKER }],
-        offHires: detail.tcInExpenses.offHires?.length
-          ? detail.tcInExpenses.offHires.map((row) => ({ ...EMPTY_TC_IN_OFF, ...row }))
-          : [{ ...EMPTY_TC_IN_OFF }],
-        recapSource,
-      };
-    })(),
-  };
-}
-
-function updateRow(list, index, patch) {
-  const next = [...list];
-  next[index] = { ...next[index], ...patch };
-  return next;
 }
 
 export default function TcCalculatePage({
@@ -392,242 +149,35 @@ export default function TcCalculatePage({
   const readOnly = readOnlyProp != null
     ? Boolean(readOnlyProp)
     : searchParams.get('mode') === 'view';
-  const [detail, setDetail] = useState(initialDetail);
-  const [lookups, setLookups] = useState(null);
-  const [form, setForm] = useState(null);
+  const {
+    detail,
+    lookups,
+    form,
+    setForm,
+    loading,
+    error,
+    setError,
+    incomeTotal,
+    tcInFinalHireage,
+    totalExpenses,
+    itineraryExpenseTotal,
+    totals,
+    isTcInOut,
+    vendorOptions,
+    setCalcField,
+    patchHirePeriod,
+    patchBunker,
+    patchOffHire,
+    buildSavePayload,
+  } = useTcCalcForm({ initialDetail, tcOutId });
   const [tcInOpen, setTcInOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
 
   const listHref = listHrefProp
     || (searchParams.get('from') === 'ops-tc'
       ? appPath('/internal-user/vc/ops-tc/in-ops-glance')
       : tcPath());
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError('');
-      try {
-        const lookupData = await fetchTcLookups();
-        if (cancelled) return;
-        setLookups(lookupData);
-
-        let estimate = initialDetail;
-        if (!estimate) {
-          if (!tcOutId) {
-            throw new Error('Estimate id is required.');
-          }
-          estimate = await fetchTcEstimate(tcOutId);
-        }
-        if (cancelled) return;
-        setDetail(estimate);
-        let nextForm = initFromDetail(estimate);
-        // Seed from period only when mode is/will be TC In/TC Out and no persisted Hire Recap.
-        if (
-          nextForm.contractType === 'tcinout'
-          && estimate?.periodId
-          && String(estimate.periodId) !== '0'
-          && !hasSavedTcInHires(estimate.tcInExpenses)
-        ) {
-          try {
-            const periodTcIn = await fetchPeriodTcInDetails(estimate.periodId);
-            if (!cancelled && periodTcIn) {
-              nextForm = {
-                ...nextForm,
-                tcInExpenses: applyPeriodTcIn(nextForm.tcInExpenses, periodTcIn),
-              };
-            }
-          } catch {
-            // Keep fixture-seeded TC In if period lookup fails.
-          }
-        }
-        if (!cancelled) setForm(nextForm);
-      } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to load calculation.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-    // initialDetail is provided by Ops cost-sheet wrapper; remount via key when sheet changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- avoid reloading on new object identity
-  }, [tcOutId]);
-
-  // Legacy: all otherIncome is revenue; never route Owner-labelled rows into expenses.
-  const incomeTotal = useMemo(
-    () => (form?.otherIncome || []).reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
-    [form?.otherIncome],
-  );
-  const expenseTotal = useMemo(
-    () => (form?.otherExpenses || [])
-      .filter((row) => row.addToTotal === true)
-      .reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
-    [form?.otherExpenses],
-  );
-  const isTcInOut = form?.contractType === 'tcinout';
-  // getVendorListNewUpdate: every active vendor of the company (the lookups' `charterers` list).
-  const vendorOptions = lookups?.charterers || [];
-  const tcInFinalHireage = useMemo(() => {
-    if (!isTcInOut) return 0;
-    // Synthetic / phantom shells must not invent Final Hireage expense.
-    if (!shouldIncludeTcInInPayload(form?.tcInExpenses)) return 0;
-    const resolved = calcTcInFinalHireage(form.tcInExpenses);
-    const live = Number(resolved.finalHireage);
-    return Number.isFinite(live) ? live : 0;
-  }, [isTcInOut, form?.tcInExpenses]);
-  const totalExpenses = useMemo(() => {
-    // Always otherExpenses(+owner income) + active TC In hireage — never reuse stale TOTAL_EXP_EST.
-    return expenseTotal + tcInFinalHireage;
-  }, [expenseTotal, tcInFinalHireage]);
-  const itineraryExpenseTotal = useMemo(
-    () => (form?.itineraryExpenses || []).reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
-    [form?.itineraryExpenses],
-  );
-
-  const totals = useMemo(() => {
-    if (!form) return {};
-    return calcTcTotals({
-      ...form.calc,
-      exchangeRate: form.calc?.exchangeRate ?? 1,
-      hirePeriods: form.hirePeriods,
-      deliveryBunkers: form.deliveryBunkers,
-      redeliveryBunkers: form.redeliveryBunkers,
-      offHires: form.offHires,
-      extensionPeriods: tcExtensionCalcInputs(detail?.tcPeriodExtensions),
-      otherIncome: incomeTotal,
-      totalExp: totalExpenses,
-    });
-  }, [form, detail, incomeTotal, totalExpenses]);
-
-  const setCalcField = (key, value) => {
-    setForm((prev) => ({ ...prev, calc: { ...prev.calc, [key]: value } }));
-  };
-
-  const patchHirePeriod = (index, patch) => {
-    setForm((prev) => {
-      const next = updateRow(prev.hirePeriods, index, patch);
-      const row = next[index];
-      if (row.delDate && row.reDelDate) {
-        const days = legacyDays(row.reDelDate, row.delDate);
-        next[index] = {
-          ...row,
-          days: days ? days.toFixed(4) : '',
-          amount: formatDaysRateAmount(days, row.hireRate, {
-            priorAmount: row.amount,
-            daysRaw: days ? days.toFixed(4) : row.days,
-            rateRaw: row.hireRate,
-          }),
-        };
-      } else {
-        const days = Number(row.days) || 0;
-        next[index] = {
-          ...row,
-          amount: formatDaysRateAmount(days, row.hireRate, {
-            priorAmount: row.amount,
-            daysRaw: row.days,
-            rateRaw: row.hireRate,
-          }),
-        };
-      }
-      return { ...prev, hirePeriods: next };
-    });
-  };
-
-  const patchBunker = (side, index, patch) => {
-    const key = side === 'del' ? 'deliveryBunkers' : 'redeliveryBunkers';
-    setForm((prev) => {
-      const next = updateRow(prev[key], index, patch);
-      const row = next[index];
-      next[index] = {
-        ...row,
-        amount: resolveBunkerProductAmount(row.qty, row.price, { priorAmount: row.amount }),
-      };
-      return { ...prev, [key]: next };
-    });
-  };
-
-  const patchOffHire = (index, patch) => {
-    setForm((prev) => {
-      const next = updateRow(prev.offHires, index, patch);
-      next[index] = priceOffHireRow(next[index]);
-      return { ...prev, offHires: next };
-    });
-  };
-
-  const buildSavePayload = () => {
-    const first = form.hirePeriods[0] || {};
-    const payload = {
-      contractType: form.contractType || 'tcout',
-      calc: {
-        ...mergeTcCalcForSave(form.calc, totals),
-        delDate: first.delDate || '',
-        reDelDate: first.reDelDate || '',
-        otherIncome: String(incomeTotal),
-        totalExp: String(totalExpenses),
-        deliveryBunkers: form.deliveryBunkers,
-        redeliveryBunkers: form.redeliveryBunkers,
-        hirePeriods: totals.hirePeriods || form.hirePeriods,
-        tcCpDate: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.cpDate || '') : '',
-        tcCpNumber: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.contractRef || form.calc.tcCpNumber || '')
-          : (form.calc.tcCpNumber || ''),
-        tcDeliveryPort: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.deliveryPort || form.calc.tcDeliveryPort || '')
-          : (form.calc.tcDeliveryPort || ''),
-        tcRedeliveryPort: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.redeliveryPort || form.calc.tcRedeliveryPort || '')
-          : (form.calc.tcRedeliveryPort || ''),
-        tcFinalHireage: String(Number(tcInFinalHireage || 0).toFixed(2)),
-        tcFinalVendor: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.finalVendor || '') : '',
-        tcOffHireCveMonth: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.offHireCveMonth || '')
-          : '',
-        tcOffHireCveAmt: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.offHireCveAmt || '')
-          : '',
-        tcBunkerOnOwner: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.bunkerOnOwner || '')
-          : '',
-        tcLessOffHire: shouldIncludeTcInInPayload(form.tcInExpenses)
-          ? (form.tcInExpenses?.lessOffHire || '')
-          : '',
-        tcIlohc: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.ilohc || '') : '',
-        awrpCost: shouldIncludeTcInInPayload(form.tcInExpenses) ? (form.tcInExpenses?.awrpCost || '') : '',
-      },
-      hirePeriods: totals.hirePeriods || form.hirePeriods,
-      otherIncome: form.otherIncome,
-      otherExpenses: form.otherExpenses,
-      offHires: form.offHires,
-      itinerary: form.itinerary,
-      itineraryExpenses: form.itineraryExpenses,
-      deliveryBunkers: form.deliveryBunkers,
-      redeliveryBunkers: form.redeliveryBunkers,
-      totals,
-      incomeTotal,
-      totalExpenses,
-      tcInFinalHireage,
-      form,
-      detail,
-    };
-    if (shouldIncludeTcInInPayload(form.tcInExpenses)) {
-      // Send the hire rows as the page computed them for Final Hire-age: the server sums their nett hire-age
-      // and CVE, so older stored components would save a figure the user did not see. Off-hire rows stay as
-      // entered (the server recomputes them, and a computed '0.00' would save an empty row).
-      const computed = calcTcInFinalHireage(form.tcInExpenses);
-      payload.tcInExpenses = {
-        ...form.tcInExpenses,
-        hires: computed.hires,
-        recapProvenance: form.tcInExpenses.recapProvenance === 'edited'
-          || form.tcInExpenses.recapSource === TC_IN_RECAP_SOURCE.SNAPSHOT
-          ? 'edited'
-          : (form.tcInExpenses.recapProvenance || form.tcInExpenses.recapSource),
-      };
-    }
-    return payload;
-  };
 
   const handleSave = async (event) => {
     event.preventDefault();

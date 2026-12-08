@@ -85,21 +85,77 @@ function headerId(value, label) {
 }
 
 /**
+ * A date as the TC Recap save stores it (CP_DATE1 date, LAYCAN_FROM / LAYCAN_TO datetime): dd-mm-yyyy [HH:MM] or ISO,
+ * empty as toDbDate's 1970 placeholder. A date that does not exist (31-02-2026) is refused instead of rolled over.
+ */
+function headerDate(value, label, withTime) {
+  const text = headerScalar(value, label);
+  if (text == null) return toDbDate('', withTime);
+  const canonical = canonicalTcDateTime(text);
+  if (!canonical) throw badRequest(`${label}: "${text}" is not a valid date.`);
+  return toDbDate(canonical, withTime);
+}
+
+// Voyage terms: plain figures on the sheet row, DECIMAL(18,2) (16 whole digits), no TC recalculation uses them.
+const VOYAGE_TERM_COLUMNS = {
+  speedLaden: ['SPD_LADEN_TCCP', 'Speed Laden'],
+  speedBallast: ['SPD_BLST_TCCP', 'Speed Ballast'],
+  foConsLaden: ['FO_CONS_LDN_TCCP', 'FO Cons Laden'],
+  doConsLaden: ['DO_CONS_LDN_TCCP', 'DO Cons Laden'],
+  foConsBallast: ['FO_CONS_BLST_TCCP', 'FO Cons Ballast'],
+  doConsBallast: ['DO_CONS_BLST_TCCP', 'DO Cons Ballast'],
+  foConsLdg: ['FO_CONS_LDN2_TCCP', 'FO Cons Ldg'],
+  doConsLdg: ['DO_CONS_LDN2_TCCP', 'DO Cons Ldg'],
+  foConsDisch: ['FO_CONS_DISH_TCCP', 'FO Cons Disch'],
+  doConsDisch: ['DO_CONS_DISH_TCCP', 'DO Cons Disch'],
+  foConsIdle: ['FO_CONS_IDLE_TCCP', 'FO Cons Idle'],
+  doConsIdle: ['DO_CONS_IDLE_TCCP', 'DO Cons Idle'],
+  loadRate: ['LODE_RATE_TCCP', 'Load Rate'],
+  dischRate: ['DISH_RATE_TCCP', 'Disch Rate'],
+};
+
+/** A DECIMAL(18,2) figure rounded as the column stores it; empty saves NULL, as the TC Recap save does. */
+function headerDecimal(value, label) {
+  const text = headerScalar(value, label);
+  if (text == null) return null;
+  if (!isNumeric(text)) throw badRequest(`${label} must be a number.`);
+  const rounded = roundToColumnScale(text, 2);
+  if (rounded.replace('-', '').split('.')[0].length > 16) throw badRequest(`${label} is too large.`);
+  return rounded;
+}
+
+/**
  * Header columns a worksheet save writes (updateTCCostSheetDetails F:25164-25176). Only posted keys are written,
  * so an older client keeps the stored values. Charterers, Chartering Team and Chartering PIC 1 are readonly unless
  * $_SESSION['iutype'] == 'mgmt_user' (updatecost_sheet_tc.php:231, :285, :300); for anyone else they stay as stored.
  * `sheet` goes on the sheet's master row; `allRows` on every master row of the TC (F:25172 CHARTERING_PIC,
  * F:25176 PERIODID; Legacy writes PERIODID nowhere else, so it reaches the sheet row this way too); `charterer`
- * (when written) also goes on each trip's CHARTERERS_EST.
+ * (when written) also goes on each trip's CHARTERERS_EST; `operatorId` (Ops PIC) goes on the nomination's compare
+ * row(s).
+ *
+ * CP Date, Laycan From / To and the voyage terms follow the Spot worksheet (any user, open sheet, this sheet's row
+ * only), as the owner ruled; Bainbridge's TC worksheet shows none of them editable.
  */
 export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
   const has = (key) => header[key] !== undefined;
   const sheet = {};
   const allRows = {};
   let charterer;
+  let operatorId;
   if (has('delRangePort')) sheet.DEL_RANGE_PORT = headerText(header.delRangePort, 'Delivery Range / Port');
   if (has('reDelRange')) sheet.RE_DEL_RANGE = headerText(header.reDelRange, 'Redelivery Range');
   if (has('periodId')) allRows.PERIODID = headerId(header.periodId, 'Period Contract');
+  if (has('cpDate')) sheet.CP_DATE1 = headerDate(header.cpDate, 'CP Date', false);
+  if (has('laycanFrom')) sheet.LAYCAN_FROM = headerDate(header.laycanFrom, 'Laycan From', true);
+  if (has('laycanTo')) sheet.LAYCAN_TO = headerDate(header.laycanTo, 'Laycan To', true);
+  for (const [key, [column, label]] of Object.entries(VOYAGE_TERM_COLUMNS)) {
+    if (has(key)) sheet[column] = headerDecimal(header[key], label);
+  }
+  // Ops PIC (Operator) is required on the Bainbridge TC worksheet (updatecost_sheet_tc.php:337); any user sets it.
+  if (has('operatorId')) {
+    operatorId = headerId(header.operatorId, 'Ops PIC');
+    if (operatorId == null || operatorId === '0') throw badRequest('Select the Ops PIC.');
+  }
   if (mgmtUser) {
     if (has('charterer')) {
       charterer = headerText(header.charterer, 'Charterers');
@@ -108,7 +164,32 @@ export function worksheetHeaderWrites(header = {}, { mgmtUser = false } = {}) {
     if (has('charteringPic1')) sheet.CHARTERING_PIC_1 = headerId(header.charteringPic1, 'Chartering PIC 1');
     if (has('charteringTeam')) allRows.CHARTERING_PIC = headerId(header.charteringTeam, 'Chartering Team');
   }
-  return { sheet, allRows, charterer };
+  return { sheet, allRows, charterer, ...(operatorId !== undefined ? { operatorId } : {}) };
+}
+
+/**
+ * Ops PIC: Bainbridge saves the worksheet's Operator on the nomination's compare row(s) on both paths
+ * (F:24804 new sheet, F:25182 update: UPDATE chartering_estimate_tc_compare SET OPERATOR WHERE COMID), as the Ops TC
+ * grid's operator change does (opsTcDb dbUpdateOpsTcOperator). The id must be one the Operator list offers
+ * (getUserListForOp: internal and management users).
+ */
+async function writeOpsPic(connection, comId, operatorId) {
+  const [[user]] = await connection.query(
+    `SELECT LOGINID FROM login WHERE LOGINID = ? AND USER_TYPE IN ('internal_user', 'mgmt_user') LIMIT 1`,
+    [operatorId],
+  );
+  if (!user) throw badRequest('Ops PIC is not an internal or management user.');
+  const [result] = await connection.query(
+    `UPDATE chartering_estimate_tc_compare
+     SET OPERATOR = ?
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+    [operatorId, comId, MODULE_ID, COMPANY_ID],
+  );
+  if (!result?.affectedRows) {
+    const error = new Error('Ops TC entry not found.');
+    error.status = 404;
+    throw error;
+  }
 }
 
 /**
@@ -1050,6 +1131,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
         ...masterExtras,
       });
       await writeAllTcMasterRows(connection, comId, headerWrites.allRows);
+      if (headerWrites.operatorId !== undefined) await writeOpsPic(connection, comId, headerWrites.operatorId);
 
       const [bunkerRows] = await connection.query(
         `SELECT BUNKERID, AMOUNT, BUNKER_DATE, QTY, PRICE, IDENTITY
@@ -1112,6 +1194,7 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
         ],
       );
       await writeAllTcMasterRows(connection, comId, headerWrites.allRows);
+      if (headerWrites.operatorId !== undefined) await writeOpsPic(connection, comId, headerWrites.operatorId);
 
       const keepIds = await saveTrips(connection, tcOutId, trips, header, body.contractType, newTripFields);
 

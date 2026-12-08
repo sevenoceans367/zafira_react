@@ -944,11 +944,19 @@ export async function dbGetTcLookups() {
         subtitle,
       };
     }),
+    // Bainbridge getCountyListForChartering (functions_internal_user_dryout.inc.php:34844) has 9 teams; v5 listed 4,
+    // so a TC saved with another team showed no name and a pick overwrote it. The 4 keep their v5 names and order;
+    // the other 5 follow with the Bainbridge labels.
     charteringTeams: [
       { id: '6', name: 'Atlantic' },
       { id: '8', name: 'Pacific' },
       { id: '4', name: 'Southeast Asia' },
       { id: '1', name: 'India' },
+      { id: '2', name: 'Fareast' },
+      { id: '3', name: 'Indian Ocean' },
+      { id: '5', name: 'HANDY & STEEL' },
+      { id: '7', name: 'Tankers' },
+      { id: '9', name: 'BH Cape Holdings' },
     ],
     charteringPics: charteringPics.map((r) => ({ id: String(r.id), name: r.name })),
     vessels: vessels.map((r) => ({

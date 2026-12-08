@@ -9,6 +9,13 @@
   padding-bottom: 0;
 }
 
+/* TC Ops worksheet only (.wsPage; the TC Recap also uses .worksheetPage): the Off Hire "dd-mm-yyyy HH:MM" hint fits
+   the column (it was cut to "HH:M"). */
+.wsPage .offhireItem input[placeholder^='dd-mm-yyyy'] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 .worksheetForm {
   display: flex;
   flex: 1;
@@ -267,6 +274,28 @@
 .field textarea:disabled {
   background: #f1f2f4 !important;
   color: #5b6472 !important;
+}
+
+/* A read-only field stays read-only when clicked: no focus ring, no text cursor. The text can still be selected. */
+.inputReadonly:focus,
+.field input[readonly]:focus,
+.field textarea[readonly]:focus,
+.fgCell input[readonly]:focus,
+.fgCell textarea[readonly]:focus,
+.miniTable input[readonly]:focus,
+.miniTable textarea[readonly]:focus,
+.revGrid input[readonly]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.inputReadonly,
+.field input[readonly],
+.field textarea[readonly],
+.fgCell input[readonly],
+.miniTable input[readonly],
+.revGrid input[readonly] {
+  cursor: default;
 }
 
 .viewFieldset {
@@ -1576,7 +1605,10 @@
 
 .viewModeLock .viewModeAllow,
 .viewModeLock .viewModeAllow *,
-.viewModeLock :global(button[aria-expanded]) {
+.viewModeLock :global(button[aria-expanded]),
+/* Section headers (<details><summary>, e.g. the TC In Hire Recap popup) still open and close in view mode. */
+.viewModeLock summary,
+.viewModeLock summary * {
   pointer-events: auto;
 }
 
@@ -3624,7 +3656,7 @@
   }
 
   .wsPage .wsNarrowValue {
-    display: block;
+    display: block !important;
     min-height: 30px;
     padding: 5px 8px;
     border: 1px solid #e5e7eb;
@@ -3702,7 +3734,8 @@
  * The wrapping copy of a long read-only value only shows on tablets and phones (see the 1100px block).
  */
 .wsNarrowValue {
-  display: none;
+  /* Must beat .estLhs .field > div:not(...) { display: block }, or the copy shows twice above 1100px. */
+  display: none !important;
 }
 
 /*
@@ -3724,7 +3757,7 @@
 }
 
 .wsPage .wsOffScroll .offhireItem > .fieldGrid {
-  --cols: 1.1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
+  --cols: 1.1fr minmax(136px, 1.4fr) minmax(136px, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
 }
 
 /* TC Terms: a two-line label (Charterers side Broker Vendor) keeps its control level with the row's other controls. */

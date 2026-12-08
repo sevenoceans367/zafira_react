@@ -119,11 +119,34 @@ describe('empty Add Period block', () => {
     };
   }
 
-  it('counts an untouched block, or one with terms only, as empty', () => {
+  it('counts only an untouched block as empty', () => {
     assert.equal(isEmptyExtension(emptyTcPeriodExtension()), true);
-    assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { exchangeRate: '1', addComm: '3.75' } }), true);
+    assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { exchangeCurrency: 'USD', exchangeRate: '1.00000', ballastBonus: '0.00' } }), true);
     assert.equal(isEmptyExtension({ hirePeriods: [{ delDate: '01-01-1970 08:00', reDelDate: '', days: '0', hireRate: '' }] }), true);
     assert.equal(isEmptyExtension({ offHires: [{ reason: '', bunkers: [{ bunkerId: '29', qty: '', price: '' }] }] }), true);
+  });
+
+  it('keeps a block that carries only terms', () => {
+    for (const terms of [
+      { ballastBonus: '1000' }, { cveMonth: '1500' }, { ilohcUsd: '5000' }, { addComm: '3.75' }, { brokerComm: '1.25' },
+      { exchangeRate: '0.5' }, { exchangeCurrency: 'EUR' }, { delRangePort: 'KAN' }, { broCommPayable: '2' },
+      { laycanFrom: '01-01-2027' },
+    ]) {
+      assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { ...emptyTcPeriodExtension().terms, ...terms } }), false, JSON.stringify(terms));
+    }
+    assert.equal(isEmptyExtension({ offHires: [{ vendorId: 'CH0005' }] }), false);
+  });
+
+  it('counts a Ballast Bonus-only block in the totals and sends it', () => {
+    const detail = baseDetail();
+    const form = initFromDetail(detail);
+    const ballastOnly = { ...emptyTcPeriodExtension(), terms: { ...emptyTcPeriodExtension().terms, ballastBonus: '1000' } };
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withBlock = computeTcCalcSums({ ...form, tcPeriodExtensions: [ballastOnly] }, detail);
+    assert.equal(Number(withBlock.totals.nettRev) - Number(without.nettRev), 1000);
+    const payload = buildTcCalcSavePayload({ ...form, tcPeriodExtensions: [ballastOnly] }, detail, withBlock);
+    assert.equal(payload.tcPeriodExtensions.length, 1);
+    assert.equal(payload.tcPeriodExtensions[0].terms.ballastBonus, '1000');
   });
 
   it('counts a block with days, a rate, a date or an off-hire entry as filled', () => {

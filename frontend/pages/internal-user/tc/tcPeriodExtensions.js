@@ -110,23 +110,37 @@ export function mergeOffHiresForCalc(offHires, xrate = 1) {
 const hasNumber = (value) => (Number(String(value ?? '').replace(/,/g, '')) || 0) !== 0;
 const hasText = (value) => String(value ?? '').trim() !== '';
 
+const DEFAULT_TERMS = emptyTcPeriodTerms();
+
+/** A term someone set: a non-zero number, a date or text that is not the new block's default. */
+function termTouched(key, value) {
+  if (key === 'exchangeCurrency') return hasText(value) && String(value).trim().toUpperCase() !== DEFAULT_TERMS.exchangeCurrency;
+  if (key === 'exchangeRate') return hasText(value) && Number(value) !== Number(DEFAULT_TERMS.exchangeRate);
+  if (key === 'laycanFrom' || key === 'laycanTo') return hasDateValue(value);
+  if (['delRangePort', 'reDelRange', 'broCommPayable'].includes(key)) return hasText(value) && String(value).trim() !== '0';
+  return hasNumber(value);
+}
+
 /**
- * A block nobody filled in: no Trip Schedule row with a date, days, rate or amount, and no Off Hire row with a
- * reason, date, days, rate, amount or bunker quantity/price. Its terms alone (an untouched block keeps USD at
- * X-rate 1) do not count.
+ * A block nobody touched: every term still at the new block's default (USD, X-rate 1, nothing else), no Trip
+ * Schedule row with a date, days, rate or amount, and no Off Hire row with a reason, date, days, rate, amount,
+ * vendor or bunker quantity/price. A block with only a term set (a Ballast Bonus, CVE, ILOHC, commission, ...) is
+ * kept, because its terms change the totals.
  */
 export function isEmptyExtension(period = {}) {
+  const termsTouched = Object.entries(period.terms || {}).some(([key, value]) => termTouched(key, value));
   const hireFilled = (period.hirePeriods || []).some((row) => hasDateValue(row.delDate) || hasDateValue(row.reDelDate)
     || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount));
   const offFilled = (period.offHires || []).some((row) => hasText(row.reason) || hasDateValue(row.from)
     || hasDateValue(row.to) || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount)
+    || (hasText(row.vendorId) && String(row.vendorId).trim() !== '0')
     || (row.bunkers || []).some((b) => hasNumber(b.qty) || hasNumber(b.price)));
-  return !hireFilled && !offFilled;
+  return !termsTouched && !hireFilled && !offFilled;
 }
 
 /**
  * Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE.
- * An empty block (isEmptyExtension) is left out, so it changes no total and is not saved.
+ * An untouched block (isEmptyExtension) is left out, so it changes no total and is not saved.
  */
 export function extensionPeriodsForSave(extensions = []) {
   return (extensions || []).filter((period) => !isEmptyExtension(period)).map((period) => {

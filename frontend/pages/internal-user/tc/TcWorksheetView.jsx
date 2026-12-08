@@ -1174,7 +1174,6 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="Pre-TC Details" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.preTc}>
               <TsecCard theme="lblue" tab="Itinerary">
-                <div className={styles.wsTableScroll} style={{ '--ws-min': '600px' }}>
                 <div className={styles.tsecItineraryGrid}>
                   {['from', 'to'].map((side) => (
                     <React.Fragment key={side}>
@@ -1211,7 +1210,6 @@ export default function TcWorksheetView({
                       </Field>
                     </React.Fragment>
                   ))}
-                </div>
                 </div>
               </TsecCard>
 

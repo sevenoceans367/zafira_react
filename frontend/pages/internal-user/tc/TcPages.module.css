@@ -3714,7 +3714,9 @@
   .wsPage .dense7,
   .wsPage .dense9,
   .wsPage .cpInfoGrid,
-  .wsPage .tcDetailsGrid {
+  .wsPage .tcDetailsGrid,
+  /* Pre-TC Itinerary: From, Date/Time and Notes one under the other, so the date reads in full. */
+  .wsPage .tsecItineraryGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

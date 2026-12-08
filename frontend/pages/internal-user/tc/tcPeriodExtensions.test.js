@@ -6,6 +6,7 @@ import {
   extensionPeriodsForSave,
   isEmptyExtension,
   normalizeLoadedExtensions,
+  resolveOffHire,
   summarizeHirePeriodRows,
 } from './tcPeriodExtensions.js';
 import { formToCostSheetBody } from '../ops/opsTcCostSheetBody.js';
@@ -183,6 +184,22 @@ describe('extension-only schedule', () => {
     const form = initFromDetail(detail);
     assert.equal(form.hirePeriods[0].days, '5');
     assert.equal(form.hirePeriods[0].hireRate, '1000');
+  });
+});
+
+describe('extension off hire with From = To', () => {
+  it('prices the row at 0 days, as the totals do', () => {
+    const row = resolveOffHire({
+      reason: 'Delay', from: '10-01-2027 00:00', to: '10-01-2027 00:00', days: '1', hireRate: '1000', amount: '1000.00',
+    }, 1);
+    assert.equal(row.days, '0');
+    assert.equal(row.amount, '0.00');
+    const dated = resolveOffHire({ from: '10-01-2027 00:00', to: '11-01-2027 12:00', days: '', hireRate: '1000' }, 1);
+    assert.equal(dated.days, '1.5');
+    assert.equal(dated.amount, '1500.00');
+    const undated = resolveOffHire({ days: '2', hireRate: '1000' }, 1);
+    assert.equal(undated.days, '2');
+    assert.equal(undated.amount, '2000.00');
   });
 });
 

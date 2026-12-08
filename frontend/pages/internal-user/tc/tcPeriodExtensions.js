@@ -3,7 +3,7 @@
  * resolveHirePeriod, resolveOffHire, mergeOffHiresForCalc, extensionPeriodsForSave, normalizeCapexFields), copied for
  * the TC Ops worksheet while the recap screen is being retired. Saved in TC_PERIOD_EXT_JSON plus the trip's rows.
  */
-import { daysBetween, hasDateValue } from '../../../services/tcEstimates.js';
+import { daysBetween, hasDateValue, parseTcDate } from '../../../services/tcEstimates.js';
 import { formatDaysRateAmount } from './tcPeriodAmounts.js';
 
 export const EXT_EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '', randomId: '' };
@@ -66,14 +66,15 @@ export function resolveHirePeriod(row = {}, xrate = 1) {
 
 export function resolveOffHire(row = {}, xrate = 1) {
   let days = Number(row.days) || 0;
-  const dated = hasDateValue(row.from) && hasDateValue(row.to);
+  // Both dates readable: the days are their difference, 0 included (From = To), as the totals count them.
+  const dated = Boolean(parseTcDate(row.from) && parseTcDate(row.to));
   if (dated) {
-    days = daysBetween(row.to, row.from) || days;
+    days = daysBetween(row.to, row.from);
   }
   const hireRate = Number(row.hireRate) || 0;
   return {
     ...row,
-    days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
+    days: days || dated ? String(Number(days.toFixed(4))) : (row.days || ''),
     // PHP prices the row from the 4-decimal Days box (updatetcestimatecal.php:1737-1741).
     amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, hireRate, {
       xrate,

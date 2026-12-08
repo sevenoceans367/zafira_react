@@ -133,7 +133,8 @@ function VendorField({ label, value, options, onChange, disabled = false, note =
  * TC Ops worksheet ("TC Cost Sheet") in the SOPF Edit TC Recap layout: sections on the left, Revenue / Expenses /
  * P&L on the right, the Spot Ops worksheet footer. Fields, maths and save stay the worksheet's (useTcCalcForm).
  *
- * onSave(payload, finalStatus) saves the sheet; validate(payload) returns blocking messages.
+ * onSave(payload, { finalStatus, reopen }) saves the sheet: Save { finalStatus: 0 }, Submit { finalStatus: 1 },
+ * Re-Open on a closed sheet { finalStatus: 0, reopen: true }. validate(payload) returns blocking messages.
  */
 export default function TcWorksheetView({
   initialDetail,
@@ -447,7 +448,7 @@ export default function TcWorksheetView({
     if (viewOnly) return;
     setError('');
     if (sheetClosed && finalStatus === 1) {
-      await alert({ title: 'Alert', message: 'This Voyage Worksheet sheet is already closed.', confirmLabel: 'OK' });
+      await alert({ title: 'Alert', message: 'This TC Worksheet sheet is already closed.', confirmLabel: 'OK' });
       return;
     }
     const payload = buildSavePayload();
@@ -459,7 +460,7 @@ export default function TcWorksheetView({
     const confirmed = await confirm({
       title: 'Confirmation',
       message: sheetClosed && finalStatus === 0
-        ? 'Re-open this Voyage Worksheet sheet for editing?'
+        ? 'Re-open this TC Worksheet sheet for editing?'
         : 'Are you sure you have checked each entry ?',
       confirmLabel: 'OK',
       cancelLabel: 'Cancel',
@@ -468,16 +469,16 @@ export default function TcWorksheetView({
 
     setSaving(true);
     try {
-      await onSave(payload, finalStatus);
+      await onSave(payload, { finalStatus, reopen: sheetClosed && finalStatus === 0 });
       // Clear overlay before alert — LoadingOverlay sits above the dialog and would block OK.
       setSaving(false);
       await alert({
         title: 'Success',
         message: finalStatus === 1
-          ? 'Voyage Worksheet submitted successfully.'
+          ? 'TC Worksheet submitted successfully.'
           : sheetClosed
-            ? 'Voyage Worksheet re-opened for editing.'
-            : 'Voyage Worksheet saved successfully.',
+            ? 'TC Worksheet re-opened for editing.'
+            : 'TC Worksheet saved successfully.',
         confirmLabel: 'OK',
       });
       navigate(`${listHref}${listHref.includes('?') ? '&' : '?'}msg=0`, { replace: true });

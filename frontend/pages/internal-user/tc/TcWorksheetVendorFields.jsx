@@ -1,4 +1,5 @@
 import React from 'react';
+import { hasDateValue } from '../../../services/tcEstimates.js';
 import styles from './TcPages.module.css';
 
 /**
@@ -63,7 +64,7 @@ export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnl
           <tbody>
             {hires.map((row, index) => (
               <tr key={`tcin-vendor-${index}`}>
-                <td>{`${row.deliveryDate || '—'} to ${row.redeliveryDate || '—'}`}</td>
+                <td>{`${hasDateValue(row.deliveryDate) ? row.deliveryDate : '—'} to ${hasDateValue(row.redeliveryDate) ? row.redeliveryDate : '—'}`}</td>
                 <td>
                   <VendorSelect
                     label={`TC In hire ${index + 1} add comm vendor`}

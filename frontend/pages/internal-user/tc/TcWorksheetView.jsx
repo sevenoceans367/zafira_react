@@ -73,6 +73,12 @@ function lookupName(list, id) {
  * Options with a stored value that is no longer listed, so a save never drops it silently. `names` (e.g. every
  * user, active or not) gives that value its name instead of its code.
  */
+/**
+ * Legacy getVendorListNewUpdate starts every vendor list with "---Select from list---" (value ''), so an optional
+ * vendor can be cleared again after one is picked.
+ */
+const withVendorClear = (options) => [{ id: '', name: 'Select from list' }, ...options];
+
 function withStoredOption(options, value, names = []) {
   const current = value == null ? '' : String(value);
   if (!current || current === '0' || options.some((opt) => String(opt.id) === current)) return options;
@@ -102,11 +108,11 @@ export function extendWorksheetForm(form, estimate = {}) {
   };
 }
 
-function VendorField({ label, value, options, onChange, disabled = false, note = null }) {
+function VendorField({ label, value, options, onChange, disabled = false, note = null, clearable = false }) {
   return (
     <Field label={label} className={styles.wsVendorField}>
       <CardSelect
-        options={withStoredOption(options, value)}
+        options={withStoredOption(clearable ? withVendorClear(options) : options, value)}
         value={value == null ? '' : String(value)}
         onChange={(v) => onChange(v || '')}
         placeholder="Select from list"
@@ -633,6 +639,7 @@ export default function TcWorksheetView({
                         options={vendorOptions}
                         onChange={(v) => setCalc('addCommVendor', v)}
                         disabled={readOnly}
+                        clearable
                       />
                     ),
                     afterBrokerComm: (
@@ -756,7 +763,7 @@ export default function TcWorksheetView({
                       </div>
                       <div className={styles.fgCell}>
                         <TableCardSelect
-                          options={withStoredOption(vendorOptions, row.vendor)}
+                          options={withStoredOption(withVendorClear(vendorOptions), row.vendor)}
                           value={row.vendor ? String(row.vendor) : ''}
                           onChange={(v) => patchRows('otherExpenses', index, { vendor: v || '' })}
                           disabled={readOnly}
@@ -810,7 +817,7 @@ export default function TcWorksheetView({
                           </div>
                           <div className={styles.fgCell}>
                             <TableCardSelect
-                              options={withStoredOption(vendorOptions, row.vendor)}
+                              options={withStoredOption(withVendorClear(vendorOptions), row.vendor)}
                               value={row.vendor ? String(row.vendor) : ''}
                               onChange={(v) => patchRows('otherIncome', index, { vendor: v || '' })}
                               disabled={readOnly}

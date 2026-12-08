@@ -128,6 +128,8 @@ export default function OpsTcCostSheetPage() {
             // The worksheet edits its first trip, even when the estimate detail exposes a later trip.
             itinerary: detail.itinerary,
             itineraryExpenses: detail.itineraryExpenses,
+            // The sheet GET's Date: the sheet row's own, else the TC's (a sheet row keeps the 1970 placeholder).
+            tcDate: sheet.header?.tcDate || estimate.tcDate || '',
             tripTc: sheet.header?.tripTc || estimate.tripTc,
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,

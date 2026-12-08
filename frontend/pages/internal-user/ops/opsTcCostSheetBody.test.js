@@ -90,3 +90,23 @@ describe('formToCostSheetBody Add Period (Extension)', () => {
     assert.equal(Object.hasOwn(absent.trips[0], 'tcPeriodExtensions'), false);
   });
 });
+
+describe('formToCostSheetBody Spot-flow fields and Ops PIC', () => {
+  const loadedHeader = { cpDate: '06-01-2026', laycanFrom: '01-02-2026', laycanTo: '05-02-2026', speedLaden: '12.50', loadRate: '5000.00' };
+  const sentKeys = (body) => Object.keys(body.header).filter((key) => ['cpDate', 'laycanFrom', 'laycanTo', 'speedLaden', 'loadRate', 'operatorId'].includes(key));
+
+  it('sends CP Date, Laycan and voyage terms only when changed; a figure typed differently is not a change', () => {
+    const same = formToCostSheetBody({ ...savePayload({ ...loadedHeader, speedLaden: '12.5', loadRate: '5000' }), loadedHeader }, sheetMeta);
+    assert.deepEqual(sentKeys(same), []);
+    const changed = formToCostSheetBody({ ...savePayload({ ...loadedHeader, cpDate: '07-01-2026', loadRate: '5200' }), loadedHeader }, sheetMeta);
+    assert.deepEqual(sentKeys(changed), ['cpDate', 'loadRate']);
+    assert.equal(changed.header.cpDate, '07-01-2026');
+  });
+
+  it('compares Ops PIC with the operator the sheet GET returned', () => {
+    const meta = { ...sheetMeta, header: { ...sheetMeta.header, operatorId: '75' } };
+    assert.deepEqual(sentKeys(formToCostSheetBody(savePayload({ operatorId: '75' }), meta)), []);
+    const body = formToCostSheetBody(savePayload({ operatorId: '83' }), meta);
+    assert.equal(body.header.operatorId, '83');
+  });
+});

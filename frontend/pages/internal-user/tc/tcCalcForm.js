@@ -156,7 +156,13 @@ export function initFromDetail(detail) {
   let hirePeriods = detail?.hirePeriods?.length
     ? detail.hirePeriods.map((row) => ({ ...EMPTY_HIRE, ...row }))
     : [];
-  if (!hirePeriods.length) {
+  // Every saved Trip Schedule row belongs to an Add Period (Extension) block: Period 1 stays empty instead of
+  // a row invented from the trip's total days at the fixture rate.
+  const scheduleInExtensions = !hirePeriods.length
+    && (detail?.tcPeriodExtensions || []).some((period) => (period.hirePeriods || []).length > 0);
+  if (scheduleInExtensions) {
+    hirePeriods = [{ ...EMPTY_HIRE }];
+  } else if (!hirePeriods.length) {
     const delDate = withMidnightTime(base.delDate || detail?.delDateTime || detail?.delDate);
     const reDelDate = withMidnightTime(base.reDelDate || detail?.reDelDateTime || detail?.reDelDate);
     // Prefer date-derived days (PHP always recomputes from del/redel). Never treat fixture Period as TC days.

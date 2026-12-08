@@ -3,7 +3,7 @@
  * resolveHirePeriod, resolveOffHire, mergeOffHiresForCalc, extensionPeriodsForSave, normalizeCapexFields), copied for
  * the TC Ops worksheet while the recap screen is being retired. Saved in TC_PERIOD_EXT_JSON plus the trip's rows.
  */
-import { daysBetween, hasDateValue } from '../../../services/tcEstimates.js';
+import { daysBetween, hasDateValue, parseTcDate } from '../../../services/tcEstimates.js';
 import { formatDaysRateAmount } from './tcPeriodAmounts.js';
 
 export const EXT_EMPTY_HIRE = { delDate: '', reDelDate: '', days: '', hireRate: '', amount: '', randomId: '' };
@@ -66,14 +66,15 @@ export function resolveHirePeriod(row = {}, xrate = 1) {
 
 export function resolveOffHire(row = {}, xrate = 1) {
   let days = Number(row.days) || 0;
-  const dated = hasDateValue(row.from) && hasDateValue(row.to);
+  // Both dates readable: the days are their difference, 0 included (From = To), as the totals count them.
+  const dated = Boolean(parseTcDate(row.from) && parseTcDate(row.to));
   if (dated) {
-    days = daysBetween(row.to, row.from) || days;
+    days = daysBetween(row.to, row.from);
   }
   const hireRate = Number(row.hireRate) || 0;
   return {
     ...row,
-    days: days ? String(Number(days.toFixed(4))) : (row.days || ''),
+    days: days || dated ? String(Number(days.toFixed(4))) : (row.days || ''),
     // PHP prices the row from the 4-decimal Days box (updatetcestimatecal.php:1737-1741).
     amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, hireRate, {
       xrate,
@@ -110,29 +111,61 @@ const hasNumber = (value) => (Number(String(value ?? '').replace(/,/g, '')) || 0
 const hasText = (value) => String(value ?? '').trim() !== '';
 
 /**
- * A block nobody filled in: no Trip Schedule row with a date, days, rate or amount, and no Off Hire row with a
- * reason, date, days, rate, amount or bunker quantity/price. Its terms alone (an untouched block keeps USD at
- * X-rate 1) do not count.
+ * A Trip Schedule row the server keeps (backend isSavedHirePeriodRow: a date or a hire rate). A row with only
+ * days is dropped on save, so it is not counted either; worksheetSaveErrors asks for its rate or dates.
+ */
+export function isKeptHireRow(row = {}) {
+  return hasDateValue(row.delDate) || hasDateValue(row.reDelDate) || hasText(row.hireRate);
+}
+
+/** "Add Period N, row M" for each days-only Trip Schedule row (no dates, no hire rate). */
+export function daysOnlyExtensionRows(extensions = []) {
+  const found = [];
+  (extensions || []).forEach((period, p) => (period.hirePeriods || []).forEach((row, r) => {
+    if (!isKeptHireRow(row) && hasNumber(row.days)) found.push(`Add Period ${p + 2}, row ${r + 1}`);
+  }));
+  return found;
+}
+
+const DEFAULT_TERMS = emptyTcPeriodTerms();
+
+/** A term someone set: a non-zero number, a date or text that is not the new block's default. */
+function termTouched(key, value) {
+  if (key === 'exchangeCurrency') return hasText(value) && String(value).trim().toUpperCase() !== DEFAULT_TERMS.exchangeCurrency;
+  if (key === 'exchangeRate') return hasText(value) && Number(value) !== Number(DEFAULT_TERMS.exchangeRate);
+  if (key === 'laycanFrom' || key === 'laycanTo') return hasDateValue(value);
+  if (['delRangePort', 'reDelRange', 'broCommPayable'].includes(key)) return hasText(value) && String(value).trim() !== '0';
+  return hasNumber(value);
+}
+
+/**
+ * A block nobody touched: every term still at the new block's default (USD, X-rate 1, nothing else), no Trip
+ * Schedule row with a date, days, rate or amount, and no Off Hire row with a reason, date, days, rate, amount,
+ * vendor or bunker quantity/price. A block with only a term set (a Ballast Bonus, CVE, ILOHC, commission, ...) is
+ * kept, because its terms change the totals.
  */
 export function isEmptyExtension(period = {}) {
+  const termsTouched = Object.entries(period.terms || {}).some(([key, value]) => termTouched(key, value));
   const hireFilled = (period.hirePeriods || []).some((row) => hasDateValue(row.delDate) || hasDateValue(row.reDelDate)
     || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount));
   const offFilled = (period.offHires || []).some((row) => hasText(row.reason) || hasDateValue(row.from)
     || hasDateValue(row.to) || hasNumber(row.days) || hasNumber(row.hireRate) || hasNumber(row.amount)
+    || (hasText(row.vendorId) && String(row.vendorId).trim() !== '0')
     || (row.bunkers || []).some((b) => hasNumber(b.qty) || hasNumber(b.price)));
-  return !hireFilled && !offFilled;
+  return !termsTouched && !hireFilled && !offFilled;
 }
 
 /**
  * Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE.
- * An empty block (isEmptyExtension) is left out, so it changes no total and is not saved.
+ * An untouched block (isEmptyExtension) is left out, so it changes no total and is not saved. Trip Schedule rows
+ * the server would drop (isKeptHireRow) are left out too, so the totals match what a reload shows.
  */
 export function extensionPeriodsForSave(extensions = []) {
   return (extensions || []).filter((period) => !isEmptyExtension(period)).map((period) => {
     const xrate = period.terms?.exchangeRate ?? 1;
     return {
       terms: period.terms || {},
-      hirePeriods: (period.hirePeriods || []).map((row) => resolveHirePeriod(row, xrate)),
+      hirePeriods: (period.hirePeriods || []).filter(isKeptHireRow).map((row) => resolveHirePeriod(row, xrate)),
       offHires: mergeOffHiresForCalc(period.offHires, xrate),
     };
   });

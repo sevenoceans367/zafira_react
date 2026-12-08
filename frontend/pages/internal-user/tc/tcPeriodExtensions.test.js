@@ -2,10 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTcCalcSavePayload, computeTcCalcSums, initFromDetail } from './tcCalcForm.js';
 import {
+  daysOnlyExtensionRows,
   emptyTcPeriodExtension,
   extensionPeriodsForSave,
   isEmptyExtension,
   normalizeLoadedExtensions,
+  resolveOffHire,
   summarizeHirePeriodRows,
 } from './tcPeriodExtensions.js';
 import { formToCostSheetBody } from '../ops/opsTcCostSheetBody.js';
@@ -118,11 +120,34 @@ describe('empty Add Period block', () => {
     };
   }
 
-  it('counts an untouched block, or one with terms only, as empty', () => {
+  it('counts only an untouched block as empty', () => {
     assert.equal(isEmptyExtension(emptyTcPeriodExtension()), true);
-    assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { exchangeRate: '1', addComm: '3.75' } }), true);
+    assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { exchangeCurrency: 'USD', exchangeRate: '1.00000', ballastBonus: '0.00' } }), true);
     assert.equal(isEmptyExtension({ hirePeriods: [{ delDate: '01-01-1970 08:00', reDelDate: '', days: '0', hireRate: '' }] }), true);
     assert.equal(isEmptyExtension({ offHires: [{ reason: '', bunkers: [{ bunkerId: '29', qty: '', price: '' }] }] }), true);
+  });
+
+  it('keeps a block that carries only terms', () => {
+    for (const terms of [
+      { ballastBonus: '1000' }, { cveMonth: '1500' }, { ilohcUsd: '5000' }, { addComm: '3.75' }, { brokerComm: '1.25' },
+      { exchangeRate: '0.5' }, { exchangeCurrency: 'EUR' }, { delRangePort: 'KAN' }, { broCommPayable: '2' },
+      { laycanFrom: '01-01-2027' },
+    ]) {
+      assert.equal(isEmptyExtension({ ...emptyTcPeriodExtension(), terms: { ...emptyTcPeriodExtension().terms, ...terms } }), false, JSON.stringify(terms));
+    }
+    assert.equal(isEmptyExtension({ offHires: [{ vendorId: 'CH0005' }] }), false);
+  });
+
+  it('counts a Ballast Bonus-only block in the totals and sends it', () => {
+    const detail = baseDetail();
+    const form = initFromDetail(detail);
+    const ballastOnly = { ...emptyTcPeriodExtension(), terms: { ...emptyTcPeriodExtension().terms, ballastBonus: '1000' } };
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withBlock = computeTcCalcSums({ ...form, tcPeriodExtensions: [ballastOnly] }, detail);
+    assert.equal(Number(withBlock.totals.nettRev) - Number(without.nettRev), 1000);
+    const payload = buildTcCalcSavePayload({ ...form, tcPeriodExtensions: [ballastOnly] }, detail, withBlock);
+    assert.equal(payload.tcPeriodExtensions.length, 1);
+    assert.equal(payload.tcPeriodExtensions[0].terms.ballastBonus, '1000');
   });
 
   it('counts a block with days, a rate, a date or an off-hire entry as filled', () => {
@@ -146,6 +171,73 @@ describe('empty Add Period block', () => {
       computeTcCalcSums({ ...form, tcPeriodExtensions: [emptyTcPeriodExtension()] }, detail),
     );
     assert.deepEqual(payload.tcPeriodExtensions, []);
+  });
+});
+
+describe('extension-only schedule', () => {
+  // Period 1 has no saved row; Period 2 holds 5 days at 7000. The fixture rate is 1000/day.
+  function extensionOnly() {
+    return {
+      ...baseDetail(),
+      hireFixPer: '1000',
+      calc: { ...baseDetail().calc, dailyGrossHire: '1000', tcDays: '5', addCommPct: '', brokerCommPct: '' },
+      hirePeriods: [],
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '1' },
+        hirePeriods: [{ delDate: '', reDelDate: '', days: '5', hireRate: '7000', amount: '35000.00' }],
+        offHires: [],
+      }],
+    };
+  }
+
+  it('keeps Period 1 empty after a reload instead of inventing a row at the fixture rate', () => {
+    const detail = extensionOnly();
+    const form = initFromDetail(detail);
+    assert.equal(form.hirePeriods.length, 1);
+    assert.equal(form.hirePeriods[0].days, '');
+    assert.equal(form.hirePeriods[0].hireRate, '');
+    const worksheet = computeTcCalcSums({ ...form, tcPeriodExtensions: normalizeLoadedExtensions(detail.tcPeriodExtensions) }, detail).totals;
+    assert.equal(Number(worksheet.utilisationDays), 5);
+    assert.equal(Number(worksheet.nettRev), 35000);
+    const calcPage = computeTcCalcSums(form, detail).totals;
+    assert.equal(Number(calcPage.utilisationDays), 5);
+  });
+
+  it('still seeds Period 1 from the trip when nothing is saved in extensions', () => {
+    const detail = { ...extensionOnly(), tcPeriodExtensions: [] };
+    const form = initFromDetail(detail);
+    assert.equal(form.hirePeriods[0].days, '5');
+    assert.equal(form.hirePeriods[0].hireRate, '1000');
+  });
+});
+
+describe('days-only extension row', () => {
+  it('is not counted, not sent, and named for the Save message', () => {
+    const detail = baseDetail();
+    const form = initFromDetail(detail);
+    const block = { ...emptyTcPeriodExtension(), hirePeriods: [{ delDate: '', reDelDate: '', days: '5', hireRate: '', amount: '' }] };
+    const without = computeTcCalcSums({ ...form, tcPeriodExtensions: [] }, detail).totals;
+    const withRow = computeTcCalcSums({ ...form, tcPeriodExtensions: [block] }, detail).totals;
+    assert.equal(withRow.utilisationDays, without.utilisationDays);
+    assert.deepEqual(extensionPeriodsForSave([block])[0].hirePeriods, []);
+    assert.deepEqual(daysOnlyExtensionRows([block]), ['Add Period 2, row 1']);
+    assert.deepEqual(daysOnlyExtensionRows([{ hirePeriods: [{ days: '5', hireRate: '7000' }] }]), []);
+  });
+});
+
+describe('extension off hire with From = To', () => {
+  it('prices the row at 0 days, as the totals do', () => {
+    const row = resolveOffHire({
+      reason: 'Delay', from: '10-01-2027 00:00', to: '10-01-2027 00:00', days: '1', hireRate: '1000', amount: '1000.00',
+    }, 1);
+    assert.equal(row.days, '0');
+    assert.equal(row.amount, '0.00');
+    const dated = resolveOffHire({ from: '10-01-2027 00:00', to: '11-01-2027 12:00', days: '', hireRate: '1000' }, 1);
+    assert.equal(dated.days, '1.5');
+    assert.equal(dated.amount, '1500.00');
+    const undated = resolveOffHire({ days: '2', hireRate: '1000' }, 1);
+    assert.equal(undated.days, '2');
+    assert.equal(undated.amount, '2000.00');
   });
 });
 

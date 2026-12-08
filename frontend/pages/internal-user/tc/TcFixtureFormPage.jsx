@@ -965,6 +965,11 @@ function updateRow(list, index, patch) {
   return next;
 }
 
+function todayDmy() {
+  const now = new Date();
+  return `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
+}
+
 function emptyForm(businessTypeId = '2') {
   return {
     businessTypeId,
@@ -1219,6 +1224,8 @@ export default function TcFixtureFormPage({
     const periodId = searchParams.get('periodId') || searchParams.get('periodid') || '';
     return {
       ...emptyForm(searchParams.get('selBType') || '2'),
+      // Add: Date defaults to today (addtcestimate.php:155); Edit loads the stored one over it.
+      tcDate: mode === 'add' ? todayDmy() : '',
       periodId,
       contractType: periodId ? 'tcinout' : 'tcout',
     };
@@ -1595,6 +1602,8 @@ export default function TcFixtureFormPage({
       delete next.tcOutId;
       delete next.id;
       next.estimateNo = 1;
+      // A replicate is a new recap: its Date is today, as on Add.
+      next.tcDate = todayDmy();
       next.attachments = [];
       next.attachmentFiles = [];
       next.replicateFrom = String(detail.tcOutId || replicateFrom || '');
@@ -2555,6 +2564,8 @@ export default function TcFixtureFormPage({
                   </Field>
                   <TextInput label="Vessel Type" value={form.vesselType} readOnly />
                   <DateField label="CP Date" value={form.cpDate} onChange={(v) => setField('cpDate', v)} />
+                  {/* Bainbridge "Date" (TC_DATE), before TC No.: today on Add, editable on Edit (addtcestimate.php:155, updatetcestimate.php:151). */}
+                  <DateField label="Date" id="tcDate" value={form.tcDate} onChange={(v) => setField('tcDate', v)} />
                   <TextInput
                     id="tcNo"
                     label="TC No. *"

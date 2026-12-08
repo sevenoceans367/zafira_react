@@ -165,7 +165,8 @@ export const OWNER_CHARTERER_OPTIONS = [
 ];
 
 /** Active Chartering Team ids (legacy CHARTERING_PIC codes). */
-const CHARTERING_TEAM_IDS = new Set(['6', '8', '4', '1']);
+// The 9 Bainbridge chartering teams (getCountyListForChartering), as the TC lookups list them.
+const CHARTERING_TEAM_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
 
 export function normalizeCharteringTeam(value) {
   const id = value == null ? '' : String(value).trim();

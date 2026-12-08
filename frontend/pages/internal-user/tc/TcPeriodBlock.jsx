@@ -133,6 +133,8 @@ export default function TcPeriodBlock({
   tripTableClassName = '',
   /** TC Ops worksheet: extra class on the Off Hire list (its phone scroll container). */
   offListClassName = '',
+  /** Laycan From/To take a time (TC Recap). The TC Ops worksheet passes false: its sheet reload is date only. */
+  laycanWithTime = true,
 }) {
   const isTcIn = variant === 'tcIn';
   const termLocked = (key) => readOnly || lockedTerms.includes(key);
@@ -164,14 +166,14 @@ export default function TcPeriodBlock({
                 id={isPrimary ? 'laycanFrom' : undefined}
                 value={terms.laycanFrom || ''}
                 onChange={(v) => onTermChange('laycanFrom', v)}
-                enableTime
+                enableTime={laycanWithTime}
                 disabled={termLocked('laycanFrom')}
               />
               <DmyDateInput
                 id={isPrimary ? 'laycanTo' : undefined}
                 value={terms.laycanTo || ''}
                 onChange={(v) => onTermChange('laycanTo', v)}
-                enableTime
+                enableTime={laycanWithTime}
                 disabled={termLocked('laycanTo')}
               />
             </div>

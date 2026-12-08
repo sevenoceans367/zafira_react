@@ -13,6 +13,8 @@ function vendorOptionsWith(options, value) {
   if (!current || current === '0' || options.some((opt) => String(opt.id) === current)) return options;
   return [...options, { id: current, name: current }];
 }
+/** Optional vendors: Legacy's list starts with "---Select from list---" (value ''), so a pick can be cleared. */
+const withClear = (options) => [{ id: '', name: 'Select from list' }, ...options];
 const vendorValue = (value) => (value == null || String(value) === '0' ? '' : String(value));
 
 /**
@@ -64,7 +66,7 @@ export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnl
               </div>
               <div className={styles.fgCell}>
                 <TableCardSelect
-                  options={vendorOptionsWith(options, row.addCommVendor)}
+                  options={vendorOptionsWith(withClear(options), row.addCommVendor)}
                   value={vendorValue(row.addCommVendor)}
                   onChange={(v) => patchHire(index, { addCommVendor: v || '' })}
                   placeholder="Select from list"
@@ -74,7 +76,7 @@ export function TcInVendorFields({ tcIn, options, finalLocked, onChange, readOnl
               </div>
               <div className={styles.fgCell}>
                 <TableCardSelect
-                  options={vendorOptionsWith(options, row.brokerVendor)}
+                  options={vendorOptionsWith(withClear(options), row.brokerVendor)}
                   value={vendorValue(row.brokerVendor)}
                   onChange={(v) => patchHire(index, { brokerVendor: v || '' })}
                   placeholder="Select from list"

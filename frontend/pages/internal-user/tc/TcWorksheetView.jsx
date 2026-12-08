@@ -700,7 +700,7 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="TC Expenses" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.expenses}>
               <TsecCard theme="navy" tab="TC Expenses">
-                <div className={styles.fieldGrid} style={{ '--cols': '1.4fr 1fr 0.7fr 0.9fr 1.3fr 64px' }}>
+                <div className={styles.fieldGrid} style={{ '--cols': '1.4fr 1fr 0.9fr 0.9fr 1.3fr 64px' }}>
                   <div className={styles.fgHead}>Expense Desc.</div>
                   <div className={styles.fgHead}>Account</div>
                   <div className={styles.fgHead}>Add to Total</div>
@@ -718,7 +718,7 @@ export default function TcWorksheetView({
                             ? { description: v, addToTotal: true }
                             : { description: '' })}
                           disabled={readOnly}
-                          placeholder="Select from"
+                          placeholder="Select"
                           ariaLabel={`TC expense ${index + 1} description`}
                         />
                       </div>
@@ -728,7 +728,7 @@ export default function TcWorksheetView({
                           value={row.expenseTypeId ? String(row.expenseTypeId) : ''}
                           onChange={(v) => patchRows('otherExpenses', index, { expenseTypeId: v || '' })}
                           disabled={readOnly}
-                          placeholder="Select from"
+                          placeholder="Select"
                           ariaLabel={`TC expense ${index + 1} account`}
                         />
                       </div>

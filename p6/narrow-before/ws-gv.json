@@ -1,0 +1,198 @@
+{
+ "390": {
+  "vw": 390,
+  "docScrollWidth": 390,
+  "pageOk": true,
+  "mainScroll": "390/434",
+  "mainOk": false,
+  "sticking": [
+   "DIV._estLhs_1nkpr_3251 r=434",
+   "SECTION._panel_qlwb7_129 _panelRound_qlwb7_587 _estCard_1n r=434",
+   "SECTION._panel_qlwb7_129 _panelRound_qlwb7_587 _estCard_1n r=434",
+   "SECTION._panel_qlwb7_129 _panelRound_qlwb7_587 _estCard_1n r=434",
+   "SECTION._panel_qlwb7_129 _panelRound_qlwb7_587 _estCard_1n r=434",
+   "SECTION._panel_qlwb7_129 _panelRound_qlwb7_587 _estCard_1n r=434"
+  ],
+  "scrollers": [],
+  "clipped": [
+   {
+    "text": "04-12-2026 07:07",
+    "have": 55,
+    "need": 119,
+    "label": ""
+   },
+   {
+    "text": "31-12-2026 00:00",
+    "have": 55,
+    "need": 118,
+    "label": ""
+   },
+   {
+    "text": "26.7035",
+    "have": 24,
+    "need": 63,
+    "label": ""
+   },
+   {
+    "text": "6500.00",
+    "have": 38,
+    "need": 64,
+    "label": ""
+   },
+   {
+    "text": "173572.55",
+    "have": 42,
+    "need": 74,
+    "label": ""
+   },
+   {
+    "text": "Engine repair",
+    "have": 16,
+    "need": 91,
+    "label": ""
+   },
+   {
+    "text": "1.5000",
+    "have": 16,
+    "need": 54,
+    "label": ""
+   },
+   {
+    "text": "6500.00",
+    "have": 16,
+    "need": 64,
+    "label": ""
+   },
+   {
+    "text": "0.00",
+    "have": 16,
+    "need": 42,
+    "label": ""
+   },
+   {
+    "text": "VLSFO",
+    "have": 62,
+    "need": 76,
+    "label": "Off hire bunker grade"
+   },
+   {
+    "text": "10.000",
+    "have": 41,
+    "need": 55,
+    "label": ""
+   },
+   {
+    "text": "500.00",
+    "have": 46,
+    "need": 57,
+    "label": ""
+   },
+   {
+    "text": "5000.00",
+    "have": 52,
+    "need": 64,
+    "label": ""
+   },
+   {
+    "text": "ARMED GUARD EXPENSES",
+    "have": 57,
+    "need": 191,
+    "label": "TC expense 1 description"
+   },
+   {
+    "text": "Charterer",
+    "have": 40,
+    "need": 91,
+    "label": "TC expense 1 account"
+   }
+  ],
+  "footer": [
+   "Save:53-153",
+   "Submit:163-266",
+   "Back:276-376"
+  ],
+  "headerOverlapsTitle": false
+ },
+ "768": {
+  "vw": 768,
+  "docScrollWidth": 768,
+  "pageOk": true,
+  "mainScroll": "768/768",
+  "mainOk": true,
+  "sticking": [],
+  "scrollers": [],
+  "clipped": [
+   {
+    "text": "1.5000",
+    "have": 48,
+    "need": 54,
+    "label": ""
+   },
+   {
+    "text": "ARMED GUARD EXPENSES",
+    "have": 139,
+    "need": 191,
+    "label": "TC expense 1 description"
+   }
+  ],
+  "footer": [
+   "Save:431-531",
+   "Submit:541-644",
+   "Back:654-754"
+  ],
+  "headerOverlapsTitle": false
+ },
+ "1024": {
+  "vw": 1024,
+  "docScrollWidth": 1024,
+  "pageOk": true,
+  "mainScroll": "744/744",
+  "mainOk": true,
+  "sticking": [],
+  "scrollers": [],
+  "clipped": [
+   {
+    "text": "Select from list",
+    "have": 115,
+    "need": 122,
+    "label": "Add Comm Vendor"
+   },
+   {
+    "text": "Select from list",
+    "have": 115,
+    "need": 122,
+    "label": "Charterers side Broker Vendor"
+   },
+   {
+    "text": "26.7035",
+    "have": 58,
+    "need": 63,
+    "label": ""
+   },
+   {
+    "text": "Engine repair",
+    "have": 85,
+    "need": 91,
+    "label": ""
+   },
+   {
+    "text": "1.5000",
+    "have": 46,
+    "need": 54,
+    "label": ""
+   },
+   {
+    "text": "ARMED GUARD EXPENSES",
+    "have": 133,
+    "need": 191,
+    "label": "TC expense 1 description"
+   }
+  ],
+  "footer": [
+   "Save:687-787",
+   "Submit:797-900",
+   "Back:910-1010"
+  ],
+  "headerOverlapsTitle": false
+ }
+}

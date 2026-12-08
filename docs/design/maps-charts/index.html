@@ -166,6 +166,7 @@ main { min-width: 0; display: grid; gap: var(--space-2xl); padding-top: var(--sp
   border-bottom: 1px solid var(--color-rule); text-decoration: none; color: var(--color-ink); }
 .index a:hover { background: var(--color-surface); }
 .index .t { font-weight: 600; }
+.index .chips { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .index .q { grid-column: 2 / 4; font-size: var(--text-sm); color: var(--color-ink-2); }
 
 /* Team summary */
@@ -396,6 +397,7 @@ table.where tbody th { font-weight: 600; }
 .built-body .build-picks a { font-weight: 600; }
 .vote-closed { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--color-ok-soft); }
 .vote-closed b { color: var(--color-ok); }
+.rail .dots { display: inline-flex; gap: 4px; flex-shrink: 0; }
 .rail .built-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-brand); flex-shrink: 0; }
 </style>
 
@@ -420,9 +422,9 @@ table.where tbody th { font-weight: 600; }
     <div>
       <p>Maps and routes</p>
       <ol>
-        <li><a href="#m1">Map style<span class="built-dot" title="Being built"></span></a></li>
-        <li><a href="#m2">Vessel icons<span class="built-dot" title="Being built"></span></a></li>
-        <li><a href="#m3">Route lines<span class="built-dot" title="Being built"></span></a></li>
+        <li><a href="#m1">Map style<span class="dots"><span class="live" title="Voting open"></span><span class="built-dot" title="Being built"></span></span></a></li>
+        <li><a href="#m2">Vessel icons<span class="dots"><span class="live" title="Voting open"></span><span class="built-dot" title="Being built"></span></span></a></li>
+        <li><a href="#m3">Route lines<span class="dots"><span class="live" title="Voting open"></span><span class="built-dot" title="Being built"></span></span></a></li>
         <li><a href="#m4">Distance calculator<span class="live" title="Voting open"></span></a></li>
         <li><a href="#m5">Route and position data</a></li>
         <li><a href="#m6">Vessel card<span class="live" title="Voting open"></span></a></li>
@@ -471,9 +473,9 @@ table.where tbody th { font-weight: 600; }
         <div>
           <h3>Maps and routes</h3>
           <ol>
-            <li><a href="#m1"><span class="code-tag">M1</span><span class="t">Map style</span><span class="chip built">Being built</span><span class="q">The background map every V5 map uses</span></a></li>
-            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chip built">Being built</span><span class="q">How a vessel looks on the map</span></a></li>
-            <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chip built">Being built</span><span class="q">How a voyage route is drawn</span></a></li>
+            <li><a href="#m1"><span class="code-tag">M1</span><span class="t">Map style</span><span class="chips"><span class="chip voting">Voting open</span><span class="chip built">Being built</span></span><span class="q">The background map every V5 map uses</span></a></li>
+            <li><a href="#m2"><span class="code-tag">M2</span><span class="t">Vessel icons</span><span class="chips"><span class="chip voting">Voting open</span><span class="chip built">Being built</span></span><span class="q">How a vessel looks on the map</span></a></li>
+            <li><a href="#m3"><span class="code-tag">M3</span><span class="t">Route lines</span><span class="chips"><span class="chip voting">Voting open</span><span class="chip built">Being built</span></span><span class="q">How a voyage route is drawn</span></a></li>
             <li><a href="#m4"><span class="code-tag">M4</span><span class="t">Distance calculator</span><span class="chip voting">Voting open</span><span class="q">The route calculator behind Sync on a port leg</span></a></li>
             <li><a href="#m5"><span class="code-tag">M5</span><span class="t">Route and position data</span><span class="chip">Not started</span><span class="q">Where route and position data comes from</span></a></li>
             <li><a href="#m6"><span class="code-tag">M6</span><span class="t">Vessel card</span><span class="chip voting">Voting open</span><span class="q">What clicking a vessel shows</span></a></li>
@@ -573,7 +575,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M1 -->
     <section class="decision" id="m1">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M1</span><span class="chip built">Being built</span></div>
+        <div class="d-tags"><span class="code-tag">M1</span><span class="chip voting">Voting open</span><span class="chip built">Being built</span></div>
         <h2>Map style</h2>
         <p class="ask">Which background map should every V5 map use?</p>
         <p class="where">Used on Vessels on Water, Open Vessels and the route popup.</p>
@@ -608,8 +610,8 @@ table.where tbody th { font-weight: 600; }
         </div>
       </div>
 
-      <details class="round">
-        <summary><span class="round-title">Round 2</span><span class="round-meta">4 Dec 2026, five looks · picked A for light and C for dark</span></summary>
+      <details class="round" open>
+        <summary><span class="round-title">Round 2</span><span class="round-meta">4 Dec 2026, five looks, voting open</span></summary>
         <div class="round-body">
           <p>Round 1 picked how the map is drawn. This round picks how it looks. All five use the same map data and the same vessels and routes, so only the background changes.</p>
           <div class="options">
@@ -731,23 +733,6 @@ table.where tbody th { font-weight: 600; }
         </div>
       </details>
 
-      <details class="round build" open>
-        <summary><span class="round-title">Being built</span><span class="round-meta">Picked 4 Dec 2026 · PR #99 open, preview running</span></summary>
-        <div class="round-body">
-          <ul class="build-picks">
-            <li><b>Picked</b><span>Light mode: A, Ocean first. Dark mode: C, Night ops. Sitaraah’s pick, taken as final.</span></li>
-            <li><b>Where it shows</b><span>Vessels on Water gets a Light and Dark switch. Open Vessels and the route popup use Ocean first.</span></li>
-            <li><b>Changed from the mockup</b><span>Nothing in the look. If a computer cannot draw the new map, the old one shows instead.</span></li>
-            <li><b>Map credit</b><span>The corner now credits OpenStreetMap and CARTO, as their terms ask.</span></li>
-          </ul>
-          <div class="shots">
-            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light.png" aria-label="Open full size: Vessels on Water in Ocean first"><img src="designs/built/pr99-live-light.png" alt="Vessels on Water built with the Ocean first map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light, as built</b></figcaption></figure>
-            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-dark.png" aria-label="Open full size: Vessels on Water in Night ops"><img src="designs/built/pr99-live-dark.png" alt="Vessels on Water built with the Night ops map" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark, as built</b></figcaption></figure>
-          </div>
-          <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
-        </div>
-      </details>
-
       <details class="round">
         <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, how the map is drawn, three options</span></summary>
         <div class="round-body">
@@ -856,6 +841,23 @@ table.where tbody th { font-weight: 600; }
         </div>
       </details>
 
+      <details class="round build" open>
+        <summary><span class="round-title">Being built</span><span class="round-meta">Picked 4 Dec 2026 · PR #99 open, preview running</span></summary>
+        <div class="round-body">
+          <ul class="build-picks">
+            <li><b>Picked</b><span>Light mode: A, Ocean first. Dark mode: C, Night ops. Sitaraah’s pick, taken as final.</span></li>
+            <li><b>Where it shows</b><span>Vessels on Water gets a Light and Dark switch. Open Vessels and the route popup use Ocean first.</span></li>
+            <li><b>Changed from the mockup</b><span>Nothing in the look. If a computer cannot draw the new map, the old one shows instead.</span></li>
+            <li><b>Map credit</b><span>The corner now credits OpenStreetMap and CARTO, as their terms ask.</span></li>
+          </ul>
+          <div class="shots">
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-light.png" aria-label="Open full size: Vessels on Water in Ocean first"><img src="designs/built/pr99-live-light.png" alt="Vessels on Water built with the Ocean first map" width="1440" height="900" loading="lazy"></button><figcaption><b>Light, as built</b></figcaption></figure>
+            <figure class="shot"><button class="shot-open" type="button" data-full="designs/built/pr99-live-dark.png" aria-label="Open full size: Vessels on Water in Night ops"><img src="designs/built/pr99-live-dark.png" alt="Vessels on Water built with the Night ops map" width="1440" height="900" loading="lazy"></button><figcaption><b>Dark, as built</b></figcaption></figure>
+          </div>
+          <div class="build-links"><a class="btn btn-primary btn-sm" href="https://expanding-essay-flower-release.trycloudflare.com" target="_blank" rel="noopener">Open the preview <span aria-hidden="true">↗</span></a><a class="btn btn-ghost btn-sm" href="https://github.com/sevenoceans367/zafira_react/pull/99" target="_blank" rel="noopener">PR #99 <span aria-hidden="true">↗</span></a><span class="muted small">The preview runs until 15 Dec. Ask naki for the passcode.</span></div>
+        </div>
+      </details>
+
       <details class="tech">
         <summary>Technical details for today’s map</summary>
         <div class="tech-body">
@@ -873,7 +875,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M2 -->
     <section class="decision" id="m2">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M2</span><span class="chip built">Being built</span></div>
+        <div class="d-tags"><span class="code-tag">M2</span><span class="chip voting">Voting open</span><span class="chip built">Being built</span></div>
         <h2>Vessel icons</h2>
         <p class="ask">How should a vessel look on the map, and what should clicking it show?</p>
         <p class="where">Used on Vessels on Water and Open Vessels.</p>
@@ -906,8 +908,8 @@ table.where tbody th { font-weight: 600; }
           </div>
         </div>
       </div>
-      <details class="round">
-        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options · picked B, heading arrows</span></summary>
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options, voting open</span></summary>
         <div class="round-body">
           <p>All four use the recommended map from Map style and show the same vessels. The selected vessel is POLYAIGOS, because its long port name broke today’s popup. Market vessels, statuses, speeds and ETAs are sample data and are marked as such on every page.</p>
           <div class="options">
@@ -1048,7 +1050,7 @@ table.where tbody th { font-weight: 600; }
     <!-- M3 -->
     <section class="decision" id="m3">
       <div class="d-head">
-        <div class="d-tags"><span class="code-tag">M3</span><span class="chip built">Being built</span></div>
+        <div class="d-tags"><span class="code-tag">M3</span><span class="chip voting">Voting open</span><span class="chip built">Being built</span></div>
         <h2>Route lines</h2>
         <p class="ask">How should a voyage route be drawn everywhere we show one?</p>
         <p class="where">Used on Vessels on Water, the route popup and the Voyage Status port rotation.</p>
@@ -1081,8 +1083,8 @@ table.where tbody th { font-weight: 600; }
           </div>
         </div>
       </div>
-      <details class="round">
-        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options · picked B, sailed and to go</span></summary>
+      <details class="round" open>
+        <summary><span class="round-title">Round 1</span><span class="round-meta">4 Dec 2026, four options, voting open</span></summary>
         <div class="round-body">
           <p>Each option draws the Mumbai to Aqaba estimate route and the CRANE voyage leg, on the recommended map from Map style. Routes and distances are real. Vessel positions, speeds and dates are sample data where an option needs them, and are marked on the page.</p>
           <div class="options">
@@ -2373,26 +2375,26 @@ table.where tbody th { font-weight: 600; }
   // cta: shown as a card at the top and a button in the header. Older rounds keep their vote but drop the cta.
   // section: the decision section whose notes get a "None of these" reason, when it differs from the key.
   const DECISIONS = {
-    m1r2: { title: 'Map style', short: 'Map style', section: 'm1', closed: 'Decided 4 Dec 2026: A, Ocean first, for light mode and C, Night ops, for dark mode. Being built in PR #99.', question: 'Which look should we build first?', blurb: 'Pick the look of every V5 map. Five options; we recommend a light and dark pair.', round: 'Round 2', options: [
+    m1r2: { title: 'Map style', short: 'Map style', section: 'm1', cta: true, question: 'Which look should we build first?', blurb: 'Pick the look of every V5 map. Five options; we recommend a light and dark pair.', round: 'Round 2', options: [
       { id: 'a', name: 'A · Ocean first', note: 'Blue sea, white land' },
       { id: 'b', name: 'B · Quiet grey', note: 'Colour only on our data', rec: true },
       { id: 'c', name: 'C · Night ops', note: 'Dark navy, for dark mode' },
       { id: 'd', name: 'D · Paper chart', note: 'Sea chart feel, grid' },
       { id: 'e', name: 'E · Satellite', note: 'Real imagery, Esri account' },
     ] },
-    m2: { title: 'Vessel icons', short: 'Vessels', closed: 'Decided 4 Dec 2026: B, heading arrows. Being built in PR #99.', question: 'Which vessel icons should we build?', blurb: 'Pick how vessels look on the map and what clicking one shows. Four options, one recommended.', round: 'Round 1', options: [
+    m2: { title: 'Vessel icons', short: 'Vessels', cta: true, question: 'Which vessel icons should we build?', blurb: 'Pick how vessels look on the map and what clicking one shows. Four options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Clean name pins', note: 'Today’s pins, tidied' },
       { id: 'b', name: 'B · Heading arrows', note: 'Course and status by shape' },
       { id: 'c', name: 'C · Dots and groups', note: 'Readable with many vessels', rec: true },
       { id: 'd', name: 'D · Status chips', note: 'Name, status and ETA on the map' },
     ] },
-    m3: { title: 'Route lines', short: 'Routes', closed: 'Decided 4 Dec 2026: B, sailed and to go, with no card on the line. Being built in PR #99.', question: 'Which route style should we build?', blurb: 'Pick how voyage routes are drawn. Four options, one recommended.', round: 'Round 1', options: [
+    m3: { title: 'Route lines', short: 'Routes', cta: true, question: 'Which route style should we build?', blurb: 'Pick how voyage routes are drawn. Four options, one recommended.', round: 'Round 1', options: [
       { id: 'a', name: 'A · Port ends', note: 'Simple, real data only' },
       { id: 'b', name: 'B · Sailed and to go', note: 'Progress, distance to go, ETA', rec: true },
       { id: 'c', name: 'C · Passages', note: 'Direction, straits and capes' },
       { id: 'd', name: 'D · Stops timeline', note: 'Stops with dates under the map' },
     ] },
-    m1: { title: 'Map technology (round 1)', short: 'Map tech', closed: 'Settled by round 2 and PR #99: the map is drawn with MapLibre on CARTO map data, as B suggested.', question: 'How should the map be drawn?', round: 'Round 1', options: [
+    m1: { title: 'Map technology (round 1)', short: 'Map tech', question: 'How should the map be drawn?', round: 'Round 1', options: [
       { id: 'a', name: 'A · Tidied up', note: 'Today’s map, fixed' },
       { id: 'b', name: 'B · Our colours', note: 'Restyled, English names', rec: true },
       { id: 'c', name: 'C · Sea chart', note: 'Depth shading, no dark mode' },

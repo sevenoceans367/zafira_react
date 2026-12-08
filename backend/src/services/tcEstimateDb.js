@@ -847,11 +847,12 @@ export async function dbGetTcLookups() {
       FROM expense_type_master
       WHERE MODULEID = ? AND MCOMPANYID = ? AND STATUS = 1
       ORDER BY EXPENSE_TYPE`, [MODULE_ID, COMPANY_ID]).catch(() => [[]]),
-    // PHP #selOwRel / getOwnerRelatedCostListForTallyInvoice(): value=LASER_CODE, label=NAME
-    pool.query(`SELECT LASER_CODE AS id, NAME AS name
+    // PHP #selOwRel / getOwnerRelatedCostListForTallyInvoice(): value=LASER_CODE, label=NAME,
+    // every STATUS=1 cost (a cost without a code is offered with an empty value).
+    pool.query(`SELECT OWNER_RCOSTID AS costId, LASER_CODE AS code, NAME AS name
       FROM owner_related_cost_master
-      WHERE STATUS = 1 AND LASER_CODE IS NOT NULL AND TRIM(LASER_CODE) <> ''
-      ORDER BY NAME`).catch(() => [[]]),
+      WHERE STATUS = 1
+      ORDER BY NAME, OWNER_RCOSTID`).catch(() => [[]]),
     pool.query(`SELECT ROUTEID AS id, ROUTE_NAME AS name FROM baltic_route_master
       WHERE MODULEID = ? AND MCOMPANYID = ? ORDER BY ROUTE_NAME`, [MODULE_ID, COMPANY_ID]).catch(() => [[]]),
     pool.query(
@@ -909,8 +910,16 @@ export async function dbGetTcLookups() {
       description: String(r.description || '').trim(),
     })),
     // TC Expenses "Expense Desc." + Pre-TC "Expense Description" = owner_related_cost_master.
-    ownerRelatedCosts: ownerRelatedCosts.map((r) => ({
-      id: String(r.id),
+    ownerRelatedCosts: ownerRelatedCosts
+      .filter((r) => String(r.code ?? '').trim() !== '')
+      .map((r) => ({
+        id: String(r.code).trim(),
+        name: r.name,
+      })),
+    // Edit TC Recap > TC Expenses "Expense Desc.": Legacy's full list, one option per cost.
+    ownerRelatedCostList: ownerRelatedCosts.map((r) => ({
+      costId: String(r.costId),
+      code: String(r.code ?? '').trim(),
       name: r.name,
     })),
     balticRoutes: routes.map((r) => ({ id: String(r.id), name: r.name })),
@@ -935,11 +944,19 @@ export async function dbGetTcLookups() {
         subtitle,
       };
     }),
+    // Bainbridge getCountyListForChartering (functions_internal_user_dryout.inc.php:34844) has 9 teams; v5 listed 4,
+    // so a TC saved with another team showed no name and a pick overwrote it. The 4 keep their v5 names and order;
+    // the other 5 follow with the Bainbridge labels.
     charteringTeams: [
       { id: '6', name: 'Atlantic' },
       { id: '8', name: 'Pacific' },
       { id: '4', name: 'Southeast Asia' },
       { id: '1', name: 'India' },
+      { id: '2', name: 'Fareast' },
+      { id: '3', name: 'Indian Ocean' },
+      { id: '5', name: 'HANDY & STEEL' },
+      { id: '7', name: 'Tankers' },
+      { id: '9', name: 'BH Cape Holdings' },
     ],
     charteringPics: charteringPics.map((r) => ({ id: String(r.id), name: r.name })),
     vessels: vessels.map((r) => ({

@@ -49,6 +49,10 @@ const MOCK_LOOKUPS = {
     { id: 'DE0002', name: 'AWRP' },
     { id: 'DE0053', name: 'AGM inspection' },
   ],
+  ownerRelatedCostList: [
+    { costId: '1', code: 'DE0053', name: 'AGM inspection' },
+    { costId: '2', code: 'DE0002', name: 'AWRP' },
+  ],
   balticRoutes: [{ id: '1', name: 'C5' }],
   periodContracts: [{ id: '10', name: 'PC-2026-01' }],
   vessels: [

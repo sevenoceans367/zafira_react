@@ -17,7 +17,7 @@ import { getUser } from '@bainbridge/shared-auth';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import { periodContractAppPath } from '../../../constants/periodContractModule.js';
 import { fetchOpsTcOperators } from '../../../services/opsTc.js';
-import { fetchTcBusinessTypes, hireRateForOffHireEvent } from '../../../services/tcEstimates.js';
+import { fetchTcBusinessTypes, hasDateValue, hireRateForOffHireEvent, resolveXRate } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
 import CollapsiblePanel from '../sopf/CollapsiblePanel.jsx';
@@ -27,7 +27,7 @@ import TcInHireRecapModal from './TcInHireRecapModal.jsx';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import { TcInVendorFields } from './TcWorksheetVendorFields.jsx';
 import { shouldIncludeTcInInPayload } from './tcInRecapCalcs.js';
-import { displayHireAmount, resolveBunkerProductAmount } from './tcPeriodAmounts.js';
+import { formatDaysRateAmount, resolveBunkerProductAmount } from './tcPeriodAmounts.js';
 import {
   EMPTY_BUNKER,
   EMPTY_HIRE,
@@ -73,13 +73,23 @@ import styles from './TcPages.module.css';
 const EMPTY_WS_EXPENSE = { expenseTypeId: '', description: '', addToTotal: false, amount: '', vendor: '' };
 const EMPTY_OFF_BUNKER = { bunkerId: '', gradeName: '', qty: '', price: '', amount: '' };
 const CONTRACT_TYPE_LABELS = { tcout: 'TC Out', tcinout: 'TC In/TC Out' };
-/** Bainbridge locks these TC Terms on the worksheet; they are edited on SOPF Edit TC. */
-const LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable', 'brokerComm'];
 /**
- * Add Period (Extension) blocks lock Laycan and Brokerage Paid By as Period 1 does. Their Brokerage % stays
- * editable: an extension has no Bainbridge row to inherit it from, and its brokerage must be deducted.
+ * TC Terms the worksheet keeps locked. Laycan and Brokerage (%) are editable on an open sheet, as on the Spot
+ * worksheet (owner rule, 8 Dec); Brokerage Paid By stays locked.
  */
-const EXT_LOCKED_TERMS = ['laycanFrom', 'laycanTo', 'broCommPayable'];
+const LOCKED_TERMS = ['broCommPayable'];
+/** Add Period (Extension) blocks: the same rule; Laycan and Brokerage (%) saved in the extension JSON. */
+const EXT_LOCKED_TERMS = ['broCommPayable'];
+/** TC Terms for Voyage the sheet saves (PR #107 keys), editable on an open sheet as on Spot. */
+const VOYAGE_TERMS = [
+  ['speedLaden', 'Speed Laden (kts)'], ['speedBallast', 'Speed Ballast (kts)'],
+  ['foConsLaden', 'FO Cons Laden (MT/day)'], ['doConsLaden', 'DO Cons Laden (MT/day)'],
+  ['foConsBallast', 'FO Cons Ballast (MT/day)'], ['doConsBallast', 'DO Cons Ballast (MT/day)'],
+  ['foConsLdg', 'FO Cons Ldg (MT/day)'], ['doConsLdg', 'DO Cons Ldg (MT/day)'],
+  ['foConsDisch', 'FO Cons Disch (MT/day)'], ['doConsDisch', 'DO Cons Disch (MT/day)'],
+  ['foConsIdle', 'FO Cons Idle (MT/day)'], ['doConsIdle', 'DO Cons Idle (MT/day)'],
+  ['loadRate', 'Load Rate (MT/day)'], ['dischRate', 'Disch Rate (MT/day)'],
+];
 
 function lookupName(list, id) {
   if (id == null || id === '') return '';
@@ -122,6 +132,13 @@ export function extendWorksheetForm(form, estimate = {}) {
     charteringTeam: estimate.charteringTeam ?? '',
     charteringPic1: estimate.charteringPic1 ?? '',
     periodId: estimate.periodId != null ? String(estimate.periodId) : '',
+    // Spot-flow fields saved on this sheet's row (PR #107): CP Date, Laycan and the voyage terms; Ops PIC is the
+    // nomination's Operator (sheet GET header.operatorId).
+    cpDate: estimate.cpDate ?? '',
+    laycanFrom: estimate.laycanFrom ?? '',
+    laycanTo: estimate.laycanTo ?? '',
+    ...Object.fromEntries(VOYAGE_TERMS.map(([key]) => [key, estimate[key] ?? ''])),
+    operatorId: estimate.operatorId != null && String(estimate.operatorId) !== '0' ? String(estimate.operatorId) : '',
     otherExpenses: estimate.otherExpenses?.length ? form.otherExpenses : [{ ...EMPTY_WS_EXPENSE }],
     // Add Period (Extension) blocks: editable here and saved with the sheet (TC_PERIOD_EXT_JSON).
     tcPeriodExtensions: normalizeLoadedExtensions(estimate.tcPeriodExtensions),
@@ -300,8 +317,8 @@ export default function TcWorksheetView({
   };
 
   const termValues = {
-    laycanFrom: detail?.laycanFrom || '',
-    laycanTo: detail?.laycanTo || '',
+    laycanFrom: form.laycanFrom,
+    laycanTo: form.laycanTo,
     exchangeCurrency: form.calc.exchangeCurrency,
     exchangeRate: form.calc.exchangeRate,
     delRangePort: form.delRangePort,
@@ -328,14 +345,31 @@ export default function TcWorksheetView({
     else setField(key, value);
   };
 
+  // Period 1 Hire Amt and Off Hire Amount = days × rate × X-rate, as the TC Recap shows and saves them
+  // (updatetcestimatecal.php) and as the panel totals and the saved trip amounts already count them.
+  const xrate = resolveXRate(form.calc.exchangeRate);
+  // The trip amount is the calculation's own row (unrounded dated days, × X-rate), the value the save stores.
   const hireRows = form.hirePeriods.map((row, index) => ({
     ...row,
     days: row.days || totals.hirePeriods?.[index]?.days || '',
-    amount: displayHireAmount(row.amount, totals.hirePeriods?.[index]?.amount || '', {
-      daysRaw: row.days,
-      rateRaw: row.hireRate,
-    }),
+    amount: totals.hirePeriods?.[index]?.amount ?? '',
   }));
+  const offHireRows = form.offHires.map((row) => {
+    const days = Number(row.days) || 0;
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    return {
+      ...row,
+      amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, row.hireRate, {
+        xrate,
+        daysRaw: row.days,
+        rateRaw: row.hireRate,
+      }),
+    };
+  });
+  const voyageLabels = Object.fromEntries(VOYAGE_TERMS);
+  const voyageInput = (key) => (
+    <TextInput key={key} label={voyageLabels[key]} value={form[key]} onChange={(v) => setField(key, v)} readOnly={readOnly} />
+  );
   const sumRows = (rows, key) => rows.reduce((sum, row) => sum + (Number(row[key]) || 0), 0);
   const hireTotals = {
     rows: hireRows,
@@ -344,7 +378,7 @@ export default function TcWorksheetView({
   };
   const offTotals = {
     totalDays: Number(sumRows(form.offHires, 'days').toFixed(4)),
-    totalAmt: sumRows(form.offHires, 'amount').toFixed(2),
+    totalAmt: sumRows(offHireRows, 'amount').toFixed(2),
   };
 
   const patchOffBunkers = (offIndex, update) => {
@@ -479,7 +513,9 @@ export default function TcWorksheetView({
     // Re-Open sends the sheet as loaded (its fields are locked) and skips the Save/Submit checks, so a sheet
     // closed with a missing vendor can still be re-opened.
     const reopen = sheetClosed && finalStatus === 0;
-    const payload = buildSavePayload();
+    const built = buildSavePayload();
+    // The saved off-hire amount carries the X-rate, as the TC Recap saves it.
+    const payload = { ...built, offHires: offHireRows, form: { ...built.form, offHires: offHireRows } };
     const errors = validate && !reopen ? validate(payload) : [];
     if (errors.length) {
       await alert({ title: 'Missing Information', message: errors.join(' '), confirmLabel: 'OK' });
@@ -616,13 +652,29 @@ export default function TcWorksheetView({
     </TsecCard>
   );
 
-  const expenseDescOptions = lookups?.ownerRelatedCosts || [];
+  // Expense Desc. / Pre-TC Expense Description: Legacy #selOwRel lists every active owner-related cost after
+  // "---Select from list---" (so a pick can be cleared). A cost saves its code (LASER_CODE); one without a code saves
+  // its name, as the TC Recap does (Legacy posts '' and loses the pick). Older lookups without the full list fall
+  // back to the coded list.
+  // TC In popup: a stored PIC / Ops PIC who is no longer active keeps its name (active list + that user).
+  const tcInIds = form.tcInExpenses?.identifiers || {};
+  const tcInLookups = lookups && {
+    ...lookups,
+    charteringPics: [tcInIds.charteringPic, tcInIds.opsPic]
+      .reduce((list, id) => withStoredOption(list, id, allUsers), lookups.charteringPics || []),
+  };
+
+  const expenseDescOptions = withVendorClear(lookups?.ownerRelatedCostList
+    ? lookups.ownerRelatedCostList.map((cost) => ({ id: String(cost.code || cost.name || ''), name: cost.name }))
+      .filter((option) => option.id)
+    : lookups?.ownerRelatedCosts || []);
 
   return (
     <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       <TcFormHeaderActions
         disabled={saving}
-        showTcInRecap={isTcInOut}
+        // Bainbridge shows its TC In Expenses button on every sheet (updatecost_sheet_tc.php:1055).
+        showTcInRecap
         tcInRecapLabel={readOnly ? 'View TC In Hire Recap' : 'Add TC In Hire Recap'}
         onTcInRecap={() => setTcInOpen(true)}
       />
@@ -652,7 +704,7 @@ export default function TcWorksheetView({
                 <TextInput label="Business Type" value={businessTypeLabel} readOnly />
                 <TextInput label="Vessel" value={detail?.vesselName || ''} readOnly />
                 <TextInput label="Vessel Type" value={detail?.vesselType || ''} readOnly />
-                <TextInput label="CP Date" value={detail?.cpDate || ''} readOnly />
+                <DateField label="CP Date" value={form.cpDate} onChange={(v) => setField('cpDate', v || '')} disabled={readOnly} />
                 <TextInput label="TC No." value={detail?.tcNo || ''} readOnly />
                 {/* Management users only (updatecost_sheet_tc.php:285, :300); others see the saved name. */}
                 <Field label="Chartering Team">
@@ -676,13 +728,18 @@ export default function TcWorksheetView({
                     disabled={!isMgmt || readOnly}
                   />
                 </Field>
-                <TextInput
-                  label="Ops PIC"
-                  // Every user, active or not, as Legacy's operator list (getUserListForOp).
-                  value={lookupName(allUsers.length ? allUsers : lookups?.charteringPics, detail?.charOperation)}
-                  readOnly
-                  className={styles.opsPicItem}
-                />
+                {/* Ops PIC = the Operator Bainbridge's worksheet saves (updatecost_sheet_tc.php:337), required, any
+                    user; the Ops TC grid's operator list (getUserListForOp: internal and management users). */}
+                <Field label="Ops PIC *" className={styles.opsPicItem}>
+                  <CardSelect
+                    options={withStoredOption(allUsers, form.operatorId)}
+                    value={form.operatorId || ''}
+                    onChange={(v) => setField('operatorId', v || '')}
+                    placeholder="Select Ops PIC"
+                    ariaLabel="Ops PIC"
+                    disabled={readOnly}
+                  />
+                </Field>
                 <Field label="Link Period Contract" className={styles.lpcItem}>
                   <PeriodConnectSelect
                     options={lookups?.periodContracts || []}
@@ -742,6 +799,7 @@ export default function TcWorksheetView({
                   terms={termValues}
                   onTermChange={onTermChange}
                   lockedTerms={LOCKED_TERMS}
+                  laycanWithTime={false}
                   termSlots={{
                     afterExchangeRate: (
                       // updatecost_sheet_tc.php:745 txtDailyGrossHireUSD_ is editable; saved as DAILY_GROSS_HIRE_EST.
@@ -763,13 +821,17 @@ export default function TcWorksheetView({
                       />
                     ),
                     afterBrokerComm: (
-                      // Legacy renders this picker readonly (updatecost_sheet_tc.php:775): it keeps the stored vendor.
+                      // Bainbridge renders this picker readonly (updatecost_sheet_tc.php:775); the owner's Spot rule
+                      // makes it editable on an open sheet, locked like Hire Income Vendor once a hire invoice is
+                      // sent for approval.
                       <VendorField
                         label="Charterers side Broker Vendor"
                         value={form.calc.brokerCommVendor}
                         options={vendorOptions}
-                        onChange={() => {}}
-                        disabled
+                        onChange={(v) => setCalc('brokerCommVendor', v)}
+                        disabled={readOnly || Boolean(vendorLocks?.hireIncome)}
+                        clearable
+                        note={vendorLocks?.hireIncome ? 'Locked: a hire invoice has been sent for approval.' : null}
                       />
                     ),
                     end: (
@@ -788,7 +850,7 @@ export default function TcWorksheetView({
                   onPatchHire={(index, patch) => { if (!readOnly) patchHirePeriod(index, patch); }}
                   onAddHire={() => addRow('hirePeriods', EMPTY_HIRE)}
                   onRemoveHire={(index) => removeRow('hirePeriods', index, EMPTY_HIRE)}
-                  offHires={form.offHires}
+                  offHires={offHireRows}
                   offTotals={offTotals}
                   onPatchOff={(index, patch) => { if (!readOnly) patchOffHire(index, patch); }}
                   onAddOff={() => addRow('offHires', EMPTY_OFF)}
@@ -833,6 +895,7 @@ export default function TcWorksheetView({
                       terms={{ ...emptyTcPeriodTerms(), ...period.terms }}
                       // Locked as on Period 1: the worksheet does not edit Laycan or Brokerage Paid By.
                       lockedTerms={EXT_LOCKED_TERMS}
+                      laycanWithTime={false}
                       onTermChange={(key, value) => {
                         if (!EXT_LOCKED_TERMS.includes(key)) patchExtensionTerm(extIndex, key, value);
                       }}
@@ -896,10 +959,8 @@ export default function TcWorksheetView({
                         <TableCardSelect
                           options={withStoredOption(expenseDescOptions, row.description)}
                           value={row.description ? String(row.description) : ''}
-                          onChange={(v) => patchRows('otherExpenses', index, v
-                            // markCheckBox: picking an expense ticks Add to TTL; it never clears it.
-                            ? { description: v, addToTotal: true }
-                            : { description: '' })}
+                          // markCheckBox (updatecost_sheet_tc.php:954): any change ticks Add to TTL; nothing clears it.
+                          onChange={(v) => patchRows('otherExpenses', index, { description: v || '', addToTotal: true })}
                           disabled={readOnly}
                           placeholder="Select"
                           ariaLabel={`TC expense ${index + 1} description`}
@@ -1203,24 +1264,24 @@ export default function TcWorksheetView({
               <div className={`${styles.subBlockLabel} ${styles.subBlockLabelFirst}`}>Sea Passage</div>
               <div className={styles.denseGrid}>
                 <TextInput label="Wind Force" value={detail?.windForce} readOnly />
-                <TextInput label="Speed Laden (kts)" value={detail?.speedLaden} readOnly />
-                <TextInput label="Speed Ballast (kts)" value={detail?.speedBallast} readOnly />
+                {voyageInput('speedLaden')}
+                {voyageInput('speedBallast')}
                 <TextInput label="CP Speed" value={detail?.cpSpeed} readOnly />
-                <TextInput label="FO Cons Laden (MT/day)" value={detail?.foConsLaden} readOnly />
-                <TextInput label="DO Cons Laden (MT/day)" value={detail?.doConsLaden} readOnly />
-                <TextInput label="FO Cons Ballast (MT/day)" value={detail?.foConsBallast} readOnly />
-                <TextInput label="DO Cons Ballast (MT/day)" value={detail?.doConsBallast} readOnly />
+                {voyageInput('foConsLaden')}
+                {voyageInput('doConsLaden')}
+                {voyageInput('foConsBallast')}
+                {voyageInput('doConsBallast')}
               </div>
               <div className={styles.subBlockLabel}>Port</div>
               <div className={styles.denseGrid}>
-                <TextInput label="FO Cons Ldg (MT/day)" value={detail?.foConsLdg} readOnly />
-                <TextInput label="DO Cons Ldg (MT/day)" value={detail?.doConsLdg} readOnly />
-                <TextInput label="FO Cons Disch (MT/day)" value={detail?.foConsDisch} readOnly />
-                <TextInput label="DO Cons Disch (MT/day)" value={detail?.doConsDisch} readOnly />
-                <TextInput label="FO Cons Idle (MT/day)" value={detail?.foConsIdle} readOnly />
-                <TextInput label="DO Cons Idle (MT/day)" value={detail?.doConsIdle} readOnly />
-                <TextInput label="Load Rate (MT/day)" value={detail?.loadRate} readOnly />
-                <TextInput label="Disch Rate (MT/day)" value={detail?.dischRate} readOnly />
+                {voyageInput('foConsLdg')}
+                {voyageInput('doConsLdg')}
+                {voyageInput('foConsDisch')}
+                {voyageInput('doConsDisch')}
+                {voyageInput('foConsIdle')}
+                {voyageInput('doConsIdle')}
+                {voyageInput('loadRate')}
+                {voyageInput('dischRate')}
               </div>
             </CollapsiblePanel>
 
@@ -1344,12 +1405,18 @@ export default function TcWorksheetView({
         open={tcInOpen}
         value={form.tcInExpenses}
         detail={detail}
-        lookups={lookups}
+        lookups={tcInLookups}
         readOnly={readOnly}
         onClose={() => setTcInOpen(false)}
         onApply={(next) => {
           if (readOnly) return;
-          setRows('tcInExpenses', next);
+          // TC In hire entered on a TC Out sheet makes this sheet TC In/TC Out, so its Final Hire-age counts and
+          // the save keeps the TC In rows (Bainbridge saves them on any sheet). Other sheets and the recap keep theirs.
+          setForm((prev) => ({
+            ...prev,
+            tcInExpenses: next,
+            contractType: shouldIncludeTcInInPayload(next) ? 'tcinout' : prev.contractType,
+          }));
           setTcInOpen(false);
         }}
       />

@@ -136,6 +136,13 @@
   white-space: nowrap;
 }
 
+/* A label longer than the menu (420px max) wraps at spaces instead of being cut. */
+.menuItem > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 .menuItem:hover,
 .menuItem:focus-visible {
   background: #f3f7fb;

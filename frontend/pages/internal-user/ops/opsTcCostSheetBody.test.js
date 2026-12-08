@@ -54,6 +54,12 @@ describe('formToCostSheetBody header fields', () => {
     payload.detail = { ...payload.detail, charterer: 'CH0003' };
     assert.deepEqual(headerKeys(formToCostSheetBody(payload, sheetMeta)), ['charterer']);
   });
+
+  it('resolves each key a partial loadedHeader lacks against the loaded detail', () => {
+    const payload = { ...savePayload({ periodId: '2', charterer: 'CH0003', reDelRange: 'Port Kelang' }), loadedHeader: { charterer: 'CH0003' } };
+    payload.detail = { ...payload.detail, periodId: '2', reDelRange: 'singapore' };
+    assert.deepEqual(headerKeys(formToCostSheetBody(payload, sheetMeta)), ['reDelRange']);
+  });
 });
 
 describe('formToCostSheetBody status', () => {

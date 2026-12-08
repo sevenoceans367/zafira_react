@@ -66,7 +66,7 @@ function costSheetToDetail(data) {
 
 /**
  * Legacy updatecost_sheet_tc.php validation: the final hire-age vendor is required on trip 1 (U:1816), and an
- * expense row with a description and an amount needs its vendor (U:1748-1778). The Operator (Ops PIC) is required
+ * expense row with a description and an amount needs its vendor (U:1748-1778). The Operator is required
  * (U:337).
  */
 export function worksheetVendorErrors(payload) {
@@ -77,7 +77,7 @@ export function worksheetVendorErrors(payload) {
     errors.push('Select the Final Hire-age Vendor.');
   }
   const operator = String(payload.form?.operatorId ?? '').trim();
-  if (payload.form && (!operator || operator === '0')) errors.push('Select the Ops PIC.');
+  if (payload.form && (!operator || operator === '0')) errors.push('Select the Operator.');
   (payload.otherExpenses || []).forEach((row, index) => {
     if (row.description && row.amount && !row.vendor) errors.push(`Select the vendor for TC expense row ${index + 1}.`);
   });
@@ -132,7 +132,7 @@ export default function OpsTcCostSheetPage() {
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
             periodId: sheet.header?.periodId || estimate.periodId,
-            // Ops PIC: the nomination's Operator (chartering_estimate_tc_compare.OPERATOR), from the sheet GET.
+            // Operator: the nomination's (chartering_estimate_tc_compare.OPERATOR), from the sheet GET.
             operatorId: sheet.header?.operatorId ?? '',
           };
           // Legacy shows the master's TRIP_TC / PERIOD / NO_OF_TRIP (txtTripTC, txtPeriod, txtNoOfTrips);

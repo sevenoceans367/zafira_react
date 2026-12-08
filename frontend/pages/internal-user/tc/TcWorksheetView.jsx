@@ -624,15 +624,16 @@ export default function TcWorksheetView({
                     disabled={!isMgmt || readOnly}
                   />
                 </Field>
-                {/* Ops PIC = the Operator Bainbridge's worksheet saves (updatecost_sheet_tc.php:337), required, any
-                    user; the Ops TC grid's operator list (getUserListForOp: internal and management users). */}
-                <Field label="Ops PIC *" className={styles.opsPicItem}>
+                {/* Operator, as Bainbridge's worksheet labels and saves it (updatecost_sheet_tc.php:335-337), required, any
+                    user; the Ops TC grid's operator list (getUserListForOp: internal and management users). The TC
+                    Recap's "Ops PIC" is a different field (SEL_CHAR_OPER). */}
+                <Field label="Operator *" className={styles.opsPicItem}>
                   <CardSelect
                     options={withStoredOption(allUsers, form.operatorId)}
                     value={form.operatorId || ''}
                     onChange={(v) => setField('operatorId', v || '')}
-                    placeholder="Select Ops PIC"
-                    ariaLabel="Ops PIC"
+                    placeholder="Select Operator"
+                    ariaLabel="Operator"
                     disabled={readOnly}
                   />
                 </Field>

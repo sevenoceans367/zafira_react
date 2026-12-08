@@ -349,6 +349,24 @@ async function loadOperator(pool, comId) {
   return row?.OPERATOR != null ? String(row.OPERATOR) : '';
 }
 
+/**
+ * The sheet's Date. A sheet row keeps the 1970 placeholder TC_DATE it was created with and no screen sets it, so an
+ * empty one shows the original TC row's Date (compare.TCOUTID, the row the TC Recap saves). Display only: the
+ * worksheet Date is read-only and the save never writes TC_DATE.
+ */
+export async function loadSheetTcDate(pool, master, comId) {
+  const own = formatDateDMY(master.TC_DATE);
+  if (own || master.SHEET_NO == null) return own;
+  const [[row]] = await pool.query(
+    `SELECT m.TC_DATE FROM chartering_estimate_tc_compare c
+     JOIN chartering_estimate_tc_master m ON m.TCOUTID = c.TCOUTID
+     WHERE c.COMID = ? AND c.MODULEID = ? AND c.MCOMPANYID = ?
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID],
+  ).catch(() => [[null]]);
+  return formatDateDMY(row?.TC_DATE);
+}
+
 async function loadChartererName(pool, code) {
   if (!code) return '';
   const [[row]] = await pool.query(
@@ -503,10 +521,11 @@ async function mapHeader(pool, master, comId) {
     ).catch(() => [[null]]);
     vesselName = vessel?.VESSEL_NAME || '';
   }
-  const [chartererName, cpTypeName, operatorId] = await Promise.all([
+  const [chartererName, cpTypeName, operatorId, tcDate] = await Promise.all([
     loadChartererName(pool, master.SEL_CHARTERER),
     loadCpTypeName(pool, master.SEL_CP_TYPE),
     loadOperator(pool, comId),
+    loadSheetTcDate(pool, master, comId),
   ]);
   return {
     tcOutId: master.TCOUTID,
@@ -515,7 +534,7 @@ async function mapHeader(pool, master, comId) {
     vesselName,
     vesselType: master.VESSEL_TYPE ?? '',
     flag: master.FLAG ?? '',
-    tcDate: formatDateDMY(master.TC_DATE),
+    tcDate,
     tcNo: master.TC_NO ?? '',
     cpDate: formatDateDMY(master.CP_DATE1),
     cpType: master.SEL_CP_TYPE != null ? String(master.SEL_CP_TYPE) : '',

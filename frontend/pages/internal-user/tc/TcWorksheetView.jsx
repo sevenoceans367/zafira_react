@@ -502,7 +502,8 @@ export default function TcWorksheetView({
     <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
       <TcFormHeaderActions
         disabled={saving}
-        showTcInRecap={isTcInOut}
+        // Bainbridge shows its TC In Expenses button on every sheet (updatecost_sheet_tc.php:1055).
+        showTcInRecap
         tcInRecapLabel={readOnly ? 'View TC In Hire Recap' : 'Add TC In Hire Recap'}
         onTcInRecap={() => setTcInOpen(true)}
       />
@@ -1174,7 +1175,13 @@ export default function TcWorksheetView({
         onClose={() => setTcInOpen(false)}
         onApply={(next) => {
           if (readOnly) return;
-          setRows('tcInExpenses', next);
+          // TC In hire entered on a TC Out sheet makes this sheet TC In/TC Out, so its Final Hire-age counts and
+          // the save keeps the TC In rows (Bainbridge saves them on any sheet). Other sheets and the recap keep theirs.
+          setForm((prev) => ({
+            ...prev,
+            tcInExpenses: next,
+            contractType: shouldIncludeTcInInPayload(next) ? 'tcinout' : prev.contractType,
+          }));
           setTcInOpen(false);
         }}
       />

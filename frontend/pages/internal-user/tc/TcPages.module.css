@@ -3697,8 +3697,37 @@
   max-width: 560px;
 }
 
-
-/* TC Ops worksheet: the wrapping copy of a long read-only value only shows on tablets and phones. */
+/*
+ * TC Ops worksheet sizing at every width (owner's UI pass). Scoped to .wsPage, so the TC Recap is unchanged.
+ * The wrapping copy of a long read-only value only shows on tablets and phones (see the 1100px block).
+ */
 .wsNarrowValue {
   display: none;
+}
+
+/*
+ * Table text inputs are as tall as the dropdowns and date inputs beside them (30px, padding as the field-level
+ * inputs); they were 32px.
+ */
+.wsPage .fgCell input:not([type='checkbox']):not([type='radio']) {
+  height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/*
+ * Trip Schedule: "Delivery Date (From) *" fits on one line and Days holds "150.0000"; the room comes from the
+ * Hire Amt column. Off Hire (no Charterer column on the worksheet): Reason and Days hold their values.
+ */
+.wsPage .wsTripScroll > .fieldGrid {
+  --cols: 1.35fr 1.35fr 0.65fr 0.9fr 0.85fr 64px !important;
+}
+
+.wsPage .wsOffScroll .offhireItem > .fieldGrid {
+  --cols: 1.1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
+}
+
+/* TC Terms: a two-line label (Charterers side Broker Vendor) keeps its control level with the row's other controls. */
+.wsPage .tcDetailsGrid {
+  align-items: flex-end;
 }

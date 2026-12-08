@@ -5,6 +5,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { fetchOpsTcCostSheet, saveOpsTcCostSheet } from '../../../services/opsTc.js';
 import { fetchTcEstimate } from '../../../services/tcEstimates.js';
 import TcCalculatePage from '../tc/TcCalculatePage.jsx';
+import { formToCostSheetBody } from './opsTcCostSheetBody.js';
 import styles from './OpsPages.module.css';
 
 const BACK_BY_PAGE = {
@@ -79,74 +80,6 @@ export function worksheetVendorErrors(payload) {
   return errors;
 }
 
-export function formToCostSheetBody(payload, sheetMeta) {
-  const { form, totals, detail } = payload;
-  const firstTrip = (sheetMeta.trips && sheetMeta.trips[0]) || {};
-  const restTrips = (sheetMeta.trips || []).slice(1);
-
-  const tripPayload = {
-    slave1Id: firstTrip.slave1Id || '',
-    randomId: firstTrip.randomId || '',
-    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars
-    // (tcFinalHireage, tcFinalVendor, tcCpDate, …) and the worksheet vendors.
-    ...payload.calc,
-    delDate: form.hirePeriods?.[0]?.delDate || form.calc?.delDate || '',
-    reDelDate: form.hirePeriods?.[0]?.reDelDate || form.calc?.reDelDate || '',
-    tcDays: totals.tcDays || form.hirePeriods?.[0]?.days || '',
-    utilisationDays: totals.utilisationDays || '',
-    hirePeriods: payload.hirePeriods || form.hirePeriods || [],
-    deliveryBunkers: form.deliveryBunkers || [],
-    redeliveryBunkers: form.redeliveryBunkers || [],
-    offHires: form.offHires || [],
-    otherIncome: form.otherIncome || [],
-    otherExpenses: form.otherExpenses || [],
-    itinerary: payload.itinerary,
-    itineraryExpenses: payload.itineraryExpenses,
-    otherIncomeTotal: String(payload.incomeTotal ?? ''),
-    totalRev: totals.totalRev || '',
-    totalExp: String(payload.totalExpenses ?? totals.totalExp ?? ''),
-    voyageEarn: totals.voyageEarn || '',
-    profitPerDay: totals.profitPerDay || '',
-    bunkerDiffAmt: totals.bunkerDiffAmt || '',
-    ballastBonus: form.calc?.ballastBonus || '',
-    cveMonth: form.calc?.cveMonth || '',
-    cve: totals.cve || '',
-    addCommPct: form.calc?.addCommPct || '',
-    addCommAmt: totals.addCommAmt || '',
-    brokerCommPct: form.calc?.brokerCommPct || '',
-    brokerCommAmt: totals.brokerCommAmt || '',
-    nettHire: totals.nettHire || '',
-    nettRev: totals.nettRev || '',
-    lessOffHire: totals.lessOffHire || '',
-    dailyGrossHire: form.calc?.dailyGrossHire || '',
-    exchangeRate: form.calc?.exchangeRate || '1',
-    exchangeCurrency: form.calc?.exchangeCurrency || 'USD',
-    nettHireInvoice: totals.nettHireInvoice || '',
-  };
-  // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
-  if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
-
-  return {
-    contractType: payload.contractType,
-    header: {
-      tripTc: form.calc?.tripTc || detail?.tripTc || '',
-      period: form.calc?.period || detail?.period || '',
-      noOfTrip: form.calc?.noOfTrip || detail?.noOfTrip || '',
-      periodId: detail?.periodId || sheetMeta.header?.periodId || '',
-      totalDays: totals.utilisationDays || sheetMeta.header?.totalDays || '',
-      totalEarning: totals.voyageEarn || sheetMeta.header?.totalEarning || '',
-      hireFixPer: detail?.hireFixPer || sheetMeta.header?.hireFixPer || '',
-      addComm: form.calc?.addCommPct || '',
-      brokerComm: form.calc?.brokerCommPct || '',
-      exchangeRate: form.calc?.exchangeRate || '1',
-      cveMonth: form.calc?.cveMonth || '',
-      ilohcUsd: form.calc?.ilohcAmt ?? '',
-    },
-    trips: [tripPayload, ...restTrips],
-    finalStatus: 0,
-  };
-}
-
 /** Ops TC Financials — reuses TcCalculatePage layout (updatetcestimatecal). */
 export default function OpsTcCostSheetPage() {
   const navigate = useNavigate();
@@ -192,6 +125,8 @@ export default function OpsTcCostSheetPage() {
             // The worksheet edits its first trip, even when the estimate detail exposes a later trip.
             itinerary: detail.itinerary,
             itineraryExpenses: detail.itineraryExpenses,
+            // The sheet GET's Date: the sheet row's own, else the TC's (a sheet row keeps the 1970 placeholder).
+            tcDate: sheet.header?.tcDate || estimate.tcDate || '',
             tripTc: sheet.header?.tripTc || estimate.tripTc,
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,

@@ -1162,7 +1162,17 @@ export function calcTcTotals(input = {}) {
   };
 }
 
-const isBlankDate = (value) => value == null || !String(value).trim() || /^0?1-0?1-1970/.test(String(value).trim());
+/**
+ * One format for a Trip Schedule / Off Hire date ('dd-mm-yyyy HH:MM', as a saved row reads back), '' for an empty
+ * date or the 1970-01-01 placeholder toDbDate writes for it. Accepts dd-mm-yyyy, dd-mm-yyyy HH:MM, ISO date and
+ * ISO date-time input.
+ */
+export function canonicalTcDateTime(value) {
+  if (value == null || !String(value).trim()) return '';
+  const iso = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  const stored = iso ? `${iso[1]}-${iso[2]}-${iso[3]} ${iso[4]}:${iso[5]}:00` : toDbDate(value, true);
+  return stored.startsWith('1970-01-01') ? '' : formatDateTimeDMY(stored);
+}
 
 /** Trip Schedule / Off Hire rows a save writes to chartering_estimate_tc_slave8 / slave3 (empty rows are skipped). */
 export const isSavedHirePeriodRow = (row = {}) => Boolean(row.delDate || row.reDelDate || row.hireRate);
@@ -1215,7 +1225,7 @@ export function splitTcPeriodExtensions({ hirePeriods = [], offHires = [] } = {}
   if (hirePeriods.length < extHire || offHires.length < extOff) return none;
   // Compare at the stored precision: HIRE_RATE / OFF_HIRE rate DECIMAL(12,2), OFF_DAYS 4 decimals.
   const same = (a, b, dp = 2) => Number(Number(a || 0).toFixed(dp)) === Number(Number(b || 0).toFixed(dp));
-  const sameDate = (a, b) => (isBlankDate(a) ? '' : String(a).trim()) === (isBlankDate(b) ? '' : String(b).trim());
+  const sameDate = (a, b) => canonicalTcDateTime(a) === canonicalTcDateTime(b);
   const hireTail = hirePeriods.slice(hirePeriods.length - extHire);
   const offTail = offHires.slice(offHires.length - extOff);
   const savedHire = periods.flatMap((p) => p.hirePeriods);

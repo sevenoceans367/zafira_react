@@ -3648,3 +3648,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* TC Ops worksheet TC In vendors: the hire's dates sit level with the vendor pickers. */
+.wsHireDates {
+  align-self: center;
+  font-size: 12px;
+  color: #374151;
+}
+
+/* TC Ops worksheet: the Final Hire-age Vendor takes a full row so a long vendor name fits. */
+.wsFinalVendor {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}

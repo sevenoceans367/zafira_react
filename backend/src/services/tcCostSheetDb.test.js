@@ -404,15 +404,25 @@ describe('worksheet Save / Submit / Re-Open (Spot worksheet footer)', () => {
     assert.equal(insert.params[cols.indexOf('FINAL_STATUS')], 1);
   });
 
-  it('Re-Open (reopen: true, status 0) saves a closed sheet back to open, deciding on a locked read', async () => {
+  it('Re-Open (reopen: true, status 0) only reopens a closed sheet, deciding on a locked read', async () => {
     resetTcContractTypeMigrationStateForTests('ready');
-    const pool = savePool({ existing: closedSheet });
-    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 0, reopen: true }), { pool });
-    assert.equal(finalStatusParam(pool), 0);
-    assert.equal(pool.log.at(-1).sql, 'COMMIT');
-    const [read] = statements(pool, /^SELECT \* FROM chartering_estimate_tc_master .* AND SHEET_NO = \?/);
-    assert.match(read.sql, /LIMIT 1 FOR UPDATE$/);
-    assert.ok(pool.log.indexOf(read) < pool.log.indexOf(masterUpdate(pool)));
+    const loadedPayload = {
+      ...saveBody({ charterer: 'CH0004', periodId: '3', delRangePort: 'Changed', totalDays: '999' }, { finalStatus: 0, reopen: true }),
+    };
+    loadedPayload.trips[0].tcPeriodExtensions = [{ hirePeriods: [{ delDate: '01-01-2027', hireRate: '1' }] }];
+    for (const body of [{ finalStatus: 0, reopen: true }, loadedPayload]) {
+      const pool = savePool({ existing: closedSheet });
+      await dbSaveTcCostSheet(1, 1, body, { mgmtUser: true, pool });
+      const writes = statements(pool, /^(UPDATE|INSERT|DELETE)/);
+      assert.deepEqual(writes.map(({ sql, params }) => [sql, params.slice(0, 2)]), [[
+        'UPDATE chartering_estimate_tc_master SET FINAL_STATUS = 0, FINAL_DATETIME = NOW(), UPDATE_ON_DATE = NOW() WHERE TCOUTID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?',
+        [10, 1],
+      ]], JSON.stringify(Object.keys(body)));
+      assert.equal(pool.log.at(-1).sql, 'COMMIT');
+      const [read] = statements(pool, /^SELECT \* FROM chartering_estimate_tc_master .* AND SHEET_NO = \?/);
+      assert.match(read.sql, /LIMIT 1 FOR UPDATE$/);
+      assert.ok(pool.log.indexOf(read) < pool.log.indexOf(writes[0]));
+    }
   });
 
   it('refuses a stale Save or Submit on a closed sheet and a bad status, before any write', async () => {
@@ -569,16 +579,63 @@ describe('worksheet Add Period (Extension) save -> reload dates', () => {
       const split = splitTcPeriodExtensions({ hirePeriods: rows, offHires: [] }, json);
       assert.equal(split.hirePeriods.length, 1, 'Period 1 keeps only its own row');
       assert.equal(split.tcPeriodExtensions.length, 1);
-      assert.deepEqual(split.tcPeriodExtensions[0].hirePeriods.map((r) => r.hireRate), ['16000']);
+      assert.deepEqual(split.tcPeriodExtensions[0].hirePeriods.map((r) => r.hireRate), ['16000.00']);
       if (delDate) assert.equal(JSON.parse(json).periods[0].hirePeriods[0].delDate.slice(0, 10), '22-10-2026');
     });
   }
 
-  it('refuses an extension date it cannot read', () => {
-    assert.throws(
-      () => postedTcPeriodExtensions({ tcPeriodExtensions: [{ hirePeriods: [{ delDate: '31/31/2026', hireRate: '1' }] }] }),
-      (e) => e.status === 400 && /date is not valid/.test(e.message),
-    );
+  it('refuses an extension date it cannot read, or a date that does not exist', () => {
+    for (const bad of ['31/31/2026', '31-02-2026', '29-02-2026 10:00', '2026-02-30', '01-01-2026 24:00']) {
+      assert.throws(
+        () => postedTcPeriodExtensions({ tcPeriodExtensions: [{ hirePeriods: [{ delDate: bad, hireRate: '1' }] }] }),
+        (e) => e.status === 400 && e.message.includes(`"${bad}" is not a valid date`),
+        bad,
+      );
+    }
+  });
+
+  it('stores the off-hire reason trimmed and figures at column scale, and reloads them in the extension', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool();
+    const body = saveBody();
+    body.trips[0] = {
+      ...body.trips[0],
+      hirePeriods: [{ delDate: '07-11-2025 09:00', reDelDate: '22-10-2026 00:01', hireRate: '15000' }],
+      tcPeriodExtensions: [{
+        terms: { exchangeRate: '1' },
+        hirePeriods: [{ delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', days: '30.000005', hireRate: '1.005', amount: '30.155' }],
+        offHires: [{ reason: '  Engine failure  ', from: '01-11-2026 06:00', to: '01-11-2026 18:00', days: '0.50005', hireRate: '1.005', amount: '0.505',
+          bunkers: [{ bunkerId: '29', qty: '10.0005', price: '600.005', amount: '6000.055' }] }],
+      }],
+    };
+    await dbSaveTcCostSheet(1, 1, body, { pool });
+
+    const json = JSON.parse(masterUpdate(pool).params.find((p) => typeof p === 'string' && p.startsWith('{"version"')));
+    assert.deepEqual(json.periods[0].hirePeriods[0], {
+      delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', days: '30.00001', hireRate: '1.01', amount: '30.16',
+    });
+    const off = json.periods[0].offHires[0];
+    assert.equal(off.reason, 'Engine failure');
+    assert.deepEqual([off.days, off.hireRate, off.amount], ['0.5001', '1.01', '0.51']);
+    assert.deepEqual(off.bunkers[0], { bunkerId: '29', qty: '10.001', price: '600.01', amount: '6000.06' });
+
+    // Rows carry the same values the JSON does.
+    const [s8] = statements(pool, /^INSERT INTO chartering_estimate_tc_slave8 /).slice(1);
+    assert.deepEqual(s8.params.slice(3, 6), ['30.00001', '1.01', '30.16']);
+    const [s3] = statements(pool, /^INSERT INTO chartering_estimate_tc_slave3 /);
+    assert.deepEqual([s3.params[1], s3.params[4], s3.params[5], s3.params[6]], ['Engine failure', '0.5001', '1.01', '0.51']);
+
+    // Reload: rows as the DB returns them, split against the stored JSON.
+    const split = splitTcPeriodExtensions({
+      hirePeriods: [
+        { delDate: '07-11-2025 09:00', reDelDate: '22-10-2026 00:01', hireRate: '15000.00' },
+        { delDate: '22-10-2026 00:01', reDelDate: '21-11-2026 00:01', hireRate: '1.01' },
+      ],
+      offHires: [{ reason: 'Engine failure', from: '01-11-2026 06:00', to: '01-11-2026 18:00', days: '0.5001', hireRate: '1.01' }],
+    }, JSON.stringify(json));
+    assert.equal(split.tcPeriodExtensions.length, 1);
+    assert.equal(split.hirePeriods.length, 1);
+    assert.equal(split.offHires.length, 0);
   });
 });
 
@@ -626,5 +683,34 @@ describe('worksheet trips belong to the sheet', () => {
     const ok = savePool({ existing: null });
     await dbSaveTcCostSheet(1, 4, body('1'), { pool: ok });
     assert.equal(ok.log.at(-1).sql, 'COMMIT');
+  });
+});
+
+describe('new trip rows start with the sheet charterer', () => {
+  const insertedCharterers = (pool) => statements(pool, /^INSERT INTO chartering_tc_estimate_slave1 /).map(({ sql, params }) => {
+    const cols = sql.match(/\(TCOUTID, UPDATE_ON_DATE, ([^)]*)\)/)[1].split(', ');
+    return params[1 + cols.indexOf('CHARTERERS_EST')];
+  });
+
+  it('a first save seeds the inherited master charterer, or the one it writes', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const inherited = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, asFirstSave(saveBody()), { mgmtUser: true, pool: inherited });
+    assert.deepEqual(insertedCharterers(inherited), ['CH0003']);
+    const changed = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, asFirstSave(saveBody({ charterer: 'CH0004' })), { mgmtUser: true, pool: changed });
+    assert.deepEqual(insertedCharterers(changed), ['CH0004']);
+  });
+
+  it('a trip added to a stored sheet gets the stored charterer; stored trips keep theirs', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool({ existing: { ...sheetRow, SEL_CHARTERER: 'CH0007' } });
+    const body = saveBody();
+    body.trips = [{ slave1Id: '10', hirePeriods: [] }, { slave1Id: '', hirePeriods: [] }];
+    await dbSaveTcCostSheet(1, 1, body, { pool });
+    assert.deepEqual(insertedCharterers(pool), ['CH0007']);
+    const [update] = statements(pool, /^UPDATE chartering_tc_estimate_slave1 SET .* WHERE TC_SLAVE1ID = \? AND TCOUTID = \?$/);
+    assert.doesNotMatch(update.sql, /CHARTERERS_EST/);
+    assert.equal(chartererWrites(pool).length, 0);
   });
 });

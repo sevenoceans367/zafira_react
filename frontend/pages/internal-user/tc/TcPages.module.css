@@ -3655,7 +3655,7 @@
   }
 
   .wsPage .wsNarrowValue {
-    display: block;
+    display: block !important;
     min-height: 30px;
     padding: 5px 8px;
     border: 1px solid #e5e7eb;
@@ -3733,7 +3733,8 @@
  * The wrapping copy of a long read-only value only shows on tablets and phones (see the 1100px block).
  */
 .wsNarrowValue {
-  display: none;
+  /* Must beat .estLhs .field > div:not(...) { display: block }, or the copy shows twice above 1100px. */
+  display: none !important;
 }
 
 /*

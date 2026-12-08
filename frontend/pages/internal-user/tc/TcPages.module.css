@@ -9,6 +9,12 @@
   padding-bottom: 0;
 }
 
+/* TC Ops worksheet Off Hire dates: the "dd-mm-yyyy HH:MM" hint fits the column (it was cut to "HH:M"). */
+.worksheetPage .offhireItem input[placeholder^='dd-mm-yyyy'] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 .worksheetForm {
   display: flex;
   flex: 1;

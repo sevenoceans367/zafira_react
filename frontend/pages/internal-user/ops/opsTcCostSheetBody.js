@@ -1,36 +1,51 @@
 import { hasDateValue } from '../../../services/tcEstimates.js';
 
 /**
- * Worksheet header fields the Legacy save writes (updateTCCostSheetDetails F:25164-25176). Period Contract and
- * Chartering Team go on every row of the TC, so a tab left open must not write back values it loaded earlier.
+ * Worksheet header fields the save writes: the Legacy header (updateTCCostSheetDetails F:25164-25176), Ops PIC, and
+ * the Spot-flow fields on the sheet row (CP Date, Laycan, voyage terms). Period Contract and Chartering Team go on
+ * every row of the TC, so a tab left open must not write back values it loaded earlier.
  */
-const WORKSHEET_HEADER_KEYS = ['delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1', 'periodId'];
+const VOYAGE_TERM_KEYS = [
+  'speedLaden', 'speedBallast', 'foConsLaden', 'doConsLaden', 'foConsBallast', 'doConsBallast', 'foConsLdg', 'doConsLdg',
+  'foConsDisch', 'doConsDisch', 'foConsIdle', 'doConsIdle', 'loadRate', 'dischRate',
+];
+const WORKSHEET_HEADER_KEYS = [
+  'delRangePort', 'reDelRange', 'charterer', 'charteringTeam', 'charteringPic1', 'periodId', 'operatorId',
+  'cpDate', 'laycanFrom', 'laycanTo', ...VOYAGE_TERM_KEYS,
+];
 // Picker ids; Legacy stores 0 for "none".
-const WORKSHEET_HEADER_IDS = new Set(['charteringTeam', 'charteringPic1', 'periodId']);
+const WORKSHEET_HEADER_IDS = new Set(['charteringTeam', 'charteringPic1', 'periodId', 'operatorId']);
+const WORKSHEET_HEADER_NUMBERS = new Set(VOYAGE_TERM_KEYS);
 
 function headerValue(key, value) {
   const text = String(value ?? '').trim();
-  return WORKSHEET_HEADER_IDS.has(key) && text === '0' ? '' : text;
+  if (WORKSHEET_HEADER_IDS.has(key) && text === '0') return '';
+  // '12.50' as loaded and '12.5' as typed are the same figure.
+  if (WORKSHEET_HEADER_NUMBERS.has(key) && text !== '' && Number.isFinite(Number(text))) return String(Number(text));
+  return text;
 }
 
 /**
  * The header keys the user changed: a key is sent only when the form has it and its value differs from the one
  * loaded with the sheet, so the server keeps what is stored for every other field. Each key's loaded value is
- * `loadedHeader[key]`, or the loaded detail's when loadedHeader does not carry that key.
+ * `loadedHeader[key]`, else the loaded detail's, else the sheet GET header's (Ops PIC is `operatorId` there).
  */
-function changedHeaderFields(form = {}, loadedHeader = {}, detail = {}) {
+function changedHeaderFields(form = {}, loadedSources = []) {
   const fields = {};
   for (const key of WORKSHEET_HEADER_KEYS) {
     if (form[key] === undefined) continue;
-    const loaded = loadedHeader?.[key] !== undefined ? loadedHeader[key] : detail?.[key];
-    if (headerValue(key, form[key]) !== headerValue(key, loaded)) fields[key] = form[key] ?? '';
+    const source = loadedSources.find((values) => values?.[key] !== undefined);
+    if (headerValue(key, form[key]) !== headerValue(key, source?.[key])) fields[key] = form[key] ?? '';
   }
   return fields;
 }
 
 /** The six header values as loaded with the sheet, sent as `payload.loadedHeader` on every save. */
 export function loadedWorksheetHeader(detail = {}) {
-  return Object.fromEntries(WORKSHEET_HEADER_KEYS.map((key) => [key, detail[key] == null ? '' : String(detail[key])]));
+  // Only keys the detail carries: a key it lacks (Ops PIC) is compared against the sheet GET header instead.
+  return Object.fromEntries(WORKSHEET_HEADER_KEYS
+    .filter((key) => detail[key] !== undefined)
+    .map((key) => [key, detail[key] == null ? '' : String(detail[key])]));
 }
 
 /** Rows with every `keys` date that is empty or the 01-01-1970 08:00 placeholder set to ''. */
@@ -62,9 +77,8 @@ export function blankWorksheetDates(detail) {
  * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet). Re-Open passes
  * `{ finalStatus: 0, reopen: true }`; the server only reopens the sheet (the rest of the body is ignored) and refuses
  * any other save on a closed sheet.
- * Header fields are sent only when changed against `payload.loadedHeader` (the values loaded with the sheet:
- * delRangePort, reDelRange, charterer, charteringTeam, charteringPic1, periodId); a key it lacks is compared against
- * `payload.detail`.
+ * Header fields (WORKSHEET_HEADER_KEYS) are sent only when changed against `payload.loadedHeader`, the values loaded
+ * with the sheet; a key it lacks is compared against `payload.detail`, then `sheetMeta.header`.
  */
 export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reopen = false } = {}) {
   const { form, totals, detail } = payload;
@@ -129,8 +143,8 @@ export function formToCostSheetBody(payload, sheetMeta, { finalStatus = 0, reope
       exchangeRate: form.calc?.exchangeRate || '1',
       cveMonth: form.calc?.cveMonth || '',
       ilohcUsd: form.calc?.ilohcAmt ?? '',
-      // Loaded values: payload.loadedHeader, key by key, else the detail TcCalculatePage was opened with.
-      ...changedHeaderFields(form, payload.loadedHeader, detail),
+      // Loaded values, key by key: payload.loadedHeader, the detail TcCalculatePage was opened with, the sheet GET header.
+      ...changedHeaderFields(form, [payload.loadedHeader, detail, sheetMeta.header]),
     },
     trips: [tripPayload, ...restTrips],
     finalStatus: Number(finalStatus) === 1 ? 1 : 0,

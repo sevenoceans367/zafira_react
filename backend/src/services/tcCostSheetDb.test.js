@@ -203,8 +203,11 @@ const sourceRow = {
 const sheetRow = { ...sourceRow, TCOUTID: 10, SHEET_NO: 1, FINAL_STATUS: 0 };
 
 // Stored trips by TCOUTID: the estimate row 1 has trip 1, the worksheet row 10 has trip 10.
-function savePool({ existing = sheetRow, storedTrips = { 1: [1], 10: [10] } } = {}) {
+// Internal / management logins the Ops PIC may be; compareRows is how many compare rows the operator update hits.
+function savePool({ existing = sheetRow, storedTrips = { 1: [1], 10: [10] }, users = ['75', '83', '126'], compareRows = 1 } = {}) {
   return fakeSavePool([
+    [/^SELECT LOGINID FROM login WHERE LOGINID = \?/, (p) => [users.includes(String(p[0])) ? [{ LOGINID: Number(p[0]) }] : []]],
+    [/^UPDATE chartering_estimate_tc_compare /, () => [{ affectedRows: compareRows }]],
     [/^SELECT TC_SLAVE1ID FROM chartering_tc_estimate_slave1 WHERE TCOUTID = \? ORDER BY TC_SLAVE1ID ASC FOR UPDATE$/,
       (p) => [(storedTrips[p[0]] || []).map((id) => ({ TC_SLAVE1ID: id }))]],
     [/^SELECT COST_SHEETID, SHEET_NAME FROM cost_sheettc_name_master/, () => [[{ COST_SHEETID: 1, SHEET_NAME: '25002_OPS1' }]]],
@@ -712,5 +715,110 @@ describe('new trip rows start with the sheet charterer', () => {
     const [update] = statements(pool, /^UPDATE chartering_tc_estimate_slave1 SET .* WHERE TC_SLAVE1ID = \? AND TCOUTID = \?$/);
     assert.doesNotMatch(update.sql, /CHARTERERS_EST/);
     assert.equal(chartererWrites(pool).length, 0);
+  });
+});
+
+describe('worksheet CP Date, Laycan, voyage terms and Ops PIC (Spot flow, owner rule)', () => {
+  const terms = {
+    speedLaden: '12.5', speedBallast: '13', foConsLaden: '28.005', doConsLaden: '0.1', foConsBallast: '25', doConsBallast: '0.1',
+    foConsLdg: '5', doConsLdg: '0.2', foConsDisch: '6', doConsDisch: '0.2', foConsIdle: '3', doConsIdle: '0.1',
+    loadRate: '5000', dischRate: '4500',
+  };
+  const columns = {
+    speedLaden: 'SPD_LADEN_TCCP', speedBallast: 'SPD_BLST_TCCP', foConsLaden: 'FO_CONS_LDN_TCCP', doConsLaden: 'DO_CONS_LDN_TCCP',
+    foConsBallast: 'FO_CONS_BLST_TCCP', doConsBallast: 'DO_CONS_BLST_TCCP', foConsLdg: 'FO_CONS_LDN2_TCCP', doConsLdg: 'DO_CONS_LDN2_TCCP',
+    foConsDisch: 'FO_CONS_DISH_TCCP', doConsDisch: 'DO_CONS_DISH_TCCP', foConsIdle: 'FO_CONS_IDLE_TCCP', doConsIdle: 'DO_CONS_IDLE_TCCP',
+    loadRate: 'LODE_RATE_TCCP', dischRate: 'DISH_RATE_TCCP',
+  };
+
+  it('maps CP Date, Laycan and the 14 voyage terms to the sheet row for any user', () => {
+    const { sheet, allRows } = worksheetHeaderWrites({ cpDate: '06-01-2026', laycanFrom: '01-02-2026 08:00', laycanTo: '2026-02-05', ...terms }, { mgmtUser: false });
+    assert.equal(sheet.CP_DATE1, '2026-01-06');
+    assert.equal(sheet.LAYCAN_FROM, '2026-02-01 08:00:00');
+    assert.equal(sheet.LAYCAN_TO, '2026-02-05 00:00:00');
+    for (const [key, column] of Object.entries(columns)) {
+      assert.equal(sheet[column], key === 'foConsLaden' ? '28.01' : Number(terms[key]).toFixed(2), key);
+    }
+    assert.deepEqual(allRows, {});
+  });
+
+  it('clears a date to the placeholder and a term to NULL, as the TC Recap save does', () => {
+    const { sheet } = worksheetHeaderWrites({ cpDate: '', laycanFrom: '', speedLaden: '' });
+    assert.deepEqual(sheet, { CP_DATE1: '1970-01-01', LAYCAN_FROM: '1970-01-01 08:00:00', SPD_LADEN_TCCP: null });
+  });
+
+  it('refuses an impossible date, a non-number and an out-of-range figure with 400', () => {
+    for (const [header, pattern] of [
+      [{ cpDate: '31-02-2026' }, /CP Date: "31-02-2026" is not a valid date/],
+      [{ laycanTo: '29-02-2026 10:00' }, /Laycan To: "29-02-2026 10:00" is not a valid date/],
+      [{ laycanFrom: 'soon' }, /Laycan From: "soon" is not a valid date/],
+      [{ loadRate: '5,000' }, /Load Rate must be a number/],
+      [{ speedLaden: '1'.repeat(17) }, /Speed Laden is too large/],
+      [{ doConsIdle: { a: 1 } }, /DO Cons Idle is not valid/],
+    ]) {
+      assert.throws(() => worksheetHeaderWrites(header), (e) => e.status === 400 && pattern.test(e.message), JSON.stringify(header));
+    }
+  });
+
+  it('existing sheet: writes the new columns on this sheet row only, in the save transaction', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool();
+    await dbSaveTcCostSheet(1, 1, saveBody({ cpDate: '06-01-2026', laycanFrom: '01-02-2026 08:00', laycanTo: '05-02-2026', ...terms }), { pool });
+    const master = masterUpdate(pool);
+    const sets = master.sql.split(' WHERE ')[0].split(', ').slice(1).filter((s) => s.endsWith('?')).map((s) => s.replace(/ = \?$/, ''));
+    const value = (column) => master.params[sets.indexOf(column)];
+    assert.equal(value('CP_DATE1'), '2026-01-06');
+    assert.equal(value('LAYCAN_FROM'), '2026-02-01 08:00:00');
+    assert.equal(value('LAYCAN_TO'), '2026-02-05 00:00:00');
+    assert.equal(value('FO_CONS_LDN_TCCP'), '28.01');
+    assert.equal(value('DISH_RATE_TCCP'), '4500.00');
+    assert.match(master.sql, /WHERE TCOUTID = \? AND COMID = \? AND MODULEID = \? AND MCOMPANYID = \?$/);
+    assert.equal(allRowsUpdate(pool).length, 1, 'only the existing PERIODID all-rows write');
+    assert.doesNotMatch(allRowsUpdate(pool)[0].sql, /CP_DATE1|LAYCAN|_TCCP/);
+    assert.equal(pool.log.at(-1).sql, 'COMMIT');
+  });
+
+  it('first save: the cloned sheet row carries the new values', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool({ existing: null });
+    await dbSaveTcCostSheet(1, 4, asFirstSave(saveBody({ cpDate: '06-01-2026', speedLaden: '12.5' })), { pool });
+    const [insert] = statements(pool, /^INSERT INTO chartering_estimate_tc_master /);
+    const cols = insert.sql.match(/\(([^)]*)\) VALUES/)[1].split(', ');
+    assert.equal(insert.params[cols.indexOf('CP_DATE1')], '2026-01-06');
+    assert.equal(insert.params[cols.indexOf('SPD_LADEN_TCCP')], '12.50');
+  });
+
+  it('Ops PIC: any user sets the Operator on the nomination compare row(s), after a login check', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    for (const [existing, sheetId, wrap] of [[sheetRow, 1, (b) => b], [null, 4, asFirstSave]]) {
+      const pool = savePool({ existing });
+      await dbSaveTcCostSheet(1, sheetId, wrap(saveBody({ operatorId: '83' })), { mgmtUser: false, pool });
+      const [update] = statements(pool, /^UPDATE chartering_estimate_tc_compare /);
+      assert.equal(update.sql, 'UPDATE chartering_estimate_tc_compare SET OPERATOR = ? WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?');
+      assert.deepEqual(update.params.slice(0, 2), ['83', 1]);
+      assert.equal(pool.log.at(-1).sql, 'COMMIT');
+    }
+  });
+
+  it('Ops PIC is required, must be an internal or management user, and needs a compare row', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    for (const [operatorId, options, status, pattern] of [
+      ['', {}, 400, /Select the Ops PIC/],
+      ['0', {}, 400, /Select the Ops PIC/],
+      ['999', {}, 400, /not an internal or management user/],
+      ['83', { compareRows: 0 }, 404, /Ops TC entry not found/],
+    ]) {
+      const pool = savePool(options);
+      await assert.rejects(() => dbSaveTcCostSheet(1, 1, saveBody({ operatorId }), { pool }), (e) => e.status === status && pattern.test(e.message), operatorId);
+      assert.equal(pool.log.at(-1).sql, 'ROLLBACK');
+    }
+  });
+
+  it('a save without the new keys writes none of them', async () => {
+    resetTcContractTypeMigrationStateForTests('ready');
+    const pool = savePool();
+    await dbSaveTcCostSheet(1, 1, saveBody(), { pool });
+    assert.doesNotMatch(masterUpdate(pool).sql, /CP_DATE1|LAYCAN|_TCCP/);
+    assert.equal(statements(pool, /^UPDATE chartering_estimate_tc_compare /).length, 0);
   });
 });

@@ -670,7 +670,7 @@ export default function TcWorksheetView({
     : lookups?.ownerRelatedCosts || []);
 
   return (
-    <div className={`zafira-page ${styles.page} ${styles.worksheetPage}`}>
+    <div className={`zafira-page ${styles.page} ${styles.worksheetPage} ${styles.wsPage}`}>
       <TcFormHeaderActions
         disabled={saving}
         // Bainbridge shows its TC In Expenses button on every sheet (updatecost_sheet_tc.php:1055).

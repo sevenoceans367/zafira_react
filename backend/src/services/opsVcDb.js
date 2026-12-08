@@ -1151,6 +1151,9 @@ const COST_SHEET_SLAVE_TABLES = [
   'freight_cost_estimete_slave16',
   'freight_cost_estimete_slave17',
   'freight_cost_estimete_slave18',
+  // Additional Bunker Consumption and Profit Sharing (Zafira Legacy cost_sheet_tci.php:2832, :4000).
+  'freight_cost_estimete_slave19',
+  'freight_cost_estimete_slave20',
 ];
 
 async function getInsertableColumns(connection, tableName) {

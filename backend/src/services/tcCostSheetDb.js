@@ -975,6 +975,19 @@ export async function dbSaveTcCostSheet(comId, costSheetId, body = {}, { mgmtUse
     const existing = await findSheetMaster(connection, comId, costSheetId, { forUpdate: true });
     const finalStatus = resolveWorksheetStatus(body.finalStatus, existing, body.reopen);
 
+    // Re-Open only reopens: the sheet keeps the figures it was submitted with, whatever the body carries (the
+    // screen posts its loaded payload; a bare { finalStatus: 0, reopen: true } has none).
+    if (body.reopen === true) {
+      await connection.query(
+        `UPDATE chartering_estimate_tc_master
+         SET FINAL_STATUS = 0, FINAL_DATETIME = NOW(), UPDATE_ON_DATE = NOW()
+         WHERE TCOUTID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+        [existing.TCOUTID, comId, MODULE_ID, COMPANY_ID],
+      );
+      await connection.commit();
+      return { msg: 0, tcOutId: existing.TCOUTID, costSheetId: String(costSheetId), comId: String(comId) };
+    }
+
     const headerWrites = worksheetHeaderWrites(body.header || {}, { mgmtUser });
     const header = body.header || {};
     const totalDays = nullIfEmpty(header.totalDays);

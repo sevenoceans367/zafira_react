@@ -404,15 +404,25 @@ describe('worksheet Save / Submit / Re-Open (Spot worksheet footer)', () => {
     assert.equal(insert.params[cols.indexOf('FINAL_STATUS')], 1);
   });
 
-  it('Re-Open (reopen: true, status 0) saves a closed sheet back to open, deciding on a locked read', async () => {
+  it('Re-Open (reopen: true, status 0) only reopens a closed sheet, deciding on a locked read', async () => {
     resetTcContractTypeMigrationStateForTests('ready');
-    const pool = savePool({ existing: closedSheet });
-    await dbSaveTcCostSheet(1, 1, saveBody({}, { finalStatus: 0, reopen: true }), { pool });
-    assert.equal(finalStatusParam(pool), 0);
-    assert.equal(pool.log.at(-1).sql, 'COMMIT');
-    const [read] = statements(pool, /^SELECT \* FROM chartering_estimate_tc_master .* AND SHEET_NO = \?/);
-    assert.match(read.sql, /LIMIT 1 FOR UPDATE$/);
-    assert.ok(pool.log.indexOf(read) < pool.log.indexOf(masterUpdate(pool)));
+    const loadedPayload = {
+      ...saveBody({ charterer: 'CH0004', periodId: '3', delRangePort: 'Changed', totalDays: '999' }, { finalStatus: 0, reopen: true }),
+    };
+    loadedPayload.trips[0].tcPeriodExtensions = [{ hirePeriods: [{ delDate: '01-01-2027', hireRate: '1' }] }];
+    for (const body of [{ finalStatus: 0, reopen: true }, loadedPayload]) {
+      const pool = savePool({ existing: closedSheet });
+      await dbSaveTcCostSheet(1, 1, body, { mgmtUser: true, pool });
+      const writes = statements(pool, /^(UPDATE|INSERT|DELETE)/);
+      assert.deepEqual(writes.map(({ sql, params }) => [sql, params.slice(0, 2)]), [[
+        'UPDATE chartering_estimate_tc_master SET FINAL_STATUS = 0, FINAL_DATETIME = NOW(), UPDATE_ON_DATE = NOW() WHERE TCOUTID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?',
+        [10, 1],
+      ]], JSON.stringify(Object.keys(body)));
+      assert.equal(pool.log.at(-1).sql, 'COMMIT');
+      const [read] = statements(pool, /^SELECT \* FROM chartering_estimate_tc_master .* AND SHEET_NO = \?/);
+      assert.match(read.sql, /LIMIT 1 FOR UPDATE$/);
+      assert.ok(pool.log.indexOf(read) < pool.log.indexOf(writes[0]));
+    }
   });
 
   it('refuses a stale Save or Submit on a closed sheet and a bad status, before any write', async () => {

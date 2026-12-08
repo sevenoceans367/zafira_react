@@ -27,7 +27,8 @@ function changedHeaderFields(form = {}, loaded = {}) {
 /**
  * POST /api/vc/ops-tc/:comId/cost-sheets/:sheetId body from the TcCalculatePage save payload. `finalStatus` is the
  * footer button's status, as on the Spot worksheet: Save 0, Submit 1 (closes the sheet). Re-Open passes
- * `{ finalStatus: 0, reopen: true }`; the server refuses any other save on a closed sheet.
+ * `{ finalStatus: 0, reopen: true }`; the server only reopens the sheet (the rest of the body is ignored) and refuses
+ * any other save on a closed sheet.
  * Header fields are sent only when changed against `payload.loadedHeader` (the values loaded with the sheet:
  * delRangePort, reDelRange, charterer, charteringTeam, charteringPic1, periodId); without it, against
  * `payload.detail`.

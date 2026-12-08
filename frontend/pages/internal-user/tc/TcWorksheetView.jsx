@@ -17,7 +17,7 @@ import { getUser } from '@bainbridge/shared-auth';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import { periodContractAppPath } from '../../../constants/periodContractModule.js';
 import { fetchOpsTcOperators } from '../../../services/opsTc.js';
-import { fetchTcBusinessTypes } from '../../../services/tcEstimates.js';
+import { fetchTcBusinessTypes, hasDateValue, resolveXRate } from '../../../services/tcEstimates.js';
 import { fetchTankerParticulars } from '../../../services/vesselTankerParticulars.js';
 import VesselParticularsReadonlyContent from '../fleet/VesselParticularsReadonlyContent.jsx';
 import CollapsiblePanel from '../sopf/CollapsiblePanel.jsx';
@@ -27,7 +27,7 @@ import TcInHireRecapModal from './TcInHireRecapModal.jsx';
 import TcPeriodBlock from './TcPeriodBlock.jsx';
 import { TcInVendorFields } from './TcWorksheetVendorFields.jsx';
 import { shouldIncludeTcInInPayload } from './tcInRecapCalcs.js';
-import { displayHireAmount, resolveBunkerProductAmount } from './tcPeriodAmounts.js';
+import { formatDaysRateAmount, resolveBunkerProductAmount } from './tcPeriodAmounts.js';
 import {
   EMPTY_BUNKER,
   EMPTY_HIRE,
@@ -308,14 +308,27 @@ export default function TcWorksheetView({
     else setField(key, value);
   };
 
+  // Period 1 Hire Amt and Off Hire Amount = days × rate × X-rate, as the TC Recap shows and saves them
+  // (updatetcestimatecal.php) and as the panel totals and the saved trip amounts already count them.
+  const xrate = resolveXRate(form.calc.exchangeRate);
+  // The trip amount is the calculation's own row (unrounded dated days, × X-rate), the value the save stores.
   const hireRows = form.hirePeriods.map((row, index) => ({
     ...row,
     days: row.days || totals.hirePeriods?.[index]?.days || '',
-    amount: displayHireAmount(row.amount, totals.hirePeriods?.[index]?.amount || '', {
-      daysRaw: row.days,
-      rateRaw: row.hireRate,
-    }),
+    amount: totals.hirePeriods?.[index]?.amount ?? '',
   }));
+  const offHireRows = form.offHires.map((row) => {
+    const days = Number(row.days) || 0;
+    const dated = hasDateValue(row.from) && hasDateValue(row.to);
+    return {
+      ...row,
+      amount: formatDaysRateAmount(dated ? Number(days.toFixed(4)) : days, row.hireRate, {
+        xrate,
+        daysRaw: row.days,
+        rateRaw: row.hireRate,
+      }),
+    };
+  });
   const sumRows = (rows, key) => rows.reduce((sum, row) => sum + (Number(row[key]) || 0), 0);
   const hireTotals = {
     rows: hireRows,
@@ -324,7 +337,7 @@ export default function TcWorksheetView({
   };
   const offTotals = {
     totalDays: Number(sumRows(form.offHires, 'days').toFixed(4)),
-    totalAmt: sumRows(form.offHires, 'amount').toFixed(2),
+    totalAmt: sumRows(offHireRows, 'amount').toFixed(2),
   };
 
   const patchOffBunkers = (offIndex, update) => {
@@ -359,7 +372,9 @@ export default function TcWorksheetView({
     // Re-Open sends the sheet as loaded (its fields are locked) and skips the Save/Submit checks, so a sheet
     // closed with a missing vendor can still be re-opened.
     const reopen = sheetClosed && finalStatus === 0;
-    const payload = buildSavePayload();
+    const built = buildSavePayload();
+    // The saved off-hire amount carries the X-rate, as the TC Recap saves it.
+    const payload = { ...built, offHires: offHireRows, form: { ...built.form, offHires: offHireRows } };
     const errors = validate && !reopen ? validate(payload) : [];
     if (errors.length) {
       await alert({ title: 'Missing Information', message: errors.join(' '), confirmLabel: 'OK' });
@@ -669,7 +684,7 @@ export default function TcWorksheetView({
                   onPatchHire={(index, patch) => { if (!readOnly) patchHirePeriod(index, patch); }}
                   onAddHire={() => addRow('hirePeriods', EMPTY_HIRE)}
                   onRemoveHire={(index) => removeRow('hirePeriods', index, EMPTY_HIRE)}
-                  offHires={form.offHires}
+                  offHires={offHireRows}
                   offTotals={offTotals}
                   onPatchOff={(index, patch) => { if (!readOnly) patchOffHire(index, patch); }}
                   onAddOff={() => addRow('offHires', EMPTY_OFF)}

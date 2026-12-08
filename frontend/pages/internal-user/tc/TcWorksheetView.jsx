@@ -659,12 +659,25 @@ export default function TcWorksheetView({
   // "---Select from list---" (so a pick can be cleared). A cost saves its code (LASER_CODE); one without a code saves
   // its name, as the TC Recap does (Legacy posts '' and loses the pick). Older lookups without the full list fall
   // back to the coded list.
-  // TC In popup: a stored PIC / Ops PIC who is no longer active keeps its name (active list + that user).
+  // TC In popup: a PIC / Ops PIC who is no longer active keeps its name (active list + that user), whether it is
+  // stored on the TC In recap or copied from this sheet when the popup starts empty (tcInRecapCalcs seeds them from
+  // charteringPic1 and charOperation / charteringPic2 / opsPic).
   const tcInIds = form.tcInExpenses?.identifiers || {};
+  const tcInSeedIds = [
+    tcInIds.charteringPic, tcInIds.opsPic,
+    form.charteringPic1, detail?.charteringPic1, detail?.charteringPic, detail?.charOperation, detail?.charteringPic2, detail?.opsPic,
+  ];
   const tcInLookups = lookups && {
     ...lookups,
-    charteringPics: [tcInIds.charteringPic, tcInIds.opsPic]
-      .reduce((list, id) => withStoredOption(list, id, allUsers), lookups.charteringPics || []),
+    charteringPics: tcInSeedIds.reduce((list, id) => withStoredOption(list, id, allUsers), lookups.charteringPics || []),
+  };
+  // The header values as they stand on the sheet, as the TC Recap passes its form.
+  const tcInDetail = detail && {
+    ...detail,
+    businessTypeName: detail.businessTypeName || businessTypeLabel,
+    cpDate: form.cpDate ?? detail.cpDate,
+    charteringTeam: form.charteringTeam ?? detail.charteringTeam,
+    charteringPic1: form.charteringPic1 ?? detail.charteringPic1,
   };
 
   const expenseDescOptions = withVendorClear(lookups?.ownerRelatedCostList
@@ -731,15 +744,16 @@ export default function TcWorksheetView({
                     disabled={!isMgmt || readOnly}
                   />
                 </Field>
-                {/* Ops PIC = the Operator Bainbridge's worksheet saves (updatecost_sheet_tc.php:337), required, any
-                    user; the Ops TC grid's operator list (getUserListForOp: internal and management users). */}
-                <Field label="Ops PIC *" className={styles.opsPicItem}>
+                {/* Operator, as Bainbridge's worksheet labels and saves it (updatecost_sheet_tc.php:335-337), required, any
+                    user; the Ops TC grid's operator list (getUserListForOp: internal and management users). The TC
+                    Recap's "Ops PIC" is a different field (SEL_CHAR_OPER). */}
+                <Field label="Operator *" className={styles.opsPicItem}>
                   <CardSelect
                     options={withStoredOption(allUsers, form.operatorId)}
                     value={form.operatorId || ''}
                     onChange={(v) => setField('operatorId', v || '')}
-                    placeholder="Select Ops PIC"
-                    ariaLabel="Ops PIC"
+                    placeholder="Select Operator"
+                    ariaLabel="Operator"
                     disabled={readOnly}
                   />
                 </Field>
@@ -1160,7 +1174,6 @@ export default function TcWorksheetView({
 
             <CollapsiblePanel title="Pre-TC Details" defaultOpen={false} className={styles.estCard} icon={SECTION_ICONS.preTc}>
               <TsecCard theme="lblue" tab="Itinerary">
-                <div className={styles.wsTableScroll} style={{ '--ws-min': '600px' }}>
                 <div className={styles.tsecItineraryGrid}>
                   {['from', 'to'].map((side) => (
                     <React.Fragment key={side}>
@@ -1197,7 +1210,6 @@ export default function TcWorksheetView({
                       </Field>
                     </React.Fragment>
                   ))}
-                </div>
                 </div>
               </TsecCard>
 
@@ -1309,7 +1321,6 @@ export default function TcWorksheetView({
                     value={detail?.additInform || ''}
                     readOnly
                     className={`${styles.moreInfoTextarea} ${styles.inputReadonly}`}
-                    placeholder="Description"
                     rows={4}
                   />
                 </Field>
@@ -1421,7 +1432,7 @@ export default function TcWorksheetView({
       <TcInHireRecapModal
         open={tcInOpen}
         value={form.tcInExpenses}
-        detail={detail}
+        detail={tcInDetail}
         lookups={tcInLookups}
         readOnly={readOnly}
         onClose={() => setTcInOpen(false)}

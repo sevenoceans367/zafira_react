@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dbSaveTcCostSheet, postedTcPeriodExtensions, replaceTripChildren, resolveWorksheetStatus, tripSlave1Fields,
+  dbSaveTcCostSheet, loadSheetTcDate, postedTcPeriodExtensions, replaceTripChildren, resolveWorksheetStatus, tripSlave1Fields,
   worksheetHeaderWrites,
 } from './tcCostSheetDb.js';
 import { resetTcContractTypeMigrationStateForTests } from '../migrations/tcContractTypeMigration.js';
@@ -803,8 +803,8 @@ describe('worksheet CP Date, Laycan, voyage terms and Ops PIC (Spot flow, owner 
   it('Ops PIC is required, must be an internal or management user, and needs a compare row', async () => {
     resetTcContractTypeMigrationStateForTests('ready');
     for (const [operatorId, options, status, pattern] of [
-      ['', {}, 400, /Select the Ops PIC/],
-      ['0', {}, 400, /Select the Ops PIC/],
+      ['', {}, 400, /Select the Operator/],
+      ['0', {}, 400, /Select the Operator/],
       ['999', {}, 400, /not an internal or management user/],
       ['83', { compareRows: 0 }, 404, /Ops TC entry not found/],
     ]) {
@@ -820,5 +820,37 @@ describe('worksheet CP Date, Laycan, voyage terms and Ops PIC (Spot flow, owner 
     await dbSaveTcCostSheet(1, 1, saveBody(), { pool });
     assert.doesNotMatch(masterUpdate(pool).sql, /CP_DATE1|LAYCAN|_TCCP/);
     assert.equal(statements(pool, /^UPDATE chartering_estimate_tc_compare /).length, 0);
+  });
+});
+
+describe('worksheet sheet Date', () => {
+  const datePool = (originalDate) => {
+    const calls = [];
+    return {
+      calls,
+      async query(sql, params) {
+        calls.push({ sql: sql.replace(/\s+/g, ' ').trim(), params });
+        return [[{ TC_DATE: originalDate }]];
+      },
+    };
+  };
+
+  it('shows the original TC row Date when the sheet row has the 1970 placeholder', async () => {
+    const pool = datePool('2026-11-20');
+    assert.equal(await loadSheetTcDate(pool, { TC_DATE: '1970-01-01', SHEET_NO: 6 }, 5), '20-11-2026');
+    assert.equal(pool.calls.length, 1);
+    assert.match(pool.calls[0].sql, /JOIN chartering_estimate_tc_master m ON m\.TCOUTID = c\.TCOUTID WHERE c\.COMID = \?/);
+    assert.equal(pool.calls[0].params[0], 5);
+  });
+
+  it('keeps the sheet own Date and does not look up the original', async () => {
+    const pool = datePool('2026-11-20');
+    assert.equal(await loadSheetTcDate(pool, { TC_DATE: '2026-12-01', SHEET_NO: 6 }, 5), '01-12-2026');
+    assert.equal(pool.calls.length, 0);
+  });
+
+  it('stays blank on the original row and when the original Date is the placeholder too', async () => {
+    assert.equal(await loadSheetTcDate(datePool('2026-11-20'), { TC_DATE: '1970-01-01', SHEET_NO: null }, 5), '');
+    assert.equal(await loadSheetTcDate(datePool('1970-01-01'), { TC_DATE: null, SHEET_NO: 6 }, 5), '');
   });
 });

@@ -164,8 +164,10 @@ export const OWNER_CHARTERER_OPTIONS = [
   { id: 'Charterer', name: 'Charterer' },
 ];
 
-/** Active Chartering Team ids (legacy CHARTERING_PIC codes). */
-// The 9 Bainbridge chartering teams (getCountyListForChartering), as the TC lookups list them.
+/**
+ * The 9 Bainbridge chartering teams (getCountyListForChartering, CHARTERING_PIC codes), as the TC lookups list them.
+ * The one list for the TC Recap, the TC In popup, the calculate page and the worksheet.
+ */
 const CHARTERING_TEAM_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
 
 export function normalizeCharteringTeam(value) {

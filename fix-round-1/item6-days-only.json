@@ -1,0 +1,167 @@
+{
+ "scenario": "days-only",
+ "steps": [
+  [
+   "alert",
+   "× ! Missing Information Enter the delivery dates or the hire rate for Add Period 2, row 1. OK"
+  ]
+ ],
+ "before": {
+  "title": "Update TC Cost Sheet — SHEET 01",
+  "results": {
+   "Nett Rev": "164893.92",
+   "Less Off Hire (incl bunkers)": "0.00",
+   "CVE": "1335.17",
+   "ILOHC": "5000.00",
+   "Nett Hire to Invoice": "171229.09",
+   "Other Income": "0.00",
+   "Total Revenue": "171229.09",
+   "Net TC Days": "26.7035",
+   "Net Hire (USD)": "164893.92",
+   "Net Hire/Day": "6175.00",
+   "Ref Charterers": "0.00",
+   "Ref Owners": "0.00",
+   "Net Hire In Expense": "158526.66",
+   "Total Expenses": "158526.66",
+   "TC Earnings": "12702.43",
+   "Bunker Differential": "0.00",
+   "P&L (Adj. Pre TC)": "12702.43",
+   "Daily P&L": "475.68"
+  },
+  "blocks": [
+   {
+    "trip": [
+     "04-12-2026 07:07",
+     "31-12-2026 00:00",
+     "26.7035",
+     "6500.00",
+     "173572.55"
+    ],
+    "ballast": "0.00",
+    "brokerage": {
+     "value": "1.25",
+     "readOnly": true
+    }
+   }
+  ],
+  "pdpr": {
+   "value": "6500.00",
+   "readOnly": false
+  },
+  "buttons": [
+   "Save",
+   "Submit"
+  ]
+ },
+ "edited": {
+  "title": "Update TC Cost Sheet — SHEET 01",
+  "results": {
+   "Nett Rev": "164893.92",
+   "Less Off Hire (incl bunkers)": "0.00",
+   "CVE": "1335.17",
+   "ILOHC": "5000.00",
+   "Nett Hire to Invoice": "171229.09",
+   "Other Income": "0.00",
+   "Total Revenue": "171229.09",
+   "Net TC Days": "26.7035",
+   "Net Hire (USD)": "164893.92",
+   "Net Hire/Day": "6175.00",
+   "Ref Charterers": "0.00",
+   "Ref Owners": "0.00",
+   "Net Hire In Expense": "158526.66",
+   "Total Expenses": "158526.66",
+   "TC Earnings": "12702.43",
+   "Bunker Differential": "0.00",
+   "P&L (Adj. Pre TC)": "12702.43",
+   "Daily P&L": "475.68"
+  },
+  "blocks": [
+   {
+    "trip": [
+     "04-12-2026 07:07",
+     "31-12-2026 00:00",
+     "26.7035",
+     "6500.00",
+     "173572.55"
+    ],
+    "ballast": "0.00",
+    "brokerage": {
+     "value": "1.25",
+     "readOnly": true
+    }
+   },
+   {
+    "trip": [
+     "",
+     "",
+     "5",
+     "",
+     "0.00"
+    ],
+    "ballast": "",
+    "brokerage": {
+     "value": "",
+     "readOnly": true
+    }
+   }
+  ],
+  "pdpr": {
+   "value": "6500.00",
+   "readOnly": false
+  },
+  "buttons": [
+   "Save",
+   "Submit"
+  ]
+ },
+ "after": {
+  "title": "Update TC Cost Sheet — SHEET 01",
+  "results": {
+   "Nett Rev": "164893.92",
+   "Less Off Hire (incl bunkers)": "0.00",
+   "CVE": "1335.17",
+   "ILOHC": "5000.00",
+   "Nett Hire to Invoice": "171229.09",
+   "Other Income": "0.00",
+   "Total Revenue": "171229.09",
+   "Net TC Days": "26.7035",
+   "Net Hire (USD)": "164893.92",
+   "Net Hire/Day": "6175.00",
+   "Ref Charterers": "0.00",
+   "Ref Owners": "0.00",
+   "Net Hire In Expense": "158526.66",
+   "Total Expenses": "158526.66",
+   "TC Earnings": "12702.43",
+   "Bunker Differential": "0.00",
+   "P&L (Adj. Pre TC)": "12702.43",
+   "Daily P&L": "475.68"
+  },
+  "blocks": [
+   {
+    "trip": [
+     "04-12-2026 07:07",
+     "31-12-2026 00:00",
+     "26.7035",
+     "6500.00",
+     "173572.55"
+    ],
+    "ballast": "0.00",
+    "brokerage": {
+     "value": "1.25",
+     "readOnly": true
+    }
+   }
+  ],
+  "pdpr": {
+   "value": "6500.00",
+   "readOnly": false
+  },
+  "buttons": [
+   "Save",
+   "Submit"
+  ],
+  "finalHireage": "158526.66"
+ },
+ "posts": [],
+ "errors": []
+}

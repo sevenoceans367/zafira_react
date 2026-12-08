@@ -902,6 +902,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchIdentifiers({ charteringTeam: v })}
                     placeholder="Select"
                     ariaLabel="Chartering Team"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Chartering PIC">
@@ -914,6 +915,7 @@ export default function TcInHireRecapModal({
                     })}
                     placeholder="Select"
                     ariaLabel="Chartering PIC"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Ops PIC" className={styles.opsPicItem}>
@@ -923,6 +925,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchIdentifiers({ opsPic: v })}
                     placeholder="Select"
                     ariaLabel="Ops PIC"
+                    disabled={readOnly}
                   />
                 </Field>
               </div>
@@ -937,6 +940,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchCp({ cpType: v })}
                     placeholder="Select CP type"
                     ariaLabel="CP Type"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Law / Arbitration">
@@ -946,6 +950,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchCp({ lawArbit: v })}
                     placeholder="Select"
                     ariaLabel="Law arbitration"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Head Owners">
@@ -962,6 +967,7 @@ export default function TcInHireRecapModal({
                     }}
                     placeholder="Select head owner"
                     ariaLabel="Head owners"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Address">

@@ -3613,8 +3613,43 @@
     min-width: 560px;
   }
 
-  .wsPage .wsTableScroll > .rowTable {
-    min-width: 560px;
+  /* Long read-only values read in full: Charterer and Charterers' Address take a full row and wrap at spaces. */
+  .wsPage .cpInfoGrid > .cpChartererItem,
+  .wsPage .cpInfoGrid > .cpAddressItem {
+    grid-column: 1 / -1;
+  }
+
+  .wsPage .wsWideOnly {
+    display: none;
+  }
+
+  .wsPage .wsNarrowValue {
+    display: block;
+    min-height: 30px;
+    padding: 5px 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: #f1f2f4;
+    color: #5b6472;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16.2px;
+    overflow-wrap: break-word;
+  }
+
+  /* Charterer and the vendor pickers (Hire Income, Add Comm, Broker, Final Hire-age) show the whole name. */
+  .wsPage .cpChartererItem button[aria-haspopup='listbox'],
+  .wsPage .wsVendorField button[aria-haspopup='listbox'] {
+    height: auto;
+    min-height: 30px;
+  }
+
+  .wsPage .cpChartererItem [class*='triggerLabel'],
+  .wsPage .wsVendorField [class*='triggerLabel'] {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .wsPage .denseGrid,
@@ -3647,4 +3682,52 @@
   .wsPage .tcDetailsGrid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* TC Ops worksheet TC In vendors: the hire's dates sit level with the vendor pickers. */
+.wsHireDates {
+  align-self: center;
+  font-size: 12px;
+  color: #374151;
+}
+
+/* TC Ops worksheet: the Final Hire-age Vendor takes a full row so a long vendor name fits. */
+.wsFinalVendor {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+
+/*
+ * TC Ops worksheet sizing at every width (owner's UI pass). Scoped to .wsPage, so the TC Recap is unchanged.
+ * The wrapping copy of a long read-only value only shows on tablets and phones (see the 1100px block).
+ */
+.wsNarrowValue {
+  display: none;
+}
+
+/*
+ * Table text inputs are as tall as the dropdowns and date inputs beside them (30px, padding as the field-level
+ * inputs); they were 32px.
+ */
+.wsPage .fgCell input:not([type='checkbox']):not([type='radio']) {
+  height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/*
+ * Trip Schedule: "Delivery Date (From) *" fits on one line and Days holds "150.0000"; the room comes from the
+ * Hire Amt column. Off Hire (no Charterer column on the worksheet): Reason and Days hold their values.
+ */
+.wsPage .wsTripScroll > .fieldGrid {
+  --cols: 1.35fr 1.35fr 0.65fr 0.9fr 0.85fr 64px !important;
+}
+
+.wsPage .wsOffScroll .offhireItem > .fieldGrid {
+  --cols: 1.1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
+}
+
+/* TC Terms: a two-line label (Charterers side Broker Vendor) keeps its control level with the row's other controls. */
+.wsPage .tcDetailsGrid {
+  align-items: flex-end;
 }

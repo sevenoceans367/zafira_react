@@ -1,0 +1,2118 @@
+{
+ "scenario": "add-period-blank",
+ "steps": [
+  [
+   "confirm",
+   "× Confirmation Are you sure you have checked each entry ? Cancel OK"
+  ],
+  [
+   "alert",
+   "× Success TC Worksheet saved successfully. OK"
+  ]
+ ],
+ "before": {
+  "title": "Update TC Cost Sheet — SHEET 01",
+  "results": {
+   "Nett Rev": "164893.92",
+   "Less Off Hire (incl bunkers)": "0.00",
+   "CVE": "1335.17",
+   "ILOHC": "5000.00",
+   "Nett Hire to Invoice": "171229.09",
+   "Other Income": "0.00",
+   "Total Revenue": "171229.09",
+   "Net TC Days": "26.7035",
+   "Net Hire (USD)": "164893.92",
+   "Net Hire/Day": "6175.00",
+   "Ref Charterers": "0.00",
+   "Ref Owners": "0.00",
+   "Net Hire In Expense": "158526.66",
+   "Total Expenses": "158526.66",
+   "TC Earnings": "12702.43",
+   "Bunker Differential": "0.00",
+   "P&L (Adj. Pre TC)": "12702.43",
+   "Daily P&L": "475.68"
+  },
+  "inputs": [
+   [
+    "Contract Type",
+    "TC In/TC Out",
+    "ro"
+   ],
+   [
+    "Business Type",
+    "Tankers",
+    "ro"
+   ],
+   [
+    "Vessel",
+    "GOLDEN VIOLET",
+    "ro"
+   ],
+   [
+    "Vessel Type",
+    "SMALL TANKER",
+    "ro"
+   ],
+   [
+    "CP Date",
+    "01-12-2026",
+    "ro"
+   ],
+   [
+    "TC No.",
+    "GV260026",
+    "ro"
+   ],
+   [
+    "Ops PIC",
+    "128",
+    "ro"
+   ],
+   [
+    "Sheet",
+    "SHEET 01",
+    "ro"
+   ],
+   [
+    "Date",
+    "",
+    "ro"
+   ],
+   [
+    "Trip TC",
+    "TRIP-A",
+    "rw"
+   ],
+   [
+    "Period",
+    "30 days",
+    "rw"
+   ],
+   [
+    "No. of Trips",
+    "1",
+    "rw"
+   ],
+   [
+    "CP Type",
+    "",
+    "ro"
+   ],
+   [
+    "Law / Arbitration",
+    "",
+    "ro"
+   ],
+   [
+    "Charterers' Address",
+    "12/F, HARBOUR CENTRE, 25 HARBOUR ROAD, WAN CHAI, HONG KONG, Hong Kong, Hong Kong",
+    "ro"
+   ],
+   [
+    "Laycan From/To *",
+    "01-12-2026",
+    "ro"
+   ],
+   [
+    "Laycan From/To *",
+    "03-12-2026",
+    "ro"
+   ],
+   [
+    "X-rate to USD",
+    "1.00000",
+    "rw"
+   ],
+   [
+    "Hire Fixed Period PDPR",
+    "6500.00",
+    "ro"
+   ],
+   [
+    "Del Port/Range *",
+    "SGP RANGE",
+    "rw"
+   ],
+   [
+    "Re-Del Port/Range *",
+    "KAN RANGE",
+    "rw"
+   ],
+   [
+    "Ballast Bonus ($)",
+    "0.00",
+    "rw"
+   ],
+   [
+    "CVE/Month ($)",
+    "1500.00",
+    "rw"
+   ],
+   [
+    "ILOHC *",
+    "5000",
+    "rw"
+   ],
+   [
+    "AD Comm (%)",
+    "3.75",
+    "rw"
+   ],
+   [
+    "Brokerage (%)",
+    "1.25",
+    "rw"
+   ],
+   [
+    "",
+    "04-12-2026 07:07",
+    "rw"
+   ],
+   [
+    "",
+    "31-12-2026 00:00",
+    "rw"
+   ],
+   [
+    "",
+    "26.7035",
+    "ro"
+   ],
+   [
+    "",
+    "6500.00",
+    "rw"
+   ],
+   [
+    "",
+    "173572.55",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "ro"
+   ],
+   [
+    "TC expense 1 add to total",
+    "false",
+    "rw"
+   ],
+   [
+    "TC expense 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Other income 1 description",
+    "",
+    "rw"
+   ],
+   [
+    "Other income 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Final Hire-age Vendor",
+    "CH0005",
+    "rw"
+   ],
+   [
+    "TC In hire 1 add comm vendor",
+    "",
+    "rw"
+   ],
+   [
+    "TC In hire 1 owner side broker vendor",
+    "",
+    "rw"
+   ],
+   [
+    "Master's Name",
+    "",
+    "ro"
+   ],
+   [
+    "Vessel Code",
+    "587",
+    "ro"
+   ],
+   [
+    "IMO Number",
+    "9689043",
+    "ro"
+   ],
+   [
+    "Year Built",
+    "2022",
+    "ro"
+   ],
+   [
+    "Flag",
+    "Liberia",
+    "ro"
+   ],
+   [
+    "Summer DWT (MT)",
+    "19998.00",
+    "ro"
+   ],
+   [
+    "Summer Draft (M)",
+    "",
+    "ro"
+   ],
+   [
+    "LOA (M)",
+    "",
+    "ro"
+   ],
+   [
+    "Extreme Breadth (M)",
+    "",
+    "ro"
+   ],
+   [
+    "GRT",
+    "13200",
+    "ro"
+   ],
+   [
+    "NRT",
+    "9240",
+    "ro"
+   ],
+   [
+    "Cargo Tank Capacity (CBM)",
+    "",
+    "ro"
+   ],
+   [
+    "No. of Grades (Double V/V Seg)",
+    "",
+    "ro"
+   ],
+   [
+    "No. of Cargo Pump (Main)",
+    "",
+    "ro"
+   ],
+   [
+    "Total SBT Capacity (CBM)",
+    "",
+    "ro"
+   ],
+   [
+    "Cargo Pump Main Cap (CBM/HR)",
+    "",
+    "ro"
+   ],
+   [
+    "From",
+    "",
+    "rw"
+   ],
+   [
+    "Date/Time",
+    "",
+    "rw"
+   ],
+   [
+    "Notes",
+    "",
+    "rw"
+   ],
+   [
+    "To",
+    "",
+    "rw"
+   ],
+   [
+    "Date/Time",
+    "",
+    "rw"
+   ],
+   [
+    "Notes",
+    "",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 notes",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "0.00",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "0.00",
+    "ro"
+   ],
+   [
+    "Wind Force",
+    "",
+    "ro"
+   ],
+   [
+    "Speed Laden (kts)",
+    "",
+    "ro"
+   ],
+   [
+    "Speed Ballast (kts)",
+    "",
+    "ro"
+   ],
+   [
+    "CP Speed",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Laden (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Laden (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Ballast (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Ballast (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Ldg (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Ldg (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Disch (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Disch (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Idle (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Idle (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "Load Rate (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "Disch Rate (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "More Info",
+    "",
+    "ro"
+   ]
+  ],
+  "selects": [
+   [
+    "Chartering team",
+    "Pacific",
+    "rw"
+   ],
+   [
+    "Chartering PIC",
+    "128",
+    "rw"
+   ],
+   [
+    "Charterer",
+    "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+    "rw"
+   ],
+   [
+    "Hire currency",
+    "USD",
+    "rw"
+   ],
+   [
+    "Add Comm Vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Charterers side Broker Vendor",
+    "Select from list",
+    "ro"
+   ],
+   [
+    "Brokerage paid by",
+    "Owner",
+    "ro"
+   ],
+   [
+    "Hire Income Vendor",
+    "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+    "rw"
+   ],
+   [
+    "TC expense 1 description",
+    "Select from",
+    "rw"
+   ],
+   [
+    "TC expense 1 account",
+    "Select from",
+    "rw"
+   ],
+   [
+    "TC expense 1 vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Other income 1 vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 type",
+    "Select",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 description",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Delivery bunker grade",
+    "VLSFO",
+    "rw"
+   ],
+   [
+    "Redelivery bunker grade",
+    "VLSFO",
+    "rw"
+   ]
+  ],
+  "buttons": [
+   "Add TC In Hire Recap",
+   "Recap Identifiers",
+   "Pacific",
+   "128",
+   "Select",
+   "CP Information",
+   "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+   "TC Details",
+   "USD",
+   "Select from list",
+   "Select from list",
+   "Owner",
+   "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+   "Add Bunkers",
+   "Add Reason",
+   "Add Period (Extension)",
+   "TC Expenses",
+   "Select from",
+   "Select from",
+   "Select from list",
+   "Select from list",
+   "Vessel Particulars",
+   "Full Vessel Particulars",
+   "Pre-TC Details",
+   "Select",
+   "Select from list",
+   "Bunkers",
+   "VLSFO",
+   "VLSFO",
+   "TC Terms for Voyage",
+   "Additional Info & Documents",
+   "Revenue",
+   "Expenses",
+   "P&L",
+   "Save",
+   "Submit",
+   "Back"
+  ]
+ },
+ "edited": {
+  "title": "Update TC Cost Sheet — SHEET 01",
+  "results": {
+   "Nett Rev": "198143.92",
+   "Less Off Hire (incl bunkers)": "0.00",
+   "CVE": "1335.17",
+   "ILOHC": "5000.00",
+   "Nett Hire to Invoice": "204479.09",
+   "Other Income": "0.00",
+   "Total Revenue": "204479.09",
+   "Net TC Days": "31.7035",
+   "Net Hire (USD)": "198143.92",
+   "Net Hire/Day": "6249.91",
+   "Ref Charterers": "0.00",
+   "Ref Owners": "0.00",
+   "Net Hire In Expense": "158526.66",
+   "Total Expenses": "158526.66",
+   "TC Earnings": "45952.43",
+   "Bunker Differential": "0.00",
+   "P&L (Adj. Pre TC)": "45952.43",
+   "Daily P&L": "1449.44"
+  },
+  "inputs": [
+   [
+    "Contract Type",
+    "TC In/TC Out",
+    "ro"
+   ],
+   [
+    "Business Type",
+    "Tankers",
+    "ro"
+   ],
+   [
+    "Vessel",
+    "GOLDEN VIOLET",
+    "ro"
+   ],
+   [
+    "Vessel Type",
+    "SMALL TANKER",
+    "ro"
+   ],
+   [
+    "CP Date",
+    "01-12-2026",
+    "ro"
+   ],
+   [
+    "TC No.",
+    "GV260026",
+    "ro"
+   ],
+   [
+    "Ops PIC",
+    "128",
+    "ro"
+   ],
+   [
+    "Sheet",
+    "SHEET 01",
+    "ro"
+   ],
+   [
+    "Date",
+    "",
+    "ro"
+   ],
+   [
+    "Trip TC",
+    "TRIP-A",
+    "rw"
+   ],
+   [
+    "Period",
+    "30 days",
+    "rw"
+   ],
+   [
+    "No. of Trips",
+    "1",
+    "rw"
+   ],
+   [
+    "CP Type",
+    "",
+    "ro"
+   ],
+   [
+    "Law / Arbitration",
+    "",
+    "ro"
+   ],
+   [
+    "Charterers' Address",
+    "12/F, HARBOUR CENTRE, 25 HARBOUR ROAD, WAN CHAI, HONG KONG, Hong Kong, Hong Kong",
+    "ro"
+   ],
+   [
+    "Laycan From/To *",
+    "01-12-2026",
+    "ro"
+   ],
+   [
+    "Laycan From/To *",
+    "03-12-2026",
+    "ro"
+   ],
+   [
+    "X-rate to USD",
+    "1.00000",
+    "rw"
+   ],
+   [
+    "Hire Fixed Period PDPR",
+    "6500.00",
+    "ro"
+   ],
+   [
+    "Del Port/Range *",
+    "SGP RANGE",
+    "rw"
+   ],
+   [
+    "Re-Del Port/Range *",
+    "KAN RANGE",
+    "rw"
+   ],
+   [
+    "Ballast Bonus ($)",
+    "0.00",
+    "rw"
+   ],
+   [
+    "CVE/Month ($)",
+    "1500.00",
+    "rw"
+   ],
+   [
+    "ILOHC *",
+    "5000",
+    "rw"
+   ],
+   [
+    "AD Comm (%)",
+    "3.75",
+    "rw"
+   ],
+   [
+    "Brokerage (%)",
+    "1.25",
+    "rw"
+   ],
+   [
+    "",
+    "04-12-2026 07:07",
+    "rw"
+   ],
+   [
+    "",
+    "31-12-2026 00:00",
+    "rw"
+   ],
+   [
+    "",
+    "26.7035",
+    "ro"
+   ],
+   [
+    "",
+    "6500.00",
+    "rw"
+   ],
+   [
+    "",
+    "173572.55",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "ro"
+   ],
+   [
+    "Laycan From/To",
+    "",
+    "rw"
+   ],
+   [
+    "Laycan From/To",
+    "",
+    "rw"
+   ],
+   [
+    "X-rate to USD",
+    "1",
+    "rw"
+   ],
+   [
+    "Del Port/Range",
+    "KAN",
+    "rw"
+   ],
+   [
+    "Re-Del Port/Range",
+    "SGP",
+    "rw"
+   ],
+   [
+    "Ballast Bonus ($)",
+    "",
+    "rw"
+   ],
+   [
+    "CVE/Month ($)",
+    "",
+    "rw"
+   ],
+   [
+    "ILOHC",
+    "",
+    "rw"
+   ],
+   [
+    "AD Comm (%)",
+    "3.75",
+    "rw"
+   ],
+   [
+    "Brokerage (%)",
+    "1.25",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "5",
+    "rw"
+   ],
+   [
+    "",
+    "7000",
+    "rw"
+   ],
+   [
+    "",
+    "35000.00",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "ro"
+   ],
+   [
+    "TC expense 1 add to total",
+    "false",
+    "rw"
+   ],
+   [
+    "TC expense 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Other income 1 description",
+    "",
+    "rw"
+   ],
+   [
+    "Other income 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Final Hire-age Vendor",
+    "CH0005",
+    "rw"
+   ],
+   [
+    "TC In hire 1 add comm vendor",
+    "",
+    "rw"
+   ],
+   [
+    "TC In hire 1 owner side broker vendor",
+    "",
+    "rw"
+   ],
+   [
+    "Master's Name",
+    "",
+    "ro"
+   ],
+   [
+    "Vessel Code",
+    "587",
+    "ro"
+   ],
+   [
+    "IMO Number",
+    "9689043",
+    "ro"
+   ],
+   [
+    "Year Built",
+    "2022",
+    "ro"
+   ],
+   [
+    "Flag",
+    "Liberia",
+    "ro"
+   ],
+   [
+    "Summer DWT (MT)",
+    "19998.00",
+    "ro"
+   ],
+   [
+    "Summer Draft (M)",
+    "",
+    "ro"
+   ],
+   [
+    "LOA (M)",
+    "",
+    "ro"
+   ],
+   [
+    "Extreme Breadth (M)",
+    "",
+    "ro"
+   ],
+   [
+    "GRT",
+    "13200",
+    "ro"
+   ],
+   [
+    "NRT",
+    "9240",
+    "ro"
+   ],
+   [
+    "Cargo Tank Capacity (CBM)",
+    "",
+    "ro"
+   ],
+   [
+    "No. of Grades (Double V/V Seg)",
+    "",
+    "ro"
+   ],
+   [
+    "No. of Cargo Pump (Main)",
+    "",
+    "ro"
+   ],
+   [
+    "Total SBT Capacity (CBM)",
+    "",
+    "ro"
+   ],
+   [
+    "Cargo Pump Main Cap (CBM/HR)",
+    "",
+    "ro"
+   ],
+   [
+    "From",
+    "",
+    "rw"
+   ],
+   [
+    "Date/Time",
+    "",
+    "rw"
+   ],
+   [
+    "Notes",
+    "",
+    "rw"
+   ],
+   [
+    "To",
+    "",
+    "rw"
+   ],
+   [
+    "Date/Time",
+    "",
+    "rw"
+   ],
+   [
+    "Notes",
+    "",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 notes",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "0.00",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "0.00",
+    "ro"
+   ],
+   [
+    "Wind Force",
+    "",
+    "ro"
+   ],
+   [
+    "Speed Laden (kts)",
+    "",
+    "ro"
+   ],
+   [
+    "Speed Ballast (kts)",
+    "",
+    "ro"
+   ],
+   [
+    "CP Speed",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Laden (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Laden (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Ballast (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Ballast (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Ldg (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Ldg (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Disch (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Disch (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Idle (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Idle (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "Load Rate (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "Disch Rate (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "More Info",
+    "",
+    "ro"
+   ]
+  ],
+  "selects": [
+   [
+    "Chartering team",
+    "Pacific",
+    "rw"
+   ],
+   [
+    "Chartering PIC",
+    "128",
+    "rw"
+   ],
+   [
+    "Charterer",
+    "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+    "rw"
+   ],
+   [
+    "Hire currency",
+    "USD",
+    "rw"
+   ],
+   [
+    "Add Comm Vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Charterers side Broker Vendor",
+    "Select from list",
+    "ro"
+   ],
+   [
+    "Brokerage paid by",
+    "Owner",
+    "ro"
+   ],
+   [
+    "Hire Income Vendor",
+    "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+    "rw"
+   ],
+   [
+    "Hire currency",
+    "USD",
+    "rw"
+   ],
+   [
+    "Brokerage paid by",
+    "Select",
+    "rw"
+   ],
+   [
+    "TC expense 1 description",
+    "Select from",
+    "rw"
+   ],
+   [
+    "TC expense 1 account",
+    "Select from",
+    "rw"
+   ],
+   [
+    "TC expense 1 vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Other income 1 vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 type",
+    "Select",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 description",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Delivery bunker grade",
+    "VLSFO",
+    "rw"
+   ],
+   [
+    "Redelivery bunker grade",
+    "VLSFO",
+    "rw"
+   ]
+  ],
+  "buttons": [
+   "Add TC In Hire Recap",
+   "Recap Identifiers",
+   "Pacific",
+   "128",
+   "Select",
+   "CP Information",
+   "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+   "TC Details",
+   "USD",
+   "Select from list",
+   "Select from list",
+   "Owner",
+   "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+   "Add Bunkers",
+   "Add Reason",
+   "Remove",
+   "USD",
+   "Select",
+   "Add Bunkers",
+   "Add Reason",
+   "Add Period (Extension)",
+   "TC Expenses",
+   "Select from",
+   "Select from",
+   "Select from list",
+   "Select from list",
+   "Vessel Particulars",
+   "Full Vessel Particulars",
+   "Pre-TC Details",
+   "Select",
+   "Select from list",
+   "Bunkers",
+   "VLSFO",
+   "VLSFO",
+   "TC Terms for Voyage",
+   "Additional Info & Documents",
+   "Revenue",
+   "Expenses",
+   "P&L",
+   "Save",
+   "Submit",
+   "Back"
+  ]
+ },
+ "editedTrip": [
+  "",
+  "",
+  "5",
+  "7000",
+  "35000.00"
+ ],
+ "afterUrl": "http://127.0.0.1:5321/internal-user/vc/ops-tc/in-ops-glance?msg=0",
+ "after": {
+  "title": "Update TC Cost Sheet — SHEET 01",
+  "results": {
+   "Nett Rev": "198143.92",
+   "Less Off Hire (incl bunkers)": "0.00",
+   "CVE": "1335.17",
+   "ILOHC": "5000.00",
+   "Nett Hire to Invoice": "204479.09",
+   "Other Income": "0.00",
+   "Total Revenue": "204479.09",
+   "Net TC Days": "31.7035",
+   "Net Hire (USD)": "198143.92",
+   "Net Hire/Day": "6249.91",
+   "Ref Charterers": "0.00",
+   "Ref Owners": "0.00",
+   "Net Hire In Expense": "158526.66",
+   "Total Expenses": "158526.66",
+   "TC Earnings": "45952.43",
+   "Bunker Differential": "0.00",
+   "P&L (Adj. Pre TC)": "45952.43",
+   "Daily P&L": "1449.44"
+  },
+  "inputs": [
+   [
+    "Contract Type",
+    "TC In/TC Out",
+    "ro"
+   ],
+   [
+    "Business Type",
+    "Tankers",
+    "ro"
+   ],
+   [
+    "Vessel",
+    "GOLDEN VIOLET",
+    "ro"
+   ],
+   [
+    "Vessel Type",
+    "SMALL TANKER",
+    "ro"
+   ],
+   [
+    "CP Date",
+    "01-12-2026",
+    "ro"
+   ],
+   [
+    "TC No.",
+    "GV260026",
+    "ro"
+   ],
+   [
+    "Ops PIC",
+    "128",
+    "ro"
+   ],
+   [
+    "Sheet",
+    "SHEET 01",
+    "ro"
+   ],
+   [
+    "Date",
+    "",
+    "ro"
+   ],
+   [
+    "Trip TC",
+    "TRIP-A",
+    "rw"
+   ],
+   [
+    "Period",
+    "30 days",
+    "rw"
+   ],
+   [
+    "No. of Trips",
+    "1",
+    "rw"
+   ],
+   [
+    "CP Type",
+    "",
+    "ro"
+   ],
+   [
+    "Law / Arbitration",
+    "",
+    "ro"
+   ],
+   [
+    "Charterers' Address",
+    "12/F, HARBOUR CENTRE, 25 HARBOUR ROAD, WAN CHAI, HONG KONG, Hong Kong, Hong Kong",
+    "ro"
+   ],
+   [
+    "Laycan From/To *",
+    "01-12-2026",
+    "ro"
+   ],
+   [
+    "Laycan From/To *",
+    "03-12-2026",
+    "ro"
+   ],
+   [
+    "X-rate to USD",
+    "1.00000",
+    "rw"
+   ],
+   [
+    "Hire Fixed Period PDPR",
+    "6500.00",
+    "ro"
+   ],
+   [
+    "Del Port/Range *",
+    "SGP RANGE",
+    "rw"
+   ],
+   [
+    "Re-Del Port/Range *",
+    "KAN RANGE",
+    "rw"
+   ],
+   [
+    "Ballast Bonus ($)",
+    "0.00",
+    "rw"
+   ],
+   [
+    "CVE/Month ($)",
+    "1500.00",
+    "rw"
+   ],
+   [
+    "ILOHC *",
+    "5000",
+    "rw"
+   ],
+   [
+    "AD Comm (%)",
+    "3.75",
+    "rw"
+   ],
+   [
+    "Brokerage (%)",
+    "1.25",
+    "rw"
+   ],
+   [
+    "",
+    "04-12-2026 07:07",
+    "rw"
+   ],
+   [
+    "",
+    "31-12-2026 00:00",
+    "rw"
+   ],
+   [
+    "",
+    "26.7035",
+    "ro"
+   ],
+   [
+    "",
+    "6500.00",
+    "rw"
+   ],
+   [
+    "",
+    "173572.55",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "ro"
+   ],
+   [
+    "Laycan From/To",
+    "",
+    "rw"
+   ],
+   [
+    "Laycan From/To",
+    "",
+    "rw"
+   ],
+   [
+    "X-rate to USD",
+    "1",
+    "rw"
+   ],
+   [
+    "Del Port/Range",
+    "KAN",
+    "rw"
+   ],
+   [
+    "Re-Del Port/Range",
+    "SGP",
+    "rw"
+   ],
+   [
+    "Ballast Bonus ($)",
+    "",
+    "rw"
+   ],
+   [
+    "CVE/Month ($)",
+    "",
+    "rw"
+   ],
+   [
+    "ILOHC",
+    "",
+    "rw"
+   ],
+   [
+    "AD Comm (%)",
+    "3.75",
+    "rw"
+   ],
+   [
+    "Brokerage (%)",
+    "1.25",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "5",
+    "rw"
+   ],
+   [
+    "",
+    "7000.00",
+    "rw"
+   ],
+   [
+    "",
+    "35000.00",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "ro"
+   ],
+   [
+    "TC expense 1 add to total",
+    "false",
+    "rw"
+   ],
+   [
+    "TC expense 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Other income 1 description",
+    "",
+    "rw"
+   ],
+   [
+    "Other income 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Final Hire-age Vendor",
+    "CH0005",
+    "rw"
+   ],
+   [
+    "TC In hire 1 add comm vendor",
+    "",
+    "rw"
+   ],
+   [
+    "TC In hire 1 owner side broker vendor",
+    "",
+    "rw"
+   ],
+   [
+    "Master's Name",
+    "",
+    "ro"
+   ],
+   [
+    "Vessel Code",
+    "587",
+    "ro"
+   ],
+   [
+    "IMO Number",
+    "9689043",
+    "ro"
+   ],
+   [
+    "Year Built",
+    "2022",
+    "ro"
+   ],
+   [
+    "Flag",
+    "Liberia",
+    "ro"
+   ],
+   [
+    "Summer DWT (MT)",
+    "19998.00",
+    "ro"
+   ],
+   [
+    "Summer Draft (M)",
+    "",
+    "ro"
+   ],
+   [
+    "LOA (M)",
+    "",
+    "ro"
+   ],
+   [
+    "Extreme Breadth (M)",
+    "",
+    "ro"
+   ],
+   [
+    "GRT",
+    "13200",
+    "ro"
+   ],
+   [
+    "NRT",
+    "9240",
+    "ro"
+   ],
+   [
+    "Cargo Tank Capacity (CBM)",
+    "",
+    "ro"
+   ],
+   [
+    "No. of Grades (Double V/V Seg)",
+    "",
+    "ro"
+   ],
+   [
+    "No. of Cargo Pump (Main)",
+    "",
+    "ro"
+   ],
+   [
+    "Total SBT Capacity (CBM)",
+    "",
+    "ro"
+   ],
+   [
+    "Cargo Pump Main Cap (CBM/HR)",
+    "",
+    "ro"
+   ],
+   [
+    "From",
+    "",
+    "rw"
+   ],
+   [
+    "Date/Time",
+    "",
+    "rw"
+   ],
+   [
+    "Notes",
+    "",
+    "rw"
+   ],
+   [
+    "To",
+    "",
+    "rw"
+   ],
+   [
+    "Date/Time",
+    "",
+    "rw"
+   ],
+   [
+    "Notes",
+    "",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 amount",
+    "",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 notes",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "0.00",
+    "ro"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "",
+    "rw"
+   ],
+   [
+    "",
+    "0.00",
+    "ro"
+   ],
+   [
+    "Wind Force",
+    "",
+    "ro"
+   ],
+   [
+    "Speed Laden (kts)",
+    "",
+    "ro"
+   ],
+   [
+    "Speed Ballast (kts)",
+    "",
+    "ro"
+   ],
+   [
+    "CP Speed",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Laden (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Laden (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Ballast (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Ballast (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Ldg (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Ldg (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Disch (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Disch (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "FO Cons Idle (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "DO Cons Idle (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "Load Rate (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "Disch Rate (MT/day)",
+    "",
+    "ro"
+   ],
+   [
+    "More Info",
+    "",
+    "ro"
+   ]
+  ],
+  "selects": [
+   [
+    "Chartering team",
+    "Pacific",
+    "rw"
+   ],
+   [
+    "Chartering PIC",
+    "128",
+    "rw"
+   ],
+   [
+    "Charterer",
+    "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+    "rw"
+   ],
+   [
+    "Hire currency",
+    "USD",
+    "rw"
+   ],
+   [
+    "Add Comm Vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Charterers side Broker Vendor",
+    "Select from list",
+    "ro"
+   ],
+   [
+    "Brokerage paid by",
+    "Owner",
+    "ro"
+   ],
+   [
+    "Hire Income Vendor",
+    "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+    "rw"
+   ],
+   [
+    "Hire currency",
+    "USD",
+    "rw"
+   ],
+   [
+    "Brokerage paid by",
+    "Select",
+    "rw"
+   ],
+   [
+    "TC expense 1 description",
+    "Select from",
+    "rw"
+   ],
+   [
+    "TC expense 1 account",
+    "Select from",
+    "rw"
+   ],
+   [
+    "TC expense 1 vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Other income 1 vendor",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 type",
+    "Select",
+    "rw"
+   ],
+   [
+    "Pre-TC expense 1 description",
+    "Select from list",
+    "rw"
+   ],
+   [
+    "Delivery bunker grade",
+    "VLSFO",
+    "rw"
+   ],
+   [
+    "Redelivery bunker grade",
+    "VLSFO",
+    "rw"
+   ]
+  ],
+  "buttons": [
+   "Add TC In Hire Recap",
+   "Recap Identifiers",
+   "Pacific",
+   "128",
+   "Select",
+   "CP Information",
+   "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+   "TC Details",
+   "USD",
+   "Select from list",
+   "Select from list",
+   "Owner",
+   "CHIMBUSCO PAN NATION PETRO-CHEMICAL CO., LTD. ( CH0005 )",
+   "Add Bunkers",
+   "Add Reason",
+   "Remove",
+   "USD",
+   "Select",
+   "Add Bunkers",
+   "Add Reason",
+   "Add Period (Extension)",
+   "TC Expenses",
+   "Select from",
+   "Select from",
+   "Select from list",
+   "Select from list",
+   "Vessel Particulars",
+   "Full Vessel Particulars",
+   "Pre-TC Details",
+   "Select",
+   "Select from list",
+   "Bunkers",
+   "VLSFO",
+   "VLSFO",
+   "TC Terms for Voyage",
+   "Additional Info & Documents",
+   "Revenue",
+   "Expenses",
+   "P&L",
+   "Save",
+   "Submit",
+   "Back"
+  ]
+ },
+ "afterBlocks": [
+  [
+   "04-12-2026 07:07",
+   "31-12-2026 00:00",
+   "26.7035",
+   "6500.00",
+   "173572.55"
+  ],
+  [
+   "",
+   "",
+   "5",
+   "7000.00",
+   "35000.00"
+  ]
+ ],
+ "requests": [
+  {
+   "url": "http://127.0.0.1:5321/api/internal-user/vc/ops-tc/5/cost-sheets/6",
+   "method": "POST",
+   "body": "{\"contractType\":\"tcinout\",\"header\":{\"tripTc\":\"TRIP-A\",\"period\":\"30 days\",\"noOfTrip\":\"1\",\"totalDays\":\"31.7035\",\"totalEarning\":\"45952.43\",\"hireFixPer\":\"6500.00\",\"addComm\":\"3.75\",\"brokerComm\":\"1.25\",\"exchangeRate\":\"1.00000\",\"cveMonth\":\"1500.00\",\"ilohcUsd\":\"5000\"},\"trips\":[{\"slave1Id\":17,\"randomId\":\"40381\",\"tripTc\":\"TRIP-A\",\"period\":\"30 days\",\"noOfTrip\":\"1\",\"cpDate\":\"01-12-2026\",\"cpType\":\"\",\"charterers\":\"CH0005\",\"dailyGrossHire\":\"6500.00\",\"hireFixPer\":\"6500.00\",\"exchangeCurrency\":\"USD\",\"exchangeRate\":\"1.00000\",\"addCommPct\":\"3.75\",\"brokerCommPct\":\"1.25\",\"ballastBonus\":\"0.00\",\"cveMonth\":\"1500.00\",\"ilohcAmt\":\"5000\",\"delHfoMt\":\"\",\"delHfoUsd\":\"\",\"delMgoMt\":\"\",\"delMgoUsd\":\"\",\"reDelHfoMt\":\"\",\"reDelHfoUsd\":\"\",\"reDelMgoMt\":\"\",\"reDelMgoUsd\":\"\",\"tcFinalHireage\":\"158526.66\",\"totalExp\":\"158526.66\",\"tcDeliveryPort\":\"SGP\",\"tcRedeliveryPort\":\"KAN\",\"tcCpNumber\":\"GV260026\",\"addCommVendor\":\"\",\"brokerCommVendor\":\"\",\"ttlRevVendor\":\"CH0005\",\"hirePeriods\":[{\"delDate\":\"04-12-2026 07:07\",\"reDelDate\":\"31-12-2026 00:00\",\"days\":\"26.7035\",\"hireRate\":\"6500.00\",\"amount\":\"173572.55\",\"randomId\":\"16862\"}],\"hireIncome\":\"208572.55\",\"tcDays\":\"31.7035\",\"offHireDays\":\"0\",\"utilisationDays\":\"31.7035\",\"netTcDays\":\"31.7035\",\"netHirePerDay\":\"6249.91\",\"delHfoAmt\":\"0.00\",\"delMdoAmt\":\"0.00\",\"reDelHfoAmt\":\"0.00\",\"reDelMdoAmt\":\"0.00\",\"delBunkerTotal\":\"0.00\",\"reDelBunkerTotal\":\"0.00\",\"bunkerDiffAmt\":\"0.00\",\"addCommAmt\":\"7821.47\",\"brokerCommAmt\":\"2607.16\",\"nettHire\":\"198143.92\",\"nettRev\":\"198143.92\",\"lessOffHire\":\"0.00\",\"cve\":\"1335.17\",\"nettHireInvoice\":\"204479.09\",\"totalRev\":\"204479.09\",\"voyageEarn\":\"45952.43\",\"profitPerDay\":\"1449.44\",\"extensionPeriods\":[{\"hirePeriods\":[{\"delDate\":\"\",\"reDelDate\":\"\",\"days\":\"5.0000\",\"hireRate\":\"7000\",\"amount\":\"35000.00\",\"randomId\":\"\"}],\"hireIncome\":\"35000.00\",\"tcDays\":\"5\",\"offHireDays\":\"0\",\"utilisationDays\":\"5\",\"netTcDays\":\"5\",\"netHirePerDay\":\"6650.00\",\"delHfoAmt\":\"0.00\",\"delMdoAmt\":\"0.00\",\"reDelHfoAmt\":\"0.00\",\"reDelMdoAmt\":\"0.00\",\"delBunkerTotal\":\"0.00\",\"reDelBunkerTotal\":\"0.00\",\"bunkerDiffAmt\":\"0.00\",\"addCommAmt\":\"1312.50\",\"brokerCommAmt\":\"437.50\",\"nettHire\":\"33250.00\",\"nettRev\":\"33250.00\",\"lessOffHire\":\"0.00\",\"cve\":\"0.00\",\"ballastBonus\":\"0.00\",\"ilohcAmt\":\"0.00\",\"nettHireInvoice\":\"33250.00\",\"totalRev\":\"33250.00\",\"voyageEarn\":\"33250.00\",\"profitPerDay\":\"6650.00\"}],\"delDate\":\"04-12-2026 07:07\",\"reDelDate\":\"31-12-2026 00:00\",\"otherIncome\":[{\"description\":\"\",\"amount\":\"\",\"vendor\":\"\"}],\"deliveryBunkers\":[{\"bunkerId\":\"29\",\"qty\":\"\",\"price\":\"\",\"amount\":\"0.00\",\"bunkerDate\":\"\",\"identity\":\"DEL\"}],\"redeliveryBunkers\":[{\"bunkerId\":\"29\",\"qty\":\"\",\"price\":\"\",\"amount\":\"0.00\",\"bunkerDate\":\"\",\"identity\":\"REDEL\"}],\"tcCpDate\":\"01-12-2026\",\"tcFinalVendor\":\"CH0005\",\"tcOffHireCveMonth\":\"\",\"tcOffHireCveAmt\":\"0.00\",\"tcBunkerOnOwner\":\"\",\"tcLessOffHire\":\"0.00\",\"tcIlohc\":\"5000\",\"awrpCost\":\"\",\"offHires\":[{\"reason\":\"\",\"from\":\"\",\"to\":\"\",\"days\":\"\",\"hireRate\":\"\",\"amount\":\"\"}],\"otherExpenses\":[{\"expenseTypeId\":\"\",\"description\":\"\",\"addToTotal\":false,\"amount\":\"\",\"vendor\":\"\"}],\"itinerary\":{\"from\":{\"place\":\"\",\"date\":\"\",\"notes\":\"\"},\"to\":{\"place\":\"\",\"date\":\"\",\"notes\":\"\"}},\"itineraryExpenses\":[{\"expenseType\":\"\",\"description\":\"\",\"amount\":\"\",\"notes\":\"\"}],\"otherIncomeTotal\":\"0\",\"tcInExpenses\":{\"recapSource\":\"snapshot\",\"cpDate\":\"01-12-2026\",\"contractRef\":\"\",\"deliveryPort\":\"SGP\",\"redeliveryPort\":\"KAN\",\"hires\":[{\"deliveryDate\":\"04-12-2026 07:07\",\"redeliveryDate\":\"31-12-2026 00:00\",\"voyageDays\":\"26.7035\",\"dailyHire\":\"6000\",\"hireage\":\"160220.82\",\"ballastBonus\":\"\",\"grossHireage\":\"160220.82\",\"addCommPct\":\"3.75\",\"addCommAmt\":\"6008.28\",\"addCommVendor\":\"\",\"brokerCommPct\":\"1.25\",\"brokerCommAmt\":\"2002.76\",\"brokerVendor\":\"\",\"nettHireage\":\"152209.78\",\"cveMonth\":\"1500\",\"cveAmt\":\"1316.88\",\"randomId\":\"\",\"hireRate\":\"6000\"}],\"deliveryBunkers\":[{\"bunkerId\":\"29\",\"qty\":\"\",\"price\":\"\",\"amount\":\"\",\"bunkerDate\":\"\",\"identity\":\"DEL\"}],\"redeliveryBunkers\":[{\"bunkerId\":\"29\",\"qty\":\"\",\"price\":\"\",\"amount\":\"\",\"bunkerDate\":\"\",\"identity\":\"REDEL\"}],\"offHires\":[{\"reason\":\"\",\"from\":\"\",\"to\":\"\",\"days\":\"\",\"hireRate\":\"6500.00\",\"amount\":\"0.00\",\"bunkers\":[],\"bunkersOpen\":false,\"vendorId\":\"\"}],\"offHireCveMonth\":\"\",\"bunkerOnOwner\":\"\",\"ilohc\":\"5000\",\"awrpCost\":\"\",\"finalVendor\":\"CH0005\",\"finalHireage\":\"158526.66\",\"offHireCveAmt\":\"0.00\",\"lessOffHire\":\"0.00\",\"recapVersion\":1,\"identifiers\":{\"contractType\":\"tcin\",\"businessType\":\"Tankers\",\"vessel\":\"GOLDEN VIOLET\",\"vesselType\":\"SMALL TANKER\",\"cpDate\":\"01-12-2026\",\"charteringTeam\":\"1\",\"charteringPic\":\"128\",\"opsPic\":\"128\"},\"cp\":{\"cpType\":\"\",\"lawArbit\":\"\",\"headOwners\":\"\",\"address\":\"\"},\"terms\":{\"laycanFrom\":\"01-12-2026\",\"laycanTo\":\"03-12-2026\",\"exchangeCurrency\":\"USD\",\"exchangeRate\":\"1.00000\",\"delRangePort\":\"SGP\",\"reDelRange\":\"KAN\",\"ballastBonus\":\"\",\"cveMonth\":\"1500\",\"ilohcUsd\":\"5000\",\"addComm\":\"3.75\",\"brokerComm\":\"1.25\",\"broCommPayable\":\"\",\"laycan\":\"\",\"hireCurrency\":\"USD\",\"xrate\":\"1.00000\",\"delPort\":\"SGP\",\"reDelPort\":\"KAN\",\"ilohc\":\"5000\",\"adComm\":\"3.75\",\"brokerage\":\"1.25\",\"brokeragePaidBy\":\"\"},\"periods\":[{\"terms\":{\"laycanFrom\":\"01-12-2026\",\"laycanTo\":\"03-12-2026\",\"exchangeCurrency\":\"USD\",\"exchangeRate\":\"1.00000\",\"delRangePort\":\"SGP\",\"reDelRange\":\"KAN\",\"ballastBonus\":\"\",\"cveMonth\":\"1500\",\"ilohcUsd\":\"5000\",\"addComm\":\"3.75\",\"brokerComm\":\"1.25\",\"broCommPayable\":\"\",\"laycan\":\"\",\"hireCurrency\":\"USD\",\"xrate\":\"1.00000\",\"delPort\":\"SGP\",\"reDelPort\":\"KAN\",\"ilohc\":\"5000\",\"adComm\":\"3.75\",\"brokerage\":\"1.25\",\"brokeragePaidBy\":\"\"},\"hires\":[{\"deliveryDate\":\"04-12-2026 07:07\",\"redeliveryDate\":\"31-12-2026 00:00\",\"voyageDays\":\"26.7035\",\"dailyHire\":\"6000\",\"hireage\":\"160220.83\",\"ballastBonus\":\"\",\"grossHireage\":\"160220.83\",\"addCommPct\":\"3.75\",\"addCommAmt\":\"6008.28\",\"addCommVendor\":\"\",\"brokerCommPct\":\"1.25\",\"brokerCommAmt\":\"2002.76\",\"brokerVendor\":\"\",\"nettHireage\":\"152209.79\",\"cveMonth\":\"1500\",\"cveAmt\":\"1316.88\",\"randomId\":\"\",\"hireRate\":\"6000\"}],\"offHires\":[{\"reason\":\"\",\"from\":\"\",\"to\":\"\",\"days\":\"\",\"hireRate\":\"6500.00\",\"amount\":\"0.00\",\"bunkers\":[],\"bunkersOpen\":false,\"vendorId\":\"\"}]}],\"expenses\":[{\"description\":\"\",\"account\":\"\",\"notes\":\"\",\"addToTotal\":false,\"amount\":\"\",\"customer\":\"\"}],\"vesselParticulars\":{\"mastersName\":\"\",\"masterName\":\"\",\"vesselCode\":\"587\",\"imoNo\":\"9689043\",\"yearBuild\":\"2022\",\"flag\":\"Liberia\",\"flag1\":\"Liberia\",\"summerDwt\":\"19998.00\",\"summerDraft\":\"\",\"loa1\":\"\",\"loa\":\"\",\"breadth\":\"\",\"extremeBreadth\":\"\",\"grossTonn\":\"13200\",\"grt\":\"13200\",\"netTonn\":\"9240\",\"nrt\":\"9240\",\"cargoTankCap\":\"\",\"cargoTkCap\":\"\",\"noOfGrades\":\"\",\"noOfCargoPumps\":\"\",\"noOfCargoPump\":\"\",\"totalSbtCap\":\"\",\"sbtCap\":\"\",\"cargoPumpCap\":\"\",\"cargoPpCap\":\"\"},\"preTc\":{\"itinerary\":{\"from\":{\"place\":\"\",\"dateTime\":\"\",\"notes\":\"\"},\"to\":{\"place\":\"\",\"dateTime\":\"\",\"notes\":\"\"}},\"expenses\":[{\"ownerCharterer\":\"\",\"description\":\"\",\"amount\":\"\",\"notes\":\"\"}]},\"voyageTerms\":{\"windForce\":\"\",\"speedLaden\":\"\",\"speedBallast\":\"\",\"cpSpeed\":\"\",\"foConsLaden\":\"\",\"doConsLaden\":\"\",\"foConsBallast\":\"\",\"doConsBallast\":\"\",\"foConsLdg\":\"\",\"doConsLdg\":\"\",\"foConsDisch\":\"\",\"doConsDisch\":\"\",\"foConsIdle\":\"\",\"doConsIdle\":\"\",\"loadRate\":\"\",\"dischRate\":\"\"},\"additionalInfo\":\"\",\"documents\":[],\"attachmentFiles\":[],\"ballastBonus\":\"\",\"hirePayable\":\"158526.67\",\"bunkerDifferential\":\"0.00\",\"grossHireExpense\":\"158526.67\",\"netHireExpense\":\"158526.67\",\"recapProvenance\":\"edited\"},\"tcPeriodExtensions\":[{\"terms\":{\"laycanFrom\":\"\",\"laycanTo\":\"\",\"exchangeCurrency\":\"USD\",\"exchangeRate\":\"1\",\"delRangePort\":\"KAN\",\"reDelRange\":\"SGP\",\"ballastBonus\":\"\",\"cveMonth\":\"\",\"ilohcUsd\":\"\",\"addComm\":\"3.75\",\"brokerComm\":\"1.25\",\"broCommPayable\":\"\"},\"hirePeriods\":[{\"delDate\":\"\",\"reDelDate\":\"\",\"days\":\"5\",\"hireRate\":\"7000\",\"amount\":\"35000.00\",\"randomId\":\"\"}],\"offHires\":[{\"reason\":\"\",\"from\":\"\",\"to\":\"\",\"days\":\"\",\"hireRate\":\"\",\"amount\":\"\",\"vendorId\":\"\",\"bunkers\":[],\"bunkersOpen\":false}]}]}],\"finalStatus\":0}"
+  }
+ ],
+ "errors": []
+}

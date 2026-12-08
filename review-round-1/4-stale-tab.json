@@ -1,0 +1,31 @@
+{
+ "steps": [
+  [
+   "A confirm",
+   "× Confirmation Are you sure you have checked each entry ? Cancel OK"
+  ],
+  [
+   "A alert",
+   "× Success TC Worksheet submitted successfully. OK"
+  ],
+  [
+   "B confirm",
+   "× Confirmation Are you sure you have checked each entry ? Cancel OK"
+  ],
+  [
+   "B alert",
+   "× Error This TC Worksheet sheet is closed. Re-open it first. OK"
+  ]
+ ],
+ "responses": [
+  {
+   "tab": "B",
+   "status": 400,
+   "body": "{\"message\":\"This TC Worksheet sheet is closed. Re-open it first.\"}"
+  }
+ ],
+ "titleA": "Update TC Cost Sheet — SHEET 01",
+ "titleB": "Update TC Cost Sheet — SHEET 01",
+ "urlB": "http://127.0.0.1:5321/internal-user/vc/ops-tc/cost-sheet?comid=5&cost_sheet_id=6&page=1",
+ "errorBanner": "This TC Worksheet sheet is closed. Re-open it first."
+}

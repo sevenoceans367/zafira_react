@@ -118,7 +118,8 @@ function VendorField({ label, value, options, onChange, disabled = false, note =
  * TC Ops worksheet ("TC Cost Sheet") in the SOPF Edit TC Recap layout: sections on the left, Revenue / Expenses /
  * P&L on the right, the Spot Ops worksheet footer. Fields, maths and save stay the worksheet's (useTcCalcForm).
  *
- * onSave(payload, finalStatus) saves the sheet; validate(payload) returns blocking messages.
+ * onSave(payload, { finalStatus, reopen }) saves the sheet: Save { finalStatus: 0 }, Submit { finalStatus: 1 },
+ * Re-Open on a closed sheet { finalStatus: 0, reopen: true }. validate(payload) returns blocking messages.
  */
 export default function TcWorksheetView({
   initialDetail,
@@ -353,7 +354,7 @@ export default function TcWorksheetView({
 
     setSaving(true);
     try {
-      await onSave(payload, finalStatus);
+      await onSave(payload, { finalStatus, reopen: sheetClosed && finalStatus === 0 });
       // Clear overlay before alert — LoadingOverlay sits above the dialog and would block OK.
       setSaving(false);
       await alert({

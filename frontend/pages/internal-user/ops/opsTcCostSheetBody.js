@@ -1,3 +1,5 @@
+import { hasDateValue } from '../../../services/tcEstimates.js';
+
 /**
  * Worksheet header fields the Legacy save writes (updateTCCostSheetDetails F:25164-25176). Period Contract and
  * Chartering Team go on every row of the TC, so a tab left open must not write back values it loaded earlier.
@@ -22,6 +24,35 @@ function changedHeaderFields(form = {}, loaded = {}) {
     if (headerValue(key, form[key]) !== headerValue(key, loaded[key])) fields[key] = form[key] ?? '';
   }
   return fields;
+}
+
+/** The six header values as loaded with the sheet, sent as `payload.loadedHeader` on every save. */
+export function loadedWorksheetHeader(detail = {}) {
+  return Object.fromEntries(WORKSHEET_HEADER_KEYS.map((key) => [key, detail[key] == null ? '' : String(detail[key])]));
+}
+
+/** Rows with every `keys` date that is empty or the 01-01-1970 08:00 placeholder set to ''. */
+export function blankPlaceholderDates(rows, keys) {
+  if (!Array.isArray(rows)) return rows;
+  return rows.map((row) => {
+    const next = { ...row };
+    keys.forEach((key) => {
+      if (key in next && !hasDateValue(next[key])) next[key] = '';
+    });
+    return next;
+  });
+}
+
+/**
+ * The server stores an empty worksheet date as 01-01-1970 08:00. The worksheet shows such a date blank, and it is
+ * blanked before the form is built so the hire days are not counted from 1970.
+ */
+export function blankWorksheetDates(detail) {
+  return {
+    ...detail,
+    hirePeriods: blankPlaceholderDates(detail.hirePeriods, ['delDate', 'reDelDate']),
+    offHires: blankPlaceholderDates(detail.offHires, ['from', 'to']),
+  };
 }
 
 /**

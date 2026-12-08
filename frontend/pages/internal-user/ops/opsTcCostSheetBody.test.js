@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formToCostSheetBody } from './opsTcCostSheetBody.js';
+import {
+  blankPlaceholderDates,
+  blankWorksheetDates,
+  formToCostSheetBody,
+  loadedWorksheetHeader,
+} from './opsTcCostSheetBody.js';
 
 const sheetMeta = {
   header: { periodId: '0', totalDays: '348.6', totalEarning: '1000.00' },
@@ -82,5 +87,52 @@ describe('formToCostSheetBody Add Period (Extension)', () => {
     assert.deepEqual(cleared.trips[0].tcPeriodExtensions, []);
     const absent = formToCostSheetBody(savePayload(), sheetMeta);
     assert.equal(Object.hasOwn(absent.trips[0], 'tcPeriodExtensions'), false);
+  });
+});
+
+describe('loadedWorksheetHeader', () => {
+  it('keeps the six header values as loaded, as strings', () => {
+    const detail = {
+      delRangePort: 'SGP RANGE', reDelRange: '', charterer: 'CH0005', charteringTeam: 3, charteringPic1: null, periodId: 0,
+      tcNo: 'ignored',
+    };
+    assert.deepEqual(loadedWorksheetHeader(detail), {
+      delRangePort: 'SGP RANGE', reDelRange: '', charterer: 'CH0005', charteringTeam: '3', charteringPic1: '', periodId: '0',
+    });
+  });
+
+  it('lets an unchanged header go unsent and a changed one through', () => {
+    const detail = { delRangePort: 'SGP', reDelRange: 'KAN', charterer: 'CH1', charteringTeam: '3', charteringPic1: '7', periodId: '2' };
+    const loadedHeader = loadedWorksheetHeader(detail);
+    const same = formToCostSheetBody({ ...savePayload(detail), loadedHeader }, sheetMeta);
+    for (const key of Object.keys(loadedHeader)) assert.equal(Object.hasOwn(same.header, key), false, key);
+    const changed = formToCostSheetBody({ ...savePayload({ ...detail, reDelRange: 'JPN' }), loadedHeader }, sheetMeta);
+    assert.equal(changed.header.reDelRange, 'JPN');
+    assert.equal(Object.hasOwn(changed.header, 'delRangePort'), false);
+  });
+});
+
+describe('blankWorksheetDates', () => {
+  it('blanks the 01-01-1970 08:00 placeholder on hire and off-hire rows and keeps real dates', () => {
+    const detail = {
+      hirePeriods: [
+        { delDate: '01-01-1970 08:00', reDelDate: '01-01-1970 08:00', days: '10.0000', hireRate: '6500' },
+        { delDate: '04-12-2026 07:07', reDelDate: '31-12-2026 00:00' },
+      ],
+      offHires: [{ reason: 'Engine', from: '1970-01-01 08:00:00', to: '', days: '1.5' }],
+      tcNo: 'X',
+    };
+    const out = blankWorksheetDates(detail);
+    assert.deepEqual(out.hirePeriods[0], { delDate: '', reDelDate: '', days: '10.0000', hireRate: '6500' });
+    assert.deepEqual(out.hirePeriods[1], detail.hirePeriods[1]);
+    assert.equal(out.offHires[0].from, '');
+    assert.equal(out.offHires[0].days, '1.5');
+    assert.equal(out.tcNo, 'X');
+    assert.equal(detail.hirePeriods[0].delDate, '01-01-1970 08:00');
+  });
+
+  it('leaves missing lists and keys alone', () => {
+    assert.equal(blankPlaceholderDates(undefined, ['delDate']), undefined);
+    assert.deepEqual(blankPlaceholderDates([{ amount: '1' }], ['delDate']), [{ amount: '1' }]);
   });
 });

@@ -158,7 +158,8 @@ export function isEmptyExtension(period = {}) {
 /**
  * Add Period (Extension) blocks as saved: terms, Trip Schedule rows and Off Hire rows at the period's X-RATE.
  * An untouched block (isEmptyExtension) is left out, so it changes no total and is not saved. Trip Schedule rows
- * the server would drop (isKeptHireRow) are left out too, so the totals match what a reload shows.
+ * the server would drop (isKeptHireRow) are left out too, so the totals match what a reload shows; a block left
+ * with nothing once they are gone is left out as well.
  */
 export function extensionPeriodsForSave(extensions = []) {
   return (extensions || []).filter((period) => !isEmptyExtension(period)).map((period) => {
@@ -168,7 +169,7 @@ export function extensionPeriodsForSave(extensions = []) {
       hirePeriods: (period.hirePeriods || []).filter(isKeptHireRow).map((row) => resolveHirePeriod(row, xrate)),
       offHires: mergeOffHiresForCalc(period.offHires, xrate),
     };
-  });
+  }).filter((period) => !isEmptyExtension(period));
 }
 
 /** Loaded extensions (estimate detail) in the editable shape the recap uses. */

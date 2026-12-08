@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { fetchOpsTcCostSheet, saveOpsTcCostSheet } from '../../../services/opsTc.js';
 import { fetchTcEstimate } from '../../../services/tcEstimates.js';
-import TcCalculatePage from '../tc/TcCalculatePage.jsx';
-import { formToCostSheetBody } from './opsTcCostSheetBody.js';
+import TcWorksheetView from '../tc/TcWorksheetView.jsx';
+import { blankWorksheetDates, formToCostSheetBody, loadedWorksheetHeader } from './opsTcCostSheetBody.js';
 import styles from './OpsPages.module.css';
 
 const BACK_BY_PAGE = {
@@ -33,6 +33,7 @@ function costSheetToDetail(data) {
     period: header.period || trip.period || '',
     noOfTrip: header.noOfTrip || trip.noOfTrip || '',
     periodId: header.periodId || '',
+    operatorId: header.operatorId ?? '',
     contractType: header.contractType || '',
     hireFixPer: header.hireFixPer || trip.dailyGrossHire || '',
     addComm: header.addComm || trip.addCommPct || '',
@@ -65,7 +66,8 @@ function costSheetToDetail(data) {
 
 /**
  * Legacy updatecost_sheet_tc.php validation: the final hire-age vendor is required on trip 1 (U:1816), and an
- * expense row with a description and an amount needs its vendor (U:1748-1778).
+ * expense row with a description and an amount needs its vendor (U:1748-1778). The Operator is required
+ * (U:337).
  */
 export function worksheetVendorErrors(payload) {
   const errors = [];
@@ -74,15 +76,16 @@ export function worksheetVendorErrors(payload) {
   if (payload.contractType === 'tcinout' && payload.tcInExpenses && (!finalVendor || finalVendor === '0')) {
     errors.push('Select the Final Hire-age Vendor.');
   }
+  const operator = String(payload.form?.operatorId ?? '').trim();
+  if (payload.form && (!operator || operator === '0')) errors.push('Select the Operator.');
   (payload.otherExpenses || []).forEach((row, index) => {
     if (row.description && row.amount && !row.vendor) errors.push(`Select the vendor for TC expense row ${index + 1}.`);
   });
   return errors;
 }
 
-/** Ops TC Financials — reuses TcCalculatePage layout (updatetcestimatecal). */
+/** Ops TC Financials: the TC worksheet in the SOPF Edit TC Recap layout (TcWorksheetView). */
 export default function OpsTcCostSheetPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const comId = searchParams.get('comid') || searchParams.get('comId') || '';
   const costSheetId = searchParams.get('cost_sheet_id') || searchParams.get('costSheetId') || '';
@@ -131,6 +134,8 @@ export default function OpsTcCostSheetPage() {
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
             periodId: sheet.header?.periodId || estimate.periodId,
+            // Operator: the nomination's (chartering_estimate_tc_compare.OPERATOR), from the sheet GET.
+            operatorId: sheet.header?.operatorId ?? '',
           };
           // Legacy shows the master's TRIP_TC / PERIOD / NO_OF_TRIP (txtTripTC, txtPeriod, txtNoOfTrips);
           // slave1's *_EST copies hold '' / 0 because Legacy writes them from undefined variables.
@@ -141,7 +146,7 @@ export default function OpsTcCostSheetPage() {
             noOfTrip: detail.noOfTrip || '',
           };
         }
-        if (!cancelled) setInitialDetail(detail);
+        if (!cancelled) setInitialDetail(blankWorksheetDates(detail));
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load TC Cost Sheet.');
       } finally {
@@ -151,14 +156,18 @@ export default function OpsTcCostSheetPage() {
     return () => { cancelled = true; };
   }, [comId, costSheetId]);
 
-  const handleSave = useCallback(async (payload) => {
+  // Save { finalStatus: 0 } keeps the sheet open, Submit { finalStatus: 1 } closes it, Re-Open sends
+  // { finalStatus: 0, reopen: true }. The server refuses anything but Re-Open on a closed sheet (400 message shown).
+  // Header fields go only when changed against the values loaded with the sheet.
+  const handleSave = useCallback(async (payload, { finalStatus = 0, reopen = false } = {}) => {
     if (!sheetMeta) return;
-    const errors = worksheetVendorErrors(payload);
-    if (errors.length) throw new Error(errors.join(' '));
-    const body = formToCostSheetBody(payload, sheetMeta);
+    const body = formToCostSheetBody(
+      { ...payload, loadedHeader: loadedWorksheetHeader(initialDetail || {}) },
+      sheetMeta,
+      { finalStatus, reopen },
+    );
     await saveOpsTcCostSheet(comId, costSheetId, body);
-    navigate(`${backHref}?msg=0`);
-  }, [sheetMeta, comId, costSheetId, backHref, navigate]);
+  }, [sheetMeta, initialDetail, comId, costSheetId]);
 
   if (loading) {
     return (
@@ -189,18 +198,18 @@ export default function OpsTcCostSheetPage() {
       : `TC Cost Sheet — ${sheetLabel}`;
 
   return (
-    <TcCalculatePage
+    <TcWorksheetView
       key={`${comId}-${costSheetId}-${sheetMeta.tcOutId || 'new'}`}
       initialDetail={initialDetail}
       overrideTcOutId={sheetMeta.tcOutId || null}
       readOnly={readOnly}
+      sheetClosed={mode === 'closed'}
+      viewOnly={viewOnly}
+      sheetName={sheetLabel}
       listHref={backHref}
       pageTitle={title}
       onSave={handleSave}
-      hideEditFixture
-      stickyFooter
-      saveLabel="Submit"
-      worksheetVendors
+      validate={worksheetVendorErrors}
       vendorLocks={sheetMeta.vendorLocks || null}
     />
   );

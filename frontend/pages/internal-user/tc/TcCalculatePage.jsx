@@ -5,9 +5,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { useTcModule } from '../../../hooks/useTcModule.js';
 import { saveTcCalculation } from '../../../services/tcEstimates.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
-import WorksheetActionFooter from '../WorksheetActionFooter.jsx';
 import TcInHireRecapModal from './TcInHireRecapModal.jsx';
-import { shouldIncludeTcInInPayload } from './tcInRecapCalcs.js';
 import { displayHireAmount } from './tcPeriodAmounts.js';
 import {
   EMPTY_BUNKER,
@@ -19,136 +17,22 @@ import {
   updateRow,
 } from './tcCalcForm.js';
 import { useTcCalcForm } from './useTcCalcForm.js';
+import { OwnerRelatedSelect } from './TcWorksheetVendorFields.jsx';
 import styles from './TcPages.module.css';
 
-/**
- * A Legacy vendor picker (#selVendor: active vendors, value CODE, label "NAME ( CODE )").
- * A stored code that is no longer listed still shows, so a save never drops it silently.
- */
-function VendorSelect({ value, onChange, options, disabled = false, label }) {
-  const current = value == null ? '' : String(value);
-  const listed = !current || options.some((opt) => String(opt.id) === current);
-  return (
-    <select aria-label={label} value={current} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
-      <option value="">---Select from list---</option>
-      {listed ? null : <option value={current}>{current}</option>}
-      {options.map((opt, index) => (
-        <option key={`${index}-${opt.id}`} value={opt.id}>{opt.name}</option>
-      ))}
-    </select>
-  );
-}
-
-/**
- * Legacy worksheet TC In vendors: the final hire-age vendor (selTCVendor, required on trip 1, U:1816) and each
- * TC In hire's add comm / broker comm vendor (selTCAddCoVendor / selTCBroComVendor, U:1235-1338).
- */
-function TcInVendorFields({ tcIn, options, finalLocked, onChange }) {
-  const hires = tcIn?.hires || [];
-  const patchHire = (index, patch) => {
-    const patchRows = (rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
-    const periods = tcIn?.periods;
-    onChange({
-      hires: patchRows(hires),
-      // The Hire Recap popup opens from periods[0].hires and copies them back on Apply, so keep both in step.
-      ...(periods?.[0]?.hires
-        ? { periods: [{ ...periods[0], hires: patchRows(periods[0].hires) }, ...periods.slice(1)] }
-        : {}),
-    });
-  };
-  return (
-    <div style={{ marginTop: 12 }}>
-      <div className={styles.formGrid}>
-        <div className={styles.field}>
-          <label>Final Hire-age Vendor *</label>
-          <VendorSelect
-            label="Final Hire-age Vendor"
-            value={tcIn?.finalVendor}
-            options={options}
-            disabled={finalLocked}
-            onChange={(v) => onChange({ finalVendor: v })}
-          />
-          {finalLocked ? (
-            <span className={styles.muted}>Locked: a hire statement has been sent for approval.</span>
-          ) : null}
-        </div>
-      </div>
-      {hires.length ? (
-        <table className={styles.rowTable}>
-          <thead>
-            <tr><th>TC In hire</th><th>Add Comm Vendor</th><th>Owner side Broker Vendor</th></tr>
-          </thead>
-          <tbody>
-            {hires.map((row, index) => (
-              <tr key={`tcin-vendor-${index}`}>
-                <td>{`${row.deliveryDate || '—'} to ${row.redeliveryDate || '—'}`}</td>
-                <td>
-                  <VendorSelect
-                    label={`TC In hire ${index + 1} add comm vendor`}
-                    value={row.addCommVendor}
-                    options={options}
-                    onChange={(v) => patchHire(index, { addCommVendor: v })}
-                  />
-                </td>
-                <td>
-                  <VendorSelect
-                    label={`TC In hire ${index + 1} owner side broker vendor`}
-                    value={row.brokerVendor}
-                    options={options}
-                    onChange={(v) => patchHire(index, { brokerVendor: v })}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-    </div>
-  );
-}
-
-/** Legacy #selOwRel (owner-related cost, value LASER_CODE); free text saved earlier stays selectable. */
-function OwnerRelatedSelect({ value, onChange, options, label }) {
-  const current = value == null ? '' : String(value);
-  const listed = !current || options.some((opt) => String(opt.id) === current);
-  return (
-    <select aria-label={label} value={current} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Select</option>
-      {listed ? null : <option value={current}>{current}</option>}
-      {options.map((opt, index) => (
-        <option key={`${index}-${opt.id}`} value={opt.id}>{opt.name}</option>
-      ))}
-    </select>
-  );
-}
 function lookupName(list, id) {
   if (id == null || id === '') return '';
   const found = (list || []).find((opt) => String(opt.id) === String(id));
   return found?.name || String(id);
 }
 
-export default function TcCalculatePage({
-  initialDetail = null,
-  overrideTcOutId = null,
-  readOnly: readOnlyProp = null,
-  listHref: listHrefProp = null,
-  pageTitle = null,
-  onSave = null,
-  hideEditFixture = false,
-  stickyFooter = false,
-  saveLabel = 'Save Calculation',
-  // Voyage Worksheet only: Legacy updatecost_sheet_tc.php vendor pickers and their approval locks.
-  worksheetVendors = false,
-  vendorLocks = null,
-} = {}) {
+export default function TcCalculatePage() {
   const navigate = useNavigate();
   const { tcPath } = useTcModule();
   const { tcOutId: paramTcOutId } = useParams();
   const [searchParams] = useSearchParams();
-  const tcOutId = overrideTcOutId || paramTcOutId;
-  const readOnly = readOnlyProp != null
-    ? Boolean(readOnlyProp)
-    : searchParams.get('mode') === 'view';
+  const tcOutId = paramTcOutId;
+  const readOnly = searchParams.get('mode') === 'view';
   const {
     detail,
     lookups,
@@ -163,20 +47,18 @@ export default function TcCalculatePage({
     itineraryExpenseTotal,
     totals,
     isTcInOut,
-    vendorOptions,
     setCalcField,
     patchHirePeriod,
     patchBunker,
     patchOffHire,
     buildSavePayload,
-  } = useTcCalcForm({ initialDetail, tcOutId });
+  } = useTcCalcForm({ tcOutId });
   const [tcInOpen, setTcInOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const listHref = listHrefProp
-    || (searchParams.get('from') === 'ops-tc'
-      ? appPath('/internal-user/vc/ops-tc/in-ops-glance')
-      : tcPath());
+  const listHref = searchParams.get('from') === 'ops-tc'
+    ? appPath('/internal-user/vc/ops-tc/in-ops-glance')
+    : tcPath();
 
 
   const handleSave = async (event) => {
@@ -186,23 +68,19 @@ export default function TcCalculatePage({
     setError('');
     try {
       const payload = buildSavePayload();
-      if (onSave) {
-        await onSave(payload);
-      } else {
-        await saveTcCalculation(tcOutId, {
-          contractType: payload.contractType,
-          baseContractType: detail?.contractType || form.contractType || '',
-          calc: payload.calc,
-          hirePeriods: payload.hirePeriods,
-          otherIncome: payload.otherIncome,
-          otherExpenses: payload.otherExpenses,
-          offHires: payload.offHires,
-          itinerary: payload.itinerary,
-          itineraryExpenses: payload.itineraryExpenses,
-          tcInExpenses: payload.tcInExpenses,
-        });
-        navigate(`${tcPath()}?msg=0`);
-      }
+      await saveTcCalculation(tcOutId, {
+        contractType: payload.contractType,
+        baseContractType: detail?.contractType || form.contractType || '',
+        calc: payload.calc,
+        hirePeriods: payload.hirePeriods,
+        otherIncome: payload.otherIncome,
+        otherExpenses: payload.otherExpenses,
+        offHires: payload.offHires,
+        itinerary: payload.itinerary,
+        itineraryExpenses: payload.itineraryExpenses,
+        tcInExpenses: payload.tcInExpenses,
+      });
+      navigate(`${tcPath()}?msg=0`);
     } catch (err) {
       setError(err.message || 'Failed to save calculation.');
     } finally {
@@ -226,19 +104,16 @@ export default function TcCalculatePage({
     );
   }
 
-  const titleText = pageTitle
-    || `${readOnly ? 'View Estimate' : 'Edit Estimate'}${detail?.tcNo ? ` — ${detail.tcNo}` : ''}`;
-
-  const Footer = stickyFooter ? WorksheetActionFooter : 'div';
+  const titleText = `${readOnly ? 'View Estimate' : 'Edit Estimate'}${detail?.tcNo ? ` — ${detail.tcNo}` : ''}`;
 
   return (
-    <div className={`zafira-page ${styles.page} ${stickyFooter ? styles.worksheetPage : ''}`}>
-      {stickyFooter ? null : <TcFormHeaderActions listHref={listHref} disabled={saving} />}
+    <div className={`zafira-page ${styles.page}`}>
+      <TcFormHeaderActions listHref={listHref} disabled={saving} />
       {loading ? <LoadingOverlay active label="Loading calculation…" /> : null}
       {error ? <div className={styles.error}>{error}</div> : null}
       <h3 className={styles.title}>{titleText}</h3>
 
-      <form className={stickyFooter ? styles.worksheetForm : undefined} onSubmit={handleSave}>
+      <form onSubmit={handleSave}>
         <div className={readOnly ? styles.viewModeLock : undefined}>
         <div className={styles.headerBar}>
           <div className={styles.field}>
@@ -473,17 +348,6 @@ export default function TcCalculatePage({
                   <input className={styles.inputReadonly} readOnly value={totals.addCommAmt || ''} />
                 </div>
               </div>
-              {worksheetVendors ? (
-                <div className={styles.field}>
-                  <label>Add Comm Vendor</label>
-                  <VendorSelect
-                    label="Add Comm Vendor"
-                    value={form.calc.addCommVendor}
-                    options={vendorOptions}
-                    onChange={(v) => setCalcField('addCommVendor', v)}
-                  />
-                </div>
-              ) : null}
               <div className={styles.field}>
                 <label>Charterers side Broker Comm. (%)</label>
                 <div className={styles.pairFields}>
@@ -491,19 +355,6 @@ export default function TcCalculatePage({
                   <input className={styles.inputReadonly} readOnly value={totals.brokerCommAmt || ''} />
                 </div>
               </div>
-              {worksheetVendors ? (
-                <div className={styles.field}>
-                  <label>Charterers side Broker Vendor</label>
-                  {/* Legacy renders this picker readonly (updatecost_sheet_tc.php:775): it keeps the stored vendor. */}
-                  <VendorSelect
-                    label="Charterers side Broker Vendor"
-                    value={form.calc.brokerCommVendor}
-                    options={vendorOptions}
-                    onChange={() => {}}
-                    disabled
-                  />
-                </div>
-              ) : null}
               <div className={styles.field}>
                 <label>Net Hire (USD)</label>
                 <input className={styles.inputReadonly} readOnly value={totals.nettHire || ''} />
@@ -543,26 +394,11 @@ export default function TcCalculatePage({
                 <label>Net Hire to invoice (USD)</label>
                 <input className={styles.inputReadonly} readOnly value={totals.nettHireInvoice || ''} />
               </div>
-              {worksheetVendors ? (
-                <div className={styles.field}>
-                  <label>Hire Income Vendor</label>
-                  <VendorSelect
-                    label="Hire Income Vendor"
-                    value={form.calc.ttlRevVendor}
-                    options={vendorOptions}
-                    onChange={(v) => setCalcField('ttlRevVendor', v)}
-                    disabled={Boolean(vendorLocks?.hireIncome)}
-                  />
-                  {vendorLocks?.hireIncome ? (
-                    <span className={styles.muted}>Locked: a hire invoice has been sent for approval.</span>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
 
             <h4 className={styles.sectionTitle}>Other Income</h4>
             <table className={styles.rowTable}>
-              <thead><tr><th /><th>Description</th><th>Amount</th>{worksheetVendors ? <th>Vendor</th> : null}</tr></thead>
+              <thead><tr><th /><th>Description</th><th>Amount</th></tr></thead>
               <tbody>
                 {form.otherIncome.map((row, index) => (
                   <tr key={`inc-${index}`}>
@@ -595,19 +431,6 @@ export default function TcCalculatePage({
                         }))}
                       />
                     </td>
-                    {worksheetVendors ? (
-                      <td>
-                        <VendorSelect
-                          label={`Other income ${index + 1} vendor`}
-                          value={row.vendor}
-                          options={vendorOptions}
-                          onChange={(v) => setForm((prev) => ({
-                            ...prev,
-                            otherIncome: updateRow(prev.otherIncome, index, { vendor: v }),
-                          }))}
-                        />
-                      </td>
-                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -776,7 +599,6 @@ export default function TcCalculatePage({
               <thead>
                 <tr>
                   <th /><th>Type</th><th>Description</th><th>Add to TTL</th><th>Amount</th>
-                  {worksheetVendors ? <th>Vendor</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -837,19 +659,6 @@ export default function TcCalculatePage({
                         }))}
                       />
                     </td>
-                    {worksheetVendors ? (
-                      <td>
-                        <VendorSelect
-                          label={`TC expense ${index + 1} vendor`}
-                          value={row.vendor}
-                          options={vendorOptions}
-                          onChange={(v) => setForm((prev) => ({
-                            ...prev,
-                            otherExpenses: updateRow(prev.otherExpenses, index, { vendor: v }),
-                          }))}
-                        />
-                      </td>
-                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -878,17 +687,6 @@ export default function TcCalculatePage({
               </div>
             )}
 
-            {worksheetVendors && isTcInOut && shouldIncludeTcInInPayload(form.tcInExpenses) ? (
-              <TcInVendorFields
-                tcIn={form.tcInExpenses}
-                options={vendorOptions}
-                finalLocked={Boolean(vendorLocks?.finalHireage)}
-                onChange={(patch) => setForm((prev) => ({
-                  ...prev,
-                  tcInExpenses: { ...prev.tcInExpenses, ...patch },
-                }))}
-              />
-            ) : null}
 
             <div className={styles.formGrid} style={{ marginTop: 16 }}>
               <div className={styles.field}>
@@ -908,28 +706,26 @@ export default function TcCalculatePage({
         </div>
         </div>
 
-        <Footer className={stickyFooter ? styles.worksheetFooterBleed : styles.formActions}>
+        <div className={styles.formActions}>
           {!readOnly ? (
             <>
               <Button
                 type="submit"
-                variant={stickyFooter ? 'submit' : undefined}
-                label={saving ? 'Saving…' : saveLabel}
+                label={saving ? 'Saving…' : 'Save Calculation'}
                 disabled={saving}
               />
-              {!hideEditFixture && tcOutId ? (
+              {tcOutId ? (
                 <Button variant="outline" label="Edit Fixture" href={tcPath(`${tcOutId}/edit`)} disabled={saving} />
               ) : null}
             </>
           ) : null}
           <Button
-            variant={stickyFooter ? 'saveOutline' : 'outline'}
-            icon={stickyFooter ? 'chevron-left' : undefined}
-            label={stickyFooter || readOnly ? 'Back' : 'Cancel'}
+            variant="outline"
+            label={readOnly ? 'Back' : 'Cancel'}
             href={listHref}
             disabled={saving}
           />
-        </Footer>
+        </div>
       </form>
 
       <TcInHireRecapModal

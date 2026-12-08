@@ -9,6 +9,13 @@
   padding-bottom: 0;
 }
 
+/* TC Ops worksheet only (.wsPage; the TC Recap also uses .worksheetPage): the Off Hire "dd-mm-yyyy HH:MM" hint fits
+   the column (it was cut to "HH:M"). */
+.wsPage .offhireItem input[placeholder^='dd-mm-yyyy'] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 .worksheetForm {
   display: flex;
   flex: 1;
@@ -264,9 +271,34 @@
 .field textarea[readonly],
 .field input:disabled,
 .field select:disabled,
-.field textarea:disabled {
+.field textarea:disabled,
+.fgCell input:disabled,
+.fgCell select:disabled,
+.fgCell textarea:disabled {
   background: #f1f2f4 !important;
   color: #5b6472 !important;
+}
+
+/* A read-only field stays read-only when clicked: no focus ring, no text cursor. The text can still be selected. */
+.inputReadonly:focus,
+.field input[readonly]:focus,
+.field textarea[readonly]:focus,
+.fgCell input[readonly]:focus,
+.fgCell textarea[readonly]:focus,
+.miniTable input[readonly]:focus,
+.miniTable textarea[readonly]:focus,
+.revGrid input[readonly]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.inputReadonly,
+.field input[readonly],
+.field textarea[readonly],
+.fgCell input[readonly],
+.miniTable input[readonly],
+.revGrid input[readonly] {
+  cursor: default;
 }
 
 .viewFieldset {
@@ -1576,7 +1608,10 @@
 
 .viewModeLock .viewModeAllow,
 .viewModeLock .viewModeAllow *,
-.viewModeLock :global(button[aria-expanded]) {
+.viewModeLock :global(button[aria-expanded]),
+/* Section headers (<details><summary>, e.g. the TC In Hire Recap popup) still open and close in view mode. */
+.viewModeLock summary,
+.viewModeLock summary * {
   pointer-events: auto;
 }
 
@@ -3565,4 +3600,22 @@
 :global(button.estimate-field-error) {
   border-color: #e4483b !important;
   box-shadow: 0 0 0 2px rgba(228, 72, 59, 0.18);
+}
+
+/* TC Ops worksheet vendor pickers: a long vendor name truncates instead of widening the column on phones. */
+.wsVendorField {
+  contain: inline-size;
+}
+
+/* TC Ops worksheet TC In vendors: the hire's dates sit level with the vendor pickers. */
+.wsHireDates {
+  align-self: center;
+  font-size: 12px;
+  color: #374151;
+}
+
+/* TC Ops worksheet: the Final Hire-age Vendor takes a full row so a long vendor name fits. */
+.wsFinalVendor {
+  grid-column: 1 / -1;
+  max-width: 560px;
 }

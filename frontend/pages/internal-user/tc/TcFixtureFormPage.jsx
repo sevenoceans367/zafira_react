@@ -70,6 +70,7 @@ import {
   savedExpenseTypeId,
   seedVendorOnCharterer,
 } from './tcRecapExpenses.js';
+import { normalizeCharteringTeam } from './tcRecapUi.jsx';
 import styles from './TcPages.module.css';
 
 const EMPTY_BUNKER = { bunkerId: '', qty: '', price: '', amount: '', bunkerDate: '' };
@@ -292,15 +293,6 @@ const OWNER_CHARTERER_OPTIONS = [
   { id: 'Owner', name: 'Owner' },
   { id: 'Charterer', name: 'Charterer' },
 ];
-
-/** Active Chartering Team ids (legacy CHARTERING_PIC codes). */
-const CHARTERING_TEAM_IDS = new Set(['6', '8', '4', '1']);
-
-function normalizeCharteringTeam(value) {
-  const id = value == null ? '' : String(value).trim();
-  if (!id || id === '0' || !CHARTERING_TEAM_IDS.has(id)) return '';
-  return id;
-}
 
 function TableCardSelect({
   options = [],

@@ -150,7 +150,7 @@ export default function CardSelect({
               className={`${styles.menuItem} ${selectedOption ? styles.menuItemSelected : ''}`}
               onClick={() => handleSelect(option.id)}
             >
-              <span>{option.name}</span>
+              <span title={option.name}>{option.name}</span>
               {selectedOption ? <i className={`bi bi-check2 ${styles.check}`} aria-hidden /> : null}
             </button>
           );

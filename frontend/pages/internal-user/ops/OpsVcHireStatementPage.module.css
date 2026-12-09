@@ -18,12 +18,16 @@
   --hs-page-bg: #f4f5f7;
   --hs-line: #eceef2;
   --hs-line-strong: #d8dce3;
-  --hs-field-border: #dfe1e6;
-  --hs-field-bg: #f8f9fa;
-  --hs-field-bg-ro: #f0f1f4;
+  /* Field look shared with TC Recap and the worksheets: white editable boxes,
+     grey read-only boxes with readable text. */
+  --hs-field-border: #e5e7eb;
+  --hs-field-bg: #fff;
+  --hs-field-bg-ro: #f1f2f4;
+  --hs-readonly-text: #5b6472;
+  --hs-negative: #c62828;
   --hs-text-dark: #1b2733;
   --hs-title-grey: #474c54;
-  --hs-label-grey: #8a93a0;
+  --hs-label-grey: #6b7280;
   --hs-placeholder: #8d93a0;
   position: relative;
   width: 100%;
@@ -300,6 +304,8 @@
 .textarea {
   min-height: 70px;
   resize: vertical;
+  /* Grow with the text so long entries are not cut off (Chrome/Edge; others keep the fixed height). */
+  field-sizing: content;
 }
 
 .textareaSmall {
@@ -307,9 +313,17 @@
 }
 
 .input:read-only,
+.textarea:read-only,
 .readonlyBox {
-  color: var(--hs-placeholder);
+  color: var(--hs-readonly-text);
   background: var(--hs-field-bg-ro);
+}
+
+/* Amounts below zero. */
+.negative,
+.input.negative,
+.tsv.negative {
+  color: var(--hs-negative);
 }
 
 .readonlyBox {
@@ -322,7 +336,7 @@
 
 .compact label,
 .compact .fieldLabel {
-  font-size: 9.5px;
+  font-size: 10.5px;
   margin-bottom: 1px;
 }
 
@@ -535,7 +549,7 @@
 }
 
 .hdLabel {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -814,12 +828,25 @@
   grid-template-columns: 1fr 1fr 1fr 1.6fr 1fr;
 }
 
+.colsHold {
+  grid-template-columns: 1.6fr 1fr 60px;
+}
+
+.colsSurvey {
+  grid-template-columns: 1.6fr 180px 1fr 60px;
+}
+
+.colsSurvey.adjRow {
+  align-items: center;
+}
+
 .colsBunker {
   grid-template-columns: 1.3fr 1fr 1fr 1fr 60px;
 }
 
 .adjRow .input,
 .adjRow .textarea,
+.adjRow .cardSelect,
 .adjHead + .adjRow .cardSelect {
   width: 100%;
 }
@@ -922,7 +949,7 @@
 
 .ovalToggle .input:disabled {
   background: var(--hs-field-bg-ro);
-  color: var(--hs-placeholder);
+  color: var(--hs-readonly-text);
   cursor: not-allowed;
 }
 
@@ -999,7 +1026,7 @@
   display: grid;
   grid-template-columns: 1.4fr 1.1fr 1.1fr 0.55fr 0.65fr 0.8fr 0.85fr 60px;
   gap: 8px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1354,7 +1381,7 @@
 
 .historyTable th {
   text-align: left;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1369,6 +1396,14 @@
   color: var(--hs-title-grey);
   white-space: nowrap;
   vertical-align: middle;
+}
+
+.historyTable td.negative {
+  color: var(--hs-negative);
+}
+
+.docsDropzone {
+  max-width: 640px;
 }
 
 .historyEmpty {
@@ -1464,6 +1499,8 @@
   }
 
   .colsOthless,
+  .colsHold,
+  .colsSurvey,
   .colsBunker,
   .offhireRow,
   .offhireHead {
@@ -1494,6 +1531,8 @@
   .colsAdjustment,
   .colsCve,
   .colsOthless,
+  .colsHold,
+  .colsSurvey,
   .colsBunker,
   .offhireRow,
   .offhireHead {

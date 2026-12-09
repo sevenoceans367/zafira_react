@@ -1,6 +1,0 @@
-node_modules/
-dist/
-php/
-.DS_Store
-backend/.dev-sessions.json
-.env

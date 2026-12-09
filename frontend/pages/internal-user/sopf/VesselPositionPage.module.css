@@ -340,3 +340,14 @@
     font-size: 11.5px;
   }
 }
+
+/* Dark: Leaflet's white click popup. */
+:global(:root[data-theme='dark']) .map :global(.leaflet-popup-content-wrapper),
+:global(:root[data-theme='dark']) .map :global(.leaflet-popup-tip) {
+  background: var(--dk-surface-3);
+  color: var(--dk-text);
+}
+
+:global(:root[data-theme='dark']) .map :global(.leaflet-container a.leaflet-popup-close-button) {
+  color: var(--dk-text-3);
+}

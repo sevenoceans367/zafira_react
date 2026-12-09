@@ -824,7 +824,7 @@
 }
 
 .tileGrey .stLabel {
-  color: var(--fi-text-light);
+  color: light-dark(var(--fi-text-light), var(--dk-text-2)); /* theme: fixed */
 }
 
 .stValue {

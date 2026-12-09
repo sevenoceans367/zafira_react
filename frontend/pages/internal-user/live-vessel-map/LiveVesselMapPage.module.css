@@ -473,22 +473,22 @@
 
 .mapWrapDark :global(.leaflet-control-attribution) {
   background: rgba(11, 19, 35, 0.72);
-  color: light-dark(#8a93a2, var(--dk-text-3));
+  color: #8a93a2; /* theme: fixed */
 }
 
 .mapWrapDark :global(.leaflet-control-attribution a) {
-  color: light-dark(#b8c0cc, var(--dk-text-4));
+  color: #b8c0cc; /* theme: fixed */
 }
 
 .mapWrapDark :global(.leaflet-control-zoom) {
-  border-color: light-dark(#2a3650, var(--dk-blue-line)) !important;
+  border-color: #2a3650 !important; /* theme: fixed */
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
 .mapWrapDark :global(.leaflet-control-zoom a) {
   background: #152038 !important;
   color: #e8ecf2 !important;
-  border-bottom-color: light-dark(#2a3650, var(--dk-blue-line)) !important;
+  border-bottom-color: #2a3650 !important; /* theme: fixed */
 }
 
 .mapWrapDark :global(.leaflet-control-zoom a:hover) {
@@ -497,13 +497,13 @@
 }
 
 .mapWrapDark .mapStyleBar {
-  border-color: light-dark(#2a3650, var(--dk-blue-line));
+  border-color: #2a3650; /* theme: fixed */
   background: #152038;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
 .mapWrapDark .mapStyleLabel {
-  color: light-dark(#c5cdd8, var(--dk-text-4));
+  color: #c5cdd8; /* theme: fixed */
 }
 
 .mapWrapDark .segToggle {
@@ -511,7 +511,7 @@
 }
 
 .mapWrapDark .segBtn {
-  color: light-dark(#9aa3b2, var(--dk-text-3));
+  color: #9aa3b2; /* theme: fixed */
 }
 
 .mapWrapDark .segBtn:hover {

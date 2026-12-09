@@ -475,7 +475,7 @@ export default function OpsTcHireStatementPage() {
               const up = (patch) => set({ offhireRows: form.offhireRows.map((r, i) => (i === k ? { ...r, ...patch } : r)) });
               const dated = row.offFrom && row.offTo;
               return (
-                <div key={k} style={{ borderBottom: '1px solid #e5eaee', paddingBottom: 8, marginBottom: 8 }}>
+                <div key={k} style={{ borderBottom: '1px solid light-dark(#e5eaee, var(--dk-border))', paddingBottom: 8, marginBottom: 8 }}>
                   <div className={styles.offhireHead}><span>Reason</span><span>From</span><span>To</span><span>%</span><span>Days</span><span>Hire/Day</span><span>Amount</span><span /></div>
                   <div className={styles.offhireRow}>
                     <textarea className={`${styles.textarea} ${styles.textareaSmall}`} placeholder="Off Hire Reason..." value={row.reason} disabled={dis} onChange={(e) => up({ reason: e.target.value })} />

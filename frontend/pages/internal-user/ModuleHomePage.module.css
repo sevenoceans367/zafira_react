@@ -410,15 +410,15 @@
 }
 
 .themeBlue {
-  border: 1px solid rgba(147, 197, 253, 0.55);
+  border: 1px solid light-dark(rgba(147, 197, 253, 0.55), var(--dk-blue-border)); /* theme: fixed */
   box-shadow:
     0 10px 26px rgba(59, 130, 246, 0.14),
     inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), var(--dk-border));
   background:
     radial-gradient(120% 140% at 15% 8%, light-dark(rgba(255, 255, 255, 0.85), color-mix(in srgb, var(--dk-surface) 85%, transparent)) 0%, rgba(255, 255, 255, 0) 55%),
-    radial-gradient(110% 130% at 85% 12%, rgba(147, 197, 253, 0.6) 0%, rgba(147, 197, 253, 0) 60%),
-    radial-gradient(130% 150% at 75% 100%, rgba(196, 181, 253, 0.45) 0%, rgba(196, 181, 253, 0) 65%),
-    linear-gradient(160deg, rgba(239, 246, 255, 0.75) 0%, rgba(219, 234, 254, 0.65) 45%, rgba(191, 219, 254, 0.6) 100%);
+    radial-gradient(110% 130% at 85% 12%, light-dark(rgba(147, 197, 253, 0.6), rgba(85, 133, 207, 0.3)) 0%, rgba(147, 197, 253, 0) 60%),
+    radial-gradient(130% 150% at 75% 100%, light-dark(rgba(196, 181, 253, 0.45), rgba(139, 114, 240, 0.24)) 0%, rgba(196, 181, 253, 0) 65%),
+    linear-gradient(160deg, light-dark(rgba(239, 246, 255, 0.75), var(--dk-surface-3)) 0%, light-dark(rgba(219, 234, 254, 0.65), var(--dk-surface-4)) 45%, light-dark(rgba(191, 219, 254, 0.6), var(--dk-blue-bg)) 100%); /* theme: fixed */
 }
 
 .themeBlue:hover {
@@ -428,15 +428,15 @@
 }
 
 .themeSilver {
-  border: 1px solid rgba(148, 163, 184, 0.45);
+  border: 1px solid light-dark(rgba(148, 163, 184, 0.45), var(--dk-border-strong)); /* theme: fixed */
   box-shadow:
     0 10px 26px rgba(100, 116, 139, 0.12),
     inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), var(--dk-border));
   background:
     radial-gradient(120% 140% at 15% 8%, light-dark(rgba(255, 255, 255, 0.9), var(--dk-surface)) 0%, rgba(255, 255, 255, 0) 55%),
-    radial-gradient(110% 130% at 85% 12%, rgba(203, 213, 225, 0.6) 0%, rgba(203, 213, 225, 0) 60%),
-    radial-gradient(130% 150% at 75% 100%, rgba(226, 232, 240, 0.5) 0%, rgba(226, 232, 240, 0) 65%),
-    linear-gradient(160deg, light-dark(rgba(248, 250, 252, 0.8), color-mix(in srgb, var(--dk-surface) 80%, transparent)) 0%, light-dark(rgba(241, 245, 249, 0.65), color-mix(in srgb, var(--dk-surface) 65%, transparent)) 45%, rgba(226, 232, 240, 0.6) 100%);
+    radial-gradient(110% 130% at 85% 12%, light-dark(rgba(203, 213, 225, 0.6), rgba(138, 149, 167, 0.16)) 0%, rgba(203, 213, 225, 0) 60%),
+    radial-gradient(130% 150% at 75% 100%, light-dark(rgba(226, 232, 240, 0.5), rgba(138, 149, 167, 0.1)) 0%, rgba(226, 232, 240, 0) 65%),
+    linear-gradient(160deg, light-dark(rgba(248, 250, 252, 0.8), color-mix(in srgb, var(--dk-surface) 80%, transparent)) 0%, light-dark(rgba(241, 245, 249, 0.65), color-mix(in srgb, var(--dk-surface) 65%, transparent)) 45%, light-dark(rgba(226, 232, 240, 0.6), var(--dk-surface-4)) 100%); /* theme: fixed */
 }
 
 .themeSilver:hover {

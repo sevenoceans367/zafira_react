@@ -712,22 +712,22 @@ export function QuarterlyAreaChart({ data }) {
           const val = Math.round(niceMax * f);
           return (
             <g key={f}>
-              <line x1={pad} y1={y} x2={w - pad + 8} y2={y} stroke="#E4E6E9" strokeWidth="1" strokeDasharray="3,4" />
+              <line x1={pad} y1={y} x2={w - pad + 8} y2={y} style={{ stroke: 'light-dark(#E4E6E9, var(--dk-border))' }} strokeWidth="1" strokeDasharray="3,4" />
               <text x={pad - 8} y={y + 3} fontSize="10" fill="#8A93A0" textAnchor="end">{val}</text>
             </g>
           );
         })}
         <path d={area} fill="url(#allRevenueFill)" />
-        <path d={line} fill="none" stroke="#274670" strokeWidth="2.5" strokeLinecap="round" />
+        <path d={line} fill="none" style={{ stroke: 'light-dark(#274670, var(--dk-blue-line))' }} strokeWidth="2.5" strokeLinecap="round" />
         {pts.map((p) => (
-          <circle key={p.join(',')} cx={p[0]} cy={p[1]} r="4.5" fill="#274670" stroke="#fff" strokeWidth="1.5" />
+          <circle key={p.join(',')} cx={p[0]} cy={p[1]} r="4.5" style={{ fill: 'light-dark(#274670, var(--dk-blue-line))', stroke: 'light-dark(#fff, var(--dk-surface))' }} strokeWidth="1.5" />
         ))}
         {quarters.map((q, i) => (
           <text key={q} x={pad + i * stepX} y={h - 8} fontSize="11" fill="#8A93A0" textAnchor="middle">{q}</text>
         ))}
       </svg>
       <div className={styles.segBarLegend}>
-        <span><i style={{ background: '#274670' }} />Quarterly revenue (YTD)</span>
+        <span><i style={{ background: 'light-dark(#274670, var(--dk-blue-line))' }} />Quarterly revenue (YTD)</span>
       </div>
     </div>
   );

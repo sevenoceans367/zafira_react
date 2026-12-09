@@ -93,6 +93,15 @@
   filter: brightness(0) saturate(100%) invert(24%) sepia(24%) saturate(1200%) hue-rotate(186deg) brightness(92%) contrast(92%);
 }
 
+/* Dark: the grey recolour above is too dark on the dark theme. */
+:global(:root[data-theme='dark']) .hScrollIcon {
+  filter: brightness(0) invert(62%);
+}
+
+:global(:root[data-theme='dark']) .hScrollBtn:hover:not(:disabled) .hScrollIcon {
+  filter: brightness(0) invert(88%);
+}
+
 .hScrollBtn:disabled {
   color: light-dark(#c5cad3, var(--dk-text-4));
   background: light-dark(#fff, var(--dk-surface));

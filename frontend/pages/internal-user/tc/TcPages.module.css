@@ -459,6 +459,11 @@
   box-sizing: border-box;
 }
 
+/* Dark: fields with no fill of their own would show the browser's grey field. */
+:global(:root[data-theme='dark']) :where(.rowTable, .field, .pairFields) :where(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea) {
+  background-color: var(--dk-surface);
+}
+
 .revGrid {
   display: grid;
   grid-template-columns: minmax(180px, 1.1fr) minmax(170px, 1fr);

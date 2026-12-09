@@ -111,3 +111,38 @@ export function OvalToggle({ cls, on, onToggle, label, disabled = false, childre
     </div>
   );
 }
+
+/**
+ * Spot Freight Invoice GST / VAT block: a Yes / No switch plus a GST | VAT segmented control,
+ * under the page's own label. onApplicable(true | false); onType(1 = GST, 2 = VAT).
+ */
+export function TaxApplySwitch({ label, applicable, gst, disabled = false, onApplicable, onType }) {
+  return (
+    <div className={fi.applyBlock}>
+      <div className={fi.applyLabel}>{label}</div>
+      <div className={fi.applyRow}>
+        <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
+          <button
+            type="button"
+            className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}
+            aria-pressed={applicable}
+            aria-label={label}
+            disabled={disabled}
+            onClick={() => onApplicable(!applicable)}
+          >
+            <span className={fi.toggleKnob} />
+          </button>
+          <span className={fi.toggleText}>{applicable ? 'Yes' : 'No'}</span>
+        </div>
+        <div className={`${fi.segToggle} ${applicable && !disabled ? '' : fi.segDisabled}`} role="group" aria-label="Tax type">
+          <button type="button" className={`${fi.segOpt} ${applicable && gst ? fi.segActive : ''}`} disabled={!applicable || disabled} onClick={() => onType(1)}>
+            GST
+          </button>
+          <button type="button" className={`${fi.segOpt} ${applicable && !gst ? fi.segActive : ''}`} disabled={!applicable || disabled} onClick={() => onType(2)}>
+            VAT
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

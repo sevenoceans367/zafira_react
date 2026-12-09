@@ -12,6 +12,7 @@ import {
   reopenGroupPayment,
   updateGroupPayment,
 } from '../services/combinedSoaPayableService.js';
+import { generateCombinedSoaPayablePdf } from '../services/combinedSoaPayablePdfService.js';
 import { attachmentDir } from '../utils/ticketAttachments.js';
 
 const router = Router();
@@ -121,7 +122,6 @@ const lookups = handle(async (req, res) => {
   res.json(await getGroupPaymentLookups({ variant, userId: getRequestUser(req)?.id }));
 }, 'Failed to load the Group Payment form.');
 router.get('/lookups', lookups);
-router.get('/new', lookups);
 
 router.get('/cost-lines', handle(async (req, res) => {
   const variant = normalizeVariant(req.query.contractType) || 'spot';
@@ -159,17 +159,7 @@ router.get('/:variant/:soaId/pdf', handle(async (req, res) => {
   if (!variant) return;
   const soaId = soaIdParam(req, res);
   if (!soaId) return;
-  let generate;
-  try {
-    ({ generateCombinedSoaPayablePdf: generate } = await import('../services/combinedSoaPayablePdfService.js'));
-  } catch (error) {
-    if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  }
-  if (typeof generate !== 'function') {
-    res.status(501).json({ message: 'Group Payment PDF is not available yet.' });
-    return;
-  }
-  const { buffer, filename } = await generate({ variant, soaId });
+  const { buffer, filename } = await generateCombinedSoaPayablePdf({ variant, soaId });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${String(filename || `group-payment-${soaId}.pdf`).replace(/[^\w.-]/g, '_')}"`);
   res.send(buffer);

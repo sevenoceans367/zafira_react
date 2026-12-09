@@ -46,16 +46,16 @@ function Req({ children }) {
   return <>{children} <span className={fi.req}>*</span></>;
 }
 
-function FormSelect({ id, label, value, options, onChange }) {
+function FormSelect({ id, label, required = false, value, options, onChange }) {
   return (
-    <Field id={id} label={label} className={fi.field}>
+    <Field id={id} label={required ? <Req>{label}</Req> : label} className={fi.field}>
       <div className={fi.cardSelect} data-field={id}>
         <CardSelect
           id={id}
           value={value || ''}
           options={options}
           placeholder="Select"
-          ariaLabel={typeof label === 'string' ? label : id}
+          ariaLabel={label}
           align="start"
           onChange={onChange}
         />
@@ -64,9 +64,9 @@ function FormSelect({ id, label, value, options, onChange }) {
   );
 }
 
-function TextField({ id, label, value, onChange, readOnly = false }) {
+function TextField({ id, label, required = false, value, onChange, readOnly = false }) {
   return (
-    <Field id={id} label={label} className={fi.field}>
+    <Field id={id} label={required ? <Req>{label}</Req> : label} className={fi.field}>
       <input
         id={id}
         className={`${fi.input} ${readOnly ? negClass(value) : ''}`}
@@ -78,9 +78,9 @@ function TextField({ id, label, value, onChange, readOnly = false }) {
   );
 }
 
-function DateField({ id, label, value, onChange }) {
+function DateField({ id, label, required = false, value, onChange }) {
   return (
-    <Field id={id} label={label} className={fi.field}>
+    <Field id={id} label={required ? <Req>{label}</Req> : label} className={fi.field}>
       <DmyDateInput id={id} value={value || ''} onChange={onChange} />
     </Field>
   );
@@ -196,17 +196,17 @@ export default function OpsTcOtherInvoiceView({ vm }) {
 
           <Card num="1" title="Invoice Details">
             <div className={fi.grid3}>
-              <FormSelect id="shipOwner" label={<Req>Invoicing Company</Req>} value={form.shipOwner} options={ownerOptions} onChange={(value) => updateField('shipOwner', value)} />
-              <FormSelect id="invType" label={<Req>Invoice Type</Req>} value={form.invType} options={invTypeOptions} onChange={(value) => updateField('invType', value)} />
-              <TextField id="atten" label={<Req>Attn</Req>} value={form.atten} onChange={(value) => updateField('atten', value)} />
+              <FormSelect id="shipOwner" label="Invoicing Company" required value={form.shipOwner} options={ownerOptions} onChange={(value) => updateField('shipOwner', value)} />
+              <FormSelect id="invType" label="Invoice Type" required value={form.invType} options={invTypeOptions} onChange={(value) => updateField('invType', value)} />
+              <TextField id="atten" label="Attn" required value={form.atten} onChange={(value) => updateField('atten', value)} />
             </div>
             <div className={`${fi.grid3} ${fi.mt14}`}>
-              <TextField id="invoiceNo" label={<Req>Invoice Number</Req>} value={form.invoiceNo} onChange={(value) => updateField('invoiceNo', value)} />
-              <DateField id="invoiceDate" label={<Req>Invoice Date</Req>} value={form.invoiceDate} onChange={(value) => updateField('invoiceDate', value)} />
+              <TextField id="invoiceNo" label="Invoice Number" required value={form.invoiceNo} onChange={(value) => updateField('invoiceNo', value)} />
+              <DateField id="invoiceDate" label="Invoice Date" required value={form.invoiceDate} onChange={(value) => updateField('invoiceDate', value)} />
               <DateField id="dueDate" label="Due Date" value={form.dueDate} onChange={(value) => updateField('dueDate', value)} />
             </div>
             <div className={`${fi.grid3} ${fi.mt14}`}>
-              <TextField id="paymentTerms" label={<Req>Payment Terms</Req>} value={form.paymentTerms} onChange={(value) => updateField('paymentTerms', value)} />
+              <TextField id="paymentTerms" label="Payment Terms" required value={form.paymentTerms} onChange={(value) => updateField('paymentTerms', value)} />
               <TextField id="delDate" label="Delivery Date" value={context.delDate} readOnly />
               <TextField id="reDelDate" label="Re Delivery Date" value={context.reDelDate} readOnly />
             </div>
@@ -227,9 +227,9 @@ export default function OpsTcOtherInvoiceView({ vm }) {
 
           <Card num="2" title="Exchange & Banking">
             <div className={fi.grid3}>
-              <TextField id="exchangeRate" label={<Req>Exchange Rate</Req>} value={form.exchangeRate} onChange={(value) => updateField('exchangeRate', value)} />
-              <DateField id="exchangeDate" label={<Req>Exchange Date</Req>} value={form.exchangeDate} onChange={(value) => updateField('exchangeDate', value)} />
-              <FormSelect id="exchangeCurrency" label={<Req>Exchange To Currency</Req>} value={form.exchangeCurrency} options={currencyOptions} onChange={(value) => updateField('exchangeCurrency', value)} />
+              <TextField id="exchangeRate" label="Exchange Rate" required value={form.exchangeRate} onChange={(value) => updateField('exchangeRate', value)} />
+              <DateField id="exchangeDate" label="Exchange Date" required value={form.exchangeDate} onChange={(value) => updateField('exchangeDate', value)} />
+              <FormSelect id="exchangeCurrency" label="Exchange To Currency" required value={form.exchangeCurrency} options={currencyOptions} onChange={(value) => updateField('exchangeCurrency', value)} />
             </div>
             <div className={`${fi.grid3} ${fi.mt14}`}>
               <FormSelect id="nob" label="Banking Details" value={form.nob} options={bankingOptions} onChange={(value) => updateField('nob', value)} />

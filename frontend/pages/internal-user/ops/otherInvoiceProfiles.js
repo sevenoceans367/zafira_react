@@ -100,6 +100,8 @@ export const OTHER_INVOICE_PROFILES = {
     legacyTax: true,
     // Legacy has no converted-amount field on the screen (only the PDF converts).
     showExchanged: false,
+    // otherinvoicetc.php:1400-1419: correspondent rows always shown, no IFSC row.
+    legacyCorrespondent: true,
     backHref: (form, ctx) => `/internal-user/vc/ops-tc/payment-grid?comid=${encodeURIComponent(ctx.comId)}&page=${encodeURIComponent(ctx.page)}`,
     sections: {
       freightDetails: false,

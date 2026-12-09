@@ -62,7 +62,7 @@
 
 .table th,
 .table td {
-  padding: 12px 14px;
+  padding: 12px 11px;
   border-bottom: 1px solid #eceef2;
   text-align: left;
   vertical-align: middle;
@@ -186,9 +186,16 @@
 
 .table .voyageCell {
   min-width: 100px;
-  max-width: 220px;
+  max-width: 160px;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Long vendor names wrap so Status and Details stay on screen at 1440 px with the sidebar open. */
+.table .vendorCell {
+  min-width: 140px;
+  max-width: 200px;
+  white-space: normal;
 }
 
 .detailHeading {

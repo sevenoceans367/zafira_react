@@ -117,6 +117,16 @@
   font-size: 13px;
 }
 
+/* Read-only header fields (detail page without edit rights) must not look editable. */
+.field input:not([type='checkbox']):disabled,
+.field input:not([type='checkbox']):read-only,
+.field textarea:disabled,
+.field textarea:read-only {
+  background: #eef0f3;
+  color: #57626f;
+  cursor: not-allowed;
+}
+
 .field textarea {
   min-height: 88px;
   resize: vertical;

@@ -180,7 +180,7 @@ export default function CombinedSoaPayablePage() {
                   </td>
                   <td>{row.soaDate || '—'}</td>
                   <td className={styles.voyageCell}>{row.voyageNumbers || '—'}</td>
-                  <td>{row.vendor || '—'}</td>
+                  <td className={styles.vendorCell}>{row.vendor || '—'}</td>
                   <td className={styles.amountCell}>{row.soaAmount || '0'}</td>
                   <td>{row.creator || '—'}</td>
                   <td><GroupPaymentStatus status={row.statusCode ?? row.status} label={row.statusLabel} /></td>

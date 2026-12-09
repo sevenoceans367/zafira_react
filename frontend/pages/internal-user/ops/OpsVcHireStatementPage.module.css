@@ -319,6 +319,12 @@
   background: var(--hs-field-bg-ro);
 }
 
+/* Locked date pickers (shared FormControls input) match the other read-only boxes. */
+.field :global(input:disabled) {
+  background: var(--hs-field-bg-ro);
+  color: var(--hs-readonly-text);
+}
+
 /* Amounts below zero. */
 .negative,
 .input.negative,

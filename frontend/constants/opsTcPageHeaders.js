@@ -94,7 +94,8 @@ export function resolveOpsTcHeader(pathname, search = '') {
     return {
       title: tabTitle,
       currentPage: tabTitle,
-      breadcrumbs: [HOME, SOC, { label: tabTitle }],
+      // Post Ops and Voyage History are tabs of the TC Ops hub.
+      breadcrumbs: tabTitle === 'TC Ops' ? [HOME, SOC] : [HOME, SOC, OPS_TC],
     };
   }
 
@@ -102,13 +103,13 @@ export function resolveOpsTcHeader(pathname, search = '') {
     return {
       title: label,
       currentPage: label,
-      breadcrumbs: [HOME, SOC, { label }],
+      breadcrumbs: label === 'TC Ops' ? [HOME, SOC] : [HOME, SOC, OPS_TC],
     };
   }
 
   return {
     title: 'TC Ops',
     currentPage: 'TC Ops',
-    breadcrumbs: [HOME, SOC, { label: 'TC Ops' }],
+    breadcrumbs: [HOME, SOC],
   };
 }

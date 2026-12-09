@@ -34,7 +34,7 @@ export function PaymentStatusSwitch({ value, onChange, disabled = false, payable
   const hold = value === 'payment_hold';
   const payable = value === 'payment_payable';
   return (
-    <div className={`${fi.statusToggle} ${hold ? fi.statusHold : ''}`} role="group" aria-label="Payment status">
+    <div className={[fi.statusToggle, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
       {hold || payable ? <div className={fi.stThumb} /> : null}
       <button
         type="button"
@@ -98,7 +98,7 @@ export function useStickySummary(ready) {
 /** Spot Hire Statement on/off pill (Ballast Bonus). `cls` is the hire stylesheet. */
 export function OvalToggle({ cls, on, onToggle, label, disabled = false, children }) {
   return (
-    <div className={cls.ovalToggle}>
+    <div className={`${cls.ovalToggle}${disabled ? ` ${tc.locked}` : ''}`}>
       <button
         type="button"
         className={`${cls.sw}${on ? ` ${cls.swOn}` : ''}`}
@@ -124,7 +124,7 @@ export function TaxApplySwitch({ applicable, gst, disabled = false, onApplicable
     <div className={fi.applyBlock}>
       <div className={fi.applyLabel}>Apply GST or VAT</div>
       <div className={fi.applyRow}>
-        <div className={fi.toggleGroup}>
+        <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
           <button
             type="button"
             className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}
@@ -174,11 +174,12 @@ export function RowSelect({ value, options, onChange, label }) {
 
 /**
  * Spot Request Port Cost adjustment rows: ADD / LESS tag, column heads, one grid row per line.
- * `costKey` names the row's cost-type field (costType or orcId).
+ * `costKey` names the row's cost-type field (costType or orcId). `multiline` keeps a page's
+ * description box as it was: a text area (Other Invoice) or a one-line input (Payment Advice).
  */
 export function LineSection({
   tag, title, rows, costKey = 'costType', costOptions, fixtureOptions = [], vesselOptionsFor, adjustment = false,
-  onFixture, onAdd, onRemove, onUpdate,
+  onFixture, onAdd, onRemove, onUpdate, multiline = false,
 }) {
   const rowClass = `${rpc.adjRow} ${adjustment ? rpc.adjRowFull : rpc.adjRowSimple} ${tc.lineRow}`;
   return (
@@ -203,14 +204,24 @@ export function LineSection({
               <RowSelect label={`${title} vessel`} value={row.vessel} options={vesselOptionsFor(row)} onChange={(value) => onUpdate(row.id, { vessel: value })} />
             </>
           ) : null}
-          <textarea
-            className={`${fi.input} ${tc.rowText}`}
-            rows={1}
-            value={row.description}
-            placeholder="Description…"
-            aria-label={`${title} description`}
-            onChange={(event) => onUpdate(row.id, { description: event.target.value })}
-          />
+          {multiline ? (
+            <textarea
+              className={`${fi.input} ${tc.rowText}`}
+              rows={1}
+              value={row.description}
+              placeholder="Description…"
+              aria-label={`${title} description`}
+              onChange={(event) => onUpdate(row.id, { description: event.target.value })}
+            />
+          ) : (
+            <input
+              className={fi.input}
+              value={row.description}
+              placeholder="Description…"
+              aria-label={`${title} description`}
+              onChange={(event) => onUpdate(row.id, { description: event.target.value })}
+            />
+          )}
           <input
             className={fi.input}
             value={row.amount}

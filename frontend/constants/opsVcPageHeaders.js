@@ -38,21 +38,6 @@ const FROM_PAYMENT_GRID = new Set([
   'request-port-cost',
 ]);
 
-const FROM_IN_OPS = new Set([
-  'voyage-report',
-  'agency-letter',
-  'pda-fda',
-  'documents',
-  'payment-grid',
-  'sof',
-  'checklist',
-  'laytime',
-  'bunker',
-  'soa-report',
-  'cost-sheet',
-  'cost-sheet-in',
-]);
-
 function header(title, breadcrumbs) {
   return { title, currentPage: title, breadcrumbs };
 }
@@ -74,31 +59,20 @@ export function resolveOpsVcHeader(pathname, search = '') {
   }
 
   const label = PAGES[pageId];
-  const inOpsCrumb = {
-    label: PAGES['in-ops-glance'],
-    href: appPath('/internal-user/vc/ops/in-ops-glance'),
-  };
   const paymentGridCrumb = {
     label: PAGES['payment-grid'],
     href: appPath('/internal-user/vc/ops/payment-grid'),
   };
 
+  // Breadcrumbs hold the parents only; the header adds `currentPage` as the leaf.
   // HTML mockup: SOC / Spot Ops / Contract Finance / New Hire Statement
-  if (pageId === 'hire-statement' || pageId === 'request-port-cost') {
-    return header(label, [HOME, SOC, OPS_VC, paymentGridCrumb, { label }]);
-  }
-
   if (FROM_PAYMENT_GRID.has(pageId) && label) {
-    return header(label, [HOME, SOC, OPS_VC, inOpsCrumb, paymentGridCrumb, { label }]);
+    return header(label, [HOME, SOC, OPS_VC, paymentGridCrumb]);
   }
 
-  if (FROM_IN_OPS.has(pageId) && label) {
-    return header(label, [HOME, SOC, OPS_VC, inOpsCrumb, { label }]);
+  if (pageId === 'in-ops-glance' || !label) {
+    return header('Spot Ops', [HOME, SOC]);
   }
 
-  if (label) {
-    return header(label, [HOME, SOC, OPS_VC, { label }]);
-  }
-
-  return header('Spot Ops', [HOME, SOC, { label: 'Spot Ops' }]);
+  return header(label, [HOME, SOC, OPS_VC]);
 }

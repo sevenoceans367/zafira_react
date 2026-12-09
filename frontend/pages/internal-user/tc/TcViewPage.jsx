@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, LoadingOverlay } from '@bainbridge/shared-ui';
 import { useTcModule } from '../../../hooks/useTcModule.js';
-import { fetchTcEstimate } from '../../../services/tcEstimates.js';
+import { fetchTcEstimate, fetchTcLookups } from '../../../services/tcEstimates.js';
+import { ownerCostName } from './tcRecapExpenses.js';
 import TcFormHeaderActions from './TcFormHeaderActions.jsx';
 import styles from './TcPages.module.css';
 
@@ -38,6 +39,16 @@ export default function TcViewPage() {
     })();
     return () => { cancelled = true; };
   }, [tcOutId]);
+
+  // Other Expenses save the owner-related cost code; show its name as Legacy viewtcestimate.php:707 does.
+  const [ownerCostList, setOwnerCostList] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchTcLookups()
+      .then((data) => { if (!cancelled) setOwnerCostList(data?.ownerRelatedCostList || []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const calc = detail?.calc || {};
 
@@ -110,7 +121,7 @@ export default function TcViewPage() {
               <tbody>
                 {(detail.otherExpenses || []).map((row, index) => (
                   <tr key={`exp-${index}`}>
-                    <td>{row.description || '—'}</td>
+                    <td>{ownerCostName(row.description, ownerCostList) || '—'}</td>
                     <td>{row.amount || '—'}</td>
                   </tr>
                 ))}

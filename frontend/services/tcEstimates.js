@@ -39,8 +39,9 @@ export async function fetchTcEstimates(params = {}) {
   return parseJson(response, 'Failed to load TC Out Estimates.');
 }
 
-export async function fetchTcEstimate(tcOutId) {
-  const response = await fetch(`${BASE}/${encodeURIComponent(tcOutId)}`);
+/** `slave1Id` loads that trip's figures; without it the estimate shows its newest trip. */
+export async function fetchTcEstimate(tcOutId, { slave1Id } = {}) {
+  const response = await fetch(`${BASE}/${encodeURIComponent(tcOutId)}${toQuery({ slave1Id })}`);
   return parseJson(response, 'Failed to load TC estimate.');
 }
 
@@ -199,7 +200,8 @@ export function daysBetween(endValue, startValue) {
   const end = parseTcDate(endValue);
   const start = parseTcDate(startValue);
   if (!end || !start) return 0;
-  return (end.getTime() - start.getTime()) / 86400000;
+  // Legacy getTimeDiff returns days.toFixed(5); hire and off-hire amounts multiply that rounded value.
+  return Number(((end.getTime() - start.getTime()) / 86400000).toFixed(5));
 }
 
 /** Trip Schedule dates are d-m-Y H:i (updatetcestimatecal.php:240); a bare date is midnight. */
@@ -253,7 +255,8 @@ function bunkerGridTotal(rows = []) {
     if (Number.isFinite(amount) && amount !== 0 && (!Number.isFinite(qty) || !Number.isFinite(price))) {
       return sum + amount;
     }
-    return sum + ((Number.isFinite(qty) ? qty : 0) * (Number.isFinite(price) ? price : 0));
+    // PHP sums the txtDelAmount / txtReDelAmount boxes, each qty × price rounded to 2 decimals.
+    return sum + Number(((Number.isFinite(qty) ? qty : 0) * (Number.isFinite(price) ? price : 0)).toFixed(2));
   }, 0);
 }
 
@@ -300,7 +303,11 @@ export function mergeTcCalcForSave(calcInputs = {}, totals = {}) {
   };
 }
 
-export function calcTcTotals(input = {}) {
+// Unrounded day counts and nett revenue of one period, for the combined Add Period totals. Not enumerable, so a
+// spread (mergeTcCalcForSave) or JSON never carries it into a save.
+const PERIOD_RAW = Symbol('tcPeriodRaw');
+
+function calcTcPeriodTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
@@ -322,9 +329,9 @@ export function calcTcTotals(input = {}) {
       days = Number(daysBetween(period.reDelDate, period.delDate).toFixed(5));
     }
     const hireRate = num(period.hireRate);
-    // Each txtHireAmt is rounded to cents, and gross hire is their sum (updatecost_sheet_tc.php:2044, :2097).
-    const amount = Number((hireRate * days * xrate).toFixed(2));
-    hireIncome += amount;
+    const amount = hireRate * days * xrate;
+    // PHP sums the txtHireAmt fields, which hold each row's amount rounded to 2 decimals.
+    hireIncome += Number(amount.toFixed(2));
     tcDays += days;
     return {
       ...period,
@@ -381,8 +388,9 @@ export function calcTcTotals(input = {}) {
       const bunkerAmt = offHireBunkerTotal(row);
       // PHP: second loop always adds bunkers; first loop adds them again when From is set.
       // Hire portion is hire-currency; bunkers stay USD.
-      // Each txtOffHireAmt is rounded to cents before Less Off Hire sums them (updatecost_sheet_tc.php:2145, :2201).
-      lessOffHire += Number((days * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
+      // PHP sums txtOffHireAmt = Days box (4 decimals when dated) × rate, rounded to 2 decimals.
+      const amountDays = hasFrom && hasTo ? Number(days.toFixed(4)) : days;
+      lessOffHire += Number((amountDays * num(row.hireRate) * xrate).toFixed(2)) + bunkerAmt;
       if (hasFrom) {
         lessOffHire += bunkerAmt;
       }
@@ -400,16 +408,17 @@ export function calcTcTotals(input = {}) {
   const cve = cveRaw * xrate;
   const otherIncome = num(input.otherIncome);
   const ilohcAmt = num(input.ilohcAmt ?? input.ilohcUsd) * xrate;
-  // Legacy reads CVE, less off-hire and bunker difference back from their 2-decimal fields; Net Rev stays
-  // the unrounded JS value (updatecost_sheet_tc.php:2228-2253).
-  const cents = (value) => Number(Number(value).toFixed(2));
-  const nettHireInvoice = nettRev - cents(lessOffHire) + cents(cve) + cents(bunkerDiffAmt) + ilohcAmt;
+  // PHP reads Less Off hire, CVE and Bunker Difference back from their 2-decimal fields.
+  const round2 = (v) => Number(v.toFixed(2));
+  const nettHireInvoice = nettRev - round2(lessOffHire) + round2(cve) + round2(bunkerDiffAmt) + ilohcAmt;
   const totalRev = nettHireInvoice + otherIncome;
   const totalExp = num(input.totalExp);
-  const voyageEarn = totalRev - totalExp;
-  const profitPerDay = utilisationDays ? voyageEarn / utilisationDays : 0;
+  // PHP: TC Earnings = Total Rev box − Total Expenses box; Profit/Day = that ÷ Utilisation Days box (4 decimals).
+  const voyageEarn = round2(totalRev) - round2(totalExp);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const profitPerDay = utilisationBox ? round2(voyageEarn) / utilisationBox : 0;
 
-  return {
+  const result = {
     hirePeriods: resolvedPeriods,
     hireIncome: hireIncome.toFixed(2),
     tcDays: String(Number(tcDays.toFixed(4))),
@@ -437,4 +446,69 @@ export function calcTcTotals(input = {}) {
     voyageEarn: voyageEarn.toFixed(2),
     profitPerDay: profitPerDay.toFixed(2),
   };
+  Object.defineProperty(result, PERIOD_RAW, { value: { utilisationDays, nettRev }, enumerable: false });
+  return result;
+}
+
+// Add Period (Extension): each extension prices its own rows with its own terms (X-rate, ballast, CVE/month,
+// ILOHC, AD Comm, brokerage); TC-level bunkers, other income and expenses stay on period 1. Totals add the periods.
+const EXTENSION_SUM_KEYS = ['hireIncome', 'tcDays', 'offHireDays', 'utilisationDays', 'ballastBonus', 'addCommAmt',
+  'brokerCommAmt', 'nettHire', 'nettRev', 'lessOffHire', 'cve', 'ilohcAmt', 'nettHireInvoice'];
+
+export function calcTcTotals(input = {}) {
+  const base = calcTcPeriodTotals(input);
+  const extensions = Array.isArray(input.extensionPeriods) ? input.extensionPeriods : [];
+  if (!extensions.length) return base;
+  const parts = extensions.map((period) => calcTcPeriodTotals({
+    ...period,
+    hirePeriods: Array.isArray(period.hirePeriods) ? period.hirePeriods : [],
+    offHires: Array.isArray(period.offHires) ? period.offHires : [],
+    deliveryBunkers: [],
+    redeliveryBunkers: [],
+    otherIncome: 0,
+    totalExp: 0,
+  }));
+  const sum = (key) => [base, ...parts].reduce((s, part) => s + (Number(part[key]) || 0), 0);
+  // Net Hire/Day divides unrounded sums, as one period does, so a block that adds no days leaves it as it was.
+  // The stored totals (days, nett revenue, Profit/Day) keep the per-period sums the server saves (calcTcTotals in
+  // backend tcEstimateMappers.js), so the screen matches the sheet after a reload.
+  const raw = (key) => [base, ...parts].reduce((s, part) => s + (part[PERIOD_RAW]?.[key] ?? (Number(part[key]) || 0)), 0);
+  const round2 = (v) => Number(v.toFixed(2));
+  const days4 = (v) => String(Number(v.toFixed(4)));
+  const utilisationDays = sum('utilisationDays');
+  const rawDays = raw('utilisationDays');
+  const nettHireInvoice = sum('nettHireInvoice');
+  const totalRev = nettHireInvoice + (Number(input.otherIncome) || 0);
+  const voyageEarn = round2(totalRev) - round2(Number(input.totalExp) || 0);
+  const utilisationBox = Number(utilisationDays.toFixed(4));
+  const combined = {};
+  for (const key of EXTENSION_SUM_KEYS) combined[key] = sum(key).toFixed(2);
+  return {
+    ...base,
+    ...combined,
+    tcDays: days4(sum('tcDays')),
+    offHireDays: days4(sum('offHireDays')),
+    utilisationDays: days4(utilisationDays),
+    netTcDays: days4(utilisationDays),
+    netHirePerDay: (rawDays > 0 ? raw('nettRev') / rawDays : 0).toFixed(2),
+    nettHireInvoice: nettHireInvoice.toFixed(2),
+    totalRev: totalRev.toFixed(2),
+    voyageEarn: voyageEarn.toFixed(2),
+    profitPerDay: (utilisationBox ? round2(voyageEarn) / utilisationBox : 0).toFixed(2),
+    extensionPeriods: parts,
+  };
+}
+
+/** calcTcTotals input for each Add Period (Extension): its own X-RATE, ballast, CVE/month, ILOHC, AD Comm and brokerage. */
+export function tcExtensionCalcInputs(extensions = []) {
+  return (extensions || []).map(({ terms = {}, hirePeriods = [], offHires = [] } = {}) => ({
+    exchangeRate: terms.exchangeRate ?? 1,
+    ballastBonus: terms.ballastBonus ?? '',
+    cveMonth: terms.cveMonth ?? '',
+    ilohcAmt: terms.ilohcUsd ?? '',
+    addCommPct: terms.addComm ?? '',
+    brokerCommPct: terms.brokerComm ?? '',
+    hirePeriods,
+    offHires,
+  }));
 }

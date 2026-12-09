@@ -15,6 +15,7 @@ import {
   dbUpdateOpsTcOperator,
   dbUpdateTcUpdateOnDate,
 } from './opsTcDb.js';
+import { nextTcWorksheetName } from './opsTcSheetName.js';
 import { listOpsVcOperators } from './opsVcService.js';
 
 let mockRows = [
@@ -537,9 +538,16 @@ export async function createOpsTcCostSheet(comId, sheetName) {
     error.status = 404;
     throw error;
   }
+  if (row.canAddCostSheet === false) {
+    const error = new Error('Please make sure the last TC Sheet is Submitted');
+    error.status = 400;
+    throw error;
+  }
   const id = (row.costSheets?.length || 0) + 100;
-  row.costSheets = [...(row.costSheets || []), { id, name: String(sheetName || '').trim() }];
-  return { msg: 4, costSheetId: id };
+  const name = String(sheetName || '').trim()
+    || nextTcWorksheetName((row.costSheets || []).map((sheet) => sheet.name));
+  row.costSheets = [...(row.costSheets || []), { id, name }];
+  return { msg: 4, costSheetId: id, sheetName: name };
 }
 
 export async function resolveOpsTcFixtureNote(comId) {

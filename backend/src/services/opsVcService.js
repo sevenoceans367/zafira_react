@@ -419,8 +419,8 @@ export async function listVoyageReports(params = {}) {
 }
 
 /** PHP cost_sheet_tci → updatecost_sheet_tci (resolve FCAID by COMID + COST_SHEETID). */
-export async function getOpsVcCostSheet(comId, costSheetId) {
-  if (isDbConfigured()) return dbGetOpsVcCostSheet(comId, costSheetId);
+export async function getOpsVcCostSheet(comId, costSheetId, opts = {}) {
+  if (isDbConfigured()) return dbGetOpsVcCostSheet(comId, costSheetId, opts);
   const sheetId = Number(costSheetId);
   const all = [...mockRows, ...mockPostOpsRows, ...mockHistoryRows];
   for (const row of all) {

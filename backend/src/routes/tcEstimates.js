@@ -127,7 +127,7 @@ router.get('/:tcOutId/pdf', asyncHandler(async (req, res) => {
 }));
 
 router.get('/:tcOutId', asyncHandler(async (req, res) => {
-  const data = await getTcEstimate(req.params.tcOutId);
+  const data = await getTcEstimate(req.params.tcOutId, { slave1Id: req.query.slave1Id || '' });
   if (!data) return res.status(404).json({ message: 'TC estimate not found.' });
   return res.json(data);
 }));

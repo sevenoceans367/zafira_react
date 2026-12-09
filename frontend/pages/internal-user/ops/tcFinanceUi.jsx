@@ -25,34 +25,33 @@ export function RouteChips({ cls, ports }) {
 }
 
 /**
- * Spot "Payable | On Hold" switch (Freight Invoice / Request Port Cost). Values are the saved
- * payment_status codes. With no value yet neither side is highlighted, like the radios it replaces.
+ * Spot "Payable | On Hold" switch (Freight Invoice / Request Port Cost) carrying each page's own
+ * option texts. Values are the saved payment_status codes. With no value yet neither side is
+ * highlighted, like the radios it replaces.
  */
-export function PaymentStatusSwitch({ value, onChange, disabled = false, payableTitle, holdTitle }) {
+export function PaymentStatusSwitch({ value, onChange, disabled = false, payableLabel, holdLabel }) {
   const hold = value === 'payment_hold';
   const payable = value === 'payment_payable';
   return (
-    <div className={[fi.statusToggle, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
+    <div className={[fi.statusToggle, tc.statusWide, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
       {hold || payable ? <div className={fi.stThumb} /> : null}
       <button
         type="button"
         className={`${fi.stOpt} ${payable ? fi.stActive : ''}`}
         aria-pressed={payable}
-        title={payableTitle}
         disabled={disabled}
         onClick={() => onChange('payment_payable')}
       >
-        Payable
+        {payableLabel}
       </button>
       <button
         type="button"
         className={`${fi.stOpt} ${hold ? fi.stActive : ''}`}
         aria-pressed={hold}
-        title={holdTitle}
         disabled={disabled}
         onClick={() => onChange('payment_hold')}
       >
-        On Hold
+        {holdLabel}
       </button>
     </div>
   );

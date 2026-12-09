@@ -242,6 +242,7 @@ export default function OpsTcOtherInvoiceView({ vm }) {
               <LineSection
                 key={section.title}
                 {...section}
+                multiline
                 costOptions={costOptions}
                 fixtureOptions={fixtureOptions}
                 vesselOptionsFor={vesselOptionsFor}
@@ -300,11 +301,11 @@ export default function OpsTcOtherInvoiceView({ vm }) {
             <div className={`${fi.summaryTiles} ${tc.tiles2}`}>
               <div className={`${fi.summaryTile} ${fi.tileNavy}`}>
                 <div className={fi.stLabel}>{netLabel}</div>
-                <div className={fi.stValue}>{amount(totals.netPayable)}</div>
+                <div className={`${fi.stValue} ${isNegativeAmount(totals.netPayable) ? tc.negOnDark : ''}`}>{amount(totals.netPayable)}</div>
               </div>
               <div className={`${fi.summaryTile} ${fi.tileOrange}`}>
                 <div className={fi.stLabel}>Amount Payable (After Tax)</div>
-                <div className={fi.stValue}>{amount(totals.netPayableTax)}</div>
+                <div className={`${fi.stValue} ${negClass(totals.netPayableTax)}`}>{amount(totals.netPayableTax)}</div>
               </div>
             </div>
           </section>

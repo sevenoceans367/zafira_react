@@ -174,11 +174,12 @@ export function RowSelect({ value, options, onChange, label }) {
 
 /**
  * Spot Request Port Cost adjustment rows: ADD / LESS tag, column heads, one grid row per line.
- * `costKey` names the row's cost-type field (costType or orcId).
+ * `costKey` names the row's cost-type field (costType or orcId). `multiline` keeps a page's
+ * description box as it was: a text area (Other Invoice) or a one-line input (Payment Advice).
  */
 export function LineSection({
   tag, title, rows, costKey = 'costType', costOptions, fixtureOptions = [], vesselOptionsFor, adjustment = false,
-  onFixture, onAdd, onRemove, onUpdate,
+  onFixture, onAdd, onRemove, onUpdate, multiline = false,
 }) {
   const rowClass = `${rpc.adjRow} ${adjustment ? rpc.adjRowFull : rpc.adjRowSimple} ${tc.lineRow}`;
   return (
@@ -203,14 +204,24 @@ export function LineSection({
               <RowSelect label={`${title} vessel`} value={row.vessel} options={vesselOptionsFor(row)} onChange={(value) => onUpdate(row.id, { vessel: value })} />
             </>
           ) : null}
-          <textarea
-            className={`${fi.input} ${tc.rowText}`}
-            rows={1}
-            value={row.description}
-            placeholder="Description…"
-            aria-label={`${title} description`}
-            onChange={(event) => onUpdate(row.id, { description: event.target.value })}
-          />
+          {multiline ? (
+            <textarea
+              className={`${fi.input} ${tc.rowText}`}
+              rows={1}
+              value={row.description}
+              placeholder="Description…"
+              aria-label={`${title} description`}
+              onChange={(event) => onUpdate(row.id, { description: event.target.value })}
+            />
+          ) : (
+            <input
+              className={fi.input}
+              value={row.description}
+              placeholder="Description…"
+              aria-label={`${title} description`}
+              onChange={(event) => onUpdate(row.id, { description: event.target.value })}
+            />
+          )}
           <input
             className={fi.input}
             value={row.amount}

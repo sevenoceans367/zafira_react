@@ -127,9 +127,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Two info cards (To, Hire Details) instead of the Spot three. */
-.root .infoCards2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Two info cards (To, Hire Details) instead of the Spot three; below 900 px they stack like the Spot cards. */
+@media (min-width: 901px) {
+  .root .infoCards2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .toName {
@@ -204,8 +206,7 @@
   }
 
   .root .tiles4,
-  .root .tiles2,
-  .root .infoCards2 {
+  .root .tiles2 {
     grid-template-columns: 1fr;
   }
 

@@ -38,6 +38,17 @@ export const TC_IN_FIELDS = [
 const TC_OUT_HIRE_KEYS = new Set(TC_OUT_FIELDS.filter((f) => f.hire).map((f) => f.key));
 const TC_IN_HIRE_KEYS = new Set(TC_IN_FIELDS.filter((f) => f.hire).map((f) => f.key));
 
+/**
+ * How a number pill reads when it is not being edited: 2 decimals, and 0.00 when empty, so "10000", "10000.00"
+ * and an empty field all look alike. Display only: the saved value is not changed. Non-numbers show as typed.
+ */
+export function formatNumberField(value) {
+  const raw = value == null ? '' : String(value).trim();
+  if (raw === '') return '0.00';
+  const n = Number(raw.replace(/,/g, ''));
+  return Number.isFinite(n) ? n.toFixed(2) : raw;
+}
+
 /** Edits are absolute values keyed `out.<key>` / `in.<key>`, so re-applying them to a freshly loaded form is safe. */
 export function editKey(side, key) {
   return `${side}.${key}`;

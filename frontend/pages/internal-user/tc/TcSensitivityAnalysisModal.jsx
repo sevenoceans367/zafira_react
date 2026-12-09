@@ -22,6 +22,7 @@ import {
   TC_OUT_FIELDS,
   applySensitivityEdits,
   editKey,
+  formatNumberField,
   sensitivityColumnView,
 } from './tcSensitivity.js';
 import styles from '../sopf/SensitivityAnalysisModal.module.css';
@@ -84,7 +85,9 @@ function FieldStatus({ status }) {
 }
 
 function FieldInput({ field, value, locked, status, onChange, ariaLabel }) {
-  const display = value == null ? '' : String(value);
+  const [editing, setEditing] = useState(false);
+  const raw = value == null ? '' : String(value);
+  const display = field.kind === 'number' && !editing ? formatNumberField(raw) : raw;
   if (field.kind === 'datetime') {
     return (
       <span className={`${styles.inputWrap} ${tcStyles.dateWrap}`}>
@@ -110,6 +113,8 @@ function FieldInput({ field, value, locked, status, onChange, ariaLabel }) {
         inputMode={field.kind === 'number' ? 'decimal' : undefined}
         disabled={locked}
         aria-label={ariaLabel}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldStatus status={status} />
@@ -126,9 +131,9 @@ function SectionLabel({ children }) {
   );
 }
 
-function Row({ label, columns, variant = '', render }) {
+function Row({ label, columns, variant = '', className = '', render }) {
   return (
-    <div className={`${styles.row} ${variant ? styles[variant] : ''}`.trim()}>
+    <div className={[styles.row, variant ? styles[variant] : '', className].filter(Boolean).join(' ')}>
       <div className={styles.labelCell}>{label}</div>
       {columns.map((column) => (
         <div key={column.id} className={`${styles.colCell} ${column.sent ? styles.colLocked : ''}`.trim()}>
@@ -139,13 +144,11 @@ function Row({ label, columns, variant = '', render }) {
   );
 }
 
-function GroupHeader({ label, columns }) {
+/** "Hire In Expense" sub-heading: a tinted band across the whole row, so the 8 rows below read as one group. */
+function GroupHeader({ label }) {
   return (
-    <div className={`${styles.row} ${styles.groupHeader}`}>
-      <div className={styles.labelCell}>{label}</div>
-      {columns.map((column) => (
-        <div key={column.id} className={`${styles.colCell} ${styles.spacer}`} />
-      ))}
+    <div className={tcStyles.groupBand}>
+      <span className={tcStyles.groupBandLabel}>{label}</span>
     </div>
   );
 }
@@ -516,13 +519,14 @@ export default function TcSensitivityAnalysisModal({ open, selections = [], onCl
                 <div className={`${styles.section} ${styles.themeOrange}`}>
                   <SectionLabel>Expenses</SectionLabel>
                   <Row label="TC Out Exp" columns={columns} render={amount((view) => view.tcOutExp)} />
-                  <GroupHeader label="Hire In Expense" columns={columns} />
+                  <GroupHeader label="Hire In Expense" />
                   {TC_IN_FIELDS.map((field) => (
-                    <Row key={field.key} label={field.label} variant="sub" columns={columns} render={renderIn(field)} />
+                    <Row key={field.key} label={field.label} className={tcStyles.groupRow} columns={columns} render={renderIn(field)} />
                   ))}
                   <Row
                     label="Net Hire Exp"
                     variant="subtotal"
+                    className={tcStyles.groupRow}
                     columns={columns}
                     render={amount((view) => (view.hireIn ? view.hireIn.netHireExp : null))}
                   />

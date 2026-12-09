@@ -79,3 +79,28 @@
     letter-spacing: 0;
   }
 }
+
+/* Hire In Expense group: its 8 inputs are as editable as the Revenue ones, so they use the same label style
+   (not the Spot italic "sub" style). A tinted band heads the group and an orange rail marks its rows. */
+.groupBand {
+  display: flex;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  background: var(--sc-tint-pale);
+  border-radius: 6px 6px 0 0;
+  border-left: 3px solid var(--sc);
+}
+
+.groupBandLabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sc);
+}
+
+.groupRow > :first-child {
+  border-left: 3px solid var(--sc-tint-strong);
+  padding-left: 10px;
+}

@@ -585,12 +585,12 @@ export default function OpsTcHireStatementPage() {
       <section ref={summary.cardRef} className={[styles.card, styles.stickyPayableSummary, tc.noDockPhone, summary.stuck ? styles.stickyPayableSummaryStuck : ''].filter(Boolean).join(' ')}>
         <div className={`${styles.cardBody} ${styles.stickyPayableBody}`}>
           <div className={`${styles.summaryTiles} ${calc.hasPrevAdj ? tc.tiles4 : ''}`}>
-            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Total Hire for this Inv ({cur})</div><div className={styles.tlVal}>{money(calc.finalAmt)}</div></div>
-            <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Balance ({cur})</div><div className={styles.tlVal}>{money(calc.balance)}</div></div>
+            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Total Hire for this Inv ({cur})</div><div className={`${styles.tlVal}${isNegativeAmount(calc.finalAmt) ? ` ${tc.negOnDark}` : ''}`}>{money(calc.finalAmt)}</div></div>
+            <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Balance ({cur})</div><div className={`${styles.tlVal}${negClass(calc.balance)}`}>{money(calc.balance)}</div></div>
             {calc.hasPrevAdj ? (
               <>
-                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Previous Adjustment</div><div className={styles.tlVal}>{money(calc.previousAdjustment)}</div></div>
-                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Amount Payable (After Previous Adjustment)</div><div className={styles.tlVal}>{money(calc.payableAfterPrevAdj)}</div></div>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Previous Adjustment</div><div className={`${styles.tlVal}${negClass(calc.previousAdjustment)}`}>{money(calc.previousAdjustment)}</div></div>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Amount Payable (After Previous Adjustment)</div><div className={`${styles.tlVal}${negClass(calc.payableAfterPrevAdj)}`}>{money(calc.payableAfterPrevAdj)}</div></div>
               </>
             ) : null}
           </div>

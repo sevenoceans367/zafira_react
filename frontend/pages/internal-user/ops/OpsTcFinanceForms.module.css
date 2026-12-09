@@ -66,6 +66,21 @@
   color: var(--tc-negative) !important;
 }
 
+/* Spot switches (Payable / On Hold, Yes / No, Ballast Bonus) on a locked form: dimmed, not clickable-looking. */
+.locked {
+  opacity: 0.55;
+}
+
+.locked,
+.locked button {
+  cursor: not-allowed;
+}
+
+/* Negative totals on the dark navy tile: a light red that stays readable. */
+.root .negOnDark {
+  color: #ffb4b4 !important;
+}
+
 /* Hire days table: below this width its 7 columns squeeze values to a few characters,
    so the wrapper scrolls instead. */
 .root .hireDaysTable {
@@ -134,6 +149,9 @@
   /* Phones: the summary tiles stay in place instead of docking over the form (Request Port Cost does the same). */
   .root .noDockPhone {
     position: static;
+    box-shadow: none !important;
+    border-radius: 0 0 12px 12px !important;
+    border-bottom-color: #eceef2 !important;
   }
 
   .colsHold,

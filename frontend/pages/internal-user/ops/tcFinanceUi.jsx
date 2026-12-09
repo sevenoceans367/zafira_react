@@ -174,11 +174,12 @@ export function RowSelect({ value, options, onChange, label }) {
 /**
  * Spot Request Port Cost adjustment rows: ADD / LESS tag, column heads, one grid row per line.
  * `costKey` names the row's cost-type field (costType or orcId). `multiline` keeps a page's
- * description box as it was: a text area (Other Invoice) or a one-line input (Payment Advice).
+ * description box as it was: a text area (Other Invoice) or a one-line input (Payment Advice);
+ * `addLabel` keeps the page's add-row button text.
  */
 export function LineSection({
   tag, title, rows, costKey = 'costType', costOptions, fixtureOptions = [], vesselOptionsFor, adjustment = false,
-  onFixture, onAdd, onRemove, onUpdate, multiline = false,
+  onFixture, onAdd, onRemove, onUpdate, multiline = false, addLabel,
 }) {
   const rowClass = `${rpc.adjRow} ${adjustment ? rpc.adjRowFull : rpc.adjRowSimple} ${tc.lineRow}`;
   return (
@@ -233,7 +234,7 @@ export function LineSection({
         </div>
       ))}
       <div className={rpc.adjAddRow}>
-        <RowAddButton title="Add row" aria-label={`Add ${title} row`} onClick={onAdd} />
+        <RowAddButton label={addLabel} aria-label={`Add ${title} row`} onClick={onAdd} />
       </div>
     </div>
   );

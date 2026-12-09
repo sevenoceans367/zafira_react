@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DownloadIcon, LoadingOverlay, useConfirm } from '@bainbridge/shared-ui';
-import { getLegacyDryoutHref } from '@bainbridge/shared-routing';
+import { appPath, getLegacyDryoutHref } from '@bainbridge/shared-routing';
 import useDebouncedValue from '../../../hooks/useDebouncedValue.js';
 import {
   fetchTodoList,
@@ -317,7 +317,8 @@ export default function ToDoListPage() {
   const openWorkingDoc = (row) => {
     const href = row?.docsHref || row?.editHref;
     if (!href) return;
-    window.open(getLegacyDryoutHref(href), '_blank', 'noopener,noreferrer');
+    const target = href.startsWith('/internal-user/') ? appPath(href) : getLegacyDryoutHref(href);
+    window.open(target, '_blank', 'noopener,noreferrer');
   };
 
   return (

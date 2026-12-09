@@ -5,6 +5,7 @@ import { dismissUserAlert, fetchUserAlerts } from '../services/userAlerts.js';
 import hamburgerIcon from '../../../../assets/hamburger.png';
 import historyIcon from '../../../../assets/history.png';
 import notificationBellIcon from '../../../../assets/notification bell.png';
+import { buildBreadcrumbTrail } from './breadcrumbTrail.js';
 import styles from './AppHeader.module.css';
 
 const AppHeader = ({
@@ -176,9 +177,9 @@ const AppHeader = ({
   const notificationCount = notifications.length + holdNotifications.length;
   const notificationBadgeCount = notificationCount > 9 ? '9+' : notificationCount;
   const userInitial = (userLabel.trim().charAt(0) || 'U').toUpperCase();
-  const middleCrumbs = (pageTrail?.breadcrumbs ?? []).filter(
-    (crumb) => crumb?.label && crumb.label !== 'Home',
-  );
+  const trail = pageTrail
+    ? buildBreadcrumbTrail(pageTrail.breadcrumbs, pageTrail.currentPage)
+    : [];
 
   return (
     <>
@@ -198,30 +199,26 @@ const AppHeader = ({
           {pageTrail && (
             <nav className={styles.headerBreadcrumbWrap} aria-label="Breadcrumb">
               <ol className={styles.headerBreadcrumb}>
-                {middleCrumbs.map((crumb, index) => (
-                  <React.Fragment key={`${crumb.label}-${index}`}>
+                {trail.map((crumb, index) => (
+                  <React.Fragment key={`${index}-${typeof crumb.label === 'string' ? crumb.label : 'current'}`}>
                     {index > 0 ? (
                       <li className={styles.headerBreadcrumbSeparator}>/</li>
                     ) : null}
-                    <li>
-                      {crumb.href ? (
-                        <a href={crumb.href} className={styles.headerBreadcrumbMuted}>
-                          {crumb.label}
-                        </a>
-                      ) : (
-                        <span className={styles.headerBreadcrumbMuted}>{crumb.label}</span>
-                      )}
-                    </li>
+                    {crumb.current ? (
+                      <li className={styles.headerBreadcrumbCurrent} aria-current="page">{crumb.label}</li>
+                    ) : (
+                      <li>
+                        {crumb.href ? (
+                          <a href={crumb.href} className={styles.headerBreadcrumbMuted}>
+                            {crumb.label}
+                          </a>
+                        ) : (
+                          <span className={styles.headerBreadcrumbMuted}>{crumb.label}</span>
+                        )}
+                      </li>
+                    )}
                   </React.Fragment>
                 ))}
-                {pageTrail.currentPage && (
-                  <>
-                    {middleCrumbs.length > 0 ? (
-                      <li className={styles.headerBreadcrumbSeparator}>/</li>
-                    ) : null}
-                    <li className={styles.headerBreadcrumbCurrent}>{pageTrail.currentPage}</li>
-                  </>
-                )}
               </ol>
             </nav>
           )}

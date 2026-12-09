@@ -786,7 +786,11 @@ async function findDraftInvoice(pool, store, { invoiceId, comId, key }) {
 
 /** Per-family overrides of one row of the saved invoices list. */
 const LIST_ROW = {
-  spot: () => ({}),
+  // The payment window posts back the attachments it keeps, so it needs the saved list.
+  spot: (store, row) => ({
+    attachments: str(row.ATTACHMENTS),
+    attachmentsName: str(row.ATTACHMENTS_NAME),
+  }),
   tc: (store, row, { status }) => ({
     invoiceType: invTypeLabel(store, row.INVOICE_TYPE),
     shortDesc: str(row.SHORT_DESC),

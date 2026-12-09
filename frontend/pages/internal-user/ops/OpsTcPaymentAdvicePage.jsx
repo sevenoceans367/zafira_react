@@ -311,6 +311,9 @@ function RequestViewModal({ request, onClose }) {
     <div className={base.modalBackdrop} role="presentation" onClick={onClose}>
       <div className={base.modal} role="dialog" aria-modal="true" aria-label="Payment Actioned" onClick={(e) => e.stopPropagation()}>
         <h4 className={base.modalTitle}>Payment Actioned: {request.paymentNo}</h4>
+        {/* Legacy getPaidAmtForReqTcMaster (options.php:3664): a held request shows only the notice. */}
+        {request.hold ? <div className={own.holdGlow}>Payment Hold</div> : (
+        <>
         <div className={base.modalField}><label>Amount</label><input readOnly value={formatAmount(request.netAmt)} /></div>
         <div className={base.modalField}><label>Date</label><input readOnly value={request.pDate} /></div>
         <div className={base.modalField}><label>Remarks</label><textarea readOnly rows={3} value={request.pRemarks} /></div>
@@ -319,6 +322,8 @@ function RequestViewModal({ request, onClose }) {
           <input readOnly value={request.pAmt == null ? '' : formatAmount(request.pAmt)} />
         </div>
         {request.attachmentsName ? <p className={base.muted}>{request.attachmentsName}</p> : null}
+        </>
+        )}
         <div className={base.modalActions}><Button type="button" variant="outline" label="Close" onClick={onClose} /></div>
       </div>
     </div>
@@ -1037,11 +1042,12 @@ export default function OpsTcPaymentAdvicePage() {
                     ))}
                     {requests.map((row, index) => (
                       <tr key={`req-${row.reqId}`}>
-                        <td>{saved.length + index + 1}.</td>
+                        {/* Legacy payment_otherstc.php:1785-1794: own numbering, PAYMENT_NO as Statement No., SOA_NO alone. */}
+                        <td>{index + 1}.</td>
                         <td>{row.date}</td>
-                        <td />
+                        <td>{row.paymentNo}</td>
                         <td>{row.type}</td>
-                        <td>{row.paymentNo}{row.soaNo ? ` (${row.soaNo})` : ''}</td>
+                        <td>{row.soaNo}</td>
                         <td className={negClass(row.amount)}>{formatAmount(row.amount)}</td>
                         <td />
                         <td><Button size="sm" variant="primary" label="Payment Actioned" onClick={() => setRequestModal(row)} /></td>

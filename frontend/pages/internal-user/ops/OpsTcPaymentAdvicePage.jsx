@@ -260,11 +260,11 @@ function PaidModal({ payment, onClose, onSubmit }) {
             ) : null}
             <div className={base.modalField}>
               <label htmlFor="tpaPaidFiles">Attachments</label>
-              {kept.map((a) => (
-                <div key={a.file} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {kept.map((a, i) => (
+                <div key={`${a.file}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <a href={`/api/attachment/${encodeURIComponent(a.file)}`} target="_blank" rel="noreferrer">{a.name}</a>
                   {paid.canEdit ? (
-                    <RowDelButton onClick={() => setKept((list) => list.filter((x) => x.file !== a.file))} aria-label={`Remove attachment ${a.name}`} />
+                    <RowDelButton onClick={() => setKept((list) => list.filter((_, j) => j !== i))} aria-label={`Remove attachment ${a.name}`} />
                   ) : null}
                 </div>
               ))}
@@ -1048,7 +1048,7 @@ export default function OpsTcPaymentAdvicePage() {
       ) : null}
 
       {paidModal ? (
-        <PaidModal payment={paidModal} onClose={() => setPaidModal(null)} onSubmit={(values) => submitPaid(paidModal, values)} />
+        <PaidModal key={paidModal.paymentId} payment={paidModal} onClose={() => setPaidModal(null)} onSubmit={(values) => submitPaid(paidModal, values)} />
       ) : null}
       {requestModal ? <RequestViewModal request={requestModal} onClose={() => setRequestModal(null)} /> : null}
     </div>

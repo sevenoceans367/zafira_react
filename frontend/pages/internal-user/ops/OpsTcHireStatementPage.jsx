@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  AttachmentDropzone,
   Button,
   CardSelect,
   DmyDateInput,
@@ -8,10 +9,12 @@ import {
   LoadingOverlay,
   RowAddButton,
   RowDelButton,
+  TableScrollCue,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
+import { formatAmount, isNegativeAmount } from '../../../utils/amountFormat.js';
 import {
   calcInputFromForm,
   computeTcHireTotals,
@@ -27,8 +30,11 @@ import {
 import { notifyRecentWorkUpdated } from '../../../services/recentWork.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
+import SavedAttachmentLinks, { savedAttachments } from './SavedAttachmentLinks.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import styles from './OpsVcHireStatementPage.module.css';
+import tc from './OpsTcFinanceForms.module.css';
+import { OvalToggle, PaymentStatusSwitch, RouteChips, useStickySummary } from './tcFinanceUi.jsx';
 
 const SOC = { label: 'SOC', href: appPath('/internal-user/vc') };
 const TC_OPS = { label: 'TC Ops', href: appPath('/internal-user/vc/ops-tc/in-ops-glance') };
@@ -43,8 +49,10 @@ const opts = (rows, placeholder = 'Select') => [
   { value: '', label: placeholder },
   ...(rows || []).map((row) => ({ value: String(row.id), label: row.name })),
 ];
-const money = (value) => Number(value || 0).toFixed(2);
+// Display-only amounts: same 2-decimal rounding as before, with thousands separators.
+const money = formatAmount;
 const nonEmpty = (rows, blank) => (rows && rows.length ? rows : [blank()]);
+const negClass = (value) => (isNegativeAmount(value) ? ` ${tc.negative}` : '');
 
 function Card({ num: n, title, children, className = '' }) {
   return (
@@ -67,10 +75,10 @@ function Select({ value, options, onChange, disabled, label }) {
 }
 
 /** Add/remove row list; render(row, update) draws the cells of one row. */
-function RowList({ rows, setRows, blank, disabled, render }) {
+function RowList({ rows, setRows, blank, disabled, render, cols }) {
   const update = (index, patch) => setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   return rows.map((row, index) => (
-    <div key={index} className={styles.adjRow} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+    <div key={index} className={`${styles.adjRow} ${cols}`}>
       {render(row, (patch) => update(index, patch), index)}
       <div className={styles.rowActions}>
         <RowDelButton title="Remove row" disabled={disabled} onClick={() => setRows(rows.length <= 1 ? [blank()] : rows.filter((_, i) => i !== index))} />
@@ -83,7 +91,7 @@ function RowList({ rows, setRows, blank, disabled, render }) {
 function Input({ value, onChange, disabled, readOnly, placeholder, style }) {
   return (
     <input
-      className={styles.input}
+      className={`${styles.input}${readOnly ? negClass(value) : ''}`}
       style={style}
       value={value ?? ''}
       disabled={disabled}
@@ -106,9 +114,10 @@ function BunkerRows({ rows, setRows, grades, disabled, anyGrade = false }) {
         setRows={setRows}
         blank={blankBunker}
         disabled={disabled}
+        cols={styles.colsBunker}
         render={(row, up) => (
           <>
-            <div style={{ minWidth: 160 }}><Select value={row.bunkerId} options={opts(grades)} disabled={disabled} label="Bunker grade" onChange={(v) => up({ bunkerId: v, ...(v ? {} : { qty: '', price: '' }) })} /></div>
+            <Select value={row.bunkerId} options={opts(grades)} disabled={disabled} label="Bunker grade" onChange={(v) => up({ bunkerId: v, ...(v ? {} : { qty: '', price: '' }) })} />
             <Input value={row.qty} disabled={disabled} onChange={(v) => up({ qty: v })} />
             <Input value={row.price} disabled={disabled} onChange={(v) => up({ price: v })} />
             <Input readOnly value={row.bunkerId || (anyGrade && (row.qty || row.price)) ? money(num(row.qty) * num(row.price)) : ''} />
@@ -131,13 +140,14 @@ function LineRows({ title, rows, setRows, orc, disabled, adjustment, fixtures, v
         setRows={setRows}
         blank={adjustment ? blankAdj : blankLine}
         disabled={disabled}
+        cols={adjustment ? styles.colsAdjustment : styles.colsOthless}
         render={(row, up) => (
           <>
-            <div style={{ minWidth: 150 }}><Select value={row.orcId} options={opts(orc)} disabled={disabled} label={`${title} cost type`} onChange={(v) => up({ orcId: v })} /></div>
+            <Select value={row.orcId} options={opts(orc)} disabled={disabled} label={`${title} cost type`} onChange={(v) => up({ orcId: v })} />
             {adjustment ? (
               <>
-                <div style={{ minWidth: 130 }}><Select value={row.fixtureNo} options={opts(fixtures)} disabled={disabled} label="Fixture" onChange={(v) => up({ fixtureNo: v, vessel: fixtureVessel.get(String(v)) || '' })} /></div>
-                <div style={{ minWidth: 130 }}><Select value={row.vessel} options={opts((vessels || []).filter((v) => String(v.id) === (fixtureVessel.get(String(row.fixtureNo)) || '-') || String(v.id) === String(row.vessel)))} disabled={disabled} label="Vessel" onChange={(v) => up({ vessel: v })} /></div>
+                <Select value={row.fixtureNo} options={opts(fixtures)} disabled={disabled} label="Fixture" onChange={(v) => up({ fixtureNo: v, vessel: fixtureVessel.get(String(v)) || '' })} />
+                <Select value={row.vessel} options={opts((vessels || []).filter((v) => String(v.id) === (fixtureVessel.get(String(row.fixtureNo)) || '-') || String(v.id) === String(row.vessel)))} disabled={disabled} label="Vessel" onChange={(v) => up({ vessel: v })} />
               </>
             ) : null}
             <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} placeholder="Description..." value={row.description} disabled={disabled} onChange={(e) => up({ description: e.target.value })} />
@@ -244,10 +254,11 @@ export default function OpsTcHireStatementPage() {
   const backHref = appPath(`/internal-user/vc/ops-tc/payment-grid?comid=${encodeURIComponent(comId)}&page=${encodeURIComponent(page)}`);
   const worksheetHref = appPath(`/internal-user/vc/ops-tc/cost-sheet?comid=${encodeURIComponent(comId)}`);
   const fixtureVessel = useMemo(() => new Map((data?.fixtures || []).map((f) => [String(f.id), f.vesselId || ''])), [data]);
+  const summary = useStickySummary(Boolean(form && data && calc));
 
   if (!form || !data || !calc) {
     return (
-      <div className={`zafira-page ${styles.page}`}>
+      <div className={`zafira-page ${styles.page} ${tc.root}`}>
         <VoyageOpsHeading title="Hire Statement" breadcrumbs={[...BASE_CRUMBS, { label: 'Contract Finance', href: backHref }]} />
         <OpsVcBackHeaderActions backHref={backHref} />
         {loading ? <LoadingOverlay show label="Loading hire statement..." /> : null}
@@ -332,7 +343,7 @@ export default function OpsTcHireStatementPage() {
   const lastUpdated = [data.lastUpdatedBy, data.lastUpdatedAt].filter(Boolean).join(' - ');
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page} ${tc.root}`}>
       <VoyageOpsHeading
         title={viewing ? `Hire Statement ${form.invoiceNo}` : 'Hire Statement Creation'}
         voyageNo={data.tcNo}
@@ -346,6 +357,8 @@ export default function OpsTcHireStatementPage() {
 
       <div className={styles.pageHead}>
         <div className={styles.pageSub}>
+          {data.cpDate ? <span>CP <b>{data.cpDate}</b></span> : null}
+          <RouteChips cls={styles} ports={[data.deliveryPort, data.redeliveryPort]} />
           {viewing ? <span>Saved statement (read-only)</span> : null}
           {lastUpdated ? <span>(LAST UPDATED BY/TIME) <b>{lastUpdated}</b></span> : null}
         </div>
@@ -416,7 +429,8 @@ export default function OpsTcHireStatementPage() {
       </Card>
 
       <Card num="2" title="Statement & Hire Details">
-        <div className={`${styles.grid2} ${styles.compact}`}>
+        <div className={styles.s2Fields}>
+        <div className={styles.grid2}>
           <Field id="invType" label="Statement Type *" className={styles.field}><Select value={form.invoiceType} options={opts(data.invoiceTypes)} disabled={dis} label="Statement Type" onChange={(v) => set({ invoiceType: v, ...(v === 'PFHS' ? { invoiceNo: `${data.tcNo}PFHS` } : {}) })} /></Field>
           <Field id="invNo" label="Hire Statement Number *" className={styles.field}><Input readOnly value={form.invoiceNo} /></Field>
           <Field id="invDate" label="Hire Statement Date *" className={styles.field}><DmyDateInput id="invDate" value={form.invoiceDate} disabled={dis} onChange={(v) => set({ invoiceDate: v })} /></Field>
@@ -430,15 +444,15 @@ export default function OpsTcHireStatementPage() {
         <Field id="desc" label="Description" className={styles.field}>
           <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={3} value={form.description || ''} disabled={dis} onChange={(e) => set({ description: e.target.value })} />
         </Field>
-        <div className={styles.docLabel}>Documents</div>
-        <input type="file" multiple disabled={dis} onChange={(e) => setFiles(Array.from(e.target.files || []))} />
-        {form.uploadName ? <div className={styles.hint}>Attached: {form.uploadName}</div> : null}
+        </div>
       </Card>
 
       <Card num="3" title="Hire Calculations">
-        <Field id="tcdays" label="TC Days" className={styles.field}><Input readOnly value={data.estHireDays} /></Field>
-        <div className={styles.tableWrap}>
-          <table className={styles.hireDaysTable}>
+        <div className={styles.s3StatsRow}>
+          <Field id="tcdays" label="TC Days" className={styles.field}><Input readOnly value={data.estHireDays} /></Field>
+        </div>
+        <TableScrollCue className={styles.tableWrap}>
+          <table className={`${styles.hireDaysTable} ${tc.hireDaysTable}`}>
             <thead>
               <tr><th>TTL Days</th><th>Bal Days</th><th>Hire ({cur}/Day)</th><th>Hire From</th><th>Hire To *</th><th>Hire Day</th><th>Hire ({cur})</th></tr>
             </thead>
@@ -459,13 +473,13 @@ export default function OpsTcHireStatementPage() {
               ))}
             </tbody>
           </table>
+        </TableScrollCue>
+        <div className={styles.inlineHeadRow}>
+          <OvalToggle cls={styles} on={Boolean(form.chkBallast)} disabled={dis} label={`Ballast Bonus (${cur})`} onToggle={() => set({ chkBallast: !form.chkBallast })}>
+            {form.chkBallast ? <Input readOnly value={money(calc.ballastTotal)} /> : null}
+          </OvalToggle>
         </div>
-        <label className={styles.checkItem}>
-          <input type="checkbox" checked={Boolean(form.chkBallast)} disabled={dis} onChange={(e) => set({ chkBallast: e.target.checked })} />
-          <span>Ballast Bonus ({cur})</span>
-        </label>
-        {form.chkBallast ? <Input readOnly value={money(calc.ballastTotal)} /> : null}
-        <div className={styles.totalStrip}><span className={styles.tsl}>Hire + Ballast Bonus</span><span className={styles.tsv}>{cur} {money(calc.totalHire)}</span></div>
+        <div className={styles.totalStrip}><span className={styles.tsl}>Hire + Ballast Bonus</span><span className={`${styles.tsv}${negClass(calc.totalHire)}`}>{cur} {money(calc.totalHire)}</span></div>
       </Card>
 
       <Card num="4" title="Adjustments">
@@ -535,18 +549,20 @@ export default function OpsTcHireStatementPage() {
         {form.chkOverconsp ? <BunkerRows rows={form.bunkerOverRows} setRows={(rows) => set({ bunkerOverRows: rows })} grades={data.bunkerGrades} disabled={dis} /> : null}
 
         <div className={styles.subhead}>Hold Cleaning</div>
-        <RowList rows={form.holdRows} setRows={(rows) => set({ holdRows: rows })} blank={blankLine} disabled={dis}
-          render={(row, up) => (<><textarea className={styles.textarea} rows={1} placeholder="Description..." value={row.description} disabled={dis} onChange={(e) => up({ description: e.target.value })} /><Input value={row.amount} placeholder="0.00" disabled={dis} onChange={(v) => up({ amount: v })} /></>)} />
+        <div className={`${styles.adjHead} ${tc.colsHold}`}><span>Description</span><span>Amount</span><span /></div>
+        <RowList rows={form.holdRows} setRows={(rows) => set({ holdRows: rows })} blank={blankLine} disabled={dis} cols={tc.colsHold}
+          render={(row, up) => (<><textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={1} placeholder="Description..." value={row.description} disabled={dis} onChange={(e) => up({ description: e.target.value })} /><Input value={row.amount} placeholder="0.00" disabled={dis} onChange={(v) => up({ amount: v })} /></>)} />
         <div className={styles.subhead}>On/Off hire survey</div>
-        <RowList rows={form.surveyRows} setRows={(rows) => set({ surveyRows: rows })} blank={blankLine} disabled={dis}
+        <div className={`${styles.adjHead} ${tc.colsSurvey}`}><span>Description</span><span>Owner&apos;s Account</span><span>Amount</span><span /></div>
+        <RowList rows={form.surveyRows} setRows={(rows) => set({ surveyRows: rows })} blank={blankLine} disabled={dis} cols={tc.colsSurvey}
           render={(row, up) => (
             <>
-              <textarea className={styles.textarea} rows={1} placeholder="Description..." value={row.description} disabled={dis} onChange={(e) => up({ description: e.target.value })} />
+              <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={1} placeholder="Description..." value={row.description} disabled={dis} onChange={(e) => up({ description: e.target.value })} />
               <label className={styles.ownerChk}><input type="checkbox" checked={Boolean(row.chkOwnerAcc)} disabled={dis} onChange={(e) => up({ chkOwnerAcc: e.target.checked })} /> On Owner&apos;s Account</label>
               <Input value={row.amount} placeholder="0.00" disabled={dis} onChange={(v) => up({ amount: v })} />
             </>
           )} />
-        <div className={styles.totalStrip}><span className={styles.tsl}>Total Hire for this Inv ({cur})</span><span className={styles.tsv}>{money(calc.finalAmt)}</span></div>
+        {form.recoveries.length || form.prevStatements.length ? <div className={styles.subhead}>Recoveries and Previous Statements</div> : null}
         {form.recoveries.length ? form.recoveries.map((r, i) => (
           <label key={r.key} className={styles.checkItem}>
             <input type="checkbox" checked={Boolean(r.checked)} disabled={dis} onChange={(e) => set({ recoveries: form.recoveries.map((x, j) => (j === i ? { ...x, checked: e.target.checked } : x)) })} />
@@ -559,32 +575,51 @@ export default function OpsTcHireStatementPage() {
             <span>{p.invoiceNo}({p.invoiceDate}){p.identify === 'VC' ? ' - Spot' : ''}</span><b style={{ marginLeft: 'auto' }}>{money(p.pAmt)}</b>
           </label>
         )) : null}
-        <div className={styles.totalStrip}><span className={styles.tsl}>Balance({cur}) :</span><span className={styles.tsv}>{money(calc.balance)}</span></div>
-        {calc.hasPrevAdj ? (
-          <div className={styles.grid2}>
-            <Field id="pa" label="Previous Adjustment" className={styles.field}><Input readOnly value={money(calc.previousAdjustment)} /></Field>
-            <Field id="pap" label="Amount Payable (After Previous Adjustment)" className={styles.field}><Input readOnly value={money(calc.payableAfterPrevAdj)} /></Field>
-          </div>
-        ) : null}
       </Card>
 
-      <Card num="6" title="Approvals">
-        <div className={styles.docsApprovalRight}>
+      {/* Spot pattern: the title scrolls with the page; the tiles dock to the bottom of the screen until their section is reached. */}
+      <div ref={summary.headRef} className={styles.payableSummaryInPlaceHead}>
+        <span className={styles.cardNum}>6</span>
+        <div className={styles.cardTitle}>Payables Summary</div>
+      </div>
+      <section ref={summary.cardRef} className={[styles.card, styles.stickyPayableSummary, tc.noDockPhone, summary.stuck ? styles.stickyPayableSummaryStuck : ''].filter(Boolean).join(' ')}>
+        <div className={`${styles.cardBody} ${styles.stickyPayableBody}`}>
+          <div className={`${styles.summaryTiles} ${calc.hasPrevAdj ? tc.tiles4 : ''}`}>
+            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Total Hire for this Inv ({cur})</div><div className={`${styles.tlVal}${isNegativeAmount(calc.finalAmt) ? ` ${tc.negOnDark}` : ''}`}>{money(calc.finalAmt)}</div></div>
+            <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Balance ({cur})</div><div className={`${styles.tlVal}${negClass(calc.balance)}`}>{money(calc.balance)}</div></div>
+            {calc.hasPrevAdj ? (
+              <>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Previous Adjustment</div><div className={`${styles.tlVal}${negClass(calc.previousAdjustment)}`}>{money(calc.previousAdjustment)}</div></div>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Amount Payable (After Previous Adjustment)</div><div className={`${styles.tlVal}${negClass(calc.payableAfterPrevAdj)}`}>{money(calc.payableAfterPrevAdj)}</div></div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <Card num="7" title="Documents & Approvals">
+        <div className={styles.docsApprovalGrid}>
+          <div className={styles.docsApprovalLeft}>
+            <div className={styles.docLabel}>Documents</div>
+            <AttachmentDropzone
+              files={files}
+              existing={savedAttachments(form.upload, form.uploadName)}
+              readOnly={dis}
+              onAddFiles={(added) => setFiles((current) => [...current, ...added])}
+              onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+            />
+          </div>
+          <div className={styles.docsApprovalRight}>
+          {auth.approver2 ? (
+            <div>
+              <div className={styles.frLabel}>Payment</div>
+              <PaymentStatusSwitch value={form.paymentStatus} disabled={dis} payableLabel="Payment Payable" holdLabel="Payment Hold" onChange={(v) => set({ paymentStatus: v })} />
+            </div>
+          ) : null}
           <div className={`${styles.field} ${styles.approverField}`}>
             <label className={styles.fieldLabel}>Level 1 Approver</label>
             <CountryMultiSelect options={data.approvers || []} value={form.selApprovers || []} onChange={(v) => set({ selApprovers: v })} placeholder="Choose Approver..." searchPlaceholder="Search approver..." />
           </div>
-          {auth.approver2 ? (
-            <div>
-              <div className={styles.frLabel}>Payment</div>
-              {['payment_hold', 'payment_payable'].map((v) => (
-                <label key={v} className={styles.checkItem}>
-                  <input type="radio" name="paymentStatus" checked={form.paymentStatus === v} disabled={dis} onChange={() => set({ paymentStatus: v })} />
-                  <span>{v === 'payment_hold' ? 'Payment Hold' : 'Payment Payable'}</span>
-                </label>
-              ))}
-            </div>
-          ) : null}
           <div className={styles.footerActions}>
             {showCreator ? (
               <>
@@ -605,13 +640,14 @@ export default function OpsTcHireStatementPage() {
               </>
             ) : null}
           </div>
+          </div>
         </div>
       </Card>
       </>
       )}
 
-      <Card num="7" title="Saved Hire Statements" className={styles.historyBody}>
-        <div className={styles.tableWrap}>
+      <Card num="8" title="Saved Hire Statements" className={styles.historyBody}>
+        <TableScrollCue className={styles.tableWrap}>
           <table className={styles.historyTable}>
             <thead>
               <tr><th>#</th><th>TC No.</th><th>Statement Date</th><th>Statement Type</th><th>Hire Statement No.</th><th>Hire Days / Hire From - To</th><th>Amount</th><th>PDF</th><th>Attachment</th><th>Payment Actioned</th><th>Open</th><th>Delete</th><th>Last Updated</th></tr>
@@ -625,9 +661,9 @@ export default function OpsTcHireStatementPage() {
                   <td>{row.invoiceTypeLabel}</td>
                   <td><a href={appPath(`/internal-user/vc/ops-tc/hire-statement?comid=${comId}&page=${page}&randomid=${data.randomId}&invoiceid=${row.invoiceId}`)}>{row.invoiceNo}</a></td>
                   <td>{row.hireDays}{row.periodLines.map((l) => <div key={l}>{l}</div>)}</td>
-                  <td>{money(row.amount)}</td>
+                  <td className={negClass(row.amount).trim()}>{money(row.amount)}</td>
                   <td><Button size="sm" variant="outline" label="PDF" onClick={() => rowAction('pdf', row)} /></td>
-                  <td>{row.uploadName || '-'}</td>
+                  <td><SavedAttachmentLinks items={savedAttachments(row.upload, row.uploadName)} /></td>
                   <td>{row.canPayment ? <Button size="sm" variant="primary" label={row.pAmt > 0 ? `Paid ${money(row.pAmt)}` : 'Payment Actioned'} onClick={() => rowAction('payment', row)} /> : '-'}</td>
                   <td>{row.canOpen ? <Button size="sm" variant="outline" label="Open" onClick={() => rowAction('reopen', row)} /> : '-'}</td>
                   <td><RowDelButton title="Delete" onClick={() => rowAction('delete', row)} /></td>
@@ -638,7 +674,7 @@ export default function OpsTcHireStatementPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </TableScrollCue>
       </Card>
 
       {payInvoice ? (

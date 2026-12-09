@@ -1,0 +1,32 @@
+.root {
+  width: 100%;
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+}
+
+.scroller {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.shade {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(20, 35, 60, 0.1));
+}
+
+.hint {
+  margin: 6px 2px 0;
+  text-align: right;
+  font-size: 11px;
+  color: #6b7280;
+}

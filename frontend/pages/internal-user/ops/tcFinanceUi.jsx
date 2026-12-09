@@ -27,34 +27,33 @@ export function RouteChips({ cls, ports }) {
 }
 
 /**
- * Spot "Payable | On Hold" switch (Freight Invoice / Request Port Cost). Values are the saved
- * payment_status codes. With no value yet neither side is highlighted, like the radios it replaces.
+ * Spot "Payable | On Hold" switch (Freight Invoice / Request Port Cost) carrying each page's own
+ * option texts. Values are the saved payment_status codes. With no value yet neither side is
+ * highlighted, like the radios it replaces.
  */
-export function PaymentStatusSwitch({ value, onChange, disabled = false, payableTitle, holdTitle }) {
+export function PaymentStatusSwitch({ value, onChange, disabled = false, payableLabel, holdLabel }) {
   const hold = value === 'payment_hold';
   const payable = value === 'payment_payable';
   return (
-    <div className={[fi.statusToggle, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
+    <div className={[fi.statusToggle, tc.statusWide, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
       {hold || payable ? <div className={fi.stThumb} /> : null}
       <button
         type="button"
         className={`${fi.stOpt} ${payable ? fi.stActive : ''}`}
         aria-pressed={payable}
-        title={payableTitle}
         disabled={disabled}
         onClick={() => onChange('payment_payable')}
       >
-        Payable
+        {payableLabel}
       </button>
       <button
         type="button"
         className={`${fi.stOpt} ${hold ? fi.stActive : ''}`}
         aria-pressed={hold}
-        title={holdTitle}
         disabled={disabled}
         onClick={() => onChange('payment_hold')}
       >
-        On Hold
+        {holdLabel}
       </button>
     </div>
   );
@@ -116,20 +115,20 @@ export function OvalToggle({ cls, on, onToggle, label, disabled = false, childre
 }
 
 /**
- * Spot Freight Invoice "Apply GST or VAT": a Yes / No switch plus a GST | VAT segmented control.
- * onApplicable(true | false); onType(1 = GST, 2 = VAT).
+ * Spot Freight Invoice GST / VAT block: a Yes / No switch plus a GST | VAT segmented control,
+ * under the page's own label. onApplicable(true | false); onType(1 = GST, 2 = VAT).
  */
-export function TaxApplySwitch({ applicable, gst, disabled = false, onApplicable, onType }) {
+export function TaxApplySwitch({ label, applicable, gst, disabled = false, onApplicable, onType }) {
   return (
     <div className={fi.applyBlock}>
-      <div className={fi.applyLabel}>Apply GST or VAT</div>
+      <div className={fi.applyLabel}>{label}</div>
       <div className={fi.applyRow}>
         <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
           <button
             type="button"
             className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}
             aria-pressed={applicable}
-            aria-label="Apply GST or VAT"
+            aria-label={label}
             disabled={disabled}
             onClick={() => onApplicable(!applicable)}
           >

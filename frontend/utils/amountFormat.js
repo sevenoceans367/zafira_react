@@ -13,7 +13,10 @@ export function formatAmount(value) {
   return out === '-0.00' ? '0.00' : out;
 }
 
-/** True when the shown amount is below zero (so -0.004 shown as 0.00 is not). */
+/**
+ * True when the shown amount is below zero (so -0.004 shown as 0.00 is not).
+ * Accepts numbers and already formatted strings such as "-1,540.58"; text that is not a number is false.
+ */
 export function isNegativeAmount(value) {
-  return formatAmount(value).startsWith('-');
+  return formatAmount(typeof value === 'string' ? value.replace(/,/g, '') : value).startsWith('-');
 }

@@ -15,6 +15,15 @@ test('negative values keep their sign', () => {
   assert.equal(isNegativeAmount(-1540.58), true);
 });
 
+test('isNegativeAmount reads formatted strings and ignores non-numbers', () => {
+  assert.equal(isNegativeAmount('-1,540.58'), true);
+  assert.equal(isNegativeAmount('-0.12083'), true);
+  assert.equal(isNegativeAmount('184,817.86'), false);
+  assert.equal(isNegativeAmount('07-11-2025 09:00'), false);
+  assert.equal(isNegativeAmount('S260027H25'), false);
+  assert.equal(isNegativeAmount(''), false);
+});
+
 test('rounding is the same as toFixed(2)', () => {
   for (const v of [1.005, 2.675, 184817.855, -0.125, 12993.745]) {
     assert.equal(formatAmount(v).replace(/,/g, ''), Number(v).toFixed(2).replace(/^-0\.00$/, '0.00'));

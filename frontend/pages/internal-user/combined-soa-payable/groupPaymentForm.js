@@ -62,6 +62,12 @@ export function newRequestKey() {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
 }
 
+/** Today as dd-mm-yyyy (local), the format of every date input on these pages. */
+export function todayDmy(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return pad(now.getDate()) + '-' + pad(now.getMonth() + 1) + '-' + now.getFullYear();
+}
+
 export function formDate(value) {
   const text = String(value ?? '');
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);

@@ -9,7 +9,7 @@ import {
 } from '../../../services/combinedSoaPayable.js';
 import GroupPaymentHeading from './GroupPaymentHeading.jsx';
 import { PaymentAttachments, PaymentDetails, PaymentLines, PaymentSelect } from './GroupPaymentFields.jsx';
-import { appendPaymentLines, newRequestKey, paymentFormData, yearOptions } from './groupPaymentForm.js';
+import { appendPaymentLines, newRequestKey, paymentFormData, todayDmy, yearOptions } from './groupPaymentForm.js';
 import styles from './AddGroupPaymentPage.module.css';
 
 const CONTRACT_OPTIONS = [{ id: 'spot', name: 'Spot' }, { id: 'tc', name: 'TC' }];
@@ -50,13 +50,16 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const [lines, setLines] = useState([]);
   const [banking, setBanking] = useState([]);
   const [files, setFiles] = useState([]);
+  // Legacy Spot Add (addcombinedpayablesoa.php:679-684) sets Payment, Exchange and invoice dates to today;
+  // Legacy TC Add (addcombinedpayablesoa_tc.php) leaves them blank.
+  const [defaultDate] = useState(() => (isTc ? '' : todayDmy()));
   const [form, setForm] = useState({
     vendor: '',
     year: '',
     businessType: '',
-    paymentDate: '',
+    paymentDate: defaultDate,
     exchangeCurrency: 'USD',
-    exchangeDate: '',
+    exchangeDate: defaultDate,
     exchangeRate: '1',
     bankingId: '',
     remarks: '',
@@ -115,7 +118,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
       .then((data) => {
         if (controller.signal.aborted) return;
         setBanking(data.banking || []);
-        setLines((data.records || []).map((line) => ({ ...line, selected: false })));
+        setLines((data.records || []).map((line) => ({ ...line, invoiceDate: line.invoiceDate || defaultDate, selected: false })));
       })
       .catch((err) => {
         if (!controller.signal.aborted) setLinesError(err.message);
@@ -124,7 +127,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
         if (!controller.signal.aborted) setLoadingLines(false);
       });
     return () => controller.abort();
-  }, [canCreate, filterReady, variant, vendor, isTc, year, businessType]);
+  }, [canCreate, filterReady, variant, vendor, isTc, year, businessType, defaultDate]);
 
   const handleSave = async (event) => {
     event.preventDefault();

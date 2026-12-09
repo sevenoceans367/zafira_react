@@ -735,9 +735,6 @@ export default function OpsTcHireInvoicePage() {
               <TotalLine plain label="Amount Payable(After Previous Adjustment)" value={fmt(t.payableAfterPreviousAdjustment)} />
             </>
           ) : null}
-          <div className={styles.summaryTiles} style={{ marginTop: 14 }}>
-            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Balance to Shipowner({ctx.currency}) :</div><div className={styles.tlVal}>{fmt(t.balanceToOwner)}</div></div>
-          </div>
         </div>
       </Card>
 

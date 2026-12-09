@@ -12,19 +12,19 @@
  */
 :global(.flatpickr-calendar) {
   --fp-navy: #274670;
-  --fp-navy-tint: #e6eaf1;
-  --fp-navy-tint-strong: #d8dce3;
+  --fp-navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
+  --fp-navy-tint-strong: light-dark(#d8dce3, var(--dk-surface-5));
   --fp-blue: #376eb8;
   --fp-blue-soft: rgba(55, 110, 184, 0.14);
   --fp-navy-soft: rgba(39, 70, 112, 0.08);
-  --fp-border: #dfe2e7;
-  --fp-line: #eceef2;
-  --fp-text: #1b2430;
-  --fp-muted: #8a93a2;
-  --fp-mid: #5b6472;
-  --fp-field: #f1f2f4;
+  --fp-border: light-dark(#dfe2e7, var(--dk-border));
+  --fp-line: light-dark(#eceef2, var(--dk-border));
+  --fp-text: light-dark(#1b2430, var(--dk-text));
+  --fp-muted: light-dark(#8a93a2, var(--dk-text-3));
+  --fp-mid: light-dark(#5b6472, var(--dk-text-2));
+  --fp-field: light-dark(#f1f2f4, var(--dk-surface-3));
   --fp-red: #e4483b;
-  --fp-red-tint: #fdecea;
+  --fp-red-tint: light-dark(#fdecea, var(--dk-red-bg));
 
   /* Above TC In Hire Recap modal (20000) and other high overlays; match CardSelect menus */
   z-index: 30000 !important;
@@ -32,7 +32,7 @@
   min-width: 270px !important;
   border: 1px solid var(--fp-border);
   border-radius: 12px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 16px 36px rgba(20, 20, 40, 0.16);
   font-family: inherit;
   overflow: visible;
@@ -51,7 +51,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 0;
   padding: 6px 6px 4px;
   height: 40px;
@@ -143,10 +143,10 @@
   height: 28px;
   margin: 0;
   padding: 0 8px 0 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 8px;
-  background: #fff;
-  color: #5b6472;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -165,15 +165,15 @@
 
 .monthSelectTrigger:hover,
 .yearSelectTrigger:hover {
-  border-color: #c9d4e3;
-  background: #f8fafc;
-  color: #4a5260;
+  border-color: light-dark(#c9d4e3, var(--dk-border));
+  background: light-dark(#f8fafc, var(--dk-surface-2));
+  color: light-dark(#4a5260, var(--dk-text-2));
 }
 
 .yearSelectTrigger:focus-within {
-  border-color: #c9d4e3;
-  background: #f8fafc;
-  color: #4a5260;
+  border-color: light-dark(#c9d4e3, var(--dk-border));
+  background: light-dark(#f8fafc, var(--dk-surface-2));
+  color: light-dark(#4a5260, var(--dk-text-2));
 }
 
 .monthSelectTriggerLabel,
@@ -231,14 +231,14 @@
 }
 
 .yearSelectChevronBtn:hover {
-  background: #eef2f7;
+  background: light-dark(#eef2f7, var(--dk-surface-3));
 }
 
 .monthSelectChevron,
 .yearSelectChevron {
   flex: none;
   font-size: 11px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   line-height: 1;
 }
 
@@ -253,9 +253,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: 8px;
-  border: 1px solid #e8edf3;
+  border: 1px solid light-dark(#e8edf3, var(--dk-border));
   border-radius: 14px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
   box-sizing: border-box;
 }
@@ -277,7 +277,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -290,15 +290,15 @@
 .monthSelectItem:focus-visible,
 .yearSelectItem:hover,
 .yearSelectItem:focus-visible {
-  background: #f3f7fb;
-  color: #275e9b;
+  background: light-dark(#f3f7fb, var(--dk-surface-3));
+  color: light-dark(#275e9b, var(--dk-blue-fg));
   outline: none;
 }
 
 .monthSelectItemSelected,
 .yearSelectItemSelected {
-  background: #eef5fc;
-  color: #275e9b;
+  background: light-dark(#eef5fc, var(--dk-blue-bg));
+  color: light-dark(#275e9b, var(--dk-blue-fg));
   font-weight: 600;
 }
 
@@ -306,7 +306,7 @@
 .yearSelectCheck {
   flex: none;
   font-size: 12px;
-  color: #275e9b;
+  color: light-dark(#275e9b, var(--dk-blue-fg));
   font-weight: 700;
 }
 
@@ -348,13 +348,13 @@
 :global(.flatpickr-months .flatpickr-prev-month:hover),
 :global(.flatpickr-months .flatpickr-next-month:hover) {
   background: var(--fp-field);
-  color: var(--fp-navy);
-  fill: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
+  fill: light-dark(var(--fp-navy), var(--dk-blue-fg));
 }
 
 :global(.flatpickr-months .flatpickr-prev-month:hover svg),
 :global(.flatpickr-months .flatpickr-next-month:hover svg) {
-  fill: var(--fp-navy);
+  fill: light-dark(var(--fp-navy), var(--dk-blue-fg));
 }
 
 :global(.flatpickr-weekdays) {
@@ -397,13 +397,13 @@
 :global(.flatpickr-day.nextMonthDay:hover) {
   background: var(--fp-navy-tint);
   border-color: transparent;
-  color: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
 }
 
 :global(.flatpickr-day.today) {
   border: 0;
   background: transparent;
-  color: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
   font-weight: 700;
   box-shadow: inset 0 0 0 1.5px var(--fp-navy-tint-strong);
 }
@@ -411,7 +411,7 @@
 :global(.flatpickr-day.today:hover),
 :global(.flatpickr-day.today:focus) {
   background: var(--fp-navy-tint);
-  color: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
   box-shadow: inset 0 0 0 1.5px var(--fp-navy-tint-strong);
 }
 
@@ -425,7 +425,7 @@
 :global(.flatpickr-day.startRange:focus),
 :global(.flatpickr-day.endRange:focus) {
   background: var(--fp-navy);
-  border-color: var(--fp-navy);
+  border-color: light-dark(var(--fp-navy), var(--dk-blue-line));
   color: #fff;
   font-weight: 700;
   box-shadow: none;
@@ -433,7 +433,7 @@
 
 :global(.flatpickr-day.selected.today) {
   background: var(--fp-navy);
-  border-color: var(--fp-navy);
+  border-color: light-dark(var(--fp-navy), var(--dk-blue-line));
   color: #fff;
   box-shadow: none;
 }
@@ -445,7 +445,7 @@
   border-color: transparent;
   box-shadow: none;
   border-radius: 0;
-  color: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
 }
 
 :global(.flatpickr-day.prevMonthDay),
@@ -456,7 +456,7 @@
 
 :global(.flatpickr-day.flatpickr-disabled),
 :global(.flatpickr-day.flatpickr-disabled:hover) {
-  color: #c5cad3;
+  color: light-dark(#c5cad3, var(--dk-text-4));
   background: transparent;
   border-color: transparent;
   cursor: not-allowed;
@@ -466,12 +466,12 @@
 
 :global(.flatpickr-time) {
   border-top: 1px solid var(--fp-border);
-  background: #f7f9fc;
+  background: light-dark(#f7f9fc, var(--dk-surface-2));
 }
 
 :global(.flatpickr-time input),
 :global(.flatpickr-time .flatpickr-am-pm) {
-  color: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
   font-weight: 600;
 }
 
@@ -479,7 +479,7 @@
 :global(.flatpickr-time .flatpickr-am-pm:hover),
 :global(.flatpickr-time input:focus),
 :global(.flatpickr-time .flatpickr-am-pm:focus) {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 /* Confirm footer (date-only) — Real-time | Cancel / Apply */
@@ -491,7 +491,7 @@
   margin-top: 4px;
   padding: 10px 12px 12px;
   border-top: 1px solid var(--fp-line);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-sizing: border-box;
 }
 
@@ -499,7 +499,7 @@
   appearance: none;
   border: none;
   background: none;
-  color: var(--fp-navy);
+  color: light-dark(var(--fp-navy), var(--dk-blue-fg));
   font-size: 11.5px;
   font-weight: 700;
   font-family: inherit;
@@ -520,8 +520,8 @@
 
 .confirmCancel {
   appearance: none;
-  background: #fff;
-  color: var(--fp-red);
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(var(--fp-red), var(--dk-red-fg));
   border: 1.5px solid var(--fp-red-tint);
   border-radius: 9px;
   padding: 6px 12px;
@@ -603,7 +603,7 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--fp-text);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-bottom: 1px solid var(--fp-line);
   text-align: center;
   cursor: pointer;
@@ -623,7 +623,7 @@
   flex: 1;
   max-height: 260px;
   overflow-y: auto;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .stepHour .hourGrid {
@@ -640,7 +640,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #1f2937;
+  color: light-dark(#1f2937, var(--dk-text));
   font-size: 13px;
   line-height: 1.2;
   padding: 8px 2px;
@@ -651,7 +651,7 @@
 .hourBtn:hover,
 .minuteBtn:hover {
   background: rgba(39, 70, 112, 0.08);
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .hourBtnActive,
@@ -671,16 +671,16 @@
   display: flex;
   justify-content: center;
   padding: 8px 10px 10px;
-  border-top: 1px solid #d5dee9;
-  background: #f7f9fc;
+  border-top: 1px solid light-dark(#d5dee9, var(--dk-border));
+  background: light-dark(#f7f9fc, var(--dk-surface-2));
   box-sizing: border-box;
 }
 
 .timeFooterToday {
   appearance: none;
-  border: 1px solid #274670;
+  border: 1px solid light-dark(#274670, var(--dk-blue-line));
   background: transparent;
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
   border-radius: 6px;
   padding: 4px 12px;
   font-size: 13px;
@@ -691,7 +691,7 @@
 
 .timeFooterToday:hover {
   background: rgba(39, 70, 112, 0.08);
-  color: #274670;
-  border-color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
+  border-color: light-dark(#274670, var(--dk-blue-line));
   text-decoration: none;
 }

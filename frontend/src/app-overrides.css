@@ -28,7 +28,7 @@
 }
 
 .zafira-accent-relet > tbody > tr > td:first-child {
-  border-left: 3px solid #9e1b32;
+  border-left: 3px solid light-dark(#9e1b32, var(--dk-red-line));
 }
 
 .sidebar-section {
@@ -38,7 +38,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(0, 0, 0, 0.45);
+  color: light-dark(rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.55));
   list-style: none;
 }
 

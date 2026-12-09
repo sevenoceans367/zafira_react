@@ -23,19 +23,19 @@
 }
 
 .control:hover:not(:disabled):not([readonly]) {
-  border-color: #c5cdd9;
+  border-color: light-dark(#c5cdd9, var(--dk-border-strong));
 }
 
 .control:focus {
   outline: none;
-  border-color: var(--color-primary, #274670);
+  border-color: light-dark(var(--color-primary, #274670), var(--dk-blue-line));
   box-shadow: 0 0 0 2px rgba(39, 70, 112, 0.15);
 }
 
 .control:disabled,
 .control[readonly] {
-  background: #f8fafc;
-  color: #4b5563;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
+  color: light-dark(#4b5563, var(--dk-text-2));
   cursor: not-allowed;
 }
 
@@ -81,7 +81,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .hint {
@@ -91,7 +91,7 @@
 
 .fieldError {
   font-size: var(--font-size-small, 11px);
-  color: var(--color-danger, #dd4b39);
+  color: light-dark(var(--color-danger, #dd4b39), var(--dk-red-fg));
 }
 
 .filterBar {

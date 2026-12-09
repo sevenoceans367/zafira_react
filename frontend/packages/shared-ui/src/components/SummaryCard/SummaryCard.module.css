@@ -12,13 +12,13 @@
 }
 
 .summaryCardFin {
-  background: linear-gradient(135deg, #fff3ec 0%, #ffffff 65%);
-  border-color: #fbd9c9;
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#fbd9c9, var(--dk-orange-border));
 }
 
 .summaryCardCount {
-  background: linear-gradient(135deg, #ecf1f8 0%, #ffffff 65%);
-  border-color: #d3dae7;
+  background: linear-gradient(135deg, light-dark(#ecf1f8, var(--dk-surface-3)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#d3dae7, var(--dk-border));
 }
 
 .summaryHead {
@@ -59,7 +59,7 @@
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.2;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .summaryValue {
@@ -68,7 +68,7 @@
   font-weight: 700;
   font-size: 29px;
   line-height: 1;
-  color: #2b3444;
+  color: light-dark(#2b3444, var(--dk-blue-fg));
 }
 
 .summaryDelta {
@@ -87,13 +87,13 @@
 }
 
 .summaryDeltaUp {
-  background: #e8f8ec;
-  color: #0b7a28;
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .summaryDeltaDown {
-  background: #ffeceb;
-  color: #c22a20;
+  background: light-dark(#ffeceb, var(--dk-red-bg));
+  color: light-dark(#c22a20, var(--dk-red-fg));
 }
 
 @media (max-width: 1000px) {

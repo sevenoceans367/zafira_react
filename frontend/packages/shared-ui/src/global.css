@@ -1,4 +1,5 @@
 @import './fonts.css';
+@import './theme.css';
 
 /*
  * Typography system
@@ -30,31 +31,31 @@
   --font-size-small: 11px;
   --font-size-badge: 10px;
 
-  --color-primary: #274670;
-  --color-primary-hover: #367fa9;
-  --color-link: #f18154;
-  --color-link-hover: #f4652c;
-  --color-info: #00c0ef;
-  --color-success: #00a65a;
-  --color-danger: #dd4b39;
-  --color-text-dark: #1b2430;
-  --color-text: #1b2430;
-  --color-text-light: #777;
+  --color-primary: #274670; /* theme: fixed */
+  --color-primary-hover: #367fa9; /* theme: fixed */
+  --color-link: #f18154; /* theme: fixed */
+  --color-link-hover: #f4652c; /* theme: fixed */
+  --color-info: #00c0ef; /* theme: fixed */
+  --color-success: #00a65a; /* theme: fixed */
+  --color-danger: #dd4b39; /* theme: fixed */
+  --color-text-dark: light-dark(#1b2430, var(--dk-text));
+  --color-text: light-dark(#1b2430, var(--dk-text));
+  --color-text-light: light-dark(#777, var(--dk-text-3));
   /* Page canvas — single CSS source of truth (edit here only) */
-  --color-background: #ffffff;
-  --color-surface: #ffffff;
-  --color-accent: #f4652c;
-  --color-accent-soft: #f99366;
-  --color-accent-from: rgba(232, 83, 28, 0.8);
-  --color-accent-to: rgba(255, 138, 80, 0.8);
+  --color-background: light-dark(#ffffff, var(--dk-surface));
+  --color-surface: light-dark(#ffffff, var(--dk-surface));
+  --color-accent: #f4652c; /* theme: fixed */
+  --color-accent-soft: #f99366; /* theme: fixed */
+  --color-accent-from: rgba(232, 83, 28, 0.8); /* theme: fixed */
+  --color-accent-to: rgba(255, 138, 80, 0.8); /* theme: fixed */
   --gradient-accent: linear-gradient(180deg, var(--color-accent-from) 21%, var(--color-accent-to) 100%);
-  --color-sidebar-bg: #274670;
-  --sidebar-link-color: rgba(0, 0, 0, 0.65);
-  --sidebar-link-color-active: #274670;
-  --sidebar-link-bg-hover: #e6e6e6;
+  --color-sidebar-bg: #274670; /* theme: fixed */
+  --sidebar-link-color: light-dark(rgba(0, 0, 0, 0.65), rgba(255, 255, 255, 0.72));
+  --sidebar-link-color-active: light-dark(#274670, var(--dk-blue-fg));
+  --sidebar-link-bg-hover: light-dark(#e6e6e6, var(--dk-surface-4));
   --sidebar-link-radius: 8px;
-  --color-border: #e5e7eb;
-  --color-border-light: #f3f4f6;
+  --color-border: light-dark(#e5e7eb, var(--dk-border));
+  --color-border-light: light-dark(#f3f4f6, var(--dk-border-subtle));
 
   --border-radius-sm: 6px;
   --border-radius-md: 10px;
@@ -189,7 +190,7 @@ a:focus:not(:focus-visible),
 button:focus-visible,
 a:focus-visible,
 .btn:focus-visible {
-  outline: 2px solid var(--color-primary, #274670);
+  outline: 2px solid light-dark(var(--color-primary, #274670), var(--dk-blue-line));
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -198,36 +199,36 @@ a:focus-visible,
 .global-btn-secondary,
 .global-btn-outline {
   background-color: transparent !important;
-  border: 1px solid #376eb8 !important;
-  border-color: #376eb8 !important;
-  color: #376eb8 !important;
+  border: 1px solid light-dark(#376eb8, var(--dk-blue-line)) !important;
+  border-color: light-dark(#376eb8, var(--dk-blue-line)) !important;
+  color: light-dark(#376eb8, var(--dk-blue-fg)) !important;
   border-radius: 10px;
 }
 
 /* Global Close — white fill, soft blue outline/text, pill */
 .global-btn-close {
-  background-color: #fff !important;
-  border: 1px solid #9cc0fb !important;
-  border-color: #9cc0fb !important;
-  color: #3b82f6 !important;
+  background-color: light-dark(#fff, var(--dk-surface)) !important;
+  border: 1px solid light-dark(#9cc0fb, var(--dk-blue-border)) !important;
+  border-color: light-dark(#9cc0fb, var(--dk-blue-border)) !important;
+  color: light-dark(#3b82f6, var(--dk-blue-fg)) !important;
   border-radius: 999px !important;
   font-weight: 600;
 }
 
 .global-btn-close:hover:not(:disabled),
 .global-btn-close:focus:not(:disabled) {
-  background-color: #eaf1fe !important;
-  border-color: #9cc0fb !important;
-  color: #3b82f6 !important;
+  background-color: light-dark(#eaf1fe, var(--dk-blue-bg)) !important;
+  border-color: light-dark(#9cc0fb, var(--dk-blue-border)) !important;
+  color: light-dark(#3b82f6, var(--dk-blue-fg)) !important;
 }
 
 .global-btn-secondary:hover:not(:disabled),
 .global-btn-secondary:focus:not(:disabled),
 .global-btn-outline:hover:not(:disabled),
 .global-btn-outline:focus:not(:disabled) {
-  background-color: #bccadb !important;
-  border-color: #376eb8 !important;
-  color: #376eb8 !important;
+  background-color: light-dark(#bccadb, var(--dk-surface-5)) !important;
+  border-color: light-dark(#376eb8, var(--dk-blue-line)) !important;
+  color: light-dark(#376eb8, var(--dk-blue-fg)) !important;
 }
 
 /* Brand accent CTA — outline style (matches Itinerary Copy) */
@@ -235,7 +236,7 @@ a:focus-visible,
   background-color: transparent !important;
   border: 1px solid #f4652c !important;
   border-color: #f4652c !important;
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
   border-radius: 10px;
 }
 
@@ -243,7 +244,7 @@ a:focus-visible,
 .global-btn-accent:focus:not(:disabled) {
   background-color: rgba(244, 101, 44, 0.1) !important;
   border-color: #f4652c !important;
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
 }
 
 /* Brand destructive CTA — replaces legacy Bootstrap red buttons */
@@ -252,7 +253,7 @@ a:focus-visible,
   background-color: rgba(249, 147, 102, 0.6) !important;
   border: 1px solid #f4652c !important;
   border-color: #f4652c !important;
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
   border-radius: 10px;
 }
 
@@ -267,12 +268,12 @@ a:focus-visible,
 
 .btn-link.text-danger,
 button.btn-link .text-danger {
-  color: #f4652c !important;
+  color: light-dark(#f4652c, var(--dk-orange-fg)) !important;
 }
 
 .btn-link.text-danger:hover,
 button.btn-link:hover .text-danger {
-  color: #f18154 !important;
+  color: light-dark(#f18154, var(--dk-orange-fg)) !important;
 }
 
 /* Global row + / × actions (COA layout) */
@@ -302,24 +303,24 @@ button.btn-link:hover .text-danger {
 }
 
 .rowAdd {
-  color: #2e6fe8;
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .rowAdd:hover:not(:disabled) {
-  background: #eaf1fe;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
   border-width: 0.5px;
   border-color: #2e6fe8;
-  color: #2e6fe8;
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
 }
 
 .rowDel {
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowDel:hover:not(:disabled) {
-  background: #fdecea;
+  background: light-dark(#fdecea, var(--dk-red-bg));
   border-color: #e4483b;
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .rowAdd:disabled,

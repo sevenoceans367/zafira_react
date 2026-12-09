@@ -47,6 +47,8 @@ export {
 } from './components/FormControls/index.js';
 export { default as StatusBadge } from './components/StatusBadge/StatusBadge.jsx';
 export { default as Toggle } from './components/Toggle/Toggle.jsx';
+export { default as ThemeToggle } from './components/ThemeToggle/ThemeToggle.jsx';
+export { useThemeMode, getThemeMode, setThemeMode, THEME_STORAGE_KEY } from './theme/themeMode.js';
 export { ConfirmProvider, useConfirm, useAlert } from './components/ConfirmDialog/ConfirmContext.jsx';
 export { default as ConfirmDialog } from './components/ConfirmDialog/ConfirmDialog.jsx';
 export {

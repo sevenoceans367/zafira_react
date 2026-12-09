@@ -40,8 +40,8 @@
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #4b5563;
-  background: #f8fafc;
+  color: light-dark(#4b5563, var(--dk-text-2));
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   border-bottom: 1px solid var(--color-border, #e5e7eb);
   white-space: nowrap;
 }
@@ -49,26 +49,26 @@
 .zafira-data-table tbody td {
   padding: 14px 16px;
   vertical-align: middle;
-  color: #1f2937;
+  color: light-dark(#1f2937, var(--dk-text));
   border-bottom: 1px solid var(--color-border-light, #f3f4f6);
 }
 
 .zafira-data-table tbody tr:nth-child(even) {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .zafira-data-table tbody tr:hover {
-  background: #f0f7ff;
+  background: light-dark(#f0f7ff, var(--dk-blue-bg));
 }
 
 .zafira-data-table a {
-  color: var(--color-link, #f18154);
+  color: light-dark(var(--color-link, #f18154), var(--dk-orange-fg));
   font-weight: 500;
   text-decoration: none;
 }
 
 .zafira-data-table a:hover {
-  color: var(--color-link-hover, #f4652c);
+  color: light-dark(var(--color-link-hover, #f4652c), var(--dk-orange-fg));
   text-decoration: underline;
 }
 
@@ -103,7 +103,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .zafira-stat-card-value {
@@ -112,29 +112,29 @@
   font-size: var(--font-size-title, 28px);
   font-weight: 700;
   line-height: 1.1;
-  color: var(--color-primary, #274670);
+  color: light-dark(var(--color-primary, #274670), var(--dk-blue-fg));
 }
 
 .zafira-stat-card-meta {
   margin: 0;
   font-size: var(--font-size-body, 12px);
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .zafira-stat-card.accent .zafira-stat-card-value {
-  color: var(--color-accent, #f4652c);
+  color: light-dark(var(--color-accent, #f4652c), var(--dk-orange-fg));
 }
 
 .zafira-stat-card.info .zafira-stat-card-value {
-  color: var(--color-info, #00c0ef);
+  color: light-dark(var(--color-info, #00c0ef), var(--dk-cyan-fg));
 }
 
 .zafira-stat-card.success .zafira-stat-card-value {
-  color: var(--color-success, #00a65a);
+  color: light-dark(var(--color-success, #00a65a), var(--dk-green-fg));
 }
 
 .zafira-stat-card.warning .zafira-stat-card-value {
-  color: #f39c12;
+  color: light-dark(#f39c12, var(--dk-amber-fg));
 }
 
 .zafira-card-title {
@@ -168,7 +168,7 @@
   gap: 0.4rem;
   margin: 0;
   font-size: var(--font-size-body, 12px);
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
   cursor: pointer;
 }
 
@@ -179,8 +179,8 @@
   padding: 0 12px;
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: var(--border-radius-md, 10px);
-  background: #fff;
-  color: #1f2937;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#1f2937, var(--dk-text));
   font-size: var(--font-size-body, 12px);
 }
 

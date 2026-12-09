@@ -5,8 +5,8 @@
   gap: 16px;
   margin: 0;
   padding: 14px 24px;
-  background: #fff;
-  border-bottom: 1px solid #edf0f2;
+  background: light-dark(#fff, var(--dk-surface));
+  border-bottom: 1px solid light-dark(#edf0f2, var(--dk-border-subtle));
 }
 
 .headerStacked {
@@ -27,7 +27,7 @@
 
 .title {
   margin: 0;
-  color: #000;
+  color: light-dark(#000, var(--dk-text));
   font-family: var(--font-family-heading);
   font-size: var(--font-size-title);
   font-weight: 700;
@@ -44,8 +44,8 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: #e6eaf1;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  color: light-dark(#274670, var(--dk-blue-fg));
   display: inline-flex;
   align-items: center;
   justify-content: center;

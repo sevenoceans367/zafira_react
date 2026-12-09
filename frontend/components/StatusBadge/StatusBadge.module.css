@@ -36,31 +36,31 @@
 }
 
 .success {
-  background: #edf8f1;
-  color: #008d4c;
-  border-color: #cce9d8;
+  background: light-dark(#edf8f1, var(--dk-green-bg));
+  color: light-dark(#008d4c, var(--dk-green-fg));
+  border-color: light-dark(#cce9d8, var(--dk-green-border));
 }
 
 .warning {
-  background: #fff4ee;
-  color: #b84a18;
-  border-color: #f5d4c3;
+  background: light-dark(#fff4ee, var(--dk-orange-bg));
+  color: light-dark(#b84a18, var(--dk-orange-fg));
+  border-color: light-dark(#f5d4c3, var(--dk-orange-border));
 }
 
 .neutral {
-  background: #f4f6f8;
-  color: #5c6b7a;
-  border-color: #e3e8ee;
+  background: light-dark(#f4f6f8, var(--dk-surface-3));
+  color: light-dark(#5c6b7a, var(--dk-text-2));
+  border-color: light-dark(#e3e8ee, var(--dk-border));
 }
 
 .info {
-  background: #eef4fc;
-  color: #2f5f9e;
-  border-color: #d2e0f3;
+  background: light-dark(#eef4fc, var(--dk-blue-bg));
+  color: light-dark(#2f5f9e, var(--dk-blue-fg));
+  border-color: light-dark(#d2e0f3, var(--dk-blue-border));
 }
 
 .primary {
-  background: #edf1f6;
-  color: #274670;
-  border-color: #cdd8e6;
+  background: light-dark(#edf1f6, var(--dk-surface-3));
+  color: light-dark(#274670, var(--dk-blue-fg));
+  border-color: light-dark(#cdd8e6, var(--dk-border));
 }

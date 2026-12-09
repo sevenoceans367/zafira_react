@@ -5,13 +5,13 @@
   gap: 16px;
   margin: 0;
   padding: 14px 1rem;
-  background: #fff;
-  border-bottom: 1px solid #edf0f2;
+  background: light-dark(#fff, var(--dk-surface));
+  border-bottom: 1px solid light-dark(#edf0f2, var(--dk-border-subtle));
 }
 
 .title {
   margin: 0;
-  color: #000;
+  color: light-dark(#000, var(--dk-text));
   font-family: var(--font-family-heading);
   font-size: var(--font-size-title);
   font-weight: 700;

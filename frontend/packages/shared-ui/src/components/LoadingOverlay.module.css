@@ -4,7 +4,7 @@
   justify-content: center;
   align-items: center;
   gap: 12px;
-  background: rgba(255, 255, 255, 0.88);
+  background: light-dark(rgba(255, 255, 255, 0.88), color-mix(in srgb, var(--dk-surface) 88%, transparent));
   z-index: 1990;
 }
 
@@ -23,6 +23,6 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.2;
-  --text-shimmer-base: #a1a1aa;
+  --text-shimmer-base: light-dark(#a1a1aa, var(--dk-text-3));
   --text-shimmer-highlight: #ffffff;
 }

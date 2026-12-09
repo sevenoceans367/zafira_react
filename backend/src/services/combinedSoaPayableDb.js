@@ -1763,6 +1763,9 @@ export async function dbUpdateCombinedSoaPayable({
     if (!master) throw httpError(404, 'Group payment not found.');
 
     const ctx = await getAuthContext(conn, userId);
+    if (!Object.values(ctx.auth).some(Boolean)) {
+      throw httpError(403, 'You do not have rights to change Group Payments.');
+    }
     const actions = resolveWorkflowActions({
       status: master.STATUS,
       auth: ctx.auth,

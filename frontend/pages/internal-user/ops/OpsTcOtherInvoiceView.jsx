@@ -6,8 +6,6 @@ import {
   DmyDateInput,
   Field,
   LoadingOverlay,
-  RowAddButton,
-  RowDelButton,
   TableScrollCue,
 } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
@@ -15,7 +13,7 @@ import { formatAmount, isNegativeAmount } from '../../../utils/amountFormat.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import { savedAttachments } from './SavedAttachmentLinks.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
-import { RouteChips, TaxApplySwitch, useStickySummary } from './tcFinanceUi.jsx';
+import { LineSection, RouteChips, TaxApplySwitch, useStickySummary } from './tcFinanceUi.jsx';
 import fi from './OpsVcFreightInvoicePage.module.css';
 import rpc from './OpsVcRequestPortCostPage.module.css';
 import tc from './OpsTcFinanceForms.module.css';
@@ -85,85 +83,6 @@ function DateField({ id, label, value, onChange }) {
     <Field id={id} label={label} className={fi.field}>
       <DmyDateInput id={id} value={value || ''} onChange={onChange} />
     </Field>
-  );
-}
-
-/**
- * Row dropdown. Option ids are made unique (index + value) because cost-type codes can repeat;
- * like the browser select it replaced, the first option with the saved value is shown.
- */
-function RowSelect({ value, options, onChange, label }) {
-  const list = [{ id: '', name: 'Select' }, ...options.map((o, i) => ({ id: `${i}|${o.value}`, name: o.label }))];
-  const hit = options.findIndex((o) => String(o.value) === String(value ?? ''));
-  let selected = '';
-  if (value !== '' && value != null) selected = hit >= 0 ? list[hit + 1].id : String(value);
-  const pick = (id) => {
-    const m = /^(\d+)\|/.exec(id || '');
-    onChange(m ? String(options[Number(m[1])].value) : (id || ''));
-  };
-  return (
-    <div className={`${fi.cardSelect} ${rpc.adjSelect}`}>
-      <CardSelect value={selected} options={list} placeholder="Select" ariaLabel={label} align="start" onChange={pick} />
-    </div>
-  );
-}
-
-/** Spot Request Port Cost adjustment rows: ADD / LESS tag, column heads, one grid row per line. */
-function LineSection({ tag, title, rows, costOptions, fixtureOptions, vesselOptionsFor, adjustment = false, onAdd, onRemove, onUpdate }) {
-  const rowClass = `${rpc.adjRow} ${adjustment ? rpc.adjRowFull : rpc.adjRowSimple} ${tc.lineRow}`;
-  return (
-    <div className={`${rpc.adjSection} ${tc.lineSection}`}>
-      <div className={rpc.adjHead}>
-        <span className={`${rpc.tag} ${tag === 'less' ? rpc.tagLess : rpc.tagAdd}`}>{tag === 'less' ? 'Less' : 'Add'}</span>
-        <span className={rpc.adjSublabelText}>{title}</span>
-      </div>
-      <div className={`${rowClass} ${rpc.adjColHead}`} aria-hidden>
-        <span>Cost Type</span>
-        {adjustment ? <><span>Fixture No</span><span>Vessel</span></> : null}
-        <span>Description</span>
-        <span>Amount</span>
-        <span />
-      </div>
-      {rows.map((row) => (
-        <div key={row.id} className={rowClass}>
-          <RowSelect label={`${title} cost type`} value={row.costType} options={costOptions} onChange={(value) => onUpdate(row.id, { costType: value })} />
-          {adjustment ? (
-            <>
-              <RowSelect
-                label={`${title} fixture no`}
-                value={row.fixtureNo}
-                options={fixtureOptions}
-                onChange={(value) => onUpdate(row.id, {
-                  fixtureNo: value,
-                  vessel: fixtureOptions.find((o) => o.value === value)?.vesselId || '',
-                })}
-              />
-              <RowSelect label={`${title} vessel`} value={row.vessel} options={vesselOptionsFor(row)} onChange={(value) => onUpdate(row.id, { vessel: value })} />
-            </>
-          ) : null}
-          <textarea
-            className={`${fi.input} ${tc.rowText}`}
-            rows={1}
-            value={row.description}
-            placeholder="Description…"
-            aria-label={`${title} description`}
-            onChange={(event) => onUpdate(row.id, { description: event.target.value })}
-          />
-          <input
-            className={fi.input}
-            value={row.amount}
-            placeholder="Amount"
-            inputMode="decimal"
-            aria-label={`${title} amount`}
-            onChange={(event) => onUpdate(row.id, { amount: event.target.value })}
-          />
-          <RowDelButton aria-label={`Remove ${title} row`} onClick={() => onRemove(row.id)} />
-        </div>
-      ))}
-      <div className={rpc.adjAddRow}>
-        <RowAddButton title="Add row" aria-label={`Add ${title} row`} onClick={onAdd} />
-      </div>
-    </div>
   );
 }
 
@@ -326,6 +245,10 @@ export default function OpsTcOtherInvoiceView({ vm }) {
                 costOptions={costOptions}
                 fixtureOptions={fixtureOptions}
                 vesselOptionsFor={vesselOptionsFor}
+                onFixture={(rowId, value) => section.onUpdate(rowId, {
+                  fixtureNo: value,
+                  vessel: fixtureOptions.find((o) => o.value === value)?.vesselId || '',
+                })}
               />
             ))}
           </Card>

@@ -100,7 +100,8 @@ function Input({ value, onChange, disabled, readOnly, placeholder, style }) {
   );
 }
 
-function BunkerRows({ rows, setRows, grades, disabled }) {
+// anyGrade: off-hire rows count and show their amount with or without a grade (Legacy invoice_hiretc.php:643-658).
+function BunkerRows({ rows, setRows, grades, disabled, anyGrade = false }) {
   return (
     <div className={styles.checkPanel}>
       <div className={`${styles.adjHead} ${styles.colsBunker}`}>
@@ -117,7 +118,7 @@ function BunkerRows({ rows, setRows, grades, disabled }) {
             <Select value={row.bunkerId} options={opts(grades)} disabled={disabled} label="Bunker grade" onChange={(v) => up({ bunkerId: v, ...(v ? {} : { qty: '', price: '' }) })} />
             <Input value={row.qty} disabled={disabled} onChange={(v) => up({ qty: v })} />
             <Input value={row.price} disabled={disabled} onChange={(v) => up({ price: v })} />
-            <Input readOnly value={row.bunkerId ? money(num(row.qty) * num(row.price)) : ''} />
+            <Input readOnly value={row.bunkerId || (anyGrade && (row.qty || row.price)) ? money(num(row.qty) * num(row.price)) : ''} />
           </>
         )}
       />
@@ -363,6 +364,10 @@ export default function OpsTcHireStatementPage() {
         </div>
       </div>
 
+      {data.accrualLocked && !viewing ? (
+        <div className={styles.infoBox}>An approved Accrual statement exists; the creation form is hidden.</div>
+      ) : (
+      <>
       <Card num="1" title="Statement Details">
         <div className={styles.sdGrid}>
           <div className={styles.sdLeft}>
@@ -373,13 +378,28 @@ export default function OpsTcHireStatementPage() {
             <div className={`${styles.stripCard} ${styles.bankStrip}`}>
               <div className={styles.stripLabel}>Banking Details</div>
               <div className={styles.stripControl}>
-                <Select
-                  value={balanceNeg ? form.bankingDetailId : form.bankingId}
-                  options={bankOptions}
-                  disabled={dis}
-                  label="Banking Details"
-                  onChange={(v) => set(balanceNeg ? { bankingDetailId: v } : { bankingId: v })}
-                />
+                {!balanceNeg && !data.vendorBanking.length ? (
+                  // Legacy invoice_hiretc.php:1589-1594: no owner bank -> "Create Banking Details" to the vendor record.
+                  <Button
+                    variant="outline"
+                    icon="plus"
+                    label="Create Banking Details"
+                    title="Opens this owner's vendor record in a new tab"
+                    href={appPath(data.vendorInternalId
+                      ? `/internal-user/vc/masters/vendor?${new URLSearchParams({ edit: data.vendorInternalId, from: 'payment' })}`
+                      : '/internal-user/vc/masters/vendor')}
+                    target="_blank"
+                    rel="noopener"
+                  />
+                ) : (
+                  <Select
+                    value={balanceNeg ? form.bankingDetailId : form.bankingId}
+                    options={bankOptions}
+                    disabled={dis}
+                    label="Banking Details"
+                    onChange={(v) => set(balanceNeg ? { bankingDetailId: v } : { bankingId: v })}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -505,7 +525,7 @@ export default function OpsTcHireStatementPage() {
                       {k === form.offhireRows.length - 1 ? <RowAddButton title="Add Off-Hire" disabled={dis} onClick={() => set({ offhireRows: [...form.offhireRows, blankOff(data.hireRates[0])] })} /> : null}
                     </div>
                   </div>
-                  <BunkerRows rows={row.bunkers} setRows={(rows) => up({ bunkers: rows })} grades={data.bunkerGrades} disabled={dis} />
+                  <BunkerRows anyGrade rows={row.bunkers} setRows={(rows) => up({ bunkers: rows })} grades={data.bunkerGrades} disabled={dis} />
                 </div>
               );
             })}
@@ -603,6 +623,8 @@ export default function OpsTcHireStatementPage() {
           </div>
         </div>
       </Card>
+      </>
+      )}
 
       <Card num="7" title="Saved Hire Statements" className={styles.historyBody}>
         <TableScrollCue className={styles.tableWrap}>

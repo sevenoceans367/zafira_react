@@ -864,11 +864,11 @@ export default function OpsTcPaymentAdvicePage() {
             <div className={`${fi.summaryTiles} ${tc.tiles2}`}>
               <div className={`${fi.summaryTile} ${fi.tileNavy}`}>
                 <div className={fi.stLabel}>Final Amount (USD) to Pay</div>
-                <div className={fi.stValue} id="finalAmt">{formatAmount(totals.finalAmt)}</div>
+                <div className={`${fi.stValue} ${isNegativeAmount(totals.finalAmt) ? tc.negOnDark : ''}`} id="finalAmt">{formatAmount(totals.finalAmt)}</div>
               </div>
               <div className={`${fi.summaryTile} ${fi.tileGrey}`}>
                 <div className={fi.stLabel}>{form.exchangeCurrency ? `Exchange To Currency (${form.exchangeCurrency})` : 'Exchange To Currency'}</div>
-                <div className={fi.stValue}>{Number.isFinite(totals.exchanged) ? formatAmount(totals.exchanged) : '—'}</div>
+                <div className={`${fi.stValue} ${Number.isFinite(totals.exchanged) ? negClass(totals.exchanged) : ''}`}>{Number.isFinite(totals.exchanged) ? formatAmount(totals.exchanged) : '—'}</div>
               </div>
             </div>
           </section>

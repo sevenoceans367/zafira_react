@@ -168,6 +168,13 @@
   line-height: 1.35;
 }
 
+/* Small note under a field (Payment Advice: no vendor bank details on file). */
+.fieldNote {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
 /* Summary tiles: two across (Freight Invoice has three). */
 .root .tiles2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));

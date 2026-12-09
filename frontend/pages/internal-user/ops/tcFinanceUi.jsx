@@ -113,20 +113,20 @@ export function OvalToggle({ cls, on, onToggle, label, disabled = false, childre
 }
 
 /**
- * Spot Freight Invoice "Apply GST or VAT": a Yes / No switch plus a GST | VAT segmented control.
- * onApplicable(true | false); onType(1 = GST, 2 = VAT).
+ * Spot Freight Invoice GST / VAT block: a Yes / No switch plus a GST | VAT segmented control,
+ * under the page's own label. onApplicable(true | false); onType(1 = GST, 2 = VAT).
  */
-export function TaxApplySwitch({ applicable, gst, disabled = false, onApplicable, onType }) {
+export function TaxApplySwitch({ label, applicable, gst, disabled = false, onApplicable, onType }) {
   return (
     <div className={fi.applyBlock}>
-      <div className={fi.applyLabel}>Apply GST or VAT</div>
+      <div className={fi.applyLabel}>{label}</div>
       <div className={fi.applyRow}>
         <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
           <button
             type="button"
             className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}
             aria-pressed={applicable}
-            aria-label="Apply GST or VAT"
+            aria-label={label}
             disabled={disabled}
             onClick={() => onApplicable(!applicable)}
           >

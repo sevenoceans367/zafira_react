@@ -706,6 +706,7 @@ export default function OpsTcHireInvoicePage() {
 
       <Card num="6" title="Tax & Previous Invoices">
         <TaxApplySwitch
+          label="GST/VAT Applicable"
           applicable={taxOn}
           gst={gst}
           disabled={dis}
@@ -789,8 +790,8 @@ export default function OpsTcHireInvoicePage() {
           </div>
         <div className={styles.docsApprovalRight}>
           <div>
-            <div className={styles.frLabel}>Invoice Status</div>
-            <PaymentStatusSwitch value={m.paymentStatus} disabled={dis} payableTitle="Invoice Payable" holdTitle="Invoice Hold" onChange={(v) => set({ paymentStatus: v })} />
+            <div className={styles.frLabel}>Invoice</div>
+            <PaymentStatusSwitch value={m.paymentStatus} disabled={dis} payableLabel="Invoice Payable" holdLabel="Invoice Hold" onChange={(v) => set({ paymentStatus: v })} />
           </div>
           {!readOnlyView ? (
             <div className={`${styles.field} ${styles.approverField}`}>

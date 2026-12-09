@@ -1,0 +1,8 @@
+spot-hire-statement-1440.png: {"same":false,"size":"1440x4000","diff":11,"firstY":3257}
+spot-hire-statement-390.png: {"same":false,"size":"390x7148","diff":12,"firstY":6132}
+spot-other-invoice-1440.png: {"same":true,"size":"1440x1861","diff":0,"firstY":-1}
+spot-other-invoice-390.png: {"same":false,"size":"390x2810","diff":32,"firstY":980}
+spot-freight-invoice-1440.png: {"same":false,"size":"1440x3213","diff":50,"firstY":2362}
+spot-freight-invoice-390.png: {"same":true,"size":"390x6085","diff":0,"firstY":-1}
+spot-request-port-cost-1440.png: {"same":false,"size":"1440x2073","diff":21,"firstY":1297}
+spot-request-port-cost-390.png: {"same":false,"size":"390x3921","diff":6,"firstY":3252}

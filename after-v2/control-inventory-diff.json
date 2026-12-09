@@ -1,0 +1,286 @@
+{
+ "tc-hire-statement": {
+  "checkboxes": {
+   "before": 25,
+   "after": 24,
+   "onlyBefore": [
+    "Ballast Bonus (USD)",
+    "S260027H9(05-03-2026) 176182.94",
+    "S260027H10(23-03-2026) 184817.86",
+    "S260027H11(07-04-2026) 194313.25",
+    "S260027H12(23-04-2026) 184817.85",
+    "S260027H13(05-05-2026) 183329.09",
+    "S260027H14(20-05-2026) 209175.85",
+    "S260027H15(04-06-2026) 187121.85",
+    "S260027H16(18-06-2026) 184817.85",
+    "S260027H17(02-07-2026) 184817.85",
+    "S260027H18(20-07-2026) 184817.85",
+    "S260027H19(04-08-2026) 184817.86",
+    "S260027H20(18-08-2026) 184817.84",
+    "S260027H21(02-09-2026) 184817.86",
+    "S260027H22(17-09-2026) 184817.84",
+    "S260027H23(01-10-2026) 184817.86",
+    "S260027H24(03-12-2026) 184817.86"
+   ],
+   "onlyAfter": [
+    "S260027H9(05-03-2026) 176,182.94",
+    "S260027H10(23-03-2026) 184,817.86",
+    "S260027H11(07-04-2026) 194,313.25",
+    "S260027H12(23-04-2026) 184,817.85",
+    "S260027H13(05-05-2026) 183,329.09",
+    "S260027H14(20-05-2026) 209,175.85",
+    "S260027H15(04-06-2026) 187,121.85",
+    "S260027H16(18-06-2026) 184,817.85",
+    "S260027H17(02-07-2026) 184,817.85",
+    "S260027H18(20-07-2026) 184,817.85",
+    "S260027H19(04-08-2026) 184,817.86",
+    "S260027H20(18-08-2026) 184,817.84",
+    "S260027H21(02-09-2026) 184,817.86",
+    "S260027H22(17-09-2026) 184,817.84",
+    "S260027H23(01-10-2026) 184,817.86",
+    "S260027H24(03-12-2026) 184,817.86"
+   ]
+  },
+  "radios": {
+   "before": 2,
+   "after": 0,
+   "onlyBefore": [
+    "Payment Hold",
+    "Payment Payable"
+   ],
+   "onlyAfter": []
+  },
+  "buttons": {
+   "before": 82,
+   "after": 85,
+   "onlyBefore": [
+    "Paid 176182.94",
+    "Paid 184817.86 x5",
+    "Paid 194313.25",
+    "Paid 184817.85 x4",
+    "Paid 183329.09",
+    "Paid 209175.85",
+    "Paid 187121.85",
+    "Paid 184817.84 x2"
+   ],
+   "onlyAfter": [
+    "Ballast Bonus (USD)",
+    "Payment Payable",
+    "Payment Hold",
+    "Paid 176,182.94",
+    "Paid 184,817.86 x5",
+    "Paid 194,313.25",
+    "Paid 184,817.85 x4",
+    "Paid 183,329.09",
+    "Paid 209,175.85",
+    "Paid 187,121.85",
+    "Paid 184,817.84 x2"
+   ]
+  }
+ },
+ "tc-hire-invoice": {
+  "inputs": {
+   "before": 36,
+   "after": 36,
+   "onlyBefore": [
+    "TOTAL TC HIRE(USD): (read-only)",
+    "CVE(USD)",
+    "ADDRESS COMMISSION(%)",
+    "BROKER COMMISSION(%)"
+   ],
+   "onlyAfter": [
+    "TOTAL TC HIRE (USD) (read-only)",
+    "CVE (USD)",
+    "ADDRESS COMMISSION (%)",
+    "BROKER COMMISSION (%)"
+   ]
+  },
+  "checkboxes": {
+   "before": 7,
+   "after": 6,
+   "onlyBefore": [
+    "Ballast Bonus",
+    "Off-hire(USD)"
+   ],
+   "onlyAfter": [
+    "Off-hire (USD)"
+   ]
+  },
+  "radios": {
+   "before": 6,
+   "after": 0,
+   "onlyBefore": [
+    "Yes",
+    "No",
+    "GST",
+    "VAT",
+    "Invoice Hold",
+    "Invoice Payable"
+   ],
+   "onlyAfter": []
+  },
+  "buttons": {
+   "before": 85,
+   "after": 91,
+   "onlyBefore": [
+    "Remove x7"
+   ],
+   "onlyAfter": [
+    "Ballast Bonus",
+    "GST/VAT Applicable",
+    "GST",
+    "VAT",
+    "Remove attachment x7",
+    "Invoice Payable",
+    "Invoice Hold"
+   ]
+  }
+ },
+ "tc-other-invoice": {
+  "inputs": {
+   "before": 22,
+   "after": 20,
+   "onlyBefore": [
+    "? x4",
+    "SGST AMT (read-only)",
+    "CGST AMT (read-only)",
+    "IGST AMT (read-only)",
+    "? (read-only) x2"
+   ],
+   "onlyAfter": [
+    "Add Adjustment amount",
+    "Other Add amount",
+    "Less Adjustment amount",
+    "Other Less amount",
+    "sgstAmount (read-only)",
+    "cgstAmount (read-only)",
+    "igstAmount (read-only)"
+   ]
+  },
+  "textareas": {
+   "before": 5,
+   "after": 5,
+   "onlyBefore": [
+    "? x4"
+   ],
+   "onlyAfter": [
+    "Add Adjustment description",
+    "Other Add description",
+    "Less Adjustment description",
+    "Other Less description"
+   ]
+  },
+  "radios": {
+   "before": 4,
+   "after": 0,
+   "onlyBefore": [
+    "Yes",
+    "No",
+    "GST",
+    "VAT"
+   ],
+   "onlyAfter": []
+  },
+  "selects": {
+   "before": 8,
+   "after": 0,
+   "onlyBefore": [
+    "Add Adjustment cost type",
+    "Add Adjustment fixture no",
+    "Add Adjustment vessel",
+    "Other Add cost type",
+    "Less Adjustment cost type",
+    "Less Adjustment fixture no",
+    "Less Adjustment vessel",
+    "Other Less cost type"
+   ],
+   "onlyAfter": []
+  },
+  "dropdowns": {
+   "before": 5,
+   "after": 13,
+   "onlyBefore": [],
+   "onlyAfter": [
+    "Add Adjustment cost type",
+    "Add Adjustment fixture no",
+    "Add Adjustment vessel",
+    "Other Add cost type",
+    "Less Adjustment cost type",
+    "Less Adjustment fixture no",
+    "Less Adjustment vessel",
+    "Other Less cost type"
+   ]
+  },
+  "buttons": {
+   "before": 10,
+   "after": 13,
+   "onlyBefore": [],
+   "onlyAfter": [
+    "GST/VAT Applicable",
+    "GST",
+    "VAT"
+   ]
+  }
+ },
+ "tc-payment-advice": {
+  "inputs": {
+   "before": 23,
+   "after": 18,
+   "onlyBefore": [
+    "? (read-only) x4",
+    "? x8",
+    "finalAmt (read-only)"
+   ],
+   "onlyAfter": [
+    "Add Adjustment description",
+    "Add Adjustment amount",
+    "Other Add description",
+    "Other Add amount",
+    "Less Adjustment description",
+    "Less Adjustment amount",
+    "Other Less description",
+    "Other Less amount"
+   ]
+  },
+  "radios": {
+   "before": 2,
+   "after": 0,
+   "onlyBefore": [
+    "Payment Hold(Accrual)",
+    "Payment Payable"
+   ],
+   "onlyAfter": []
+  },
+  "dropdowns": {
+   "before": 14,
+   "after": 14,
+   "onlyBefore": [
+    "Payment Made By :",
+    "Banking Details :",
+    "Account Ledger:",
+    "Payment Type :",
+    "Exchange To Currency :",
+    "Add Adjustment fixture",
+    "Less Adjustment fixture"
+   ],
+   "onlyAfter": [
+    "Payment Made By",
+    "Banking Details",
+    "Payment Type",
+    "Account Ledger",
+    "Exchange To Currency",
+    "Add Adjustment fixture no",
+    "Less Adjustment fixture no"
+   ]
+  },
+  "buttons": {
+   "before": 16,
+   "after": 18,
+   "onlyBefore": [],
+   "onlyAfter": [
+    "Payment Payable",
+    "Payment Hold(Accrual)"
+   ]
+  }
+ }
+}

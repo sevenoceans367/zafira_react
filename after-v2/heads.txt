@@ -1,0 +1,6 @@
+Spot-pattern rework, 9 Dec 2026 (IST)
+before-v2: main 37226f63
+pr-1 fix/tc-hire-statement-ui 1c056f59
+pr-2 fix/tc-hire-invoice-ui 5ebf3f19
+pr-3 fix/tc-other-invoice-ui 5c6a220e
+pr-4 fix/tc-payment-advice-ui 03793b17

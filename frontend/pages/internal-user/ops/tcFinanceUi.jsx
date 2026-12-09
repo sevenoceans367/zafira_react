@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import fi from './OpsVcFreightInvoicePage.module.css';
+import tc from './OpsTcFinanceForms.module.css';
 
 /**
  * Pieces the TC Contract Finance forms borrow from the Spot finance pages (Freight Invoice,
@@ -31,7 +32,7 @@ export function PaymentStatusSwitch({ value, onChange, disabled = false, payable
   const hold = value === 'payment_hold';
   const payable = value === 'payment_payable';
   return (
-    <div className={`${fi.statusToggle} ${hold ? fi.statusHold : ''}`} role="group" aria-label="Payment status">
+    <div className={[fi.statusToggle, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
       {hold || payable ? <div className={fi.stThumb} /> : null}
       <button
         type="button"
@@ -95,7 +96,7 @@ export function useStickySummary(ready) {
 /** Spot Hire Statement on/off pill (Ballast Bonus). `cls` is the hire stylesheet. */
 export function OvalToggle({ cls, on, onToggle, label, disabled = false, children }) {
   return (
-    <div className={cls.ovalToggle}>
+    <div className={`${cls.ovalToggle}${disabled ? ` ${tc.locked}` : ''}`}>
       <button
         type="button"
         className={`${cls.sw}${on ? ` ${cls.swOn}` : ''}`}

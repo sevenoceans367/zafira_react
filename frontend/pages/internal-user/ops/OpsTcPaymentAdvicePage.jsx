@@ -94,7 +94,8 @@ function ReadOnlyField({ id, label, value }) {
   );
 }
 
-function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vesselOptions, onFixture, onAdd, onRemove, onUpdate }) {
+/** Adjustment Vessel list: only the chosen fixture's vessel, as Legacy getVessel (options.php:3746). */
+function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vesselOptions, fixtureVessel, onFixture, onAdd, onRemove, onUpdate }) {
   return (
     <div className={base.section}>
       <h3 className={base.sectionTitle}>{title}</h3>
@@ -140,7 +141,9 @@ function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vess
                   <td>
                     <CardSelect
                       value={row.vessel}
-                      options={vesselOptions}
+                      options={vesselOptions.filter((o) => !o.value
+                        || String(o.value) === (fixtureVessel?.get(String(row.fixtureNo)) || '-')
+                        || String(o.value) === String(row.vessel))}
                       placeholder="---Select---"
                       ariaLabel={`${title} vessel`}
                       align="start"
@@ -886,6 +889,7 @@ export default function OpsTcPaymentAdvicePage() {
             orcOptions={orcOptions}
             fixtureOptions={fixtureOptions}
             vesselOptions={vesselOptions}
+            fixtureVessel={fixtureVessel}
             onFixture={onFixture(setAdjAddRows)}
             onAdd={() => addRow(adjAddRows, setAdjAddRows, emptyAdj)}
             onRemove={(id) => removeRow(adjAddRows, setAdjAddRows, id, emptyAdj)}
@@ -906,6 +910,7 @@ export default function OpsTcPaymentAdvicePage() {
             orcOptions={orcOptions}
             fixtureOptions={fixtureOptions}
             vesselOptions={vesselOptions}
+            fixtureVessel={fixtureVessel}
             onFixture={onFixture(setAdjSubRows)}
             onAdd={() => addRow(adjSubRows, setAdjSubRows, emptyAdj)}
             onRemove={(id) => removeRow(adjSubRows, setAdjSubRows, id, emptyAdj)}

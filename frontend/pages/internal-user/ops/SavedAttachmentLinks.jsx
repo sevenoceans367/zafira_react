@@ -12,12 +12,14 @@ export function savedAttachments(upload, uploadName) {
   return files.map((file, i) => ({ file, name: names[i] || file, url: attachmentUrl(file) }));
 }
 
-/** Saved-records table cell: first file as a link, the rest behind "+N more". */
-export default function SavedAttachmentLinks({ upload, uploadName }) {
-  const list = savedAttachments(upload, uploadName);
+/** Saved-records table cell for [{ file, name }]: first file as a link, the rest behind "+N more". */
+export default function SavedAttachmentLinks({ items }) {
+  const list = (items || []).filter((item) => item?.file);
   if (!list.length) return '-';
   const link = (item) => (
-    <a key={item.file} className={styles.link} href={item.url} target="_blank" rel="noreferrer" title={item.name}>{item.name}</a>
+    <a key={item.file} className={styles.link} href={attachmentUrl(item.file)} target="_blank" rel="noreferrer" title={item.name || item.file}>
+      {item.name || item.file}
+    </a>
   );
   const [first, ...rest] = list;
   return (

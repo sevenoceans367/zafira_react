@@ -621,7 +621,7 @@ export default function OpsTcHireStatementPage() {
                   <td>{row.hireDays}{row.periodLines.map((l) => <div key={l}>{l}</div>)}</td>
                   <td className={negClass(row.amount).trim()}>{money(row.amount)}</td>
                   <td><Button size="sm" variant="outline" label="PDF" onClick={() => rowAction('pdf', row)} /></td>
-                  <td><SavedAttachmentLinks upload={row.upload} uploadName={row.uploadName} /></td>
+                  <td><SavedAttachmentLinks items={savedAttachments(row.upload, row.uploadName)} /></td>
                   <td>{row.canPayment ? <Button size="sm" variant="primary" label={row.pAmt > 0 ? `Paid ${money(row.pAmt)}` : 'Payment Actioned'} onClick={() => rowAction('payment', row)} /> : '-'}</td>
                   <td>{row.canOpen ? <Button size="sm" variant="outline" label="Open" onClick={() => rowAction('reopen', row)} /> : '-'}</td>
                   <td><RowDelButton title="Delete" onClick={() => rowAction('delete', row)} /></td>

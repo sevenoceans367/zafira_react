@@ -496,7 +496,7 @@ export default function OpsTcPaymentAdvicePage() {
       [text(form.invoicedAmt), 'Invoiced Amount', 'invoicedAmt'],
       [num(form.exchangeRate) > 0, 'Exchange Rate', 'exchangeRate', 'Please enter an Exchange Rate above zero.'],
       [text(form.paymentTerms), 'Payment Terms', 'paymentTerms'],
-      [text(form.paymentStatus), 'Payment Status', 'paymentStatus', 'Please select a Payment Status: Payable or On Hold.'],
+      [text(form.paymentStatus), 'Payment Hold / Payment Payable', 'paymentStatus', 'Please select Payment Hold(Accrual) or Payment Payable.'],
     ];
     for (const [ok, label, fieldId, message] of checks) {
       // eslint-disable-next-line no-await-in-loop
@@ -848,6 +848,7 @@ export default function OpsTcPaymentAdvicePage() {
                 onAdd={() => addRow(rows, setter, factory)}
                 onRemove={(id) => removeRow(rows, setter, id, factory)}
                 onUpdate={updateRow(setter)}
+                addLabel="Add"
               />
             ))}
           </Card>
@@ -883,11 +884,11 @@ export default function OpsTcPaymentAdvicePage() {
             />
             <div className={rpc.statusApproverRow}>
               <div className={fi.field} id="paymentStatus" data-field="paymentStatus">
-                <span className={fi.fieldLabel}>Payment Status <span className={fi.req}>*</span></span>
+                <span className={fi.fieldLabel}>Payment</span>
                 <PaymentStatusSwitch
                   value={form.paymentStatus}
-                  payableTitle="Payment Payable"
-                  holdTitle="Payment Hold (Accrual)"
+                  payableLabel="Payment Payable"
+                  holdLabel="Payment Hold(Accrual)"
                   onChange={(value) => set('paymentStatus', value)}
                 />
               </div>

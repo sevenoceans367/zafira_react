@@ -740,6 +740,8 @@
 
 .hireDaysTable {
   width: 100%;
+  /* Below this the 6-7 columns squeeze values to 2-3 characters; the wrapper scrolls instead. */
+  min-width: 840px;
   border-collapse: collapse;
   font-size: 12px;
   table-layout: fixed;

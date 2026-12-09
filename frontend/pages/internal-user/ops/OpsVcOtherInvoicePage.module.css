@@ -139,6 +139,13 @@
   color: #274670;
 }
 
+/* When the totals open their own section (Payment Advice), no divider above them. */
+.totals:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .totals .input:read-only {
   text-align: right;
   font-size: 15px;
@@ -355,6 +362,11 @@
   border-bottom: 1px solid #e5e7eb;
   text-align: left;
   vertical-align: top;
+}
+
+/* Dates, numbers and buttons stay on one line; the table scrolls (with the scroll cue) instead. */
+.existingTable td {
+  white-space: nowrap;
 }
 
 .existingTable th {

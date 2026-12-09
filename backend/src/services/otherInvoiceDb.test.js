@@ -66,6 +66,35 @@ describe('computePayable', () => {
     assert.equal(r.netPayable, 1100);
     assert.equal(r.netPayableTax, 1210);
   });
+
+  it('TC legacy tax: IGST zeroes SGST/CGST (otc:346-368)', () => {
+    const r = computePayable({
+      grossAmt: 1000, clubTotal: 0, addTotal: 0, subTotal: 0, taxApplicable: 1, gstVat: 1,
+      sgstPercent: 9, cgstPercent: 0, igstPercent: 18, vatPercent: 0, legacyTax: true,
+    });
+    assert.equal(r.sgstPercent, 0);
+    assert.equal(r.sgstAmount, 0);
+    assert.equal(r.igstAmount, 180);
+    assert.equal(r.netPayableTax, 1180);
+  });
+
+  it('TC legacy tax: tax on the unrounded final amount (otc:608-631)', () => {
+    const tc = computePayable({
+      grossAmt: 100.245, clubTotal: 0, addTotal: 0, subTotal: 0, taxApplicable: 1, gstVat: 1,
+      sgstPercent: 9, cgstPercent: 9, igstPercent: 0, vatPercent: 0, legacyTax: true,
+    });
+    // Legacy: 100.245 + 9.02205 + 9.02205 = 118.2891 -> 118.29
+    assert.equal(tc.netPayableTax, 118.29);
+    assert.equal(tc.sgstAmount, 9.02);
+  });
+
+  it('Spot keeps adding all GST rates on the rounded net', () => {
+    const r = computePayable({
+      grossAmt: 1000, clubTotal: 0, addTotal: 0, subTotal: 0, taxApplicable: 1, gstVat: 1,
+      sgstPercent: 9, cgstPercent: 0, igstPercent: 18, vatPercent: 0,
+    });
+    assert.equal(r.netPayableTax, 1270);
+  });
 });
 
 describe('TC other invoice save', () => {

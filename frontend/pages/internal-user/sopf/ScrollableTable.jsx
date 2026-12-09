@@ -45,7 +45,7 @@ function RowsPerPageSelect({
   ariaLabel = 'Rows per page',
 }) {
   const selectOptions = useMemo(
-    () => options.map((size) => ({ id: String(size), name: `${size} per page` })),
+    () => options.map((size) => ({ id: String(size), name: `${size} / page` })),
     [options],
   );
 
@@ -55,7 +55,7 @@ function RowsPerPageSelect({
       options={selectOptions}
       value={String(pageSize)}
       onChange={(next) => onPageSizeChange(Number(next))}
-      placeholder="Rows per page"
+      placeholder="Rows / page"
       ariaLabel={ariaLabel}
       align="start"
       tone="muted"

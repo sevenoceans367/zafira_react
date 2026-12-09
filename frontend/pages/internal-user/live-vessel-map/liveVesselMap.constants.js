@@ -13,8 +13,6 @@ export const NAVIGATION_STATUSES = [
 /** Carto basemap key (same as PHP Voyager URL). Used by the raster fallback basemap. */
 export const CARTO_MAP_KEY = 'cb1_3pmi_1_40cb27ab8de5ac6f6c43e06c';
 
-/** Light = "Ocean first", Dark = "Night ops" (components/maps/mapThemes.js). */
-export const DEFAULT_MAP_STYLE = 'light';
 export const MAP_ATTRIBUTION = 'Seven Oceans';
 export const DEFAULT_MAP_CENTER = [20, 0];
 export const DEFAULT_MAP_ZOOM = 3;

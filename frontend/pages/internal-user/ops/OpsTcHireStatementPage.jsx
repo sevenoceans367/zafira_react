@@ -355,6 +355,10 @@ export default function OpsTcHireStatementPage() {
         </div>
       </div>
 
+      {data.accrualLocked && !viewing ? (
+        <div className={styles.infoBox}>An approved Accrual statement exists; the creation form is hidden.</div>
+      ) : (
+      <>
       <Card num="1" title="Statement Details">
         <div className={styles.sdGrid}>
           <div className={styles.sdLeft}>
@@ -365,13 +369,28 @@ export default function OpsTcHireStatementPage() {
             <div className={`${styles.stripCard} ${styles.bankStrip}`}>
               <div className={styles.stripLabel}>Banking Details</div>
               <div className={styles.stripControl}>
-                <Select
-                  value={balanceNeg ? form.bankingDetailId : form.bankingId}
-                  options={bankOptions}
-                  disabled={dis}
-                  label="Banking Details"
-                  onChange={(v) => set(balanceNeg ? { bankingDetailId: v } : { bankingId: v })}
-                />
+                {!balanceNeg && !data.vendorBanking.length ? (
+                  // Legacy invoice_hiretc.php:1589-1594: no owner bank -> "Create Banking Details" to the vendor record.
+                  <Button
+                    variant="outline"
+                    icon="plus"
+                    label="Create Banking Details"
+                    title="Opens this owner's vendor record in a new tab"
+                    href={appPath(data.vendorInternalId
+                      ? `/internal-user/vc/masters/vendor?${new URLSearchParams({ edit: data.vendorInternalId, from: 'payment' })}`
+                      : '/internal-user/vc/masters/vendor')}
+                    target="_blank"
+                    rel="noopener"
+                  />
+                ) : (
+                  <Select
+                    value={balanceNeg ? form.bankingDetailId : form.bankingId}
+                    options={bankOptions}
+                    disabled={dis}
+                    label="Banking Details"
+                    onChange={(v) => set(balanceNeg ? { bankingDetailId: v } : { bankingId: v })}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -587,6 +606,8 @@ export default function OpsTcHireStatementPage() {
           </div>
         </div>
       </Card>
+      </>
+      )}
 
       <Card num="7" title="Saved Hire Statements" className={styles.historyBody}>
         <div className={styles.tableWrap}>

@@ -92,6 +92,26 @@
   gap: 8px;
 }
 
+/* Earlier invoices deducted in the totals: one compact line each. */
+.prevList {
+  margin-top: 6px;
+}
+
+.prevRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #474c54;
+  border-bottom: 1px solid #eceef2;
+}
+
+.prevRow b {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Summary tiles: four across when the previous-adjustment pair is shown. */
 .root .tiles4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));

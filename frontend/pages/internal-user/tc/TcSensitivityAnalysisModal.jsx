@@ -22,6 +22,7 @@ import {
   TC_OUT_FIELDS,
   applySensitivityEdits,
   editKey,
+  formatNumberField,
   sensitivityColumnView,
 } from './tcSensitivity.js';
 import styles from '../sopf/SensitivityAnalysisModal.module.css';
@@ -84,7 +85,9 @@ function FieldStatus({ status }) {
 }
 
 function FieldInput({ field, value, locked, status, onChange, ariaLabel }) {
-  const display = value == null ? '' : String(value);
+  const [editing, setEditing] = useState(false);
+  const raw = value == null ? '' : String(value);
+  const display = field.kind === 'number' && !editing ? formatNumberField(raw) : raw;
   if (field.kind === 'datetime') {
     return (
       <span className={`${styles.inputWrap} ${tcStyles.dateWrap}`}>
@@ -110,6 +113,8 @@ function FieldInput({ field, value, locked, status, onChange, ariaLabel }) {
         inputMode={field.kind === 'number' ? 'decimal' : undefined}
         disabled={locked}
         aria-label={ariaLabel}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldStatus status={status} />

@@ -6,7 +6,7 @@ import {
   saveTcRecapEdit,
   tcRecapFormFromDetail,
 } from './tcRecapModel.js';
-import { applySensitivityEdits, sensitivityColumnView } from './tcSensitivity.js';
+import { applySensitivityEdits, formatNumberField, sensitivityColumnView } from './tcSensitivity.js';
 
 const TC_OUT = {
   tcOutId: 7,
@@ -141,4 +141,15 @@ test('the calc payload keeps the TC Recap shape for a TC Out estimate', () => {
   assert.equal(calc.tcInExpenses, undefined);
   assert.equal(calc.calc.tcFinalHireage, '0');
   assert.equal(calc.calc.totalExp, '10000');
+});
+
+test('number pills read alike when not being edited: 2 decimals, empty shows 0.00', () => {
+  assert.equal(formatNumberField('10000'), '10000.00');
+  assert.equal(formatNumberField('19500.00'), '19500.00');
+  assert.equal(formatNumberField(3.75), '3.75');
+  assert.equal(formatNumberField('4'), '4.00');
+  assert.equal(formatNumberField(''), '0.00');
+  assert.equal(formatNumberField(null), '0.00');
+  assert.equal(formatNumberField('1,500'), '1500.00');
+  assert.equal(formatNumberField('abc'), 'abc');
 });

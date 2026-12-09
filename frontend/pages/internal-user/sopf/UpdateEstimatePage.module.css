@@ -1,0 +1,3347 @@
+.page {
+  padding: 4px 12px 20px;
+  font-size: 11px;
+}
+
+.formTitle {
+  margin: 0 0 12px;
+  font-family: var(--font-family-heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: #274670;
+}
+
+.coaMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.coaChip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6c47ff;
+  background: #efeaff;
+  border: 1px solid #ddd2ff;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.periodChip {
+  color: #3b82f6;
+  background: #e8f1fe;
+  border-color: #bfd4fb;
+}
+
+.estimateForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+  gap: 20px;
+  align-items: start;
+}
+
+.estimateMain {
+  min-width: 0;
+}
+
+.estimateAside {
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  width: 100%;
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  min-width: 0;
+  z-index: 5;
+}
+
+.estimateAsideInner {
+  padding-right: 2px;
+}
+
+/* Keep closed panel fields in DOM so validation can focus/highlight them. */
+.panelBodyHidden {
+  display: none;
+}
+
+/**
+ * Compact Results stack for the sticky aside (estimate + cost sheet).
+ * Must live in this CSS module with .panel / .resultsGrid so hashed
+ * descendant selectors work across pages that wrap the aside content.
+ */
+.resultsAside .panel {
+  margin-bottom: 16px;
+}
+
+.resultsAside .panelHeader {
+  padding: 13px 18px;
+}
+
+.resultsAside .panelBody {
+  padding: 16px 18px;
+}
+
+.resultsAside .freightResultsBody {
+  padding-top: 4px;
+}
+
+.resultsAside .panelBody.panelBodyFlush {
+  padding: 0;
+}
+
+.profitSharingTable {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.profitSharingTable th:nth-child(1),
+.profitSharingTable td:nth-child(1) {
+  width: auto;
+  min-width: 0;
+}
+
+.profitSharingTable th:nth-child(2),
+.profitSharingTable td:nth-child(2) {
+  width: 118px;
+  min-width: 118px;
+  overflow: visible;
+}
+
+.profitSharingTable th.stickyAct,
+.profitSharingTable td.stickyAct {
+  width: 72px;
+  min-width: 72px;
+}
+
+.profitSharingTable td:nth-child(2) input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.resultsAside .distGrid {
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: 10px;
+}
+
+.resultsAside .distDaysGrid {
+  margin-top: 6px;
+  padding-top: 6px;
+  column-gap: 16px;
+}
+
+.resultsAside .headerGrid {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.resultsAside .subHeading {
+  margin: 6px 0 4px;
+  font-size: 11px;
+}
+
+.resultsAside .euaPriceRow {
+  flex-wrap: wrap;
+}
+
+/* Compliance Results — Teal (estimate + cost-sheet results aside) */
+.compliancePanel {
+  --compliance-teal: #14919b;
+  --compliance-tint: #e3f4f4;
+  --compliance-tint-strong: #c6e8e9; /* available; not currently drawn on this panel */
+  --compliance-line: #7ecdd1;
+  --compliance-run-hover: #0f747c;
+  --compliance-orange: #f4652c;
+  --compliance-orange-tint: #fdece4;
+  --compliance-orange-tint-strong: #fbd9c9;
+  --compliance-readonly-bg: #f1f2f4;
+  --compliance-readonly-text: #1f2937;
+  --compliance-readonly-border: #d8dce3;
+}
+
+.compliancePanel .panelBody {
+  background: #fff;
+}
+
+.compliancePanel .panelChevron {
+  /* Design: Compliance bar caret at 85% opacity (not rgba fill) */
+  opacity: 0.85;
+  color: #fff;
+}
+
+.compliancePanel .subHeading {
+  display: inline-block;
+  width: fit-content;
+  margin: 10px 0 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--compliance-teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.resultsAside .compliancePanel .subHeading {
+  margin: 6px 0 4px;
+  padding: 3px 8px;
+  font-size: 10px;
+}
+
+.compliancePanel .compliancePriceRow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+
+.compliancePanel .compliancePriceRow .field {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.compliancePanel .compliancePriceRow .field input {
+  width: 84px;
+  max-width: 84px;
+  min-height: 22px;
+  padding: 1px 4px;
+  font-size: 10px;
+  border-color: var(--compliance-line);
+  background: #fff;
+  text-align: right;
+}
+
+.compliancePanel .compliancePriceRow .field input:focus {
+  outline: none;
+  border-color: var(--compliance-teal);
+  box-shadow: 0 0 0 2px var(--compliance-tint-strong);
+}
+
+.compliancePanel .compliancePriceRow .complianceRunBtn {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  min-height: 22px !important;
+  padding: 0 10px !important;
+  font-size: 10px !important;
+}
+
+.compliancePanel .resultCell input {
+  background: var(--compliance-readonly-bg);
+  border-color: var(--compliance-readonly-border);
+  color: var(--compliance-readonly-text);
+}
+
+.compliancePanel .resultAccent {
+  color: var(--compliance-orange);
+  font-weight: 600;
+}
+
+.compliancePanel .checkRow {
+  color: var(--compliance-orange);
+  background: var(--compliance-orange-tint);
+  border: 1px solid var(--compliance-orange-tint-strong);
+  border-radius: 6px;
+  padding: 4px 8px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.compliancePanel .checkRow input[type='checkbox'] {
+  accent-color: var(--compliance-orange);
+}
+
+.complianceRunBtn {
+  background: var(--compliance-teal, #14919b) !important;
+  border: 1px solid var(--compliance-teal, #14919b) !important;
+  border-radius: 10px !important;
+  color: #fff !important;
+}
+
+.complianceRunBtn:hover:not(:disabled) {
+  background: var(--compliance-run-hover, #0f747c) !important;
+  border-color: var(--compliance-run-hover, #0f747c) !important;
+  color: #fff !important;
+}
+
+@media (max-width: 1100px) {
+  .estimateForm {
+    grid-template-columns: 1fr;
+  }
+
+  .estimateAside {
+    position: static;
+    max-height: none;
+  }
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.panelRound {
+  border-radius: 12px;
+  overflow: hidden;
+  border-color: #dfe2e7;
+}
+
+.panelRound .panelHeader {
+  background: #fff;
+  padding: 13px 18px;
+  border-bottom-color: #eceef2;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1b2430;
+}
+
+.panelRound .panelActions {
+  margin-left: auto;
+  flex: none;
+}
+
+.panelRound .panelBody {
+  padding: 18px;
+}
+
+.panelClosed .panelHeader {
+  border-bottom: none;
+}
+
+.panelClosed .panelChevron {
+  transform: rotate(-90deg);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid #eceef2;
+  background: #fff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1b2430;
+}
+
+.panelTitle {
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.panelToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.panelChevron {
+  width: 16px;
+  height: 16px;
+  color: #8a93a2;
+  flex: none;
+  transition: transform 0.18s ease;
+}
+
+.panelIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #14919b;
+}
+
+.panelIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.panelActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.panelActionEnd {
+  margin-left: auto;
+}
+
+.panelActionGroup {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.panelActionLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border, #cbd5e1);
+  border-radius: 4px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.panelActionLink:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.panelBody {
+  padding: 18px;
+}
+
+/* Inverse Freight Results header only — body stays light */
+.panelInverse {
+  background: #fff;
+  border-color: #dfe2e7;
+}
+
+.panelInverse .panelHeader,
+.panelInverse.panelRound .panelHeader {
+  background: #274670;
+  border-bottom-color: #1c3558;
+  color: #fff;
+}
+
+.panelInverse .panelChevron {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.headerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.demurrageMetaGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.headerGridIdent {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+/* Match Speed & Consumption FO Consp/day (MT) table fields */
+.compactHeaderFields .field input,
+.compactHeaderFields .field select,
+.compactFields .field input,
+.compactFields .field select,
+.compactFields input:not([type='checkbox']):not([type='radio']),
+.compactFields select {
+  min-height: 26px;
+  height: 26px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+
+.compactHeaderFields .field :global(button),
+.compactFields .field :global(button),
+.compactFields .cargoMultiSelectWrap :global(button) {
+  height: 26px !important;
+  min-height: 26px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  padding: 0 6px !important;
+  box-sizing: border-box;
+}
+
+.compactFields table :global(button) {
+  height: 26px !important;
+  min-height: 26px !important;
+  box-sizing: border-box;
+}
+
+.compactFields table :global(.sheetSelect) :global(button) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  padding: 0 6px !important;
+}
+
+.headerGridIdent .field {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.headerGridIdent .field label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.periodLinkIcon {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: #8a93a2;
+}
+
+@media (max-width: 1400px) {
+  .headerGridIdent {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .headerGridIdent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.voyageNoWithEst {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.voyageNoWithEst input {
+  flex: 1;
+  min-width: 0;
+}
+
+.estimateNoBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #274670;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #8a93a2;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #dfe2e7;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1b2430;
+  background: #f7f8fa;
+  box-sizing: border-box;
+}
+
+.field input:focus,
+.field select:focus {
+  outline: none;
+  border-color: #2e6fe8;
+  background: #fff;
+}
+
+.field input:read-only,
+.field select:disabled {
+  background: #eef0f3;
+  color: #5b6472;
+}
+
+.apiTag {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #8a93a2;
+  background: #eef0f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+  text-transform: uppercase;
+}
+
+.field.requiredField label {
+  color: #2e6fe8;
+}
+
+.field.requiredField label::after {
+  content: '*';
+  color: #2e6fe8;
+  margin-left: 2px;
+}
+
+.field.voyageNoField label,
+.field.requiredField.voyageNoField label {
+  color: #2e6fe8;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.field.voyageNoField input,
+.field.requiredField input {
+  font-weight: 700;
+  color: #274670;
+  background: #eaf1fe;
+  border-color: #2e6fe8;
+}
+
+.field.voyageNoField input:read-only {
+  color: #274670;
+  background: #eaf1fe;
+}
+
+.bunkerPriceGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 16px 0 0;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.metric {
+  padding: 8px;
+  background: #f8fafc;
+  border: 1px solid #edf0f2;
+}
+
+.metricLabel {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+}
+
+.metricValue {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #274670;
+}
+
+.tableWrap {
+  overflow: auto;
+}
+
+.tableWrap td {
+  overflow: visible;
+}
+
+.portTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.portLegsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.portLegCard {
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #fff;
+  padding: 6px;
+}
+
+.portLegGrid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.1fr) minmax(320px, 1.2fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.portLegPorts,
+.portLegMeta {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.portIdxCol {
+  width: 26px;
+  text-align: center;
+  vertical-align: top;
+}
+
+.portTable th.portIdxCol,
+.portTable td.portIdxCol,
+.portLegConnected th.portIdxCol,
+.portLegConnected td.portIdxCol {
+  width: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  white-space: nowrap;
+  text-align: center;
+  vertical-align: top;
+  padding: 4px 0 !important;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.portIdxNum {
+  display: block;
+  width: 100%;
+  margin: 2px 0 4px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #274670;
+  line-height: 1;
+}
+
+.portIdxActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+}
+
+
+.portLegConnected {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.portCol {
+  width: auto;
+  min-width: 0;
+}
+
+.dateCol {
+  width: 102px !important;
+  min-width: 102px !important;
+  max-width: 102px !important;
+}
+
+.wxCol,
+.bgCol,
+.nsecaCol,
+.lbCol {
+  box-sizing: border-box;
+}
+
+.wxCol,
+.bgCol {
+  width: 70px !important;
+  min-width: 70px !important;
+  max-width: 70px !important;
+  overflow: hidden;
+}
+
+.nsecaCol,
+.lbCol {
+  width: 60px !important;
+  min-width: 60px !important;
+  max-width: 60px !important;
+}
+
+.distCol {
+  width: 70px;
+  min-width: 70px;
+  max-width: 70px;
+}
+
+.lbCol {
+  overflow: hidden;
+  text-align: center;
+}
+
+.speedTypeCol,
+.nsecaDaysCol {
+  width: 76px !important;
+  min-width: 76px !important;
+  max-width: 76px !important;
+  overflow: hidden;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.lbCol :global(button),
+.speedTypeCol :global(button),
+.nsecaDaysCol :global(button) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 0 4px !important;
+  gap: 2px !important;
+  justify-content: center;
+}
+
+.lbCol :global(button span),
+.speedTypeCol :global(button span) {
+  text-align: center;
+}
+
+.routeCol {
+  width: 76px !important;
+  min-width: 76px !important;
+  max-width: 76px !important;
+  text-align: center;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.wxCol :global(input),
+.routeCol :global(button) {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 4px !important;
+}
+
+.portLegConnected th,
+.portLegConnected td {
+  overflow: hidden;
+}
+
+.portLegConnected .bgCol,
+.portLegConnected .lbCol,
+.portLegConnected .speedTypeCol {
+  overflow: hidden;
+}
+
+.portLegConnected .bgCol :global(div),
+.portLegConnected .lbCol :global(div),
+.portLegConnected .speedTypeCol :global(div) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+.portLegConnected .bgCol :global(button),
+.portLegConnected .lbCol :global(button),
+.portLegConnected .speedTypeCol :global(button) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 6px !important;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.portLegConnected .bgCol :global(button span),
+.portLegConnected .lbCol :global(button span),
+.portLegConnected .speedTypeCol :global(button span) {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portLegConnected .lbCol :global(button span),
+.portLegConnected .speedTypeCol :global(button span) {
+  text-align: center;
+}
+
+.portLegConnected input,
+.portLegConnected select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1100px) {
+  .portLegGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.portTable th,
+.portTable td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #edf0f2;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.portTable th {
+  background: #f8fafc;
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.demurrageTotalLabel {
+  text-align: right;
+  font-weight: 600;
+  color: #274670;
+  white-space: nowrap;
+  text-transform: none;
+  font-size: 11px;
+}
+
+.portTable th.thStack {
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+  vertical-align: bottom;
+}
+
+.portTable th.thStack span {
+  display: block;
+}
+
+.portTable input,
+.portTable select {
+  width: 100%;
+  min-width: 52px;
+  min-height: 22px;
+  padding: 1px 3px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 2px;
+  font-size: 10px;
+  box-sizing: border-box;
+}
+
+.portTable input:read-only,
+.portTable select:disabled {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+
+.fetchBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: 22px;
+  min-height: 22px;
+  border: 1px solid #f87171;
+  background: #fca5a5;
+  color: #7f1d1d;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.fetchBtn:hover {
+  background: #991b1b;
+  border-color: #7f1d1d;
+  color: #fff;
+}
+
+.addRowBtn {
+  border: 1px solid var(--color-border, #d1d5db);
+  background: #fff;
+  color: #274670;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.2;
+  min-height: 15px;
+}
+
+.addRowBtn:hover {
+  background: #f8fafc;
+}
+
+.portLaytimeStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.portLaytimeBlock {
+  --port-accent: #6b7280;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 0 10px;
+  overflow: visible;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  /* Theme CountryMultiSelect chips / control borders via cascade */
+  --color-accent: var(--port-accent);
+  --color-border: var(--port-accent);
+  --multiselect-chevron: var(--port-accent);
+}
+
+/* LP = orange, DP = blue, TP/BP = navy — fields/chips match section */
+.portLaytimeLp {
+  --port-accent: #f4652c;
+  --port-bg: #fdeee6;
+  background: var(--port-bg);
+  border-color: #f5c4b0;
+}
+
+.portLaytimeDp {
+  --port-accent: #376eb8;
+  --port-bg: #e8f0fa;
+  background: var(--port-bg);
+  border-color: #b0c2d9;
+}
+
+/* TP/BP navy palette (solid tokens — no alpha mixes) */
+.portLaytimeTp {
+  --port-accent: #274670; /* base: label fill / header text / focus border */
+  --port-bg: #e6eaf1; /* card background (tint) */
+  --port-tint-strong: #d3dae7; /* card border / chip fill / focus glow */
+  --port-line: #8fa1c2; /* field border / chip border / chip text */
+  background: var(--port-bg);
+  border-color: var(--port-tint-strong);
+  --color-accent: var(--port-accent);
+  --color-border: var(--port-line);
+  --multiselect-chevron: var(--port-line);
+  --multiselect-chip-bg: var(--port-tint-strong);
+  --multiselect-chip-text: var(--port-line);
+  --multiselect-chip-border: var(--port-line);
+  --multiselect-focus-border: var(--port-accent);
+  --multiselect-focus-glow: var(--port-tint-strong);
+}
+
+.portLaytimeTp .portTable th {
+  color: var(--port-accent);
+}
+
+.portLaytimeTp .portTable thead th {
+  border-bottom-color: var(--port-tint-strong);
+}
+
+.portLaytimeTp .portTable th:not(:last-child),
+.portLaytimeTp .portTable td:not(:last-child) {
+  border-right-color: var(--port-tint-strong);
+}
+
+.portLaytimeTp .portTable input,
+.portLaytimeTp .portTable select {
+  box-shadow: 0 0 0 0.5px var(--port-line);
+}
+
+.portLaytimeTp .portTable input:read-only,
+.portLaytimeTp .portTable select:disabled {
+  box-shadow: 0 0 0 0.5px var(--port-line);
+}
+
+.portLaytimeTp .portTable input:focus,
+.portLaytimeTp .portTable select:focus {
+  box-shadow:
+    0 0 0 1px var(--port-accent),
+    0 0 0 3px var(--port-tint-strong);
+}
+
+.portLaytimeTp .bunkerGradeCell button {
+  box-shadow: 0 0 0 0.5px var(--port-line) !important;
+}
+
+.portLaytimeTp .bunkerGradeCell button:focus,
+.portLaytimeTp .bunkerGradeCell button:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--port-accent),
+    0 0 0 3px var(--port-tint-strong) !important;
+}
+
+.portLaytimeBlock .tableWrap {
+  overflow-x: auto;
+  overflow-y: visible;
+  width: calc(100% - 20px);
+  max-width: calc(100% - 20px);
+  margin: 0 10px;
+  background: transparent;
+  border-radius: 6px;
+  border: none;
+}
+
+.portLaytimeBlock .portTable {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 800px;
+  background: transparent;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+
+.portLaytimeTitle {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  align-self: flex-start;
+  margin: 0;
+  padding: 6px 5px 6px 10px;
+  /* Flush top-left tab: round TL + BR only */
+  border-radius: 7px 0 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #fff;
+  background: var(--port-accent);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.portLaytimeBlock .portTable thead th {
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--port-accent) 40%, var(--port-bg));
+  background: transparent !important;
+}
+
+.portLaytimeBlock .portTable th,
+.portLaytimeBlock .portTable td {
+  border-bottom: none;
+  vertical-align: middle;
+}
+
+.portLaytimeBlock .portTable th {
+  color: color-mix(in srgb, var(--port-accent) 70%, #000 30%);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.portLaytimeBlock .portTable th.thStack {
+  text-align: left;
+  vertical-align: bottom;
+}
+
+/* Thin column separators (header + rows) in section accent */
+.portLaytimeBlock .portTable th:not(:last-child),
+.portLaytimeBlock .portTable td:not(:last-child) {
+  border-right: 1px solid color-mix(in srgb, var(--port-accent) 42%, var(--port-bg));
+}
+
+/* Full white row bands; section tint shows in the 6px gaps between rows */
+.portLaytimeBlock .portTable tbody td {
+  background: #fff;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  overflow: visible;
+  vertical-align: middle;
+}
+
+.portLaytimeBlock .portTable tbody tr td:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.portLaytimeBlock .portTable tbody tr td:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+/* All Port Details manual fields match Cargo dropdown size/outline */
+.portLaytimeBlock .portTable input:not([type='checkbox']):not([type='radio']),
+.portLaytimeBlock .portTable select {
+  border: none;
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--port-accent) 40%, #fff);
+  color: #111827;
+  background-color: #fff;
+  /* Override .portTable min-width:52px so values stay inside fixed columns */
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  height: 24px;
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.portLaytimeBlock .portTable select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 18px;
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 9px 6px;
+}
+
+/* Filled triangle caret — same shape, section accent color */
+.portLaytimeLp .portTable select,
+.portLaytimeLp .portTable select:disabled {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' viewBox='0 0 9 6'%3E%3Cpath d='M0.5 0.5h8L4.5 5.5z' fill='%23f4652c'/%3E%3C/svg%3E");
+}
+
+.portLaytimeDp .portTable select,
+.portLaytimeDp .portTable select:disabled {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' viewBox='0 0 9 6'%3E%3Cpath d='M0.5 0.5h8L4.5 5.5z' fill='%23376eb8'/%3E%3C/svg%3E");
+}
+
+.portLaytimeTp .portTable select,
+.portLaytimeTp .portTable select:disabled {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' viewBox='0 0 9 6'%3E%3Cpath d='M0.5 0.5h8L4.5 5.5z' fill='%23274670'/%3E%3C/svg%3E");
+}
+
+.portLaytimeBlock .portTable input::placeholder {
+  color: #9ca3af;
+}
+
+.portLaytimeBlock .portTable input:read-only,
+.portLaytimeBlock .portTable select:disabled {
+  background-color: #fff;
+  border: none;
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--port-accent) 28%, #d1d5db);
+  color: #374151;
+}
+
+.portLaytimeBlock .portTable select:disabled {
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 9px 6px;
+}
+
+.portLaytimeBlock .portTable input:focus,
+.portLaytimeBlock .portTable select:focus {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--port-accent);
+}
+
+/* SECA?: native checkbox without text-field chrome, ~20% smaller */
+.portTable input.secaCheck,
+.portLaytimeBlock .portTable input.secaCheck {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0 auto;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  display: block;
+  transform: scale(0.8);
+  transform-origin: center center;
+  cursor: pointer;
+  accent-color: var(--port-accent, #376eb8);
+}
+
+.portTable input.secaCheck:focus,
+.portLaytimeBlock .portTable input.secaCheck:focus,
+.portTable input.secaCheck:read-only,
+.portLaytimeBlock .portTable input.secaCheck:read-only,
+.portLaytimeBlock .portTable input.secaCheck:disabled {
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* ~50% of equal fixed-column share (was ~10% with 10 cols) */
+.portLaytimeBlock .portTable th.secaCol,
+.portLaytimeBlock .portTable td.secaCol {
+  width: 5%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.portLaytimeBlock .bunkerGradeCell button {
+  border: none !important;
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--port-accent) 40%, #fff) !important;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-height: 24px;
+  height: auto;
+  padding: 2px 6px 2px 4px !important;
+  font-size: 11px;
+  line-height: 1.2;
+  border-radius: 4px !important;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Match Cargo triangle caret on bunker grade dropdown */
+.portLaytimeBlock .bunkerGradeCell button i {
+  display: none !important;
+}
+
+.portLaytimeBlock .bunkerGradeCell button::after {
+  content: '';
+  flex-shrink: 0;
+  align-self: center;
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-top: 6px solid var(--port-accent);
+}
+
+.portLaytimeBlock .bunkerGradeCell button[aria-expanded='true']::after {
+  border-top: none;
+  border-bottom: 6px solid var(--port-accent);
+}
+
+.portLaytimeBlock .portTable th.portNameCell,
+.portLaytimeBlock .portTable th.cargoSelectCell,
+.portLaytimeBlock .portTable th.bunkerGradeCell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qtyCell {
+  width: 12%;
+  min-width: 110px;
+}
+
+.qtyWithCalc {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.qtyWithCalc input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.qtyCalcBtn {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--port-accent);
+  cursor: pointer;
+}
+
+.qtyCalcBtn:hover {
+  background: color-mix(in srgb, var(--port-accent) 14%, #fff);
+  color: var(--port-accent);
+}
+
+.qtyCalcIcon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+/* LP / DP port name — max-width:0 enables ellipsis under table-layout:fixed */
+.portNameCell {
+  width: 12%;
+  max-width: 0;
+  min-width: 72px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: #374151;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.portNameText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.cargoSelectCell {
+  width: 14%;
+  max-width: 0;
+  overflow: visible;
+}
+
+.cargoSelectCell select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.compactSelectWrap {
+  max-width: 220px;
+}
+
+.cargoMultiSelectField {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+.cargoMultiSelectWrap {
+  max-width: none;
+  width: 100%;
+}
+
+.bunkerGradeCell {
+  width: 16%;
+  max-width: 0;
+  min-width: 120px;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.portLaytimeBlock .bunkerGradeCell > div {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.hintText {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.summaryLabelCell {
+  font-weight: 600;
+  color: #274670;
+  white-space: nowrap;
+}
+
+.summaryEmptyCell {
+  text-align: center;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.nestedBlock {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #edf0f2;
+}
+
+.cargoGroup {
+  margin-bottom: 14px;
+}
+
+.cargoGroup:last-child {
+  margin-bottom: 0;
+}
+
+.cargoGroup .consTitle {
+  margin-top: 4px;
+}
+
+.cargoGroupCollapsible {
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cargoGroupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.cargoGroupHeadTitle {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1b2430;
+}
+
+.cargoGroupChevron {
+  width: 16px;
+  height: 16px;
+  color: #8a93a2;
+  flex: none;
+  transition: transform 0.18s ease;
+}
+
+.cargoGroupOpen .cargoGroupChevron {
+  transform: rotate(180deg);
+}
+
+.cargoGroupBody {
+  padding: 0;
+  border-top: 1px solid #edf0f2;
+}
+
+.cargoGroupBody .cargoCard {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  width: 100%;
+}
+
+.cargoGroupBody .cargoCard + .cargoCard {
+  border-top: 1px solid #edf0f2;
+}
+
+.cargoCard {
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.cargoCardNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border-radius: 7px;
+  background: #e6eaf1;
+  color: #274670;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.cargoFieldsTable {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.cargoIdxCol {
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  text-align: center;
+  padding-left: 8px !important;
+  padding-right: 6px !important;
+}
+
+.cargoNameCol {
+  width: 180px !important;
+  min-width: 180px !important;
+  max-width: 180px !important;
+  overflow: hidden;
+}
+
+.cargoNameCol > * {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.cargoNameCol :global(div) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cargoNameCol :global(button),
+.cargoNameCol :global(button span) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cargoCard:last-child {
+  margin-bottom: 0;
+}
+
+.cargoCard .tableWrap {
+  overflow: visible;
+}
+
+.cargoCard .flushGrid tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cargoCard .cargoCommWrap {
+  border-top: 1px solid #eceef2;
+}
+
+.cargoCardEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.nestedBlock:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.cargoCommRow > td {
+  padding: 0 !important;
+  background: #f4f5f7 !important;
+  border-bottom: 1px solid #dfe2e7;
+  vertical-align: top;
+}
+
+.flushGrid tbody tr.cargoCommRow:hover > td {
+  background: #f4f5f7 !important;
+}
+
+.cargoCommWrap {
+  background: #f4f5f7;
+  padding: 11px 14px 13px;
+}
+
+.cargoCommStandalone {
+  margin-top: 14px;
+  border: 1px solid #dfe2e7;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cargoCommTitle {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #c2410c;
+  margin-bottom: 7px;
+}
+
+.cargoCommEmptyHint {
+  color: var(--text-mid, #6b7280);
+  font-size: 12px;
+  padding: 10px 12px;
+}
+
+.cargoCommTableWrap {
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cargoCommTable {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.cargoCommTypeCol {
+  width: 32%;
+}
+
+.cargoCommTypeCol input,
+.cargoCommTypeCol > * {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cargoCommTypeCol :global(button),
+.cargoCommTypeCol :global(button span) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cargoCommVendorCol {
+  width: 18%;
+  overflow: hidden;
+}
+
+.cargoCommVendorCol > * {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.cargoCommVendorCol :global(button),
+.cargoCommVendorCol :global(button span) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cargoCommWrap .flushGrid thead th {
+  background: #f4f5f7;
+  font-size: 9px;
+}
+
+.cargoCommWrap .flushGrid tbody td {
+  padding: 7px 9px;
+}
+
+.cargoCommWrap td.stickyAct :global(button) {
+  width: 24px !important;
+  min-width: 24px !important;
+  max-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+}
+
+.nestedHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.recalcBar {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+.euaPriceWithRun {
+  max-width: 220px;
+}
+
+.euaPriceRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.euaPriceRow input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 110px;
+}
+
+.euaPriceRow :global(button),
+.euaPriceRow :global(a) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.resultsGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.resultCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12px;
+  color: #5b6472;
+}
+
+.resultAccent {
+  color: #f4652c;
+  font-weight: 800;
+}
+
+.rcardBody {
+  padding: 6px 2px 10px;
+}
+
+.freightResultsBody .rcardBody {
+  padding-top: 0;
+}
+
+.freightResultsBody .rrow:first-child {
+  padding-top: 0;
+}
+
+.rrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12px;
+  border-bottom: 1px solid #edf0f2;
+}
+
+.rrow:last-child {
+  border-bottom: none;
+}
+
+.rl {
+  color: #5b6472;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rl.resultAccent {
+  color: #f4652c;
+  font-weight: 800;
+}
+
+.rlMuted {
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+.rv {
+  color: #454c54;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rvNotch {
+  background: #f7f8fa;
+  border: 1px solid #dfe2e7;
+  border-radius: 7px;
+  padding: 5px 11px;
+  min-width: 64px;
+  text-align: right;
+}
+
+.rvHl {
+  background: #fdece4;
+  border-color: #fbd9c9;
+  color: #f4652c;
+  font-weight: 800;
+}
+
+.rv.rvHl {
+  color: #f4652c;
+  font-weight: 800;
+}
+
+.rrowSub .rl {
+  padding-left: 10px;
+  color: #8a93a2;
+  font-weight: 500;
+}
+
+.rrowSub .rvNotch {
+  padding: 4px 9px;
+  font-size: 11.5px;
+}
+
+.rgrid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 14px;
+}
+
+.complInputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.complBand {
+  margin: 10px 0 12px;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.complBandEts {
+  background: #e3f4f4;
+  border: 1px solid #c6e8e9;
+}
+
+.complBandFueleu {
+  background: #fcf1dd;
+  border: 1px solid #f8e2b8;
+}
+
+.complBandTitle {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+.complBandEts .complBandTitle {
+  color: #14919b;
+}
+
+.complBandFueleu .complBandTitle {
+  color: #b9760a;
+}
+
+.complBand .rrow {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 11.5px;
+  padding: 5px 0;
+}
+
+.complBand .rrow:last-child {
+  border-bottom: none;
+}
+
+.complToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5e7ef3;
+  cursor: pointer;
+  padding: 8px 0 2px;
+  user-select: none;
+}
+
+.complToggleSwitch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  flex: none;
+}
+
+.complToggleSwitch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.complToggleSlider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #d8dce3;
+  transition: background 0.18s ease;
+}
+
+.complToggleSlider::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+  transition: transform 0.18s ease;
+}
+
+.complToggleSwitch input:checked + .complToggleSlider {
+  background: #5e7ef3;
+}
+
+.complToggleSwitch input:checked + .complToggleSlider::before {
+  transform: translateX(16px);
+}
+
+.complToggleSwitch input:focus-visible + .complToggleSlider {
+  box-shadow: 0 0 0 3px rgba(94, 126, 243, 0.28);
+}
+
+.distGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #edf0f2;
+  font-size: 11px;
+}
+
+.distGrid div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #4b5563;
+}
+
+.distGrid strong {
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.distDaysGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  align-items: start;
+  font-size: 10px;
+}
+
+.distDaysCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.distDaysCol > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.distDaysLabel {
+  color: #5b6472;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.distDaysValue {
+  color: #1f2937;
+  font-weight: 700;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.subHeading {
+  margin: 10px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #274670;
+}
+
+.tankerModeControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(220px, max-content));
+  gap: 16px 48px;
+  align-items: start;
+  margin-top: 22px;
+  margin-bottom: 14px;
+}
+
+.compactFields > .tankerModeControls:first-child,
+.panelBody > .tankerModeControls:first-child {
+  margin-top: 0;
+}
+
+.tankerModeControlsInline {
+  grid-template-columns: repeat(3, max-content);
+  column-gap: 16px;
+}
+
+.tankerModeRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tankerModeLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #8a93a2;
+  text-transform: uppercase;
+}
+
+.tankerSectionTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9ca3af;
+}
+
+.segmented {
+  position: relative;
+  display: inline-flex;
+  background: #eef0f3;
+  border: 1px solid #dfe2e7;
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+}
+
+.segmentedBtn {
+  appearance: none;
+  border: none;
+  margin: 0;
+  padding: 8px 18px;
+  background: none;
+  color: #5b6472;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.2;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.segmentedBtn + .segmentedBtn {
+  border-left: none;
+}
+
+.segmentedBtnActive {
+  background: #274670;
+  color: #fff;
+}
+
+.segmentedBtn:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  background: none;
+  color: #8a93a0;
+  box-shadow: none;
+}
+
+.segmentedBtnActive:disabled {
+  background: #274670;
+  color: #fff;
+  opacity: 0.55;
+}
+
+.tankerRateField {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.tankerRateField input {
+  width: 110px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #d0d7e2;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.tankerModeInput {
+  width: 160px;
+  max-width: 100%;
+  height: 38px;
+  min-height: 38px;
+  border: 1px solid #dfe2e7;
+  border-radius: 8px;
+  background: #f7f8fa;
+  color: #1b2430;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+
+.compactFields .tankerModeControls input.tankerModeInput {
+  height: 38px;
+  min-height: 38px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+
+.tankerModeInput:focus {
+  outline: none;
+  border-color: #2e6fe8;
+  background: #fff;
+}
+
+.tankerModeInput:read-only {
+  background: #eef0f3;
+  color: #5b6472;
+}
+
+.tankerModeSelect {
+  width: 240px;
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.tankerModeSelect :global(button) {
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  box-sizing: border-box;
+}
+
+.compactFields .tankerModeSelect :global(button) {
+  height: 38px;
+  min-height: 38px;
+}
+
+@media (max-width: 700px) {
+  .tankerModeControls {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 8px 0 4px;
+  color: var(--color-accent, #f4652c);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .resultsGrid,
+  .distGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .distDaysGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .stickyKpis {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .tabBar {
+    top: auto;
+    position: relative;
+  }
+}
+
+.textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.labelLike {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #4b5563;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.attachmentList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uploadLink {
+  color: var(--color-primary, #1b77a6);
+  text-decoration: underline;
+  font-size: 11px;
+}
+
+.page.spotWorksheet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.spotWorksheetForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.spotActionFooter {
+  composes: dock bar from "../WorksheetActionFooter.module.css";
+  margin-top: auto;
+  /* Bleed to content column edges (matches .page horizontal padding). */
+  margin-inline: -12px;
+}
+
+.spotActionFooterButtons {
+  composes: actions from "../WorksheetActionFooter.module.css";
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 4px 0 8px;
+}
+
+.hint,
+.error,
+.loading {
+  padding: 1.5rem;
+  text-align: center;
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.error {
+  color: #b91c1c;
+}
+
+.speedDataBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #edf0f2;
+}
+
+/* Match CPAS / panel heading size & style */
+.speedDataLabel {
+  font-family: var(--font-family-heading);
+  font-size: 12px;
+  font-weight: 600;
+  color: #274670;
+  text-transform: uppercase;
+  padding-bottom: 4px;
+  align-self: flex-end;
+}
+
+.speedDataBar select {
+  min-height: 24px;
+  width: auto;
+  min-width: 120px;
+  font-size: 10px;
+  color: #175c84;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 3px;
+  padding: 2px 5px;
+  text-align: left;
+}
+
+.speedDataBar .field {
+  width: 130px;
+  max-width: 130px;
+  text-align: left;
+}
+
+.speedDataBar .field label {
+  text-align: left;
+}
+
+.speedDataBar .field input {
+  width: 100%;
+  text-align: left;
+}
+
+.consBlock {
+  margin-top: 10px;
+}
+
+.consTitle {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1b2430;
+  margin: 16px 0 8px;
+}
+
+.consBlock .addRowBtn {
+  margin-top: 4px;
+}
+
+/* Fill panel width; short headers stay readable, inputs stretch with columns */
+.consBlock .tableWrap {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.consBlock .portTable {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.consBlock .portTable th {
+  padding: 4px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.consBlock .portTable th:first-child,
+.consBlock .portTable td:first-child {
+  width: 12%;
+  min-width: 108px;
+  text-align: left;
+}
+
+.consBlock .portTable td {
+  padding: 2px 3px;
+}
+
+.consBlock .portTable td:first-child select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+.consBlock .portTable td:not(:first-child) input {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  padding: 1px 2px;
+  text-align: center;
+}
+
+/* PHP-style validation highlight (jQuery validate .error) */
+:global(.estimate-field-error),
+:global(.estimate-field-error input),
+:global(.estimate-field-error select),
+:global(input.estimate-field-error),
+:global(select.estimate-field-error) {
+  border-color: #dc2626 !important;
+  outline: 1px solid #fecaca;
+  box-shadow: 0 0 0 1px #dc2626;
+}
+
+.tankerWsPortRow td {
+  background: #faf8f5;
+  padding: 8px 10px;
+}
+
+.tankerWsBlock {
+  margin-top: 12px;
+}
+
+.tankerWsBlock + .tankerWsBlock {
+  margin-top: 22px;
+  padding-top: 8px;
+  border-top: 1px solid #edf0f2;
+}
+
+/* Vessel OPEX — hire / totals / CVE tables (PHP hire_tbl parity) */
+.vesselOpexWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vesselOpexTotalsWrap {
+  margin-top: -8px;
+}
+
+.vesselOpexHireTable {
+  table-layout: fixed;
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.vesselOpexTotalsTable thead th {
+  border-top: none;
+}
+
+.vesselOpexHireTable .vesselOpexColHire,
+.vesselOpexHireTable .vesselOpexColTotal {
+  width: 14%;
+}
+
+.vesselOpexHireTable .vesselOpexColIndex {
+  width: 30%;
+}
+
+.vesselOpexThLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vesselOpexToggle {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+}
+
+.vesselOpexToggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.vesselOpexToggleSlider {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.vesselOpexToggleSlider::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(27, 36, 48, 0.18);
+  transition: transform 0.2s ease;
+}
+
+.vesselOpexToggle input:checked + .vesselOpexToggleSlider {
+  background: #5e7ef3;
+}
+
+.vesselOpexToggle input:checked + .vesselOpexToggleSlider::before {
+  transform: translateX(14px);
+}
+
+.vesselOpexToggle input:disabled + .vesselOpexToggleSlider {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.vesselOpexHireTable input,
+.vesselOpexTotalsTable input,
+.vesselOpexCveTable input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.vesselOpexIndexCell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.vesselOpexIndexSelect {
+  width: 80%;
+  min-width: 0;
+}
+
+.vesselOpexIndexSelect :global(div) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.vesselOpexIndexSelect :global(button) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  box-sizing: border-box;
+}
+
+.vesselOpexIndexBottom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 80%;
+  min-width: 0;
+}
+
+.vesselOpexIndexPct {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.vesselOpexIndexBottom input,
+.vesselOpexIndexPctInput,
+.vesselOpexIndexRate {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.vesselOpexTotalsTable th,
+.vesselOpexTotalsTable td {
+  width: 25%;
+}
+
+.vesselOpexCveTable td {
+  vertical-align: middle;
+}
+
+.vesselOpexLabelCell {
+  width: 1%;
+  padding-right: 6px !important;
+  font-size: 10px;
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
+  text-transform: none;
+  background: transparent;
+}
+
+.vesselOpexCveTable {
+  table-layout: auto;
+  width: 100%;
+}
+
+.vesselOpexCveTable td:not(.vesselOpexLabelCell) {
+  width: auto;
+  min-width: 0;
+}
+
+.vesselOpexCveTable td:not(.vesselOpexLabelCell) input {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.tankerWsRowLabel {
+  text-align: left;
+  font-weight: 700;
+  color: #1b2430;
+  white-space: nowrap;
+}
+
+.freightAdjHead {
+  margin-top: 4px;
+}
+
+.tankerWsBlock .headerGrid {
+  margin-bottom: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tankerWsBlock .field {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tankerWsBlock .tableWrap {
+  margin-top: 0;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.wsAdjTable .num {
+  text-align: right;
+}
+
+.wsAdjTable .num input {
+  text-align: right;
+  width: 100%;
+}
+
+.wsCustomerCol {
+  width: 180px;
+  max-width: 180px;
+  overflow: hidden;
+}
+
+.wsCustomerCol > * {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.wsCustomerCol :global(button),
+.wsCustomerCol :global(button span) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wsPortChipBox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: #f1f2f4;
+  border: 1px solid #dfe2e7;
+  border-radius: 8px;
+  padding: 6px 8px;
+  min-height: 38px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.wsPortChipBox > :last-child {
+  flex: 1 1 80px;
+  min-width: 80px;
+  max-width: 100%;
+}
+
+.wsPortChipBox :global(input) {
+  border: none !important;
+  background: transparent !important;
+  outline: none;
+  box-shadow: none !important;
+  min-height: 24px !important;
+  height: 24px !important;
+  min-width: 0 !important;
+  width: 100%;
+  max-width: 100%;
+  font-size: 12px;
+  padding: 0 4px !important;
+  color: #8a93a2;
+}
+
+.wsPortChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3.5px 9px 3.5px 10px;
+  border-radius: 999px;
+  background: #eaf1fe;
+  color: #2e6fe8;
+  border: 1.5px solid #d3e3fd;
+  font-size: 11px;
+  font-weight: 800;
+  overflow: hidden;
+}
+
+.wsPortChipLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wsPortChipBox :global(button),
+.compactFields .wsPortChipBox :global(button),
+.wsPortChipRemove {
+  width: auto !important;
+  min-width: 14px !important;
+  max-width: 18px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  flex: none !important;
+}
+
+.wsPortChipRemove {
+  border: none;
+  background: transparent;
+  color: #2e6fe8;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.wsPortChipRemove:hover {
+  opacity: 1;
+}
+
+.wsPortReadonly {
+  width: 100%;
+}
+
+/* ---- Mockup worksheet chrome (estimate page) ---- */
+
+.panelRound .panelBodyFlush,
+.panelBody.panelBodyFlush {
+  padding: 0;
+}
+
+.flushTableWrap {
+  border: none;
+  border-radius: 0;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.flushPad {
+  padding: 16px 18px 0;
+}
+
+.panelBodyFlush .bunkerPriceGrid {
+  padding: 16px 18px 18px;
+}
+
+.panelBodyFlush .vesselOpexWrap {
+  padding: 0;
+}
+
+.panelBodyFlush .vesselOpexWrap .tableWrap {
+  overflow-x: auto;
+}
+
+.btnDetails {
+  background: #2e6fe8;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btnDetails:hover {
+  background: #265dc7;
+}
+
+.gridF2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gridF3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.headerGridAuto {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.apiField input,
+.apiField select {
+  background: #eef0f3;
+  color: #5b6472;
+  cursor: not-allowed;
+}
+
+.apiEditable input,
+.apiEditable select,
+.apiField.apiEditable input,
+.apiField.apiEditable select {
+  background: #f7f8fa;
+  color: #1b2430;
+  cursor: text;
+}
+
+.apiField.apiEditable input:focus,
+.apiEditable input:focus {
+  border-color: #2e6fe8;
+  background: #fff;
+}
+
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A93A2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px;
+  padding-right: 26px;
+  cursor: pointer;
+}
+
+.field :global(button[aria-haspopup='listbox']) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+}
+
+.conspGroupHead {
+  font-size: 14px;
+  font-weight: 800;
+  color: #274670;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-top: 22px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid #dfe2e7;
+}
+
+.cargoHeaderGrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+  align-items: start;
+}
+
+.cargoHeaderGrid .cargoMultiSelectField {
+  grid-column: auto;
+}
+
+.compactFields .cargoHeaderGrid .cargoMultiSelectWrap :global(button) {
+  height: auto !important;
+  min-height: 38px !important;
+  padding: 6px 10px !important;
+}
+
+.compactFields .cargoHeaderGrid .field input {
+  height: 38px;
+  min-height: 38px;
+  padding: 6px 10px;
+}
+
+/* Dry Single: QTY / Shipper / DF Qty / Gross / Dead / Total Freight — 3% over 38px cargo fields */
+.drySingleFields {
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+}
+
+.drySingleFields .field input,
+.drySingleFields .field select,
+.compactFields .drySingleFields .field input,
+.compactFields .drySingleFields .field select {
+  height: 39px;
+  min-height: 39px;
+  padding: 6px 10px;
+  font-size: 12.9px;
+}
+
+.drySingleFields .field :global(button),
+.compactFields .drySingleFields .field :global(button) {
+  height: 39px !important;
+  min-height: 39px !important;
+  padding: 0 10px !important;
+  font-size: 12.9px !important;
+}
+
+@media (max-width: 900px) {
+  .cargoHeaderGrid,
+  .gridF2,
+  .gridF3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.flushGrid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.flushGrid thead th {
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #8a93a2;
+  background: #fafbfc;
+  padding: 10px 12px;
+  border-bottom: 1px solid #dfe2e7;
+  white-space: nowrap;
+}
+
+.flushGrid tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #eceef2;
+  vertical-align: middle;
+}
+
+.flushGrid tbody tr:hover td {
+  background: #fafbfc;
+}
+
+.flushGrid tfoot td {
+  padding: 11px 12px;
+  border-top: 1.5px solid #dfe2e7;
+  background: #e6eaf1;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #274670;
+}
+
+.flushGrid tfoot td input {
+  background: transparent;
+  border-color: transparent;
+  font-weight: 800;
+  color: #274670;
+}
+
+.flushGrid input,
+.flushGrid select {
+  min-width: 72px;
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.flushGrid .rowLabel {
+  font-weight: 700;
+  color: #1b2430;
+  white-space: nowrap;
+}
+
+.flushGrid td.stickyAct,
+.flushGrid th.stickyAct {
+  position: sticky;
+  right: 0;
+  width: 72px;
+  text-align: center;
+  background: #fff;
+  box-shadow: -1px 0 0 #dfe2e7 inset;
+}
+
+.flushGrid th.stickyAct {
+  background: #fafbfc;
+}
+
+.flushGrid tbody tr:hover td.stickyAct {
+  background: #fafbfc;
+}
+
+.flushGrid tfoot td.stickyAct {
+  background: #e6eaf1;
+}
+
+.khakiRowActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+
+.passageTable {
+  font-size: 11px;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.passageTable thead th {
+  padding: 8px 6px;
+  font-size: 8.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #8a93a2;
+  background: #fafbfc;
+  border-bottom: 1px solid #dfe2e7;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.passageTable tbody td {
+  padding: 6px;
+  overflow: hidden;
+  border-bottom: 1px solid #eceef2;
+  vertical-align: middle;
+}
+
+.passageTable tbody tr:hover td {
+  background: #fafbfc;
+}
+
+.passageTable input,
+.passageTable select {
+  min-width: 0;
+  width: 100%;
+  min-height: 28px;
+  font-size: 10.5px;
+  padding: 5px;
+  border-radius: 8px;
+  text-overflow: ellipsis;
+}
+
+.legLead {
+  width: 46px;
+  min-width: 46px;
+  vertical-align: top;
+  text-align: left;
+  padding: 8px 6px !important;
+  border-right: 1px solid #eceef2;
+}
+
+.legNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  background: #e6eaf1;
+  color: #274670;
+}
+
+.legActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.legActions :global(button) {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.legActions :global(button:first-child) {
+  background: #eaf1fe;
+  color: #2e6fe8;
+}
+
+.legActions :global(button:first-child:hover:not(:disabled)) {
+  background: #2e6fe8;
+  color: #fff;
+}
+
+.legActions :global(button:last-child) {
+  background: #fdecea;
+  color: #e4483b;
+}
+
+.legActions :global(button:last-child:hover:not(:disabled)) {
+  background: #e4483b;
+  color: #fff;
+}
+
+.legActions :global(button svg) {
+  width: 11px;
+  height: 11px;
+}
+
+.legRowLabel {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #8a93a2;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.portTd {
+  overflow: hidden;
+}
+
+.mutedDash {
+  color: #8a93a2;
+  text-align: center;
+}
+
+.conspTable thead th:first-child {
+  min-width: 112px;
+}
+
+.consBlock .conspTable th {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-align: left;
+  padding: 10px 8px;
+}
+
+.consBlock .conspTable td:first-child {
+  width: auto;
+  min-width: 112px;
+}
+
+.consBlock .conspTable input,
+.consBlock .conspTable select {
+  min-height: 32px;
+  font-size: 12.5px;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+/* Speed & Consumption — tables flush to panel edges; header fields stay inset */
+.speedConsBody .headerGrid {
+  padding: 16px 18px 8px;
+}
+
+.speedConsBody .conspGroupHead {
+  margin-top: 12px;
+  padding: 0 18px 8px;
+}
+
+.speedConsBody .consBlock {
+  margin-top: 0;
+}
+
+.speedConsBody .consTitle {
+  padding: 0 18px;
+  margin: 14px 0 2px;
+}
+
+.speedConsBody .consBlock .tableWrap {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.speedConsBody .consBlock .conspTable {
+  width: 100%;
+}
+
+.speedConsBody .consBlock .conspTable thead,
+.speedConsBody .consBlock .conspTable thead th {
+  background: #fafbfc;
+}
+
+.speedConsBody .consBlock .conspTable thead th:first-child {
+  box-shadow: -18px 0 0 #fafbfc;
+}
+
+.speedConsBody .consBlock .conspTable thead th:last-child {
+  box-shadow: 18px 0 0 #fafbfc;
+}
+
+.speedConsBody .consBlock .conspTable th:first-child,
+.speedConsBody .consBlock .conspTable td:first-child {
+  padding-left: 18px;
+}
+
+.speedConsBody .consBlock .conspTable th:last-child,
+.speedConsBody .consBlock .conspTable td:last-child {
+  padding-right: 18px;
+}
+
+.speedConsBody .consBlock .conspTable tbody td {
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+/* Speed & Consumption — inputs / dropdowns 20% shorter than other estimate fields */
+.speedConsBody .field input,
+.speedConsBody .field select {
+  min-height: 29px;
+  height: 29px;
+  padding: 5px 10px;
+}
+
+.speedConsBody .field :global(button) {
+  height: 29px;
+  min-height: 29px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.speedConsBody .consBlock .conspTable input,
+.speedConsBody .consBlock .conspTable select {
+  min-height: 26px;
+  height: 26px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+
+.speedConsBody .consBlock :global(button) {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 6px !important;
+  box-sizing: border-box;
+}
+
+.segmentedDisabled {
+  opacity: 0.45;
+  pointer-events: none;
+}

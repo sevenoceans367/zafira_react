@@ -1,0 +1,132 @@
+.page {
+  padding: 8px 24px 32px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+.error {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #f5c2c7;
+  background: #f8d7da;
+  color: #842029;
+  font-size: var(--font-size-body, 12px);
+}
+
+.subtitle {
+  margin: 0 0 16px;
+  text-align: center;
+  font-family: var(--font-family-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-primary, #175c84);
+}
+
+.section {
+  margin-bottom: 20px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  background: #fff;
+}
+
+.sectionTitle {
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  background: #f8fafc;
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-highlight, 14px);
+  font-weight: 600;
+  color: #274670;
+}
+
+.sectionBody {
+  padding: 16px;
+}
+
+.grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.cardSelect {
+  width: 100%;
+  min-width: 140px;
+}
+
+.cardSelect > div {
+  display: block;
+  width: 100%;
+}
+
+.cardSelect > div > button:first-child {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+.span2 {
+  grid-column: span 2;
+}
+
+.attachmentList {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachmentList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #edf0f2;
+  font-size: 12px;
+}
+
+.attachmentList a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.attachmentList button {
+  border: none;
+  background: transparent;
+  color: #dc2626;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 1200px) {
+  .grid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .span2 {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .grid4 {
+    grid-template-columns: 1fr;
+  }
+
+  .span2 {
+    grid-column: span 1;
+  }
+}

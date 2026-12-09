@@ -1,0 +1,396 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  max-width: 200px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #374151;
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-body, 12px);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.triggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.triggerActive {
+  color: #275e9b;
+}
+
+.chevron {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.card {
+  z-index: 10050;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e8edf3;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+  box-sizing: border-box;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.cardAlignStart {
+  /* kept for backwards compatibility; position is applied via portal styles */
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid #eef2f7;
+  flex: none;
+}
+
+.headerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  color: #6b7280;
+  font-size: 16px;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-family: var(--font-family-heading);
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.calendarCol {
+  padding: 16px 18px 18px;
+  border-right: 1px solid #eef2f7;
+}
+
+.fieldsCol {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.monthTitle {
+  font-family: var(--font-family-heading);
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.navBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+}
+
+.navBtn:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.weekRow {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 6px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: #9ca3af;
+}
+
+.dayGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 4px;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #111827;
+  font-family: var(--font-family-body);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dayNum {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+}
+
+.dayMuted {
+  color: #d1d5db;
+}
+
+.day:hover .dayNum {
+  background: rgba(84, 154, 231, 0.16);
+}
+
+.dayInRange {
+  background: rgba(84, 154, 231, 0.18);
+  color: #274670;
+}
+
+.dayInRange:first-child,
+.dayStart {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.dayInRange:last-child,
+.dayEnd {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.daySelected .dayNum {
+  background: #274670;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Full-cell range tint behind start/end circles (half-fill looked odd) */
+.dayStart,
+.dayEnd {
+  background: rgba(84, 154, 231, 0.18);
+}
+
+.dayStart.dayEnd {
+  background: rgba(84, 154, 231, 0.18);
+  border-radius: 999px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.fieldInput {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  color: #374151;
+  font-family: var(--font-family-body);
+  font-size: 13px;
+  background: #fff;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.fieldInput:focus {
+  border-color: #549ae7;
+  box-shadow: 0 0 0 3px rgba(84, 154, 231, 0.2);
+}
+
+.fieldInputError {
+  border-color: #ef4444;
+}
+
+.fieldInputError:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+}
+
+.fieldError {
+  font-size: 11px;
+  color: #ef4444;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid #eceef2;
+  background: #fafbfc;
+  flex-wrap: wrap;
+  flex: none;
+}
+
+.summary {
+  font-size: 12px;
+  color: #5b6472;
+  font-weight: 600;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.footerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  border-radius: 8px;
+  padding: 9px 15px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #5b6472;
+  font-family: var(--font-family-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.footerBtnClear {
+  background: none;
+  border-color: transparent;
+  color: #8a93a2;
+  padding: 9px 8px;
+}
+
+.footerBtnClear:hover {
+  color: #e4483b;
+  background: #fdecea;
+}
+
+.footerBtnCancel {
+  background: #fff;
+  border-color: #dfe2e7;
+  color: #5b6472;
+}
+
+.footerBtnCancel:hover {
+  border-color: #5b6472;
+  color: #1b2430;
+}
+
+.footerBtnApply {
+  background: #274670;
+  border-color: #274670;
+  color: #fff;
+}
+
+.footerBtnApply:hover {
+  background: #1d3a63;
+}
+
+.footerBtn:focus-visible {
+  outline: 2px solid rgba(39, 70, 112, 0.35);
+  outline-offset: 2px;
+}
+
+.footerBtnIcon {
+  font-size: 13px;
+  line-height: 1;
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .card {
+    right: auto;
+    left: 0;
+  }
+
+  .body {
+    grid-template-columns: 1fr;
+  }
+
+  .calendarCol {
+    border-right: none;
+    border-bottom: 1px solid #eef2f7;
+  }
+}

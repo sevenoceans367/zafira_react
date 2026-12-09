@@ -1,0 +1,193 @@
+.page {
+  position: relative;
+}
+
+.typeSelectWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.typeDot {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.typeSelectWrap :global(button) {
+  padding-left: 24px;
+}
+
+.btnAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  box-sizing: border-box;
+  background: #3b82f6;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  border: none;
+  border-radius: 9px;
+  padding: 0 16px;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btnAdd:hover {
+  background: #2f6fe0;
+  color: #fff;
+}
+
+.btnAdd svg {
+  width: 15px;
+  height: 15px;
+}
+
+.table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.table th,
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #eceef2;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table th {
+  background: #fafbfc;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8a93a2;
+}
+
+.table tbody tr:hover {
+  background: #fafbfd;
+}
+
+.emptyCell {
+  text-align: center;
+  padding: 32px 12px;
+  color: #6b7280;
+  white-space: normal;
+}
+
+.flashSuccess {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #ecfdf3;
+  color: #067647;
+  border: 1px solid #abefc6;
+}
+
+.flashError {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fef3f2;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.flashClose {
+  margin-left: 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  color: inherit;
+}
+
+.error {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.link {
+  color: var(--color-primary, #1b77a6);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.editIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #dfe2e7;
+  border-radius: 7px;
+  background: #fff;
+  color: #8a93a2;
+  cursor: pointer;
+  padding: 0;
+  box-sizing: border-box;
+  text-decoration: none;
+  flex: none;
+}
+
+.editIcon:hover {
+  background: #f1f2f4;
+  color: #5b6472;
+}
+
+.editIcon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.amountCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.detailsCell {
+  text-align: center;
+}
+
+.tradeChip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tradeSpot {
+  background: #eaf1fe;
+  color: #2e6fe8;
+}
+
+.tradeTc {
+  background: #fdece4;
+  color: #db4f1a;
+}

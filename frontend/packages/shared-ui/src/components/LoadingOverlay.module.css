@@ -1,0 +1,28 @@
+.overlay {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  z-index: 1990;
+}
+
+.fullScreen {
+  position: fixed;
+  inset: 0;
+}
+
+.contained {
+  position: absolute;
+  inset: 0;
+}
+
+.label {
+  font-size: 26.4px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  --text-shimmer-base: #a1a1aa;
+  --text-shimmer-highlight: #ffffff;
+}

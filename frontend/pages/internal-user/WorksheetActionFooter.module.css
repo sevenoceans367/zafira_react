@@ -1,0 +1,48 @@
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 45;
+}
+
+.bar {
+  background: #fff;
+  border-top: 1px solid #dfe2e7;
+  box-shadow: 0 -6px 18px rgba(20, 30, 50, 0.08);
+  /* Slightly tighter than SOF Tanker (14/28) while staying full-width wrap. */
+  padding: 10px 14px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+
+.actions :is(button, a) {
+  white-space: nowrap;
+  min-width: 100px;
+}
+
+.worksheetDock {
+  margin-top: auto;
+}
+
+.worksheetActions {
+  flex-wrap: wrap;
+}
+
+/* Keep the dock's layout height stable so switching padding does not move the scroll end. */
+.compact {
+  padding-top: 4px;
+}
+
+.compact > .bar {
+  padding-top: 6px;
+}

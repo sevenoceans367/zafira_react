@@ -1,0 +1,170 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 120px;
+  max-width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #275e9b;
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-body, 12px);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.triggerWithDot {
+  padding-left: 12px;
+  gap: 8px;
+}
+
+.leadingDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.triggerLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.trigger:hover:not(:disabled) {
+  border-color: #c9d4e3;
+  background: #f8fafc;
+  color: #1f4f86;
+}
+
+.triggerMuted {
+  color: #5b6472;
+}
+
+.triggerMuted:hover:not(:disabled) {
+  color: #4a5260;
+}
+
+.trigger:focus-visible {
+  border-color: #275e9b;
+  box-shadow: 0 0 0 3px rgba(39, 94, 155, 0.15);
+}
+
+.trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chevron {
+  flex: none;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.menuCard {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 160px;
+  max-height: min(280px, 50vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #e8edf3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+
+.menuCardPortal {
+  min-width: 160px;
+  /* Long options wrap (see .menuItem) instead of scrolling sideways. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #e8edf3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  box-sizing: border-box;
+}
+
+.menuAlignStart {
+  right: auto;
+  left: 0;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #374151;
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-body, 12px);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.menuItem > span {
+  min-width: 0;
+}
+
+/* A label longer than the menu (420px max) wraps at spaces instead of being cut. */
+.menuItem > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: #f3f7fb;
+  color: #275e9b;
+  outline: none;
+}
+
+.menuItemSelected {
+  background: #eef5fc;
+  color: #275e9b;
+  font-weight: 600;
+}
+
+.check {
+  flex: none;
+  font-size: 14px;
+  color: #275e9b;
+}

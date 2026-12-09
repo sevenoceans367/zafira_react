@@ -1,0 +1,519 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(27, 39, 51, 0.45);
+}
+
+.modal {
+  --navy: #274670;
+  --blue: #3b82f6;
+  --blue-tint: #eaf1fe;
+  --blue-line: #9cc0fb;
+  --orange: #f4652c;
+  --orange-tint: #fdece4;
+  --orange-line: #f7a47d;
+  --field-grey: #f1f2f4;
+  --field-grey-border: #e4e6e9;
+  --line: #eceef2;
+  --line-strong: #d8dce3;
+  --text-dark: #1b2733;
+  --text-mid: #57626f;
+  --text-light: #8a93a0;
+
+  /* Grows with the screen (about three quarters of it) between 1080px and 1440px wide. */
+  width: min(96vw, max(1080px, 76vw), 1440px);
+  max-height: 94vh;
+  /* Map and passage list height: what is left of the screen after the form (about 430px). */
+  --work-h: clamp(250px, calc(94vh - 430px), 600px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 1px 3px rgba(20, 30, 50, 0.06),
+    0 12px 32px rgba(20, 30, 50, 0.08);
+  overflow: hidden;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text-dark);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.titleIcon {
+  flex: none;
+}
+
+.closeBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-light);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.closeBtn:hover {
+  background: var(--field-grey);
+  color: var(--text-mid);
+}
+
+.body {
+  padding: 12px 20px 10px;
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.section {
+  margin-bottom: 12px;
+}
+
+.sectionLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin: 0 0 10px;
+}
+
+.sectionLabel::after {
+  content: '';
+  flex: 1;
+  border-top: 2px dashed var(--orange-line);
+  opacity: 0.5;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.routeRow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+
+.routeRowWithInterval {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.fieldLabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-light);
+  margin-bottom: 6px;
+}
+
+.cardSelect {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.cardSelect > div {
+  display: block;
+  width: 100%;
+}
+
+.cardSelect > div > button:first-child {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+.portBox {
+  background: var(--field-grey);
+  border: 1px solid var(--field-grey-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-height: 42px;
+}
+
+.portPrimary {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-dark);
+}
+
+.portSecondary {
+  font-size: 11px;
+  color: var(--text-mid);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.selectWrap {
+  position: relative;
+}
+
+.selectWrap::after {
+  content: '▾';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-light);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.field {
+  width: 100%;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--text-dark);
+  background: var(--field-grey);
+  border: 1px solid var(--field-grey-border);
+  border-radius: 8px;
+  padding: 9px 30px 9px 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--blue-line);
+  box-shadow: 0 0 0 3px var(--blue-tint);
+}
+
+.workRow {
+  display: grid;
+  grid-template-columns: 1fr clamp(210px, 18vw, 260px);
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.mapCard {
+  position: relative;
+  /* Ocean first sea colour, shown while the basemap loads */
+  background: #93c5e8;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  height: var(--work-h);
+  overflow: hidden;
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+}
+
+.mapLoading {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 13px;
+  color: var(--text-mid);
+}
+
+.passageCard {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  height: var(--work-h);
+  overflow: hidden;
+  background: #fff;
+}
+
+.passageHead {
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.passageHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.passageTitle {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-light);
+}
+
+.clearAll {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.clearAll:hover {
+  text-decoration: underline;
+}
+
+.passageSearch {
+  margin-top: 6px;
+  position: relative;
+}
+
+.passageSearch::before {
+  content: '⚲';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-light);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.passageSearchInput {
+  width: 100%;
+  font-size: 11.5px;
+  padding: 5px 8px 5px 22px;
+  border: 1px solid var(--field-grey-border);
+  border-radius: 6px;
+  background: var(--field-grey);
+  font-family: inherit;
+  color: var(--text-dark);
+  box-sizing: border-box;
+}
+
+.passageSearchInput:focus {
+  outline: none;
+  border-color: var(--blue-line);
+  box-shadow: 0 0 0 2px var(--blue-tint);
+}
+
+.passageList {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 3px;
+  list-style: none;
+  margin: 0;
+}
+
+.passageGroup {
+  padding: 5px 8px 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-light);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.passageItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--text-dark);
+  cursor: pointer;
+}
+
+.passageItem:hover {
+  background: var(--field-grey);
+}
+
+.passageItem input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+  margin: 0;
+}
+
+.passageItem input[type='checkbox']:checked {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+
+.passageItem input[type='checkbox']:checked::after {
+  content: '✓';
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.passageEmpty {
+  padding: 12px 8px;
+  font-size: 11.5px;
+  color: var(--text-light);
+  text-align: center;
+}
+
+.resultsRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 0 20px 8px;
+}
+
+.statCard {
+  flex: 0 0 auto;
+  min-width: 140px;
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+
+.statCardPrimary {
+  background: var(--orange-tint);
+}
+
+.statCardPrimary .statLabel {
+  color: var(--orange);
+}
+
+.statCardPrimary .statValue {
+  color: var(--navy);
+}
+
+.statCardSecondary {
+  background: var(--field-grey);
+}
+
+.statCardSecondary .statLabel {
+  color: var(--text-light);
+}
+
+.statCardSecondary .statValue {
+  color: var(--navy);
+}
+
+.statLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.statValue {
+  font-weight: 700;
+  font-size: 16px;
+  margin-top: 1px;
+  line-height: 1.2;
+}
+
+.error {
+  margin-bottom: 14px;
+  padding: 0.5rem 0.75rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  background: #fbfbfc;
+  flex-shrink: 0;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Same white/grey outline as estimate Back; height matches primary Confirm. */
+.calcBtn {
+  min-height: 36px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.calcBtn svg {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .formGrid,
+  .routeRow,
+  .routeRowWithInterval {
+    grid-template-columns: 1fr;
+  }
+
+  .workRow {
+    grid-template-columns: 1fr;
+  }
+
+  .mapCard,
+  .passageCard {
+    height: 220px;
+  }
+
+  .footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footerActions {
+    flex-direction: column;
+  }
+
+  .footerActions > * {
+    width: 100%;
+  }
+}

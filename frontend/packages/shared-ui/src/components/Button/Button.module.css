@@ -1,0 +1,391 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 10px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sensitivity:disabled {
+  opacity: 1;
+  background: #d9d9d9;
+  border-color: #b3b3b3;
+  color: #b3b3b3;
+}
+
+.sensitivity:disabled .icon {
+  color: #b3b3b3;
+}
+
+.button:focus,
+.button:active {
+  outline: none;
+}
+
+.button:focus-visible {
+  outline: 2px solid #376eb8;
+  outline-offset: 2px;
+}
+
+.md {
+  min-height: 36px;
+  padding: 0 16px;
+}
+
+.sm {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.back {
+  background: #fff;
+  border: 1.5px solid #dfe2e7;
+  border-radius: 9px;
+  color: #5b6472;
+  font-weight: 700;
+  font-size: 12.5px;
+  gap: 7px;
+  min-height: auto;
+  padding: 8px 15px;
+}
+
+.back:hover:not(:disabled) {
+  background: #f1f2f4;
+  border-color: #dfe2e7;
+  color: #1b2430;
+}
+
+.back .icon {
+  font-size: 14px;
+}
+
+.backSvg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.outline {
+  background: transparent;
+  border: 1px solid #376eb8;
+  border-radius: 10px;
+  color: #376eb8;
+}
+
+.outline:hover:not(:disabled) {
+  background: #bccadb;
+  border-color: #376eb8;
+  color: #376eb8;
+}
+
+.secondary {
+  background: transparent;
+  border: 1px solid #376eb8;
+  border-radius: 10px;
+  color: #376eb8;
+}
+
+.secondary:hover:not(:disabled) {
+  background: #bccadb;
+  border-color: #376eb8;
+  color: #376eb8;
+}
+
+.primary {
+  background: #274670;
+  border: 1px solid #274670;
+  border-radius: 10px;
+  color: #fff;
+}
+
+.primary:hover:not(:disabled) {
+  background: #367fa9;
+  border-color: #367fa9;
+  color: #fff;
+}
+
+/**
+ * Global form Submit / Submit & Close CTA (SOF, masters, ops forms).
+ * Navy fill, bold label — prefer over one-off page CSS for primary submit.
+ */
+.submit {
+  background: #274670;
+  border: none;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  gap: 7px;
+  min-height: auto;
+  padding: 10px 18px;
+}
+
+.submit:hover:not(:disabled) {
+  background: #1e3a63;
+  color: #fff;
+}
+
+.submitSvg {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
+}
+
+/**
+ * Secondary form action next to Submit (e.g. SOF draft Submit / Save outline).
+ */
+.saveOutline {
+  background: #fff;
+  border: 1.5px solid #dfe2e7;
+  border-radius: 10px;
+  color: #5b6472;
+  font-weight: 700;
+  font-size: 13px;
+  gap: 7px;
+  min-height: auto;
+  padding: 10px 18px;
+}
+
+.saveOutline:hover:not(:disabled) {
+  background: #f1f2f4;
+  border-color: #dfe2e7;
+  color: #5b6472;
+}
+
+.saveOutlineSvg {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.danger {
+  background: rgba(249, 147, 102, 0.6);
+  border: 1px solid #f4652c;
+  border-radius: 10px;
+  color: #f4652c;
+}
+
+.danger:hover:not(:disabled) {
+  background: #ff986a;
+  border-color: #f18154;
+  color: #fff;
+}
+
+.info {
+  background: #00c0ef;
+  border: 1px solid #00c0ef;
+  border-radius: 10px;
+  color: #fff;
+}
+
+.info:hover:not(:disabled) {
+  background: #00a7d0;
+  border-color: #00a7d0;
+  color: #fff;
+}
+
+.success {
+  background: #00a65a;
+  border: 1px solid #00a65a;
+  border-radius: 10px;
+  color: #fff;
+}
+
+.success:hover:not(:disabled) {
+  background: #008d4c;
+  border-color: #008d4c;
+  color: #fff;
+}
+
+.warning {
+  background: #f39c12;
+  border: 1px solid #f39c12;
+  border-radius: 10px;
+  color: #fff;
+}
+
+.warning:hover:not(:disabled) {
+  background: #e08e0b;
+  border-color: #e08e0b;
+  color: #fff;
+}
+
+.link {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--color-link, #f18154);
+  min-height: auto;
+}
+
+.link:hover:not(:disabled) {
+  background: rgba(241, 129, 84, 0.1);
+  border-color: transparent;
+  color: var(--color-link-hover, #f4652c);
+}
+
+.link.sm {
+  min-height: auto;
+  padding: 2px 6px;
+}
+
+.accent {
+  background: transparent;
+  border: 1px solid #f4652c;
+  border-radius: 10px;
+  color: #f4652c;
+}
+
+.accent:hover:not(:disabled) {
+  background: rgba(244, 101, 44, 0.1);
+  border-color: #f4652c;
+  color: #f4652c;
+}
+
+.outlineAccent {
+  background: transparent;
+  border: 1px solid #f4652c;
+  color: #f4652c;
+}
+
+.outlineAccent:hover:not(:disabled) {
+  background: rgba(244, 101, 44, 0.1);
+  border-color: #f4652c;
+  color: #f4652c;
+}
+
+/**
+ * Latest PDF / download control — icon only (brand DownloadIcon), grey chrome.
+ * Used automatically for PDF labels; pass iconOnly for other icon-only actions.
+ */
+.iconOnly {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  gap: 0;
+  border-radius: 9px;
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  color: #5b6472;
+  font-weight: 600;
+}
+
+.iconOnly:hover:not(:disabled) {
+  background: #f1f2f4;
+  border-color: #dfe2e7;
+  color: #1b2430;
+}
+
+.iconOnly.outline,
+.iconOnly.secondary,
+.iconOnly.accent,
+.iconOnly.outlineAccent,
+.iconOnly.primary {
+  background: #fff;
+  border: 1px solid #dfe2e7;
+  color: #5b6472;
+}
+
+.iconOnly.outline:hover:not(:disabled),
+.iconOnly.secondary:hover:not(:disabled),
+.iconOnly.accent:hover:not(:disabled),
+.iconOnly.outlineAccent:hover:not(:disabled),
+.iconOnly.primary:hover:not(:disabled) {
+  background: #f1f2f4;
+  border-color: #dfe2e7;
+  color: #1b2430;
+}
+
+.close {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  background: #fff;
+  border: 1.5px solid #dfe2e7;
+  border-radius: 8px;
+  color: #5b6472;
+  font-weight: 600;
+  gap: 0;
+}
+
+.close:hover:not(:disabled) {
+  background: #fdecea;
+  border-color: #e4483b;
+  color: #e4483b;
+}
+
+.closeSvg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.add {
+  background: #549ae7;
+  border: 1px solid #549ae7;
+  border-radius: 12px;
+  color: #fff;
+}
+
+.add:hover:not(:disabled) {
+  background: transparent;
+  border-color: #549ae7;
+  color: #549ae7;
+}
+
+.sensitivity {
+  background: rgba(84, 154, 231, 0.35);
+  border: 1px solid #549ae7;
+  border-radius: 10px;
+  color: #549ae7;
+}
+
+.sensitivity:hover:not(:disabled) {
+  background: #549ae7;
+  border-color: #549ae7;
+  color: #fff;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.icon img,
+img.icon {
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+}
+
+.sm .icon {
+  font-size: 0.95rem;
+}

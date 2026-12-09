@@ -7,7 +7,6 @@ import {
   DmyDateInput,
   Field,
   LoadingOverlay,
-  RowAddButton,
   RowDelButton,
   TableScrollCue,
   useAlert,
@@ -26,11 +25,15 @@ import {
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import SavedAttachmentLinks, { savedAttachments } from './SavedAttachmentLinks.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
-// The form's shared classes (formGrid, section, totals, linesTable, ...) live in the Other Invoice stylesheet.
+import { LineSection, PaymentStatusSwitch, RouteChips, useStickySummary } from './tcFinanceUi.jsx';
+// Dialogs keep the Other Invoice dialog classes; the page uses the Spot Freight Invoice / Request Port Cost pieces.
 import base from './OpsVcOtherInvoicePage.module.css';
+import fi from './OpsVcFreightInvoicePage.module.css';
+import rpc from './OpsVcRequestPortCostPage.module.css';
+import tc from './OpsTcFinanceForms.module.css';
 import own from './OpsTcPaymentAdvicePage.module.css';
 
-const negClass = (value) => (isNegativeAmount(value) ? base.negative : '');
+const negClass = (value) => (isNegativeAmount(value) ? tc.negative : '');
 
 const uid = () => `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 const emptyLine = () => ({ id: uid(), orcId: '', description: '', amount: '' });
@@ -76,10 +79,14 @@ function focusField(fieldId) {
   window.setTimeout(() => target?.focus?.({ preventScroll: true }), 150);
 }
 
+function Req({ children }) {
+  return <>{children} <span className={fi.req}>*</span></>;
+}
+
 function SelectField({ id, label, value, options, onChange, required = false, placeholder = 'Select' }) {
   return (
-    <Field id={id} label={required ? `${label} *` : label}>
-      <div className={base.cardSelect} data-field={id}>
+    <Field id={id} label={required ? <Req>{label}</Req> : label} className={fi.field}>
+      <div className={fi.cardSelect} data-field={id}>
         <CardSelect
           id={id}
           value={value || ''}
@@ -94,103 +101,74 @@ function SelectField({ id, label, value, options, onChange, required = false, pl
   );
 }
 
-function ReadOnlyField({ id, label, value }) {
+function TextField({ id, label, value, onChange, required = false, decimal = false }) {
   return (
-    <Field id={id} label={label}>
-      <input id={id} className={base.input} readOnly value={value || ''} />
+    <Field id={id} label={required ? <Req>{label}</Req> : label} className={fi.field}>
+      <input
+        id={id}
+        className={fi.input}
+        inputMode={decimal ? 'decimal' : undefined}
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </Field>
   );
 }
 
-/** Adjustment Vessel list: only the chosen fixture's vessel, as Legacy getVessel (options.php:3746). */
-function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vesselOptions, fixtureVessel, onFixture, onAdd, onRemove, onUpdate }) {
+function ReadOnlyField({ id, label, value }) {
   return (
-    <div className={base.section}>
-      <h3 className={base.sectionTitle}>{title}</h3>
-      <div className={base.sectionBody}>
-        <table className={base.linesTable}>
-          <thead>
-            <tr>
-              <th style={{ width: 36 }} />
-              <th style={{ width: adjustment ? '16%' : '24%' }}>Cost type</th>
-              {adjustment ? <th style={{ width: '16%' }}>Fixture no</th> : null}
-              {adjustment ? <th style={{ width: '16%' }}>Vessel</th> : null}
-              <th>Description</th>
-              <th style={{ width: '14%' }}>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td><RowDelButton onClick={() => onRemove(row.id)} aria-label={`Remove ${title} row`} /></td>
-                <td>
-                  <div className={base.cardSelect}>
-                    <CardSelect
-                      value={row.orcId}
-                      options={orcOptions}
-                      placeholder="Select"
-                      ariaLabel={`${title} cost type`}
-                      align="start"
-                      onChange={(value) => onUpdate(row.id, { orcId: value })}
-                    />
-                  </div>
-                </td>
-                {adjustment ? (
-                  <td>
-                    <div className={base.cardSelect}>
-                      <CardSelect
-                        value={row.fixtureNo}
-                        options={fixtureOptions}
-                        placeholder="Select"
-                        ariaLabel={`${title} fixture`}
-                        align="start"
-                        onChange={(value) => onFixture(row.id, value)}
-                      />
-                    </div>
-                  </td>
-                ) : null}
-                {adjustment ? (
-                  <td>
-                    <div className={base.cardSelect}>
-                      <CardSelect
-                        value={row.vessel}
-                        options={vesselOptions.filter((o) => !o.value
-                          || String(o.value) === (fixtureVessel?.get(String(row.fixtureNo)) || '-')
-                          || String(o.value) === String(row.vessel))}
-                        placeholder="Select"
-                        ariaLabel={`${title} vessel`}
-                        align="start"
-                        onChange={(value) => onUpdate(row.id, { vessel: value })}
-                      />
-                    </div>
-                  </td>
-                ) : null}
-                <td>
-                  <input
-                    className={base.input}
-                    value={row.description}
-                    onChange={(event) => onUpdate(row.id, { description: event.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    className={base.input}
-                    inputMode="decimal"
-                    value={row.amount}
-                    onChange={(event) => onUpdate(row.id, { amount: event.target.value })}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className={base.lineActions}>
-          <RowAddButton label="Add" onClick={onAdd} />
-        </div>
-      </div>
-    </div>
+    <Field id={id} label={label} className={fi.field}>
+      <input id={id} className={fi.input} readOnly value={value || ''} />
+    </Field>
   );
 }
+
+function Card({ num: n, title, children }) {
+  return (
+    <section className={fi.card}>
+      <div className={fi.cardHead}>
+        <div className={fi.cardTitleRow}>
+          <span className={fi.cardNum}>{n}</span>
+          <div className={fi.cardTitle}>{title}</div>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Amount with a muted currency code, as in the Request Port Cost Outstanding card. */
+function Usd({ value }) {
+  return (
+    <span className={`${rpc.icV} ${negClass(value)}`}>
+      {formatAmount(num(value))}
+      {' '}<span className={rpc.curCode}>USD</span>
+    </span>
+  );
+}
+
+const ICONS = {
+  doc: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+      <path d="M14 3v6h6" />
+      <path d="M8 13h8M8 17h5" />
+    </svg>
+  ),
+  route: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="6" cy="18" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
+    </svg>
+  ),
+  money: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 2v20" />
+      <path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+    </svg>
+  ),
+};
 
 /** Payment Actioned: paid entry (O:26489). Hold advices only show the hold notice. */
 function PaidModal({ payment, onClose, onSubmit }) {
@@ -518,7 +496,7 @@ export default function OpsTcPaymentAdvicePage() {
       [text(form.invoicedAmt), 'Invoiced Amount', 'invoicedAmt'],
       [num(form.exchangeRate) > 0, 'Exchange Rate', 'exchangeRate', 'Please enter an Exchange Rate above zero.'],
       [text(form.paymentTerms), 'Payment Terms', 'paymentTerms'],
-      [text(form.paymentStatus), 'Payment Hold / Payment Payable', 'paymentStatus', 'Please select Payment Hold(Accrual) or Payment Payable.'],
+      [text(form.paymentStatus), 'Payment Status', 'paymentStatus', 'Please select a Payment Status: Payable or On Hold.'],
     ];
     for (const [ok, label, fieldId, message] of checks) {
       // eslint-disable-next-line no-await-in-loop
@@ -660,7 +638,7 @@ export default function OpsTcPaymentAdvicePage() {
   };
 
   const toolbar = (
-    <div className={base.toolbar}>
+    <div className={fi.toolbar}>
       <Button variant="outline" label="Back" href={backHref} disabled={saving} />
       {actions.map((action) => (
         <Button
@@ -689,9 +667,10 @@ export default function OpsTcPaymentAdvicePage() {
   const saved = ctx?.savedPayments || [];
   const requests = ctx?.requestRows || [];
   const current = ctx?.current;
+  const summary = useStickySummary(Boolean(!loading && ctx));
 
   return (
-    <div className={`zafira-page ${base.page}`}>
+    <div className={`zafira-page ${fi.page} ${tc.root}`}>
       {ctx ? (
         <VoyageOpsHeading
           title="Payment Advice"
@@ -709,272 +688,211 @@ export default function OpsTcPaymentAdvicePage() {
       {(loading || saving) ? <LoadingOverlay show label={saving ? 'Saving...' : 'Loading...'} /> : null}
       {toolbar}
 
-      <h2 className={base.title}>{ctx?.heading || invType.toUpperCase()}</h2>
-      {ctx && hasDraft ? (
-        <p className={own.subtitle}>
-          <span className={own.statusChip}>Status {status}: {STATUS_TEXT[status] || ''}</span>
-        </p>
-      ) : null}
-      {current?.lastUpdatedBy || current?.lastUpdatedAt ? (
-        <p className={own.lastUpdated}>
-          LAST UPDATED BY/TIME: {[current.lastUpdatedBy, current.lastUpdatedAt].filter(Boolean).join(' - ')}
-        </p>
-      ) : null}
-      {error ? <div className={base.error}>{error}</div> : null}
+      <div className={fi.pageHead}>
+        <div className={fi.pageSub}>
+          <span><b>{ctx?.heading || invType.toUpperCase()}</b></span>
+          {ctx && hasDraft ? (
+            <span className={`${rpc.statusPill} ${status === 2 || status === 4 ? rpc.statusPillHold : ''}`}>
+              Status {status}: {STATUS_TEXT[status] || ''}
+            </span>
+          ) : null}
+          {ctx?.cpDate ? <span>CP <b>{ctx.cpDate}</b></span> : null}
+          {ctx ? <RouteChips cls={fi} ports={[ctx.delPort, ctx.reDelPort]} /> : null}
+          {current?.lastUpdatedBy || current?.lastUpdatedAt ? (
+            <span>LAST UPDATED BY/TIME: <b>{[current.lastUpdatedBy, current.lastUpdatedAt].filter(Boolean).join(' - ')}</b></span>
+          ) : null}
+        </div>
+      </div>
+      {error ? <div className={fi.error}>{error}</div> : null}
 
       {!loading && ctx ? (
         <>
-          <div className={base.formGrid}>
-            <SelectField
-              id="shipOwner"
-              label="Payment Made By"
-              required
-              value={form.shipOwner}
-              options={options(ctx.shipOwners)}
-              onChange={(value) => set('shipOwner', value)}
-            />
-            <Field id="vendorAddress" label="To">
-              <div className={own.address}>
-                {(ctx.vendorAddress || []).map((line) => <div key={line}>{line}</div>)}
-              </div>
-            </Field>
-            <div>
-              {showBankVendor ? (
-                <SelectField
-                  id="vendorBankId"
-                  label="Banking Details"
-                  required
-                  value={form.vendorBankId}
-                  options={options(ctx.vendorBanking)}
-                  onChange={(value) => set('vendorBankId', value)}
-                />
-              ) : (
-                <SelectField
-                  id="companyBankId"
-                  label="Banking Details"
-                  required
-                  value={form.companyBankId}
-                  options={options(ctx.companyBanking)}
-                  onChange={(value) => set('companyBankId', value)}
-                />
-              )}
-              {showBankVendor && !(ctx.vendorBanking || []).length ? (
-                <p className={base.muted}>No banking details on file for this vendor.</p>
-              ) : null}
+          <div className={rpc.infoCards}>
+            <div className={rpc.infoCard}>
+              <div className={rpc.icHead}>{ICONS.doc}<span>To</span></div>
+              {(ctx.vendorAddress || []).length
+                ? ctx.vendorAddress.map((line, index) => <div key={line} className={index ? tc.toLine : tc.toName}>{line}</div>)
+                : <div className={tc.toLine}>—</div>}
             </div>
-            <div className={own.hireDetails}>
-              <p className={base.panelLabel}>Hire Details</p>
-              <p className={base.metaLine}>TC NO :- {ctx.tcNo || '-'}</p>
-              <p className={base.metaLine}>Vessel :- {ctx.vesselName || '-'}</p>
-              <p className={base.metaLine}>CP Date :- {ctx.cpDate || '-'}</p>
-              <p className={base.metaLine}>DEL :- {ctx.delPort || '-'}</p>
-              <p className={base.metaLine}>RE DEL :- {ctx.reDelPort || '-'}</p>
+            <div className={rpc.infoCard}>
+              <div className={rpc.icHead}>{ICONS.route}<span>Hire Details</span></div>
+              {[['TC No', ctx.tcNo], ['Vessel', ctx.vesselName], ['CP Date', ctx.cpDate], ['DEL', ctx.delPort], ['RE DEL', ctx.reDelPort]].map(([key, value]) => (
+                <div key={key} className={rpc.icRow}><span className={rpc.icK}>{key}</span><span className={rpc.icV}>{value || '-'}</span></div>
+              ))}
+            </div>
+            <div className={rpc.infoCard}>
+              <div className={rpc.icHead}>{ICONS.money}<span>Amount</span></div>
+              <div className={rpc.icRow}><span className={rpc.icK}>{ctx.desc}</span><Usd value={form.invoicedAmt} /></div>
+              {(ctx.paidRows || []).map((paid) => (
+                <div key={paid.paymentId} className={rpc.icRow}><span className={rpc.icK}>Amount Paid {paid.incomInvoiceNo}</span><Usd value={paid.pAmt} /></div>
+              ))}
+              <div className={rpc.icRow}><span className={rpc.icK}>Balance Outstanding</span><Usd value={totals.balance} /></div>
             </div>
           </div>
 
-          <div className={base.formGrid}>
-            {ctx.showAccountLedger ? (
+          <Card num="1" title="Payment Details">
+            <div className={fi.grid3}>
               <SelectField
-                id="accountLedger"
-                label="Account Ledger"
+                id="shipOwner"
+                label="Payment Made By"
                 required
-                value={form.accountLedger}
-                options={options(ctx.accountLedgers)}
-                onChange={(value) => set('accountLedger', value)}
+                value={form.shipOwner}
+                options={options(ctx.shipOwners)}
+                onChange={(value) => set('shipOwner', value)}
               />
-            ) : null}
-            <SelectField
-              id="paymentType"
-              label="Payment Type"
-              required
-              value={form.paymentType}
-              options={paymentTypeOptions}
-              onChange={(value) => set('paymentType', value)}
-            />
-            <Field id="atten" label="Attn *">
-              <input id="atten" className={base.input} value={form.atten || ''} onChange={(e) => set('atten', e.target.value)} />
-            </Field>
-            <Field id="poNo" label="PO No. *">
-              <input id="poNo" className={base.input} value={form.poNo || ''} onChange={(e) => set('poNo', e.target.value)} />
-            </Field>
-            <Field id="poDate" label="PO Date *">
-              <DmyDateInput id="poDate" value={form.poDate || ''} onChange={(value) => set('poDate', value)} />
-            </Field>
-            <Field id="incomInvoiceNo" label="Incoming Invoice No. *">
-              <input
-                id="incomInvoiceNo"
-                className={base.input}
-                value={form.incomInvoiceNo || ''}
-                onChange={(e) => set('incomInvoiceNo', e.target.value)}
+              <div>
+                {showBankVendor ? (
+                  <SelectField
+                    id="vendorBankId"
+                    label="Banking Details"
+                    required
+                    value={form.vendorBankId}
+                    options={options(ctx.vendorBanking)}
+                    onChange={(value) => set('vendorBankId', value)}
+                  />
+                ) : (
+                  <SelectField
+                    id="companyBankId"
+                    label="Banking Details"
+                    required
+                    value={form.companyBankId}
+                    options={options(ctx.companyBanking)}
+                    onChange={(value) => set('companyBankId', value)}
+                  />
+                )}
+                {showBankVendor && !(ctx.vendorBanking || []).length ? (
+                  <p className={tc.fieldNote}>No banking details on file for this vendor.</p>
+                ) : null}
+              </div>
+              <SelectField
+                id="paymentType"
+                label="Payment Type"
+                required
+                value={form.paymentType}
+                options={paymentTypeOptions}
+                onChange={(value) => set('paymentType', value)}
               />
-            </Field>
-            <Field id="incomInvoiceDate" label="Incoming Invoice Date">
-              <DmyDateInput
-                id="incomInvoiceDate"
-                value={form.incomInvoiceDate || ''}
-                onChange={(value) => set('incomInvoiceDate', value)}
-              />
-            </Field>
-            <Field id="invoicedAmt" label="Invoiced Amount (USD) *">
-              <input
-                id="invoicedAmt"
-                className={base.input}
-                inputMode="decimal"
-                value={form.invoicedAmt || ''}
-                onChange={(e) => set('invoicedAmt', e.target.value)}
-              />
-            </Field>
-            <Field id="exchangeRate" label="Exchange Rate *">
-              <input
-                id="exchangeRate"
-                className={base.input}
-                inputMode="decimal"
-                value={form.exchangeRate || ''}
-                onChange={(e) => set('exchangeRate', e.target.value)}
-              />
-            </Field>
-            <SelectField
-              id="exchangeCurrency"
-              label="Exchange To Currency"
-              value={form.exchangeCurrency}
-              options={currencyOptions}
-              onChange={(value) => set('exchangeCurrency', value)}
-            />
-            <ReadOnlyField id="delDate" label="Delivery Date" value={ctx.delDate} />
-            <ReadOnlyField id="reDelDate" label="Re Delivery Date" value={ctx.reDelDate} />
-            <Field id="paymentTerms" label="Payment Terms *">
-              <input
-                id="paymentTerms"
-                className={base.input}
-                value={form.paymentTerms || ''}
-                onChange={(e) => set('paymentTerms', e.target.value)}
-              />
-            </Field>
-            <div className={base.span2}>
-              <Field id="description" label="Description">
+            </div>
+            <div className={`${fi.grid4} ${fi.mt14}`}>
+              {ctx.showAccountLedger ? (
+                <SelectField
+                  id="accountLedger"
+                  label="Account Ledger"
+                  required
+                  value={form.accountLedger}
+                  options={options(ctx.accountLedgers)}
+                  onChange={(value) => set('accountLedger', value)}
+                />
+              ) : null}
+              <TextField id="atten" label="Attn" required value={form.atten} onChange={(value) => set('atten', value)} />
+              <TextField id="poNo" label="PO No." required value={form.poNo} onChange={(value) => set('poNo', value)} />
+              <Field id="poDate" label={<Req>PO Date</Req>} className={fi.field}>
+                <DmyDateInput id="poDate" value={form.poDate || ''} onChange={(value) => set('poDate', value)} />
+              </Field>
+              <TextField id="incomInvoiceNo" label="Incoming Invoice No." required value={form.incomInvoiceNo} onChange={(value) => set('incomInvoiceNo', value)} />
+              <Field id="incomInvoiceDate" label="Incoming Invoice Date" className={fi.field}>
+                <DmyDateInput id="incomInvoiceDate" value={form.incomInvoiceDate || ''} onChange={(value) => set('incomInvoiceDate', value)} />
+              </Field>
+              <TextField id="invoicedAmt" label="Invoiced Amount (USD)" required decimal value={form.invoicedAmt} onChange={(value) => set('invoicedAmt', value)} />
+              <TextField id="paymentTerms" label="Payment Terms" required value={form.paymentTerms} onChange={(value) => set('paymentTerms', value)} />
+            </div>
+            <div className={`${fi.grid4} ${fi.mt14}`}>
+              <ReadOnlyField id="delDate" label="Delivery Date" value={ctx.delDate} />
+              <ReadOnlyField id="reDelDate" label="Re Delivery Date" value={ctx.reDelDate} />
+            </div>
+            <div className={fi.mt14}>
+              <Field id="description" label="Description" className={fi.field}>
                 <textarea
                   id="description"
-                  className={base.textarea}
+                  className={fi.textarea}
                   value={form.description || ''}
                   onChange={(e) => set('description', e.target.value)}
                 />
               </Field>
             </div>
-            <div className={base.span2}>
-              <Field label="Documents">
-                <AttachmentDropzone
-                  className={base.docsDropzone}
-                  files={files}
-                  existing={keptFiles.map((item) => ({ ...item, url: attachmentUrl(item.file) }))}
-                  onAddFiles={(added) => setFiles((current) => [...current, ...added])}
-                  onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
-                  onRemoveExisting={(item) => setKeptFiles((list) => list.filter((f) => f.file !== item.file))}
-                />
-              </Field>
-            </div>
-          </div>
+          </Card>
 
-          <div className={base.section}>
-            <h3 className={base.sectionTitle}>Amount</h3>
-            <div className={base.sectionBody}>
-              <div className={base.totals}>
-                <div>{ctx.desc}</div>
-                <input className={`${base.input} ${negClass(form.invoicedAmt)}`} readOnly value={form.invoicedAmt || ''} />
-                {(ctx.paidRows || []).map((paid) => (
-                  <React.Fragment key={paid.paymentId}>
-                    <div>Amount Paid {paid.incomInvoiceNo}</div>
-                    <input className={`${base.input} ${negClass(paid.pAmt)}`} readOnly value={formatAmount(paid.pAmt)} />
-                  </React.Fragment>
-                ))}
-                <div>Balance Outstanding</div>
-                <input className={`${base.input} ${negClass(totals.balance)}`} readOnly value={formatAmount(totals.balance)} />
+          <Card num="2" title="Exchange Details">
+            <div className={fi.grid3}>
+              <TextField id="exchangeRate" label="Exchange Rate" required decimal value={form.exchangeRate} onChange={(value) => set('exchangeRate', value)} />
+              <SelectField
+                id="exchangeCurrency"
+                label="Exchange To Currency"
+                value={form.exchangeCurrency}
+                options={currencyOptions}
+                onChange={(value) => set('exchangeCurrency', value)}
+              />
+            </div>
+          </Card>
+
+          <Card num="3" title="Adjustments">
+            {[
+              ['add', 'Add Adjustment', adjAddRows, setAdjAddRows, emptyAdj, true],
+              ['add', 'Other Add', addRows, setAddRows, emptyLine, false],
+              ['less', 'Less Adjustment', adjSubRows, setAdjSubRows, emptyAdj, true],
+              ['less', 'Other Less', subRows, setSubRows, emptyLine, false],
+            ].map(([tag, title, rows, setter, factory, adjustment]) => (
+              <LineSection
+                key={title}
+                tag={tag}
+                title={title}
+                rows={rows}
+                costKey="orcId"
+                adjustment={adjustment}
+                costOptions={orcOptions}
+                fixtureOptions={fixtureOptions}
+                vesselOptionsFor={(row) => vesselOptions.filter((o) => !o.value
+                  || String(o.value) === (fixtureVessel.get(String(row.fixtureNo)) || '-')
+                  || String(o.value) === String(row.vessel))}
+                onFixture={onFixture(setter)}
+                onAdd={() => addRow(rows, setter, factory)}
+                onRemove={(id) => removeRow(rows, setter, id, factory)}
+                onUpdate={updateRow(setter)}
+              />
+            ))}
+          </Card>
+
+          {/* Spot pattern: the title scrolls with the page; the tiles dock to the bottom of the screen until their section is reached. */}
+          <div ref={summary.headRef} className={fi.payableSummaryInPlaceHead}>
+            <span className={fi.cardNum}>4</span>
+            <div className={fi.cardTitle}>Final Amount</div>
+          </div>
+          <section
+            ref={summary.cardRef}
+            className={[fi.card, fi.stickyPayableSummary, tc.noDockPhone, summary.stuck ? fi.stickyPayableSummaryStuck : ''].filter(Boolean).join(' ')}
+          >
+            <div className={`${fi.summaryTiles} ${tc.tiles2}`}>
+              <div className={`${fi.summaryTile} ${fi.tileNavy}`}>
+                <div className={fi.stLabel}>Final Amount (USD) to Pay</div>
+                <div className={fi.stValue} id="finalAmt">{formatAmount(totals.finalAmt)}</div>
+              </div>
+              <div className={`${fi.summaryTile} ${fi.tileGrey}`}>
+                <div className={fi.stLabel}>{form.exchangeCurrency ? `Exchange To Currency (${form.exchangeCurrency})` : 'Exchange To Currency'}</div>
+                <div className={fi.stValue}>{Number.isFinite(totals.exchanged) ? formatAmount(totals.exchanged) : '—'}</div>
               </div>
             </div>
-          </div>
+          </section>
 
-          <LineSection
-            title="Add Adjustment"
-            adjustment
-            rows={adjAddRows}
-            orcOptions={orcOptions}
-            fixtureOptions={fixtureOptions}
-            vesselOptions={vesselOptions}
-            fixtureVessel={fixtureVessel}
-            onFixture={onFixture(setAdjAddRows)}
-            onAdd={() => addRow(adjAddRows, setAdjAddRows, emptyAdj)}
-            onRemove={(id) => removeRow(adjAddRows, setAdjAddRows, id, emptyAdj)}
-            onUpdate={updateRow(setAdjAddRows)}
-          />
-          <LineSection
-            title="Other Add"
-            rows={addRows}
-            orcOptions={orcOptions}
-            onAdd={() => addRow(addRows, setAddRows, emptyLine)}
-            onRemove={(id) => removeRow(addRows, setAddRows, id, emptyLine)}
-            onUpdate={updateRow(setAddRows)}
-          />
-          <LineSection
-            title="Less Adjustment"
-            adjustment
-            rows={adjSubRows}
-            orcOptions={orcOptions}
-            fixtureOptions={fixtureOptions}
-            vesselOptions={vesselOptions}
-            fixtureVessel={fixtureVessel}
-            onFixture={onFixture(setAdjSubRows)}
-            onAdd={() => addRow(adjSubRows, setAdjSubRows, emptyAdj)}
-            onRemove={(id) => removeRow(adjSubRows, setAdjSubRows, id, emptyAdj)}
-            onUpdate={updateRow(setAdjSubRows)}
-          />
-          <LineSection
-            title="Other Less"
-            rows={subRows}
-            orcOptions={orcOptions}
-            onAdd={() => addRow(subRows, setSubRows, emptyLine)}
-            onRemove={(id) => removeRow(subRows, setSubRows, id, emptyLine)}
-            onUpdate={updateRow(setSubRows)}
-          />
-
-          <div className={base.section}>
-            <h3 className={base.sectionTitle}>Final Amount</h3>
-            <div className={base.sectionBody}>
-              <div className={base.totals}>
-                <div>Final Amount (USD) to Pay</div>
-                <input id="finalAmt" className={`${base.input} ${negClass(totals.finalAmt)}`} readOnly value={formatAmount(totals.finalAmt)} />
-                <div>{form.exchangeCurrency ? `Exchange To Currency (${form.exchangeCurrency})` : 'Exchange To Currency'}</div>
-                <input
-                  className={`${base.input} ${Number.isFinite(totals.exchanged) ? negClass(totals.exchanged) : ''}`}
-                  readOnly
-                  value={Number.isFinite(totals.exchanged) ? formatAmount(totals.exchanged) : ''}
+          <Card num="5" title="Documents & Approval">
+            <AttachmentDropzone
+              files={files}
+              existing={keptFiles.map((item) => ({ ...item, url: attachmentUrl(item.file) }))}
+              onAddFiles={(added) => setFiles((current) => [...current, ...added])}
+              onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+              onRemoveExisting={(item) => setKeptFiles((list) => list.filter((f) => f.file !== item.file))}
+            />
+            <div className={rpc.statusApproverRow}>
+              <div className={fi.field} id="paymentStatus" data-field="paymentStatus">
+                <span className={fi.fieldLabel}>Payment Status <span className={fi.req}>*</span></span>
+                <PaymentStatusSwitch
+                  value={form.paymentStatus}
+                  payableTitle="Payment Payable"
+                  holdTitle="Payment Hold (Accrual)"
+                  onChange={(value) => set('paymentStatus', value)}
                 />
               </div>
-
-              <fieldset className={own.paymentFieldset} id="paymentStatus" data-field="paymentStatus">
-                <legend>Payment</legend>
-                <div className={base.paymentStatus}>
-                  <label>
-                    <input
-                      type="radio"
-                      name="payment_status"
-                      checked={form.paymentStatus === 'payment_hold'}
-                      onChange={() => set('paymentStatus', 'payment_hold')}
-                    />
-                    Payment Hold(Accrual)
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="payment_status"
-                      checked={form.paymentStatus === 'payment_payable'}
-                      onChange={() => set('paymentStatus', 'payment_payable')}
-                    />
-                    Payment Payable
-                  </label>
-                </div>
-              </fieldset>
-
-              <div className={base.approverRow} id="selApprovers" data-field="selApprovers">
-                <div>Level 1 Approver</div>
+              <div className={`${fi.field} ${rpc.approverField}`} id="selApprovers" data-field="selApprovers">
+                <span className={fi.fieldLabel}>Level 1 Approver</span>
                 <CountryMultiSelect
                   options={ctx.approvers || []}
                   value={form.selApprovers || []}
@@ -984,13 +902,11 @@ export default function OpsTcPaymentAdvicePage() {
                 />
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className={base.section}>
-            <h3 className={base.sectionTitle}>Saved Payments</h3>
-            <div className={base.sectionBody}>
-              <TableScrollCue className={base.tableWrap}>
-                <table className={`${base.existingTable} ${own.savedTable}`}>
+          <Card num="6" title="Saved Payments">
+              <TableScrollCue className={fi.tableWrap}>
+                <table className={`${fi.existingTable} ${own.savedTable}`}>
                   <thead>
                     <tr>
                       <th>#</th>
@@ -1060,8 +976,7 @@ export default function OpsTcPaymentAdvicePage() {
                   </tbody>
                 </table>
               </TableScrollCue>
-            </div>
-          </div>
+          </Card>
 
           {toolbar}
         </>

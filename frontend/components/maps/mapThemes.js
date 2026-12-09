@@ -37,6 +37,9 @@ export const MAP_THEMES = {
       ink: '#1b2430',
       muted: '#5b6675',
       surface: '#ffffff',
+      // Clear glass fill and inner edge for vessel discs (the map shows through, lightly blurred).
+      glass: 'rgba(255, 255, 255, 0.24)',
+      glassEdge: 'rgba(255, 255, 255, 0.75)',
       halo: '#ffffff',
       underway: '#1757ac',
       stopped: '#00806a',
@@ -59,6 +62,8 @@ export const MAP_THEMES = {
       ink: '#e6ebf2',
       muted: '#98a6b8',
       surface: '#152030',
+      glass: 'rgba(21, 32, 48, 0.28)',
+      glassEdge: 'rgba(255, 255, 255, 0.16)',
       halo: '#0b1626',
       underway: '#519ced',
       stopped: '#00b894',

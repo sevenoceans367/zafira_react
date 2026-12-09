@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { mapTheme } from './mapThemes.js';
-import { vesselLegendRows } from './vesselMarkers.js';
+import { DART_D, vesselLegendRows } from './vesselMarkers.js';
 import styles from './MapLegend.module.css';
 
 const SHORT_TEXT = {
@@ -22,8 +22,9 @@ function legendRows(themeId, { fleetNote, routes }) {
       key: 'fleet',
       swatch: (
         <svg className={styles.swatch} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="10" cy="10" r="8.5" fill={marks.surface} fillOpacity="0.75" stroke={marks.ink} strokeOpacity="0.45" />
-          <path d="M10 4.6 13.4 14.3 10 12.1 6.6 14.3Z" fill={marks.underway} />
+          {/* Same proportions as the map: 20px disc, 20px arrow box. */}
+          <circle cx="10" cy="10" r="9" fill={marks.glass} stroke={marks.ink} strokeOpacity="0.4" />
+          <path d={DART_D} transform="translate(10 10) scale(0.75) translate(-12 -12)" fill={marks.underway} />
         </svg>
       ),
       text: 'Our fleet: larger, on a disc, with its name',

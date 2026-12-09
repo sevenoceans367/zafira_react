@@ -14,33 +14,37 @@
   cursor: pointer;
 }
 
+/* Clear glass: the map shows through the disc, lightly blurred. */
 .disc {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: var(--mk-surface);
-  opacity: 0.75;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-ink) 45%, transparent);
+  background: var(--mk-glass);
+  -webkit-backdrop-filter: blur(1.5px) saturate(125%);
+  backdrop-filter: blur(1.5px) saturate(125%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--mk-ink) 40%, transparent),
+    inset 0 0 0 1px var(--mk-glass-edge),
+    0 1px 3px rgba(0, 0, 0, 0.2);
   transition: width 0.15s ease, height 0.15s ease, box-shadow 0.15s ease;
 }
 
 .selected .disc {
-  width: 30px;
-  height: 30px;
-  opacity: 0.85;
-  box-shadow: 0 0 0 2.2px var(--mk-ink);
+  width: 26px;
+  height: 26px;
+  box-shadow: 0 0 0 2.2px var(--mk-ink), inset 0 0 0 1px var(--mk-glass-edge);
 }
 
 .vessel:hover .disc {
-  box-shadow: 0 0 0 1.6px var(--mk-ink);
+  box-shadow: 0 0 0 1.6px var(--mk-ink), inset 0 0 0 1px var(--mk-glass-edge);
 }
 
 .selected:hover .disc {
-  box-shadow: 0 0 0 2.2px var(--mk-ink);
+  box-shadow: 0 0 0 2.2px var(--mk-ink), inset 0 0 0 1px var(--mk-glass-edge);
 }
 
 .glyph {
@@ -85,7 +89,7 @@
 }
 
 .fleet.selected {
-  /* The selected disc is 3px wider than the marker box on each side. */
+  /* The selected disc (26px) is 3px wider than the marker box (20px) on each side. */
   --name-gap: 7px;
 }
 
@@ -159,10 +163,12 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 2px var(--mk-ink);
-  background: color-mix(in srgb, var(--mk-surface) 70%, transparent);
+  box-shadow: 0 0 0 2px var(--mk-ink), inset 0 0 0 1px var(--mk-glass-edge);
+  background: var(--mk-glass);
+  -webkit-backdrop-filter: blur(1.5px) saturate(125%);
+  backdrop-filter: blur(1.5px) saturate(125%);
 }

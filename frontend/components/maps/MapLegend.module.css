@@ -1,4 +1,4 @@
-/* Map key. Three layouts (see MapLegend.jsx): chip (default), strip, info. */
+/* Map key. Three layouts (see MapLegend.jsx): chip (default), strip, info. All use clear glass. */
 
 .chipRoot,
 .infoRoot {
@@ -31,8 +31,10 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid rgba(27, 36, 48, 0.16);
-  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
+  backdrop-filter: blur(8px) saturate(125%);
   color: #274670;
   font-family: inherit;
   font-weight: 700;
@@ -58,7 +60,7 @@
 .infoBtn:hover,
 .chipBtn[aria-expanded='true'],
 .infoBtn[aria-expanded='true'] {
-  background: #fff;
+  background: rgba(255, 255, 255, 0.72);
   border-color: rgba(39, 70, 112, 0.45);
 }
 
@@ -73,8 +75,10 @@
   gap: 5px;
   padding: 9px 12px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.97);
-  border: 1px solid rgba(27, 36, 48, 0.12);
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
+  backdrop-filter: blur(8px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 4px 14px rgba(27, 36, 48, 0.16);
   max-width: min(320px, calc(100vw - 48px));
 }
@@ -113,8 +117,10 @@
   box-sizing: border-box;
   padding: 4px 10px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(27, 36, 48, 0.12);
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
+  backdrop-filter: blur(8px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 2px 8px rgba(27, 36, 48, 0.12);
   color: #1b2430;
   font-size: 11px;
@@ -135,8 +141,8 @@
 /* Night ops look. */
 .dark .chipBtn,
 .dark .infoBtn {
-  border-color: rgba(155, 184, 226, 0.28);
-  background: rgba(21, 32, 48, 0.95);
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(21, 32, 48, 0.55);
   color: #e6ebf2;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
 }
@@ -145,14 +151,14 @@
 .dark .infoBtn:hover,
 .dark .chipBtn[aria-expanded='true'],
 .dark .infoBtn[aria-expanded='true'] {
-  background: rgba(30, 45, 74, 0.98);
+  background: rgba(30, 45, 74, 0.78);
   border-color: rgba(155, 184, 226, 0.5);
 }
 
 .dark .panel,
 .strip.dark {
-  background: rgba(21, 32, 48, 0.95);
-  border-color: rgba(155, 184, 226, 0.22);
+  background: rgba(21, 32, 48, 0.55);
+  border-color: rgba(255, 255, 255, 0.16);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
   color: #e6ebf2;
 }

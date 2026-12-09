@@ -8,14 +8,16 @@ import L from 'leaflet';
 import { mapTheme } from './mapThemes.js';
 import styles from './vesselMarkers.module.css';
 
-const DART_D = 'M12 2.5 18.7 21.2 12 17 5.3 21.2Z';
+// The dart is placed so it turns about the point equally far from its tip and back corners, which
+// keeps it inside the smallest disc at every heading.
+export const DART_D = 'M12 1.45 18.7 20.15 12 15.95 5.3 20.15Z';
 const STOPPED_STATUS = /moored|anchor|aground/i;
 const HEADING_KEYS = ['Heading', 'TrueHeading', 'heading', 'CourseOverGround', 'COG', 'Cog', 'Course', 'course'];
 
 /** Leaflet zoom from which market vessel names show without selecting them. */
 export const MARKET_NAMES_MIN_ZOOM = 7;
 
-const FLEET_BOX = 24;
+const FLEET_BOX = 20;
 const FLEET_GLYPH = 20;
 const MARKET_BOX = 18;
 const MARKET_GLYPH = 16;
@@ -91,7 +93,7 @@ export function vesselIcon(vessel, { name, fleet = false, selected = false, them
   const classes = [styles.vessel, fleet ? styles.fleet : styles.market];
   if (selected) classes.push(styles.selected);
   const label = String(name || 'Vessel').slice(0, 28);
-  const vars = `--mk-ink:${marks.ink};--mk-halo:${marks.halo};--mk-surface:${marks.surface}`;
+  const vars = `--mk-ink:${marks.ink};--mk-halo:${marks.halo};--mk-surface:${marks.surface};--mk-glass:${marks.glass};--mk-glass-edge:${marks.glassEdge}`;
 
   return L.divIcon({
     className: styles.root,

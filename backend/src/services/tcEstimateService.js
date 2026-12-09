@@ -23,6 +23,8 @@ import {
   mapTcListRow,
   computeTcListStats,
   normalizeContractType,
+  tcDateForSave,
+  todayDbDate,
 } from './tcEstimateMappers.js';
 
 const MOCK_LOOKUPS = {
@@ -36,6 +38,11 @@ const MOCK_LOOKUPS = {
     { id: '8', name: 'Pacific' },
     { id: '4', name: 'Southeast Asia' },
     { id: '1', name: 'India' },
+    { id: '2', name: 'Fareast' },
+    { id: '3', name: 'Indian Ocean' },
+    { id: '5', name: 'HANDY & STEEL' },
+    { id: '7', name: 'Tankers' },
+    { id: '9', name: 'BH Cape Holdings' },
   ],
   charteringPics: [
     { id: '101', name: 'Christos Matarangas' },
@@ -48,6 +55,10 @@ const MOCK_LOOKUPS = {
   ownerRelatedCosts: [
     { id: 'DE0002', name: 'AWRP' },
     { id: 'DE0053', name: 'AGM inspection' },
+  ],
+  ownerRelatedCostList: [
+    { costId: '1', code: 'DE0053', name: 'AGM inspection' },
+    { costId: '2', code: 'DE0002', name: 'AWRP' },
   ],
   balticRoutes: [{ id: '1', name: 'C5' }],
   periodContracts: [{ id: '10', name: 'PC-2026-01' }],
@@ -413,7 +424,7 @@ export async function createTcEstimate(body = {}, upload = {}) {
     VESSEL_IMO_ID: body.vesselImoId || '',
     VESSEL_TYPE: body.vesselType || '',
     FLAG: body.flag || '',
-    TC_DATE: parseDmy(body.tcDate) || '1970-01-01',
+    TC_DATE: tcDateForSave(body.tcDate) || todayDbDate(),
     TC_NO: body.tcNo || `TC-${id}`,
     ESTIMATE_NO: Number(body.estimateNo) > 0 ? Number(body.estimateNo) : 1,
     CP_DATE1: parseDmy(body.cpDate) || '1970-01-01',
@@ -556,7 +567,7 @@ export async function updateTcEstimate(tcOutId, body = {}, upload = {}) {
     VESSEL_IMO_ID: body.vesselImoId ?? current.VESSEL_IMO_ID,
     VESSEL_TYPE: body.vesselType ?? current.VESSEL_TYPE,
     FLAG: body.flag ?? current.FLAG,
-    TC_DATE: parseDmy(body.tcDate) || current.TC_DATE,
+    TC_DATE: tcDateForSave(body.tcDate) || current.TC_DATE,
     TC_NO: body.tcNo ?? current.TC_NO,
     ESTIMATE_NO: body.estimateNo != null
       ? (Number(body.estimateNo) > 0 ? Number(body.estimateNo) : 1)

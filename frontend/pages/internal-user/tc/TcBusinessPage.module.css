@@ -551,3 +551,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.compareCheckbox {
+  display: block;
+  margin: 0 auto;
+}

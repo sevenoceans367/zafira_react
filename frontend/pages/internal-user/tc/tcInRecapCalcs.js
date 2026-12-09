@@ -1035,3 +1035,74 @@ export function buildTcInRecapDraft(detail = {}, existing = null) {
 
   return draft;
 }
+
+/** Trip Schedule patch keys (TC Out names) → TC In hire row keys. */
+export function mapHirePatchToTcIn(fields = {}) {
+  const next = { ...fields };
+  if ('delDate' in fields) next.deliveryDate = fields.delDate;
+  if ('reDelDate' in fields) next.redeliveryDate = fields.reDelDate;
+  if ('days' in fields) next.voyageDays = fields.days;
+  if ('hireRate' in fields) next.dailyHire = fields.hireRate;
+  if ('amount' in fields) next.hireage = fields.amount;
+  return next;
+}
+
+/**
+ * Hire Recap popup: one TC Terms edit on Period 1. AD Comm, Brokerage, CVE/Month and Ballast feed every leg, as
+ * Legacy's per-leg inputs do. Only the edited term is copied, so other leg values loaded from Legacy stay as saved.
+ */
+export function patchTcInDraftTerms(draft, key, value) {
+  const periods = [...(draft.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
+  const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
+  p0.terms = normalizeTcInTerms({ ...(p0.terms || {}), [key]: value });
+  p0.hires = applyTcInTermsToHires(p0.hires || [], { [key]: value }, { onlyPresent: true });
+  periods[0] = p0;
+  return syncPeriodOneToLegacy({ ...draft, terms: p0.terms, periods });
+}
+
+/** Hire Recap popup: one Period 1 Trip Schedule row edit. Days follow the dates only when a date changes. */
+export function patchTcInDraftHire(draft, index, fields) {
+  const periods = [...(draft.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
+  const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
+  const hires = [...(p0.hires || [])];
+  const datesChanging = ['delDate', 'reDelDate', 'deliveryDate', 'redeliveryDate']
+    .some((key) => Object.prototype.hasOwnProperty.call(fields, key));
+  hires[index] = resolveHireRow(
+    { ...hires[index], ...mapHirePatchToTcIn(fields) },
+    { keepDays: !datesChanging },
+  );
+  p0.hires = hires;
+  // Off-hire Rate/Day is its own typed input (txtTCOffHireRate_); trip edits never rewrite it.
+  periods[0] = p0;
+  return syncPeriodOneToLegacy({ ...draft, periods, hires });
+}
+
+/** Hire Recap popup Apply: the recap the TC Recap form keeps (and saves) from an edited draft. */
+export function finalizeTcInRecapDraft(draft) {
+  const synced = withResolvedTcInExtensions(syncPeriodOneToLegacy(draft));
+  const { extensionPeriods: _extensions, periodOneBunkerOnOwner, ...final } = calcTcInFinalHireage(synced);
+  const gross = calcTcInGrossHireExpense(synced);
+  // Persist new dropzone files as metadata in the TC In JSON snapshot (same UI as TC Out).
+  const pendingDocs = (synced.attachmentFiles || []).map((f) => ({
+    name: f?.name || 'Attachment',
+    size: f?.size || 0,
+    file: f?.name || '',
+  }));
+  const documents = [...(synced.documents || []), ...pendingDocs];
+  return {
+    ...synced,
+    ...final,
+    documents,
+    attachmentFiles: [],
+    // Period 1's owner bunkers only, or the next calculation would add the extensions' rows twice.
+    bunkerOnOwner: periodOneBunkerOnOwner,
+    finalHireage: final.finalHireage,
+    offHireCveAmt: final.offHireCveAmt,
+    lessOffHire: final.lessOffHire,
+    grossHireExpense: gross.grossHireExpense,
+    netHireExpense: gross.netHireExpense,
+    recapVersion: 1,
+    recapSource: 'snapshot',
+    recapProvenance: 'edited',
+  };
+}

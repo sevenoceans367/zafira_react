@@ -29,16 +29,16 @@ import styles from './CostSheetEstimatePage.module.css';
 
 const EMPTY_FORM = toFormState({});
 
-function VoyageWorksheetHeading({ title }) {
+function VoyageWorksheetHeading({ title, crumb }) {
   const setHeading = usePageHeaderHeading();
   useLayoutEffect(() => {
     if (!title) {
       setHeading(null);
       return undefined;
     }
-    setHeading({ title });
+    setHeading(crumb ? { title, currentPage: crumb } : { title });
     return undefined;
-  }, [setHeading, title]);
+  }, [setHeading, title, crumb]);
   useEffect(() => () => setHeading(null), [setHeading]);
   return null;
 }
@@ -457,7 +457,10 @@ export default function CostSheetEstimatePage({
           chipHref={listHref}
         />
       ) : (
-        <VoyageWorksheetHeading title={pageHeading} />
+        <VoyageWorksheetHeading
+          title={pageHeading}
+          crumb={sheetNameProp ? `Worksheet ${sheetNameProp}` : ''}
+        />
       )}
       <LoadingOverlay show={loading || saving} />
 

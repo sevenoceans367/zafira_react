@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AttachmentDropzone,
   RowAddButton,
   RowDelButton,
   Button,
@@ -8,14 +9,20 @@ import {
   DmyDateInput,
   Field,
   LoadingOverlay,
+  TableScrollCue,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { notifyRecentWorkUpdated } from '../../../services/recentWork.js';
+import { formatAmount, isNegativeAmount } from '../../../utils/amountFormat.js';
 import { OTHER_INVOICE_PROFILES } from './otherInvoiceProfiles.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
+import { savedAttachments } from './SavedAttachmentLinks.jsx';
+import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import styles from './OpsVcOtherInvoicePage.module.css';
+
+const negClass = (value) => (isNegativeAmount(value) ? styles.negative : '');
 
 const EMPTY_LINE = () => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -80,19 +87,23 @@ function withClientIds(rows, factory) {
   }));
 }
 
-function NativeSelect({ value, options, onChange, label }) {
+/**
+ * Row dropdown (CardSelect). Option ids are made unique (index + value) because cost-type codes can
+ * repeat; like the browser select it replaced, the first option with the saved value is shown.
+ */
+function RowSelect({ value, options, onChange, label }) {
+  const list = [{ id: '', name: 'Select' }, ...options.map((o, i) => ({ id: `${i}|${o.value}`, name: o.label }))];
+  const hit = options.findIndex((o) => String(o.value) === String(value ?? ''));
+  let selected = '';
+  if (value !== '' && value != null) selected = hit >= 0 ? list[hit + 1].id : String(value);
+  const pick = (id) => {
+    const m = /^(\d+)\|/.exec(id || '');
+    onChange(m ? String(options[Number(m[1])].value) : (id || ''));
+  };
   return (
-    <select
-      className={styles.input}
-      aria-label={label}
-      value={value || ''}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="">----Select From List----</option>
-      {options.map((option, index) => (
-        <option key={`${index}-${option.value}`} value={option.value}>{option.label}</option>
-      ))}
-    </select>
+    <div className={styles.cardSelect}>
+      <CardSelect value={selected} options={list} placeholder="Select" ariaLabel={label} align="start" onChange={pick} />
+    </div>
   );
 }
 
@@ -103,7 +114,7 @@ function FormSelect({ id, label, value, options, onChange, required = false }) {
         <CardSelect
           value={value || ''}
           options={options}
-          placeholder="----Select From List----"
+          placeholder="Select"
           ariaLabel={label}
           align="start"
           onChange={onChange}
@@ -176,9 +187,9 @@ function ChecklistSection({ title, rows, onToggle }) {
                 </label>
                 <span />
                 <input
-                  className={styles.input}
+                  className={`${styles.input} ${negClass(row.amount)}`}
                   readOnly
-                  value={money2(row.amount).toFixed(2)}
+                  value={formatAmount(money2(row.amount))}
                   aria-label={`${label} amount`}
                 />
               </li>
@@ -228,7 +239,7 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
           {receipt ? (
             <div className={styles.modalField}>
               <label htmlFor="oiInvoiceAmount">Amount</label>
-              <input id="oiInvoiceAmount" value={money2(invoice?.amount).toFixed(2)} readOnly />
+              <input id="oiInvoiceAmount" value={formatAmount(money2(invoice?.amount))} readOnly />
             </div>
           ) : null}
           <div className={styles.modalField}>
@@ -295,7 +306,7 @@ function LineSection({ title, rows, onAdd, onRemove, onUpdate, costOptions = nul
                 </td>
                 {costOptions ? (
                   <td>
-                    <NativeSelect
+                    <RowSelect
                       label={`${title} cost type`}
                       value={row.costType}
                       options={costOptions}
@@ -357,7 +368,7 @@ function AdjSection({
                   <RowDelButton onClick={() => onRemove(row.id)} aria-label={`Remove ${title} row`} />
                 </td>
                 <td>
-                  <NativeSelect
+                  <RowSelect
                     label={`${title} cost type`}
                     value={row.costType}
                     options={costOptions}
@@ -365,7 +376,7 @@ function AdjSection({
                   />
                 </td>
                 <td>
-                  <NativeSelect
+                  <RowSelect
                     label={`${title} fixture no`}
                     value={row.fixtureNo}
                     options={fixtureOptions}
@@ -376,7 +387,7 @@ function AdjSection({
                   />
                 </td>
                 <td>
-                  <NativeSelect
+                  <RowSelect
                     label={`${title} vessel`}
                     value={row.vessel}
                     options={fixtureVesselOptions(row, fixtureOptions, vesselOptions)}
@@ -497,7 +508,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     const useVendor = sec.vendorBank && netForBanking < 0 && (context?.vendorBanking || []).length;
     const source = useVendor ? (context?.vendorBanking || []) : (context?.bankingDetails || []);
     return [
-      { value: '', label: '----Select From List----' },
+      { value: '', label: 'Select' },
       ...source.map((row) => ({
         value: String(row.id),
         label: row.name || String(row.id),
@@ -1035,6 +1046,20 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
 
   return (
     <div className={`zafira-page ${styles.page}`}>
+      {sec.hireDetails && context ? (
+        <VoyageOpsHeading
+          title="Other Invoice"
+          voyageNo={context.tcNo}
+          vesselName={[context.vesselName, context.vendorName].filter(Boolean).join(' · ')}
+          worksheetHref={appPath(`/internal-user/vc/ops-tc/cost-sheet?comid=${encodeURIComponent(context.comId)}`)}
+          breadcrumbs={[
+            { label: 'SOC', href: appPath('/internal-user/vc') },
+            { label: 'TC Ops', href: appPath('/internal-user/vc/ops-tc/in-ops-glance') },
+            { label: 'Contract Finance', href: backHref },
+          ]}
+          currentPage="Other Invoice"
+        />
+      ) : null}
       {(loading || saving) ? (
         <LoadingOverlay show label={saving ? 'Saving invoice…' : 'Loading invoice…'} />
       ) : null}
@@ -1103,14 +1128,6 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
         {pageTitle}
         {hasDraft ? ` (Status ${status})` : ''}
       </h2>
-      {sec.hireDetails && context ? (
-        <p className={styles.muted}>
-          <Link to={appPath(`/internal-user/vc/ops-tc/cost-sheet?comid=${encodeURIComponent(context.comId)}`)}>
-            {context.tcNo || '—'}
-          </Link>
-          {' · '}{context.vesselName || '—'}{' · '}{context.vendorName || '—'}
-        </p>
-      ) : null}
 
       {error ? <div className={styles.error}>{error}</div> : null}
 
@@ -1269,21 +1286,14 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
             </div>
 
             <div className={styles.span2}>
-              <Field id="attach_file" label="Documents">
-                <input
-                  id="attach_file"
-                  type="file"
-                  multiple
-                  onChange={(event) => setAttachFiles(Array.from(event.target.files || []))}
+              <Field label="Documents">
+                <AttachmentDropzone
+                  className={styles.docsDropzone}
+                  files={attachFiles}
+                  existing={savedAttachments(existingUpload, existingUploadName)}
+                  onAddFiles={(added) => setAttachFiles((current) => [...current, ...added])}
+                  onRemoveFile={(index) => setAttachFiles((current) => current.filter((_, i) => i !== index))}
                 />
-                {attachFiles.length ? (
-                  <p className={styles.muted}>{attachFiles.length} file(s) selected</p>
-                ) : null}
-                {existingUploadName || existingUpload ? (
-                  <p className={styles.muted}>
-                    Existing: {existingUploadName || existingUpload}
-                  </p>
-                ) : null}
               </Field>
             </div>
 
@@ -1302,9 +1312,9 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
               <Field id="grossAmt" label={`${amountLabel} (${currencyLabel})`}>
                 <input
                   id="grossAmt"
-                  className={styles.input}
+                  className={`${styles.input} ${negClass(form.grossAmt)}`}
                   readOnly
-                  value={form.grossAmt || ''}
+                  value={form.grossAmt === '' || form.grossAmt == null ? '' : formatAmount(parseAmount(form.grossAmt))}
                 />
               </Field>
             </div>
@@ -1431,7 +1441,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                         />
                       </Field>
                       <Field id="sgstAmount" label="SGST Amt">
-                        <input className={styles.input} readOnly value={totals.sgstAmount.toFixed(2)} />
+                        <input className={`${styles.input} ${negClass(totals.sgstAmount)}`} readOnly value={formatAmount(totals.sgstAmount)} />
                       </Field>
                       <Field id="cgstPercent" label="CGST %">
                         <input
@@ -1443,7 +1453,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                         />
                       </Field>
                       <Field id="cgstAmount" label="CGST Amt">
-                        <input className={styles.input} readOnly value={totals.cgstAmount.toFixed(2)} />
+                        <input className={`${styles.input} ${negClass(totals.cgstAmount)}`} readOnly value={formatAmount(totals.cgstAmount)} />
                       </Field>
                       <Field id="igstPercent" label="IGST %">
                         <input
@@ -1455,7 +1465,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                         />
                       </Field>
                       <Field id="igstAmount" label="IGST Amt">
-                        <input className={styles.input} readOnly value={totals.igstAmount.toFixed(2)} />
+                        <input className={`${styles.input} ${negClass(totals.igstAmount)}`} readOnly value={formatAmount(totals.igstAmount)} />
                       </Field>
                     </div>
                   ) : (
@@ -1469,7 +1479,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                         />
                       </Field>
                       <Field id="vatAmount" label="VAT Amt">
-                        <input className={styles.input} readOnly value={totals.vatAmount.toFixed(2)} />
+                        <input className={`${styles.input} ${negClass(totals.vatAmount)}`} readOnly value={formatAmount(totals.vatAmount)} />
                       </Field>
                     </div>
                   )}
@@ -1478,13 +1488,13 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
 
               <div className={styles.totals}>
                 <div>{netLabel}</div>
-                <input className={styles.input} readOnly value={totals.netPayable.toFixed(2)} />
+                <input className={`${styles.input} ${negClass(totals.netPayable)}`} readOnly value={formatAmount(totals.netPayable)} />
                 <div>Amount Payable (After Tax)</div>
-                <input className={styles.input} readOnly value={totals.netPayableTax.toFixed(2)} />
+                <input className={`${styles.input} ${negClass(totals.netPayableTax)}`} readOnly value={formatAmount(totals.netPayableTax)} />
                 {cfg.showExchanged !== false && parseAmount(form.exchangeRate) > 0 ? (
                   <>
                     <div>Exchanged Amount</div>
-                    <input className={styles.input} readOnly value={totals.exchanged.toFixed(2)} />
+                    <input className={`${styles.input} ${negClass(totals.exchanged)}`} readOnly value={formatAmount(totals.exchanged)} />
                   </>
                 ) : null}
               </div>
@@ -1534,7 +1544,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
             <div className={styles.section}>
               <h3 className={styles.sectionTitle}>Existing Invoices</h3>
               <div className={styles.sectionBody}>
-                <div className={styles.tableWrap}>
+                <TableScrollCue className={styles.tableWrap}>
                   {sec.hireDetails ? (
                   <table className={styles.existingTable}>
                     <thead>
@@ -1560,7 +1570,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                           <td>{row.shortDesc || '—'}</td>
                           <td>{row.invoiceNo || '—'}</td>
                           <td>{row.chartererName || '—'}</td>
-                          <td>{money2(row.amount).toFixed(2)}</td>
+                          <td className={negClass(row.amount)}>{formatAmount(money2(row.amount))}</td>
                           <td>
                             <Button size="sm" variant="outline" label="Generate PDF" onClick={() => handleInvoiceAction('pdf', row)} />
                           </td>
@@ -1600,7 +1610,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                           <td>{row.invoiceType || '—'}</td>
                           <td>{row.invoiceNo || '—'}</td>
                           <td>{row.chartererName || '—'}</td>
-                          <td>{row.amount != null ? money2(row.amount).toFixed(2) : '—'}</td>
+                          <td className={row.amount != null ? negClass(row.amount) : ''}>{row.amount != null ? formatAmount(money2(row.amount)) : '—'}</td>
                           <td>{row.status === 8 ? 'Cancelled' : (row.status ?? '—')}</td>
                           <td>
                             <div className={styles.actionBtns}>
@@ -1651,7 +1661,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                     </tbody>
                   </table>
                   )}
-                </div>
+                </TableScrollCue>
               </div>
             </div>
           ) : null}

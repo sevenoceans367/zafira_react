@@ -46,7 +46,7 @@
 }
 
 .hcardRed {
-  background: linear-gradient(135deg, light-dark(#f7e6e9, var(--dk-red-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#f7e6e9, var(--dk-red-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--relet-red-tint-strong);
 }
 

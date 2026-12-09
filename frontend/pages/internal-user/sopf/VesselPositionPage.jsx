@@ -17,6 +17,7 @@ import {
   vesselField,
 } from './vesselPosition.constants.js';
 import { attachBasemap } from '../../../components/maps/basemap.js';
+import { useAppMapTheme } from '../../../components/maps/useAppMapTheme.js';
 import { attachNameDeclutter, syncMarketNames, vesselIcon } from '../../../components/maps/vesselMarkers.js';
 import MapLegend from '../../../components/maps/MapLegend.jsx';
 import {
@@ -39,7 +40,6 @@ L.Icon.Default.mergeOptions({
 });
 
 /** This page has no map style switch: it uses the light look ("Ocean first"). */
-const MAP_THEME_ID = 'light';
 /** Width of the vessel card docked at the top right, plus its margins (components/maps/MapFrame). */
 const CARD_SPACE = 320 + 24;
 /** Below this map width the card sits along the bottom instead (MapFrame.module.css). */
@@ -59,12 +59,12 @@ const EYE_CLOSED = (
   </svg>
 );
 
-function createVesselIcon(vessel, active) {
+function createVesselIcon(vessel, active, themeId) {
   return vesselIcon(vessel, {
     name: vesselDisplayName(vessel),
     fleet: false,
     selected: active,
-    themeId: MAP_THEME_ID,
+    themeId,
   });
 }
 
@@ -113,6 +113,10 @@ export default function VesselPositionPage() {
   const vesselMarkersRef = useRef(new Map());
   const searchLockedRef = useRef(false);
   const selectedVesselRef = useRef(null);
+  const basemapRef = useRef(null);
+  // The map look follows the app theme.
+  const mapThemeId = useAppMapTheme();
+  const mapThemeRef = useRef(mapThemeId);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -152,7 +156,7 @@ export default function VesselPositionPage() {
 
     vesselMarkersRef.current.forEach((marker, key) => {
       const active = key === vesselKey(vessel);
-      marker.setIcon(createVesselIcon(marker.vesselData || vessel, active));
+      marker.setIcon(createVesselIcon(marker.vesselData || vessel, active, mapThemeRef.current));
       marker.setZIndexOffset(active ? 1000 : 0);
     });
   }, [keepVesselClearOfCard]);
@@ -162,7 +166,7 @@ export default function VesselPositionPage() {
     setSelectedVessel(null);
     setPanelOpen(false);
     vesselMarkersRef.current.forEach((marker) => {
-      marker.setIcon(createVesselIcon(marker.vesselData, false));
+      marker.setIcon(createVesselIcon(marker.vesselData, false, mapThemeRef.current));
       marker.setZIndexOffset(0);
     });
   }, []);
@@ -191,7 +195,7 @@ export default function VesselPositionPage() {
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
       const marker = L.marker([lat, lng], {
-        icon: createVesselIcon(vessel, false),
+        icon: createVesselIcon(vessel, false, mapThemeRef.current),
         riseOnHover: true,
       }).addTo(layer);
 
@@ -324,7 +328,7 @@ export default function VesselPositionPage() {
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.attributionControl.setPrefix(false);
-    const basemap = attachBasemap(map, MAP_THEME_ID, { attribution: MAP_ATTRIBUTION });
+    basemapRef.current = attachBasemap(map, mapThemeRef.current, { attribution: MAP_ATTRIBUTION });
 
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', handleMapClick);
@@ -343,12 +347,26 @@ export default function VesselPositionPage() {
       map.off('zoomend', onZoomEnd);
       stopDeclutter();
       stopSizeWatch();
-      basemap.remove();
+      basemapRef.current?.remove();
+      basemapRef.current = null;
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
     };
   }, [handleMapClick]);
+
+  useEffect(() => {
+    if (mapThemeRef.current === mapThemeId) return;
+    mapThemeRef.current = mapThemeId;
+    const map = mapRef.current;
+    if (!map) return;
+    basemapRef.current?.remove();
+    basemapRef.current = attachBasemap(map, mapThemeId, { attribution: MAP_ATTRIBUTION });
+    const selectedKey = vesselKey(selectedVesselRef.current);
+    vesselMarkersRef.current.forEach((marker, key) => {
+      marker.setIcon(createVesselIcon(marker.vesselData, Boolean(selectedKey) && key === selectedKey, mapThemeId));
+    });
+  }, [mapThemeId]);
 
   const origin = vesselField(selectedVessel, 'OriginDeclared');
   const dest = vesselField(selectedVessel, 'DestDeclared');
@@ -383,7 +401,7 @@ export default function VesselPositionPage() {
           // Same prompt as Legacy vessel_positions.php: the map stays empty until a search.
           <p className={styles.mapHint}>Click anywhere on the map to find vessels within the chosen radius</p>
         ) : null}
-        <MapLegend themeId={MAP_THEME_ID} />
+        <MapLegend themeId={mapThemeId} />
 
         {selectedVessel && !panelOpen ? (
           <VesselCard

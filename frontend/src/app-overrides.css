@@ -38,7 +38,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: light-dark(rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.55));
+  color: light-dark(rgba(0, 0, 0, 0.45), var(--dk-text-3));
   list-style: none;
 }
 

@@ -348,7 +348,7 @@
 }
 
 .table tbody tr:nth-child(even) {
-  background: light-dark(#fafbfc, var(--dk-surface-2));
+  background: light-dark(#fafbfc, var(--dk-stripe));
 }
 
 .table tbody tr:hover {
@@ -482,12 +482,12 @@
 }
 
 .sparkCardOrange {
-  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-orange-tint-strong);
 }
 
 .sparkCardTeal {
-  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-teal-tint-strong);
 }
 
@@ -497,12 +497,12 @@
 }
 
 .sparkCardPurple {
-  background: linear-gradient(135deg, light-dark(#eee9ff, var(--dk-violet-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#eee9ff, var(--dk-violet-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-purple-tint-strong);
 }
 
 .sparkCardBlue {
-  background: linear-gradient(135deg, light-dark(#eaf1fe, var(--dk-blue-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#eaf1fe, var(--dk-blue-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--dash-blue-tint-strong);
 }
 
@@ -1246,7 +1246,7 @@
 }
 
 .kpiFixed {
-  background: linear-gradient(135deg, light-dark(#eaf3fe, var(--dk-blue-bg)) 0%, light-dark(#d8ecff, var(--dk-blue-bg)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
+  background: linear-gradient(135deg, light-dark(#eaf3fe, var(--dk-blue-wash)) 0%, light-dark(#d8ecff, var(--dk-blue-wash)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
 }
 
 .kpiFixed::before {
@@ -1259,7 +1259,7 @@
 }
 
 .kpiProgress {
-  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#fde1d2, var(--dk-orange-bg)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-wash)) 0%, light-dark(#fde1d2, var(--dk-orange-wash)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
 }
 
 .kpiProgress::before {
@@ -1272,7 +1272,7 @@
 }
 
 .kpiCompleted {
-  background: linear-gradient(135deg, light-dark(#e8f6f7, var(--dk-teal-bg)) 0%, light-dark(#cdeaf0, var(--dk-cyan-bg)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
+  background: linear-gradient(135deg, light-dark(#e8f6f7, var(--dk-teal-wash)) 0%, light-dark(#cdeaf0, var(--dk-cyan-wash)) 55%, light-dark(#ffffff, var(--dk-surface)) 100%);
 }
 
 .kpiCompleted::before {
@@ -1367,7 +1367,7 @@
 }
 
 .mixPanel {
-  background: linear-gradient(135deg, light-dark(#eaf3fe, var(--dk-blue-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 55%, light-dark(#f3f7fc, var(--dk-blue-bg)) 100%);
+  background: linear-gradient(135deg, light-dark(#eaf3fe, var(--dk-blue-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 55%, light-dark(#f3f7fc, var(--dk-blue-wash)) 100%);
   border: 1px solid light-dark(#dce6f5, var(--dk-blue-border));
   border-radius: 14px;
   padding: 24px 24px 16px;

@@ -38,12 +38,12 @@
 }
 
 .taskWidgetFin {
-  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#ffd4c2, var(--dk-orange-border));
 }
 
 .taskWidgetFinTeal {
-  background: linear-gradient(135deg, light-dark(#e9f6f7, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#e9f6f7, var(--dk-teal-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#c5e6ea, var(--dk-cyan-border));
 }
 
@@ -107,7 +107,7 @@
 .widgetOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(20, 26, 40, 0.55);
+  background: light-dark(rgba(20, 26, 40, 0.55), rgba(0, 0, 0, 0.6)); /* theme: fixed */
   z-index: 1200;
   display: flex;
   align-items: flex-start;
@@ -119,9 +119,9 @@
 
 .widgetModal {
   width: min(620px, 100%);
-  background: light-dark(#fff, var(--dk-surface));
+  background: light-dark(#fff, var(--dk-popover));
   border-radius: 16px;
-  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border-strong));
   box-shadow: 0 30px 70px rgba(20, 20, 40, 0.28);
   overflow: hidden;
 }
@@ -809,7 +809,7 @@
 }
 
 .wsheetMany .wchip:nth-child(even) {
-  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  background: light-dark(#f1f2f4, var(--dk-stripe));
 }
 
 .wchipPinned {

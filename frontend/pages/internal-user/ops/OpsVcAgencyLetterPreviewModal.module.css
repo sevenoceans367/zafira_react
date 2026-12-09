@@ -486,7 +486,7 @@
 }
 
 .voyTable tbody tr:nth-child(even) td {
-  background: light-dark(#f7f8fa, var(--dk-surface-2));
+  background: light-dark(#f7f8fa, var(--dk-stripe));
 }
 
 .voyTable tbody tr:last-child td {

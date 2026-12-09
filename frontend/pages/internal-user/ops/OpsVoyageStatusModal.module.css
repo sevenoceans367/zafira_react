@@ -15,7 +15,7 @@
 .modal {
   width: 920px;
   max-width: 100%;
-  background: linear-gradient(180deg, light-dark(#edf3fe, var(--dk-blue-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 26%);
+  background: linear-gradient(180deg, light-dark(#edf3fe, var(--dk-blue-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 26%);
   border-radius: 16px;
   border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   box-shadow: 0 30px 70px rgba(20, 20, 40, 0.28);

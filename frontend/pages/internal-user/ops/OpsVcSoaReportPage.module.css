@@ -125,12 +125,12 @@
 }
 
 .cfKpiReceivable {
-  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#c6e8e9, var(--dk-teal-border));
 }
 
 .cfKpiPayable {
-  background: linear-gradient(135deg, light-dark(#fdece4, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  background: linear-gradient(135deg, light-dark(#fdece4, var(--dk-orange-wash)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: light-dark(#fbd9c9, var(--dk-orange-border));
 }
 

@@ -12,39 +12,57 @@
  * still lack one; `--write` adds them using the tokens below.
  *
  * Tokens
- *   --dk-surface .. --dk-surface-5   page and card fills, lightest light colour first
+ *   --dk-canvas                       page background, below every card
+ *   --dk-surface .. --dk-surface-5   card and control fills, lightest light colour first
  *   --dk-border-subtle/-/-strong      lines
+ *   --dk-stripe                       zebra rows: a faint lift over whatever sits below
+ *   --dk-popover                      menus, pickers and popovers: one step above cards
  *   --dk-text .. --dk-text-4          text, strongest first
  *   --dk-<hue>-bg/-border/-line/-fg   tinted fills, tint borders, strong lines, tinted text
+ *   --dk-<hue>-wash                   faint tint for the coloured corner of gradient cards
+ *   --dk-sidebar, --dk-nav-*          sidebar fill, labels and active item
+ *
+ * Palette "Harbour": cool slate. The page is darkest and cards sit one step above it.
+ * Text tiers meet APCA (WCAG 3 draft) targets on --dk-surface: --dk-text Lc 90+,
+ * --dk-text-2 Lc 75+, --dk-text-3 Lc 60+, --dk-text-4 Lc 40+ (placeholders, disabled).
  */
 
 :root {
   color-scheme: light;
 
-  --dk-surface: #141a25;
-  --dk-surface-2: #171e2a;
-  --dk-surface-3: #1c2431;
-  --dk-surface-4: #222b3a;
-  --dk-surface-5: #2a3446;
+  --dk-canvas: #0e131a;
 
-  --dk-border-subtle: #212a38;
-  --dk-border: #2a3445;
-  --dk-border-strong: #3a4659;
+  --dk-surface: #161d28;
+  --dk-surface-2: #1b2330;
+  --dk-surface-3: #1f2835;
+  --dk-surface-4: #243042;
+  --dk-surface-5: #2b384c;
 
-  --dk-text: #e6eaf1;
-  --dk-text-2: #b4bdcb;
-  --dk-text-3: #8a95a7;
-  --dk-text-4: #5f6a7d;
+  --dk-border-subtle: #1f2835;
+  --dk-border: #253041;
+  --dk-border-strong: #334056;
+  --dk-stripe: rgba(255, 255, 255, 0.03);
+  --dk-popover: #1f2835;
+
+  --dk-text: #edf1f6;
+  --dk-text-2: #cbd3de;
+  --dk-text-3: #adb7c6;
+  --dk-text-4: #7f8a9c;
+
+  --dk-sidebar: #111720;
+  --dk-nav-text: #d3dae4;
+  --dk-nav-active-bg: #1b2940;
+  --dk-nav-active-bar: #5b9bff;
 
   --dk-red-bg: #351c22;
   --dk-red-border: #5a2a32;
   --dk-red-line: #c2525a;
-  --dk-red-fg: #ff8b85;
+  --dk-red-fg: #ff9a93;
 
   --dk-orange-bg: #36231a;
   --dk-orange-border: #64381f;
   --dk-orange-line: #e0703e;
-  --dk-orange-fg: #ff9a6b;
+  --dk-orange-fg: #ffa476;
 
   --dk-amber-bg: #33290f;
   --dk-amber-border: #5c4716;
@@ -54,7 +72,7 @@
   --dk-green-bg: #132c20;
   --dk-green-border: #1f4d35;
   --dk-green-line: #3fa56c;
-  --dk-green-fg: #6ed69a;
+  --dk-green-fg: #79dfa3;
 
   --dk-teal-bg: #0f2b2d;
   --dk-teal-border: #1b4b4f;
@@ -69,7 +87,7 @@
   --dk-blue-bg: #17284a;
   --dk-blue-border: #29457a;
   --dk-blue-line: #5585cf;
-  --dk-blue-fg: #8fb7ff;
+  --dk-blue-fg: #9cc3ff;
 
   --dk-violet-bg: #241c47;
   --dk-violet-border: #3c3175;
@@ -80,6 +98,16 @@
   --dk-pink-border: #5d2b51;
   --dk-pink-line: #c8579f;
   --dk-pink-fg: #ff8fcf;
+
+  --dk-red-wash: color-mix(in oklab, var(--dk-red-line) 10%, var(--dk-surface));
+  --dk-orange-wash: color-mix(in oklab, var(--dk-orange-line) 10%, var(--dk-surface));
+  --dk-amber-wash: color-mix(in oklab, var(--dk-amber-line) 10%, var(--dk-surface));
+  --dk-green-wash: color-mix(in oklab, var(--dk-green-line) 10%, var(--dk-surface));
+  --dk-teal-wash: color-mix(in oklab, var(--dk-teal-line) 10%, var(--dk-surface));
+  --dk-cyan-wash: color-mix(in oklab, var(--dk-cyan-line) 10%, var(--dk-surface));
+  --dk-blue-wash: color-mix(in oklab, var(--dk-blue-line) 10%, var(--dk-surface));
+  --dk-violet-wash: color-mix(in oklab, var(--dk-violet-line) 10%, var(--dk-surface));
+  --dk-pink-wash: color-mix(in oklab, var(--dk-pink-line) 10%, var(--dk-surface));
 }
 
 :root[data-theme='dark'] {
@@ -89,22 +117,22 @@
 /* Bootstrap components (tables, forms, modals, dropdowns) read these. */
 :root[data-bs-theme='dark'] {
   --bs-body-bg: var(--dk-surface);
-  --bs-body-bg-rgb: 20, 26, 37;
+  --bs-body-bg-rgb: 22, 29, 40;
   --bs-emphasis-color: #f3f5f9;
   --bs-emphasis-color-rgb: 243, 245, 249;
   --bs-secondary-color: rgba(230, 234, 241, 0.72);
   --bs-secondary-color-rgb: 230, 234, 241;
   --bs-secondary-bg: var(--dk-surface-4);
-  --bs-secondary-bg-rgb: 34, 43, 58;
+  --bs-secondary-bg-rgb: 36, 48, 66;
   --bs-tertiary-color: rgba(230, 234, 241, 0.5);
   --bs-tertiary-color-rgb: 230, 234, 241;
   --bs-tertiary-bg: var(--dk-surface-2);
-  --bs-tertiary-bg-rgb: 23, 30, 42;
+  --bs-tertiary-bg-rgb: 27, 35, 48;
   --bs-border-color: var(--dk-border);
   --bs-border-color-translucent: rgba(255, 255, 255, 0.1);
   --bs-link-color: var(--dk-blue-fg);
   --bs-link-hover-color: #b3ceff;
-  --bs-link-color-rgb: 143, 183, 255;
+  --bs-link-color-rgb: 156, 195, 255;
   --bs-link-hover-color-rgb: 179, 206, 255;
   --bs-primary-text-emphasis: var(--dk-blue-fg);
   --bs-success-text-emphasis: var(--dk-green-fg);

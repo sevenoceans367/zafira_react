@@ -189,7 +189,7 @@
 }
 
 .table tbody tr:nth-child(even) {
-  background: light-dark(#fafbfc, var(--dk-surface-2));
+  background: light-dark(#fafbfc, var(--dk-stripe));
 }
 
 .table tbody tr:hover {

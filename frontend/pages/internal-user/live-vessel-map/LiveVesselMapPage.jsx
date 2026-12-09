@@ -35,7 +35,6 @@ import {
   AUTO_LOAD_MAX_ZOOM,
   collectFlags,
   DEFAULT_MAP_CENTER,
-  DEFAULT_MAP_STYLE,
   DEFAULT_MAP_ZOOM,
   MAP_ATTRIBUTION,
   MAX_AUTO_ROUTES,
@@ -49,6 +48,7 @@ import {
 } from './liveVesselMap.constants.js';
 import styles from './LiveVesselMapPage.module.css';
 import { attachBasemap } from '../../../components/maps/basemap.js';
+import { useAppMapTheme } from '../../../components/maps/useAppMapTheme.js';
 import {
   attachNameDeclutter,
   bearingBetween,
@@ -443,6 +443,9 @@ function LiveMapHeaderControls({ businessType, onBusinessTypeChange, onDailyPosi
 
 export default function LiveVesselMapPage() {
   const alert = useAlert();
+  // Until the user picks a map style, the map look follows the app theme.
+  const appMapTheme = useAppMapTheme();
+  const userPickedMapStyleRef = useRef(false);
   const setHeading = usePageHeaderHeading();
   const { setActions, clearActions } = usePageHeaderActions();
   const headerOwnerIdRef = useRef(`live-vessel-map-${Math.random().toString(36).slice(2)}`);
@@ -450,7 +453,7 @@ export default function LiveVesselMapPage() {
   const mapWrapRef = useRef(null);
   const mapRef = useRef(null);
   const basemapRef = useRef(null);
-  const mapStyleRef = useRef(DEFAULT_MAP_STYLE);
+  const mapStyleRef = useRef(appMapTheme);
   const activeLegArgsRef = useRef(null);
   const markerLayerRef = useRef(null);
   const routesLayerRef = useRef(null);
@@ -491,7 +494,7 @@ export default function LiveVesselMapPage() {
     agents: false,
   });
   const [termsDraft, setTermsDraft] = useState('');
-  const [mapStyle, setMapStyle] = useState(DEFAULT_MAP_STYLE);
+  const [mapStyle, setMapStyle] = useState(appMapTheme);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [showRoutes, setShowRoutes] = useState(false);
@@ -1082,6 +1085,15 @@ export default function LiveVesselMapPage() {
     }
   }, [drawLegPath]);
 
+  const handlePickMapStyle = useCallback((styleId) => {
+    userPickedMapStyleRef.current = true;
+    handleMapStyleChange(styleId);
+  }, [handleMapStyleChange]);
+
+  useEffect(() => {
+    if (!userPickedMapStyleRef.current) handleMapStyleChange(appMapTheme);
+  }, [appMapTheme, handleMapStyleChange]);
+
   useEffect(() => {
     applyVisibility();
   }, [filters, showAis, showFleet, applyVisibility]);
@@ -1227,7 +1239,7 @@ export default function LiveVesselMapPage() {
       >
         <LiveVesselMapControls
           mapStyle={mapStyle}
-          onMapStyleChange={handleMapStyleChange}
+          onMapStyleChange={handlePickMapStyle}
         />
         <MapToolbar fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen}>
           {fullscreen ? (

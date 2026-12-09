@@ -22,7 +22,7 @@
   --fp-text: light-dark(#1b2430, var(--dk-text));
   --fp-muted: light-dark(#8a93a2, var(--dk-text-3));
   --fp-mid: light-dark(#5b6472, var(--dk-text-2));
-  --fp-field: light-dark(#f1f2f4, var(--dk-surface-3));
+  --fp-field: light-dark(#f1f2f4, var(--dk-surface-4));
   --fp-red: #e4483b;
   --fp-red-tint: light-dark(#fdecea, var(--dk-red-bg));
 
@@ -30,9 +30,9 @@
   z-index: 30000 !important;
   width: 270px !important;
   min-width: 270px !important;
-  border: 1px solid var(--fp-border);
+  border: 1px solid light-dark(var(--fp-border), var(--dk-border-strong));
   border-radius: 12px;
-  background: light-dark(#fff, var(--dk-surface));
+  background: light-dark(#fff, var(--dk-popover));
   box-shadow: 0 16px 36px rgba(20, 20, 40, 0.16);
   font-family: inherit;
   overflow: visible;

@@ -42,7 +42,7 @@
   --color-text: light-dark(#1b2430, var(--dk-text));
   --color-text-light: light-dark(#777, var(--dk-text-3));
   /* Page canvas — single CSS source of truth (edit here only) */
-  --color-background: light-dark(#ffffff, var(--dk-surface));
+  --color-background: light-dark(#ffffff, var(--dk-canvas));
   --color-surface: light-dark(#ffffff, var(--dk-surface));
   --color-accent: #f4652c; /* theme: fixed */
   --color-accent-soft: #f99366; /* theme: fixed */

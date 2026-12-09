@@ -14,10 +14,10 @@ import {
 } from './distanceFetch.constants.js';
 import styles from './DistanceFetchModal.module.css';
 import { attachBasemap } from '../../../components/maps/basemap.js';
+import { useAppMapTheme } from '../../../components/maps/useAppMapTheme.js';
 import { routeLayer } from '../../../components/maps/routeLines.js';
 
 /** The route popup has no map style switch: it uses the light look ("Ocean first"). */
-const MAP_THEME_ID = 'light';
 
 function rangeOptions(max, suffix = '') {
   const opts = [];
@@ -60,6 +60,11 @@ export default function DistanceFetchModal({
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const basemapRef = useRef(null);
+  // The map look follows the app theme.
+  const mapThemeId = useAppMapTheme();
+  const mapThemeRef = useRef(mapThemeId);
+  mapThemeRef.current = mapThemeId;
+  const basemapThemeRef = useRef(null);
   const layerRef = useRef(null);
 
   const [navMethod, setNavMethod] = useState('1');
@@ -146,7 +151,8 @@ export default function DistanceFetchModal({
       const map = L.map(mapRef.current, { zoomSnap: 0.25, minZoom: 1, maxZoom: 10 }).setView([20, 0], 2);
       // Show only "Seven Oceans" — hide default "Leaflet |" prefix.
       map.attributionControl.setPrefix(false);
-      basemapRef.current = attachBasemap(map, MAP_THEME_ID, { attribution: 'Seven Oceans', maxZoom: 10 });
+      basemapRef.current = attachBasemap(map, mapThemeRef.current, { attribution: 'Seven Oceans', maxZoom: 10 });
+      basemapThemeRef.current = mapThemeRef.current;
       mapInstanceRef.current = map;
       map.invalidateSize();
       setMapReady(true);
@@ -157,6 +163,15 @@ export default function DistanceFetchModal({
       removeMap();
     };
   }, [open]);
+
+  // Theme switched while the map is open: swap the basemap in place.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || basemapThemeRef.current === mapThemeId) return;
+    basemapRef.current?.remove();
+    basemapRef.current = attachBasemap(map, mapThemeId, { attribution: 'Seven Oceans', maxZoom: 10 });
+    basemapThemeRef.current = mapThemeId;
+  }, [mapThemeId]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -171,7 +186,7 @@ export default function DistanceFetchModal({
     // port and a square at the end port. No information card is drawn on the line.
     const layer = routeLayer({
       waypoints: result.waypoints,
-      themeId: MAP_THEME_ID,
+      themeId: mapThemeId,
       colorKey: 'route',
       fromName: fromPortLabel,
       toName: toPortLabel,
@@ -185,7 +200,7 @@ export default function DistanceFetchModal({
     map.invalidateSize();
     // Wider side padding leaves room for the port names drawn beside each end.
     if (bounds.isValid()) map.fitBounds(bounds, { padding: [90, 40] });
-  }, [result, mapReady, fromPortLabel, toPortLabel]);
+  }, [result, mapReady, fromPortLabel, toPortLabel, mapThemeId]);
 
   const filteredPassages = useMemo(() => {
     const q = passageQuery.trim().toLowerCase();

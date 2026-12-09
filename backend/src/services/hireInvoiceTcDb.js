@@ -628,7 +628,7 @@ async function loadOptions(db, ctx) {
   ).catch(() => []);
   const vc = await q(
     db,
-    `SELECT m.VOYAGE_NO AS fixtureNo, vim.VESSEL_NAME AS vesselName
+    `SELECT m.VOYAGE_NO AS fixtureNo, m.VESSEL_IMO_ID AS vesselId, vim.VESSEL_NAME AS vesselName
      FROM freight_cost_estimete_master m
      LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
      WHERE m.SHEET_NO IS NOT NULL AND m.VOYAGE_NO IS NOT NULL AND TRIM(m.VOYAGE_NO) != ''
@@ -636,7 +636,7 @@ async function loadOptions(db, ctx) {
   ).catch(() => []);
   const tc = await q(
     db,
-    `SELECT m.TC_NO AS fixtureNo, vim.VESSEL_NAME AS vesselName
+    `SELECT m.TC_NO AS fixtureNo, m.VESSEL_IMO_ID AS vesselId, vim.VESSEL_NAME AS vesselName
      FROM chartering_estimate_tc_master m
      LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
      WHERE m.SHEET_NO IS NOT NULL AND m.TC_NO IS NOT NULL AND TRIM(m.TC_NO) != ''
@@ -648,7 +648,7 @@ async function loadOptions(db, ctx) {
     const no = str(row.fixtureNo);
     if (!no || seen.has(no)) continue;
     seen.add(no);
-    fixtures.push({ id: no, name: no, vesselName: str(row.vesselName) });
+    fixtures.push({ id: no, name: no, vesselId: str(row.vesselId), vesselName: str(row.vesselName) });
   }
   let vendorBanks = [];
   if (ctx.charterer?.vendorId) vendorBanks = await dbGetVendorBanking(ctx.charterer.vendorId).catch(() => []);

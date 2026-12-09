@@ -364,11 +364,6 @@
   vertical-align: top;
 }
 
-/* Dates, numbers and buttons stay on one line; the table scrolls (with the scroll cue) instead. */
-.existingTable td {
-  white-space: nowrap;
-}
-
 .existingTable th {
   font-size: 10.5px;
   text-transform: uppercase;

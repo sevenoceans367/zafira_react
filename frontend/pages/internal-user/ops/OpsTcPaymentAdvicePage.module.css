@@ -52,6 +52,11 @@
   font-weight: 700;
 }
 
+/* Saved Payments: dates, numbers and buttons stay on one line; the table scrolls (with the scroll cue) instead. */
+.savedTable td {
+  white-space: nowrap;
+}
+
 .empty {
   color: #b42318;
   text-align: center;

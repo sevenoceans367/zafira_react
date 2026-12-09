@@ -871,7 +871,7 @@ export default function OpsTcPaymentAdvicePage() {
             <div className={base.sectionBody}>
               <div className={base.totals}>
                 <div>{ctx.desc}</div>
-                <input className={`${base.input} ${negClass(form.invoicedAmt)}`} readOnly value={text(form.invoicedAmt) ? formatAmount(num(form.invoicedAmt)) : ''} />
+                <input className={`${base.input} ${negClass(form.invoicedAmt)}`} readOnly value={form.invoicedAmt || ''} />
                 {(ctx.paidRows || []).map((paid) => (
                   <React.Fragment key={paid.paymentId}>
                     <div>Amount Paid {paid.incomInvoiceNo}</div>
@@ -980,7 +980,7 @@ export default function OpsTcPaymentAdvicePage() {
             <h3 className={base.sectionTitle}>Saved Payments</h3>
             <div className={base.sectionBody}>
               <TableScrollCue className={base.tableWrap}>
-                <table className={base.existingTable}>
+                <table className={`${base.existingTable} ${own.savedTable}`}>
                   <thead>
                     <tr>
                       <th>#</th>
@@ -1022,7 +1022,7 @@ export default function OpsTcPaymentAdvicePage() {
                         </td>
                         <td><SavedAttachmentLinks items={savedAttachments(row.upload, row.uploadName)} /></td>
                         {auth.isMgmtUser ? (
-                          <td><RowDelButton title="Delete" onClick={() => rowAction('delete', row)} /></td>
+                          <td><Button size="sm" variant="danger" label="Delete" onClick={() => rowAction('delete', row)} /></td>
                         ) : null}
                         {auth.isMgmtUser ? (
                           <td><Button size="sm" variant="outline" label="Open" onClick={() => rowAction('reopen', row)} /></td>

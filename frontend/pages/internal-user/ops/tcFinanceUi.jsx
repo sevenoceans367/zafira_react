@@ -122,7 +122,7 @@ export function TaxApplySwitch({ applicable, gst, disabled = false, onApplicable
     <div className={fi.applyBlock}>
       <div className={fi.applyLabel}>Apply GST or VAT</div>
       <div className={fi.applyRow}>
-        <div className={fi.toggleGroup}>
+        <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
           <button
             type="button"
             className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}

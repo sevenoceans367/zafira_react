@@ -1,0 +1,147 @@
+/*
+ * TC Contract Finance forms only: Hire Statement, Hire Invoice, Other Invoice and Payment Advice.
+ *
+ * These pages reuse the Spot stylesheets (OpsVcHireStatementPage, OpsVcFreightInvoicePage,
+ * OpsVcRequestPortCostPage). The Spot pages must not change, so every TC-only rule lives here,
+ * scoped under .root, which only the TC page roots carry.
+ */
+
+.root {
+  --tc-field-bg: #fff;
+  --tc-field-border: #e5e7eb;
+  --tc-field-bg-ro: #f1f2f4;
+  --tc-readonly-text: #5b6472;
+  --tc-negative: #c62828;
+
+  /* The Spot Freight Invoice primitives (Payable / On Hold switch, ADD / LESS tags) read these.
+     Same values as OpsVcFreightInvoicePage.module.css, so they also work on hire-stylesheet pages. */
+  --fi-navy: #274670;
+  --fi-navy-tint: #e6eaf1;
+  --fi-navy-tint-strong: #d3dae7;
+  --fi-orange: #f4652c;
+  --fi-orange-tint: #fdece4;
+  --fi-blue: #3b82f6;
+  --fi-blue-tint: #eaf1fe;
+  --fi-green-tint: #e8f8ec;
+  --fi-red: #ff3b30;
+  --fi-red-tint: #ffeceb;
+  --fi-line: #eceef2;
+  --fi-line-strong: #d8dce3;
+  --fi-text-dark: #1b2733;
+  --fi-num-grey: #454c54;
+  --fi-text-mid: #57626f;
+  --fi-field-grey: #f8f9fa;
+  --fi-field-grey-border: #dee1e6;
+}
+
+/* Doubled class so these win over the Spot .page token blocks whatever the load order. */
+.root.root {
+  --hs-field-border: var(--tc-field-border);
+  --hs-field-bg: var(--tc-field-bg);
+  --hs-field-bg-ro: var(--tc-field-bg-ro);
+  /* Labels: darker than the Spot grey so they stay readable (4.8:1 on white). */
+  --hs-label-grey: #6b7280;
+  --fi-text-light: #6b7280;
+}
+
+/* Field look shared with TC Recap and the worksheets: white editable boxes with a light border,
+   grey read-only and locked boxes with readable text. */
+.root :is(input, textarea):not([type='checkbox'], [type='radio'], [type='file']):not(:focus) {
+  background: var(--tc-field-bg);
+  border-color: var(--tc-field-border);
+}
+
+.root :is(input, textarea):not([type='checkbox'], [type='radio'], [type='file']):is(:read-only, :disabled) {
+  background: var(--tc-field-bg-ro);
+  color: var(--tc-readonly-text);
+}
+
+/* Long descriptions grow with their text instead of being cut off (Chrome/Edge). */
+.root textarea {
+  field-sizing: content;
+}
+
+/* Amounts below zero. !important: read-only boxes above set their own text colour. */
+.root .negative {
+  color: var(--tc-negative) !important;
+}
+
+/* Hire days table: below this width its 7 columns squeeze values to a few characters,
+   so the wrapper scrolls instead. */
+.root .hireDaysTable {
+  min-width: 840px;
+}
+
+/* Hold Cleaning and survey rows (with the hire stylesheet's .adjRow). */
+.colsHold {
+  grid-template-columns: 1.6fr 1fr 60px;
+}
+
+.colsSurvey {
+  grid-template-columns: 1.6fr 180px 1fr 60px;
+}
+
+.root .colsSurvey {
+  align-items: center;
+}
+
+/* Tax rate and its amount side by side under one label. */
+.taxPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Earlier invoices deducted in the totals: one compact line each. */
+.prevList {
+  margin-top: 6px;
+}
+
+.prevRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #474c54;
+  border-bottom: 1px solid #eceef2;
+}
+
+.prevRow b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Summary tiles: four across when the previous-adjustment pair is shown. */
+.root .tiles4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tileGrey {
+  background: #f1f2f4;
+  color: #474c54;
+}
+
+@media (max-width: 1100px) {
+  .colsHold,
+  .colsSurvey,
+  .root .tiles4 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Phones: the summary tiles stay in place instead of docking over the form (Request Port Cost does the same). */
+  .root .noDockPhone {
+    position: static;
+  }
+
+  .colsHold,
+  .colsSurvey {
+    grid-template-columns: 1fr;
+  }
+
+  .root .tiles4 {
+    grid-template-columns: 1fr;
+  }
+}

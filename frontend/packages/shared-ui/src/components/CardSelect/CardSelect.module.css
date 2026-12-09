@@ -47,6 +47,9 @@
 .triggerLabel {
   flex: 1 1 auto;
   min-width: 0;
+  /* The trigger's line-height: 1 leaves no room for descenders (g, p, y), and
+     overflow: hidden would cut them off. */
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

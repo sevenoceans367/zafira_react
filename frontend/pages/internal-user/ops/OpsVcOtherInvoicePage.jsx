@@ -124,8 +124,10 @@ function FormSelect({ id, label, value, options, onChange, required = false }) {
   );
 }
 
-function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
+function BankingPanel({ detail, cBankCheck, onCBankCheckChange, legacyCorrespondent = false }) {
   if (!detail) return null;
+  // TC (otherinvoicetc.php:1400-1419): correspondent rows always shown under a plain heading, no IFSC.
+  const showCorr = legacyCorrespondent || cBankCheck;
   return (
     <div className={styles.bankPanel}>
       <table>
@@ -139,6 +141,7 @@ function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
           <tr><td>FED ABA</td><td>{detail.fedAba || '—'}</td></tr>
           <tr className={styles.corrHead}>
             <td colSpan={2}>
+              {legacyCorrespondent ? 'CORRESPONDENT DETAILS' : (
               <label className={styles.corrCheck}>
                 <input
                   type="checkbox"
@@ -147,15 +150,16 @@ function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
                 />
                 CORRESPONDENT DETAILS
               </label>
+              )}
             </td>
           </tr>
-          {cBankCheck ? (
+          {showCorr ? (
             <>
               <tr><td>Correspondent Bank Name</td><td>{detail.correspondentBankName || '—'}</td></tr>
               <tr><td>Correspondent Bank Address</td><td>{detail.correspondentBankAddress || '—'}</td></tr>
               <tr><td>Account Number</td><td>{detail.correspondentAccountNo || '—'}</td></tr>
               <tr><td>Swift Code</td><td>{detail.correspondentSwiftCode || '—'}</td></tr>
-              {detail.ifsc ? <tr><td>IFSC</td><td>{detail.ifsc}</td></tr> : null}
+              {!legacyCorrespondent && detail.ifsc ? <tr><td>IFSC</td><td>{detail.ifsc}</td></tr> : null}
             </>
           ) : null}
         </tbody>
@@ -207,6 +211,14 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
   const [amount, setAmount] = useState(receipt ? (invoice?.pAmt || '') : (invoice?.amount || ''));
   const [paymentDate, setPaymentDate] = useState(receipt ? (invoice?.pDate || todayDmy()) : '');
   const [remarks, setRemarks] = useState(receipt ? (invoice?.remarks || '') : '');
+  // Saved attachments stay unless removed; Submit always sends the kept list, so a payment
+  // entry no longer blanks ATTACHMENTS (Legacy options.php:28079-28150 keeps them with links).
+  const [kept, setKept] = useState(() => {
+    const names = strOrEmpty(invoice?.attachmentsName).split(',');
+    return strOrEmpty(invoice?.attachments).split(',').map((f, i) => ({ file: f.trim(), name: (names[i] || '').trim() || f.trim() }))
+      .filter((a) => a.file);
+  });
+  const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -215,7 +227,14 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
     setSaving(true);
     setError('');
     try {
-      await onSubmit({ amount, paymentDate, remarks });
+      const fd = new FormData();
+      fd.append('amount', amount);
+      fd.append('paymentDate', paymentDate);
+      fd.append('remarks', remarks);
+      fd.append('existingUpload', kept.map((a) => a.file).join(','));
+      fd.append('existingUploadName', kept.map((a) => a.name).join(','));
+      files.forEach((file) => fd.append('mul_file', file));
+      await onSubmit(fd);
     } catch (err) {
       setError(err.message || 'Failed to record payment.');
       setSaving(false);
@@ -270,6 +289,16 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
               onChange={(e) => setRemarks(e.target.value)}
               required={receipt}
             />
+          </div>
+          <div className={styles.modalField}>
+            <label htmlFor="oiPaymentFiles">Attachments</label>
+            {kept.map((a, i) => (
+              <div key={`${a.file}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <a href={`/api/attachment/${encodeURIComponent(a.file)}`} target="_blank" rel="noreferrer">{a.name}</a>
+                <RowDelButton onClick={() => setKept((list) => list.filter((_, j) => j !== i))} aria-label={`Remove attachment ${a.name}`} />
+              </div>
+            ))}
+            <input id="oiPaymentFiles" type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </div>
           <div className={styles.modalActions}>
             <Button type="button" variant="outline" label="Cancel" onClick={onClose} />
@@ -1282,6 +1311,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                 detail={bankingDetail}
                 cBankCheck={cBankCheck}
                 onCBankCheckChange={setCBankCheck}
+                legacyCorrespondent={Boolean(cfg.legacyCorrespondent)}
               />
             </div>
 
@@ -1677,6 +1707,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
 
       {paymentInvoice ? (
         <PaymentModal
+          key={paymentInvoice.invoiceId}
           invoice={paymentInvoice}
           onClose={() => setPaymentInvoice(null)}
           onSubmit={handlePaymentSubmit}

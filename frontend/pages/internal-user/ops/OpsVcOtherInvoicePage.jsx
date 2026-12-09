@@ -47,6 +47,19 @@ function money2(value) {
   return Number(parseAmount(value).toFixed(2));
 }
 
+/**
+ * Legacy getSelectedVessel (options.php:3746): the Vessel list holds only the chosen fixture's
+ * vessel, already selected. A saved vessel that no longer matches stays listed so it still shows.
+ */
+function fixtureVesselOptions(row, fixtureOptions, vesselOptions) {
+  const fixture = fixtureOptions.find((o) => o.value === row.fixtureNo);
+  const out = fixture?.vesselId ? [{ value: fixture.vesselId, label: fixture.vesselName || fixture.vesselId }] : [];
+  if (row.vessel && !out.some((o) => o.value === row.vessel)) {
+    out.push(vesselOptions.find((o) => o.value === row.vessel) || { value: row.vessel, label: row.vessel });
+  }
+  return out;
+}
+
 function strOrEmpty(value) {
   if (value == null) return '';
   return String(value).trim();
@@ -366,7 +379,7 @@ function AdjSection({
                   <NativeSelect
                     label={`${title} vessel`}
                     value={row.vessel}
-                    options={vesselOptions}
+                    options={fixtureVesselOptions(row, fixtureOptions, vesselOptions)}
                     onChange={(value) => onUpdate(row.id, { vessel: value })}
                   />
                 </td>
@@ -445,7 +458,9 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     [context?.orcOptions],
   );
   const fixtureOptions = useMemo(
-    () => (context?.fixtures || []).map((row) => ({ value: row.id, label: row.name, vesselId: row.vesselId })),
+    () => (context?.fixtures || []).map((row) => ({
+      value: row.id, label: row.name, vesselId: row.vesselId, vesselName: row.vesselName,
+    })),
     [context?.fixtures],
   );
   const vesselOptions = useMemo(
@@ -517,19 +532,30 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     const subtotal = cfg.roundSubtotals ? money2 : (value) => value;
     const addTotal = subtotal(sum(addRows)) + subtotal(sum(addAdjRows));
     const subTotal = subtotal(sum(subRows)) + subtotal(sum(lessAdjRows));
-    const netPayable = money2(gross + clubTotal + addTotal - subTotal);
-
-    const sgstAmount = money2((netPayable * parseAmount(form.sgstPercent)) / 100);
-    const cgstAmount = money2((netPayable * parseAmount(form.cgstPercent)) / 100);
-    const igstAmount = money2((netPayable * parseAmount(form.igstPercent)) / 100);
-    const vatAmount = money2((netPayable * parseAmount(form.vatPercent)) / 100);
+    const rawNet = gross + clubTotal + addTotal - subTotal;
+    const netPayable = money2(rawNet);
+    // TC: tax on the unrounded final amount, payable rounded once (otc:599-640).
+    const taxBase = cfg.legacyTax ? rawNet : netPayable;
+    const taxOf = (pct) => (taxBase * parseAmount(pct)) / 100;
+    // TC: an IGST rate wins over SGST/CGST (otc:346-368), also for drafts saved with both.
+    const igstWins = cfg.legacyTax && parseAmount(form.igstPercent) > 0;
+    const sgstRaw = igstWins ? 0 : taxOf(form.sgstPercent);
+    const cgstRaw = igstWins ? 0 : taxOf(form.cgstPercent);
+    const igstRaw = taxOf(form.igstPercent);
+    const vatRaw = taxOf(form.vatPercent);
+    const sgstAmount = money2(sgstRaw);
+    const cgstAmount = money2(cgstRaw);
+    const igstAmount = money2(igstRaw);
+    const vatAmount = money2(vatRaw);
 
     let netPayableTax = netPayable;
     if (String(form.taxApplicable) === '1') {
       if (String(form.gstVat) === '1') {
-        netPayableTax = money2(netPayable + sgstAmount + cgstAmount + igstAmount);
+        netPayableTax = cfg.legacyTax
+          ? money2(rawNet + sgstRaw + cgstRaw + igstRaw)
+          : money2(netPayable + sgstAmount + cgstAmount + igstAmount);
       } else {
-        netPayableTax = money2(netPayable + vatAmount);
+        netPayableTax = cfg.legacyTax ? money2(rawNet + vatRaw) : money2(netPayable + vatAmount);
       }
     }
 
@@ -548,6 +574,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     };
   }, [
     cfg.roundSubtotals,
+    cfg.legacyTax,
     form.grossAmt,
     form.taxApplicable,
     form.gstVat,
@@ -595,8 +622,9 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
       grossAmt: strOrEmpty(prefill.grossAmt),
       taxApplicable: strOrEmpty(prefill.taxApplicable ?? '2'),
       gstVat: strOrEmpty(prefill.gstVat ?? '1'),
-      sgstPercent: strOrEmpty(prefill.sgstPercent),
-      cgstPercent: strOrEmpty(prefill.cgstPercent),
+      // TC: Legacy runs readonlytextbox on load (otc:338), so an IGST rate clears SGST/CGST.
+      sgstPercent: cfg.legacyTax && parseAmount(prefill.igstPercent) > 0 ? '0' : strOrEmpty(prefill.sgstPercent),
+      cgstPercent: cfg.legacyTax && parseAmount(prefill.igstPercent) > 0 ? '0' : strOrEmpty(prefill.cgstPercent),
       igstPercent: strOrEmpty(prefill.igstPercent),
       vatPercent: strOrEmpty(prefill.vatPercent),
       paymentStatus: strOrEmpty(prefill.paymentStatus || 'payment_payable'),
@@ -631,7 +659,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
       checked: Boolean(row.checked),
       amount: row.amount ?? 0,
     })));
-  }, []);
+  }, [cfg.legacyTax]);
 
   useEffect(() => {
     if (!cfg.isReady(urlContext)) {
@@ -685,6 +713,21 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
   const updateField = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
+
+  // TC (otc:346-368 readonlytextbox): an IGST rate zeroes and locks SGST/CGST; an SGST or
+  // CGST rate zeroes and locks IGST.
+  const updateGst = (key, value) => {
+    if (!cfg.legacyTax) { updateField(key, value); return; }
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (parseAmount(next.igstPercent) > 0) return { ...next, sgstPercent: '0', cgstPercent: '0' };
+      if (parseAmount(next.sgstPercent) > 0 || parseAmount(next.cgstPercent) > 0) return { ...next, igstPercent: '0' };
+      return next;
+    });
+  };
+  const sgstCgstLocked = Boolean(cfg.legacyTax) && parseAmount(form.igstPercent) > 0;
+  const igstLocked = Boolean(cfg.legacyTax) && !sgstCgstLocked
+    && (parseAmount(form.sgstPercent) > 0 || parseAmount(form.cgstPercent) > 0);
 
   const updateLine = (rows, setRows, lineId, patch) => {
     setRows(rows.map((row) => (row.id === lineId ? { ...row, ...patch } : row)));
@@ -1381,9 +1424,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                       <Field id="sgstPercent" label="SGST %">
                         <input
                           id="sgstPercent"
-                          className={styles.input}
+                          className={`${styles.input} ${sgstCgstLocked ? styles.gstLocked : ''}`}
                           value={form.sgstPercent || ''}
-                          onChange={(event) => updateField('sgstPercent', event.target.value)}
+                          readOnly={sgstCgstLocked}
+                          onChange={(event) => updateGst('sgstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="sgstAmount" label="SGST Amt">
@@ -1392,9 +1436,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                       <Field id="cgstPercent" label="CGST %">
                         <input
                           id="cgstPercent"
-                          className={styles.input}
+                          className={`${styles.input} ${sgstCgstLocked ? styles.gstLocked : ''}`}
                           value={form.cgstPercent || ''}
-                          onChange={(event) => updateField('cgstPercent', event.target.value)}
+                          readOnly={sgstCgstLocked}
+                          onChange={(event) => updateGst('cgstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="cgstAmount" label="CGST Amt">
@@ -1403,9 +1448,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                       <Field id="igstPercent" label="IGST %">
                         <input
                           id="igstPercent"
-                          className={styles.input}
+                          className={`${styles.input} ${igstLocked ? styles.gstLocked : ''}`}
                           value={form.igstPercent || ''}
-                          onChange={(event) => updateField('igstPercent', event.target.value)}
+                          readOnly={igstLocked}
+                          onChange={(event) => updateGst('igstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="igstAmount" label="IGST Amt">
@@ -1435,7 +1481,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                 <input className={styles.input} readOnly value={totals.netPayable.toFixed(2)} />
                 <div>Amount Payable (After Tax)</div>
                 <input className={styles.input} readOnly value={totals.netPayableTax.toFixed(2)} />
-                {parseAmount(form.exchangeRate) > 0 ? (
+                {cfg.showExchanged !== false && parseAmount(form.exchangeRate) > 0 ? (
                   <>
                     <div>Exchanged Amount</div>
                     <input className={styles.input} readOnly value={totals.exchanged.toFixed(2)} />

@@ -183,6 +183,11 @@ function PaidModal({ payment, onClose, onSubmit }) {
   const [date, setDate] = useState(paid.date);
   const [remarks, setRemarks] = useState(paid.remarks);
   const [files, setFiles] = useState([]);
+  // Saved attachments as links with a remove cross (O:26612-26631, Del_Upload1).
+  const [kept, setKept] = useState(() => {
+    const names = text(paid.attachmentsName).split(',');
+    return text(paid.attachments).split(',').map((f, i) => ({ file: f.trim(), name: text(names[i]) || f.trim() })).filter((a) => a.file);
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -195,7 +200,15 @@ function PaidModal({ payment, onClose, onSubmit }) {
     setSaving(true);
     setError('');
     try {
-      await onSubmit({ amount, amountEx, paymentDate: date, remarks, files });
+      await onSubmit({
+        amount,
+        amountEx,
+        paymentDate: date,
+        remarks,
+        files,
+        keptFiles: kept.map((a) => a.file).join(','),
+        keptNames: kept.map((a) => a.name).join(','),
+      });
     } catch (err) {
       setError(err.message || 'Failed to save the payment details.');
       setSaving(false);
@@ -247,7 +260,14 @@ function PaidModal({ payment, onClose, onSubmit }) {
             ) : null}
             <div className={base.modalField}>
               <label htmlFor="tpaPaidFiles">Attachments</label>
-              {paid.attachmentsName ? <span className={base.muted}>Existing: {paid.attachmentsName}</span> : null}
+              {kept.map((a, i) => (
+                <div key={`${a.file}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <a href={`/api/attachment/${encodeURIComponent(a.file)}`} target="_blank" rel="noreferrer">{a.name}</a>
+                  {paid.canEdit ? (
+                    <RowDelButton onClick={() => setKept((list) => list.filter((_, j) => j !== i))} aria-label={`Remove attachment ${a.name}`} />
+                  ) : null}
+                </div>
+              ))}
               {paid.canEdit ? (
                 <input id="tpaPaidFiles" type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} />
               ) : null}
@@ -414,7 +434,8 @@ export default function OpsTcPaymentAdvicePage() {
   }, [ctx?.fixtures]);
 
   const totals = useMemo(() => {
-    const sum = (rows) => rows.reduce((total, row) => total + num(row.amount), 0);
+    // Legacy rounds each section sum to 2 decimals before adding (P:567-571).
+    const sum = (rows) => Number(rows.reduce((total, row) => total + num(row.amount), 0).toFixed(2));
     const paid = (ctx?.paidRows || []).reduce((total, row) => total + num(row.pAmt), 0);
     const balance = num(form.invoicedAmt) - paid;
     const finalAmt = balance + sum(addRows) + sum(adjAddRows) - sum(adjSubRows) - sum(subRows);
@@ -595,8 +616,8 @@ export default function OpsTcPaymentAdvicePage() {
     fd.append('amountEx', values.amountEx || '');
     fd.append('paymentDate', values.paymentDate);
     fd.append('remarks', values.remarks);
-    fd.append('existingUpload', payment.paid.attachments || '');
-    fd.append('existingUploadName', payment.paid.attachmentsName || '');
+    fd.append('existingUpload', values.keptFiles);
+    fd.append('existingUploadName', values.keptNames);
     values.files.forEach((file) => fd.append('mul_file', file));
     await saveTcPaymentAdvicePaid(payment.paymentId, fd);
     setPaidModal(null);
@@ -1027,7 +1048,7 @@ export default function OpsTcPaymentAdvicePage() {
       ) : null}
 
       {paidModal ? (
-        <PaidModal payment={paidModal} onClose={() => setPaidModal(null)} onSubmit={(values) => submitPaid(paidModal, values)} />
+        <PaidModal key={paidModal.paymentId} payment={paidModal} onClose={() => setPaidModal(null)} onSubmit={(values) => submitPaid(paidModal, values)} />
       ) : null}
       {requestModal ? <RequestViewModal request={requestModal} onClose={() => setRequestModal(null)} /> : null}
     </div>

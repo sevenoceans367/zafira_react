@@ -363,7 +363,7 @@ export default function OpsTcHireStatementPage() {
               <div className={styles.stripControl}><Select value={form.shipOwner} options={opts(data.owners)} disabled={dis} label="Creating Company" onChange={(v) => set({ shipOwner: v })} /></div>
             </div>
             <div className={`${styles.stripCard} ${styles.bankStrip}`}>
-              <div className={styles.stripLabel}>Banking Details {balanceNeg ? '(company bank, balance below zero)' : '(owner bank)'}</div>
+              <div className={styles.stripLabel}>Banking Details</div>
               <div className={styles.stripControl}>
                 <Select
                   value={balanceNeg ? form.bankingDetailId : form.bankingId}
@@ -373,7 +373,6 @@ export default function OpsTcHireStatementPage() {
                   onChange={(v) => set(balanceNeg ? { bankingDetailId: v } : { bankingId: v })}
                 />
               </div>
-              {!balanceNeg && !data.vendorBanking.length ? <div className={styles.hint}>No banking details on file for {data.vendorName}. Create Banking Details on the vendor record.</div> : null}
             </div>
           </div>
           <div className={styles.sdRight}>
@@ -528,37 +527,28 @@ export default function OpsTcHireStatementPage() {
             </>
           )} />
         <div className={styles.totalStrip}><span className={styles.tsl}>Total Hire for this Inv ({cur})</span><span className={styles.tsv}>{money(calc.finalAmt)}</span></div>
-      </Card>
-
-      <Card num="6" title="Recoveries, Previous Statements and Balance">
-        <div className={styles.subhead}>Other recoveries (owner related costs)</div>
         {form.recoveries.length ? form.recoveries.map((r, i) => (
           <label key={r.key} className={styles.checkItem}>
             <input type="checkbox" checked={Boolean(r.checked)} disabled={dis} onChange={(e) => set({ recoveries: form.recoveries.map((x, j) => (j === i ? { ...x, checked: e.target.checked } : x)) })} />
             <span>{i + 1}. {r.description}</span><b style={{ marginLeft: 'auto' }}>{money(r.amount)}</b>
           </label>
-        )) : <div className={styles.muted}>No recoveries for this owner.</div>}
-        <div className={styles.subhead}>Previous statements</div>
+        )) : null}
         {form.prevStatements.length ? form.prevStatements.map((p, i) => (
           <label key={p.key} className={styles.checkItem}>
             <input type="checkbox" checked={Boolean(p.checked)} disabled={dis} onChange={(e) => set({ prevStatements: form.prevStatements.map((x, j) => (j === i ? { ...x, checked: e.target.checked } : x)) })} />
             <span>{p.invoiceNo}({p.invoiceDate}){p.identify === 'VC' ? ' - Spot' : ''}</span><b style={{ marginLeft: 'auto' }}>{money(p.pAmt)}</b>
           </label>
-        )) : <div className={styles.muted}>No approved statements yet.</div>}
-        <div className={styles.summaryTiles}>
-          <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Total Hire for this Inv ({cur})</div><div className={styles.tlVal}>{money(calc.finalAmt)}</div></div>
-          <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Balance ({cur})</div><div className={styles.tlVal}>{money(calc.balance)}</div></div>
-        </div>
+        )) : null}
+        <div className={styles.totalStrip}><span className={styles.tsl}>Balance({cur}) :</span><span className={styles.tsv}>{money(calc.balance)}</span></div>
         {calc.hasPrevAdj ? (
           <div className={styles.grid2}>
             <Field id="pa" label="Previous Adjustment" className={styles.field}><Input readOnly value={money(calc.previousAdjustment)} /></Field>
             <Field id="pap" label="Amount Payable (After Previous Adjustment)" className={styles.field}><Input readOnly value={money(calc.payableAfterPrevAdj)} /></Field>
           </div>
         ) : null}
-        {data.storedTotals ? <div className={styles.hint}>Stored: final {money(data.storedTotals.finalAmt)}, balance to owner {money(data.storedTotals.balanceToOwner)}</div> : null}
       </Card>
 
-      <Card num="7" title="Approvals">
+      <Card num="6" title="Approvals">
         <div className={styles.docsApprovalRight}>
           <div className={`${styles.field} ${styles.approverField}`}>
             <label className={styles.fieldLabel}>Level 1 Approver</label>
@@ -595,15 +585,14 @@ export default function OpsTcHireStatementPage() {
               </>
             ) : null}
           </div>
-          <div className={styles.hint}>Approval email to accounts and the ERP/JSON export are not ported.</div>
         </div>
       </Card>
 
-      <Card num="8" title="Saved Hire Statements" className={styles.historyBody}>
+      <Card num="7" title="Saved Hire Statements" className={styles.historyBody}>
         <div className={styles.tableWrap}>
           <table className={styles.historyTable}>
             <thead>
-              <tr><th>#</th><th>TC No.</th><th>Statement Date</th><th>Statement Type</th><th>Hire Statement No.</th><th>Hire Days / Hire From - To</th><th>Amount</th><th>PDF</th><th>JSON</th><th>Attachment</th><th>Payment Actioned</th><th>Open</th><th>Delete</th><th>Last Updated</th></tr>
+              <tr><th>#</th><th>TC No.</th><th>Statement Date</th><th>Statement Type</th><th>Hire Statement No.</th><th>Hire Days / Hire From - To</th><th>Amount</th><th>PDF</th><th>Attachment</th><th>Payment Actioned</th><th>Open</th><th>Delete</th><th>Last Updated</th></tr>
             </thead>
             <tbody>
               {data.existingInvoices.length ? data.existingInvoices.map((row, index) => (
@@ -616,7 +605,6 @@ export default function OpsTcHireStatementPage() {
                   <td>{row.hireDays}{row.periodLines.map((l) => <div key={l}>{l}</div>)}</td>
                   <td>{money(row.amount)}</td>
                   <td><Button size="sm" variant="outline" label="PDF" onClick={() => rowAction('pdf', row)} /></td>
-                  <td><span className={styles.muted} title="ERP/JSON export is not ported">Not ported</span></td>
                   <td>{row.uploadName || '-'}</td>
                   <td>{row.canPayment ? <Button size="sm" variant="primary" label={row.pAmt > 0 ? `Paid ${money(row.pAmt)}` : 'Payment Actioned'} onClick={() => rowAction('payment', row)} /> : '-'}</td>
                   <td>{row.canOpen ? <Button size="sm" variant="outline" label="Open" onClick={() => rowAction('reopen', row)} /> : '-'}</td>
@@ -624,7 +612,7 @@ export default function OpsTcHireStatementPage() {
                   <td>{[row.lastUpdatedBy, row.lastUpdatedAt].filter(Boolean).join(' - ') || '-'}</td>
                 </tr>
               )) : (
-                <tr><td colSpan={14} className={styles.historyEmpty}>Sorry , currently zero(0) records added.</td></tr>
+                <tr><td colSpan={13} className={styles.historyEmpty}>Sorry , currently zero(0) records added.</td></tr>
               )}
             </tbody>
           </table>

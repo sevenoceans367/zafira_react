@@ -7,6 +7,8 @@ import { createPortal } from 'react-dom';
 import { CardSelect, DmyDateInput } from '@bainbridge/shared-ui';
 import styles from './TcPages.module.css';
 
+export { normalizeCharteringTeam } from './tcRecapModel.js';
+
 export function XIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -164,17 +166,6 @@ export const OWNER_CHARTERER_OPTIONS = [
   { id: 'Charterer', name: 'Charterer' },
 ];
 
-/**
- * The 9 Bainbridge chartering teams (getCountyListForChartering, CHARTERING_PIC codes), as the TC lookups list them.
- * The one list for the TC Recap, the TC In popup, the calculate page and the worksheet.
- */
-const CHARTERING_TEAM_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
-
-export function normalizeCharteringTeam(value) {
-  const id = value == null ? '' : String(value).trim();
-  if (!id || id === '0' || !CHARTERING_TEAM_IDS.has(id)) return '';
-  return id;
-}
 
 export function TableCardSelect({
   options = [],

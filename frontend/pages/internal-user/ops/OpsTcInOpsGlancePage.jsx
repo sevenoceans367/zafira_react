@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  Button,
   EditIconButton,
   EditRecapIcon,
+  FilterField,
   LoadingOverlay,
+  TextInput,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
@@ -252,6 +255,7 @@ export default function OpsTcInOpsGlancePage() {
   const [voyageStatusRow, setVoyageStatusRow] = useState(null);
   const [widgetModal, setWidgetModal] = useState(null);
   const [savingSheet, setSavingSheet] = useState(false);
+  const [sheetModal, setSheetModal] = useState({ open: false, comId: '', sheetName: '' });
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const flashMsg = searchParams.get('msg');
   const flash = useTimedFlash(flashMsg != null && flashMsg !== '' ? FLASH[Number(flashMsg)] : null);
@@ -393,15 +397,35 @@ export default function OpsTcInOpsGlancePage() {
       });
       return;
     }
-    // Worksheet names are system-generated (SHEET 01, SHEET 02, ...) by the backend.
+    setSheetModal({ open: true, comId: row.comId, sheetName: '' });
+  };
+
+  const closeSheetModal = () => setSheetModal({ open: false, comId: '', sheetName: '' });
+
+  // Legacy sopf/in_ops_tc.php asks for a TC Sheet Name and rejects an empty one.
+  const handleCreateSheet = async () => {
+    const sheetName = String(sheetModal.sheetName || '').trim();
+    if (!sheetName) {
+      await alert({
+        title: 'Alert',
+        message: 'Please fill the file name',
+        confirmLabel: 'OK',
+      });
+      return;
+    }
     setSavingSheet(true);
     setError('');
     try {
-      await createOpsTcCostSheet(row.comId);
+      await createOpsTcCostSheet(sheetModal.comId, sheetName);
+      closeSheetModal();
       updateQuery({ msg: 4 });
       load();
     } catch (err) {
-      setError(err.message || 'Failed to create TC cost sheet.');
+      await alert({
+        title: 'Alert',
+        message: err.message || 'Failed to create TC cost sheet.',
+        confirmLabel: 'OK',
+      });
     } finally {
       setSavingSheet(false);
     }
@@ -792,6 +816,37 @@ export default function OpsTcInOpsGlancePage() {
                 ) : (
                   <div className={styles.widgetEmpty}>No matching fixtures on this page.</div>
                 )}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {sheetModal.open ? (
+          <div className={pageStyles.modalBackdrop} role="dialog" aria-modal="true">
+            <div className={pageStyles.modal}>
+              <div className={pageStyles.modalHeader}>
+                <h4>Add TC Worksheet</h4>
+                <button
+                  type="button"
+                  className={pageStyles.dangerIcon}
+                  onClick={closeSheetModal}
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
+              <p className={pageStyles.muted}>Please enter TC Worksheet Name and Submit</p>
+              <FilterField id="ops-tc-sheet-name" label="TC Worksheet Name">
+                <TextInput
+                  id="ops-tc-sheet-name"
+                  value={sheetModal.sheetName}
+                  onChange={(e) => setSheetModal((prev) => ({ ...prev, sheetName: e.target.value }))}
+                  placeholder="TC Worksheet Name"
+                />
+              </FilterField>
+              <div className={pageStyles.toolbarActions} style={{ marginTop: 12 }}>
+                <Button label={savingSheet ? 'Submitting…' : 'Submit'} onClick={handleCreateSheet} disabled={savingSheet} />
+                <Button variant="outline" label="Cancel" onClick={closeSheetModal} disabled={savingSheet} />
               </div>
             </div>
           </div>

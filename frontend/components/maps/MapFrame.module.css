@@ -1,0 +1,318 @@
+/* Shared frame for the full-page vessel maps (Vessels on Water, Open Vessels). */
+
+/* Full screen (useMapFullscreen): hide everything in the page column except the map page itself,
+   i.e. the page title row. The top bar and the sidebar are outside this column and stay. */
+:global(body.zafira-map-fullscreen .internal-user-shell > :not(.zafira-map-page)) {
+  display: none !important;
+}
+
+/* The map page fills the space under the page title row, edge to edge. */
+.page {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* No page gutter: the map starts right at the title row's divider (or the top bar in full screen). */
+.page:global(.zafira-page) {
+  margin: 0;
+  padding: 0;
+}
+
+/* The map's own box: narrow-map rules below follow its width, not the window's. */
+.frame {
+  container-type: inline-size;
+}
+
+/* Top-right row: the full screen button, plus the page's own controls while in full screen. */
+.toolbar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.toolbar > * {
+  pointer-events: auto;
+}
+
+.fullscreenBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px 0 11px;
+  border: 1px solid light-dark(#d8dce3, var(--dk-border));
+  border-radius: 8px;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#274670, var(--dk-blue-fg));
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(15, 25, 40, 0.16);
+}
+
+.fullscreenBtn:hover {
+  border-color: light-dark(#b9c3d3, var(--dk-border-strong));
+  background: light-dark(#f4f7fb, var(--dk-surface-2));
+}
+
+.fullscreenBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(39, 70, 112, 0.28), 0 2px 10px rgba(15, 25, 40, 0.16);
+}
+
+/* In full screen the button is the way out, so it is filled and stands out. */
+.fullscreenBtnOn,
+.fullscreenBtnOn:hover {
+  border-color: light-dark(#274670, var(--dk-blue-line));
+  background: #274670;
+  color: #fff;
+}
+
+.fullscreenBtnOn:hover {
+  background: #1d3759;
+}
+
+.fullscreenBtn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Vessel card: docked at the top right of the map (design review, Heading arrows mockup). */
+.card {
+  position: absolute;
+  top: 60px;
+  right: 12px;
+  z-index: 650;
+  width: 320px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 160px);
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+  border: 1px solid light-dark(#d8dce3, var(--dk-border));
+  border-radius: 12px;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#1b2733, var(--dk-text));
+  box-shadow: 0 12px 32px rgba(15, 25, 40, 0.24);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cardTitleBlock {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cardTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-family-heading, inherit);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: light-dark(#1b2733, var(--dk-text));
+  overflow-wrap: break-word;
+}
+
+.cardSubtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: light-dark(#57626f, var(--dk-text-2));
+}
+
+.cardClose {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: light-dark(#57626f, var(--dk-text-2));
+  cursor: pointer;
+}
+
+.cardClose:hover,
+.cardClose:focus-visible {
+  outline: none;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2733, var(--dk-text));
+}
+
+.cardSection {
+  margin-top: 12px;
+}
+
+.cardLabel {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: light-dark(#8a93a0, var(--dk-text-3));
+}
+
+/* Current leg: ring = start port, square = end port, as drawn on the map. */
+.legRows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legRow {
+  display: grid;
+  grid-template-columns: 14px 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.legMark {
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+}
+
+.legMarkStart {
+  border: 2.5px solid light-dark(#274670, var(--dk-blue-line));
+  border-radius: 50%;
+}
+
+.legMarkEnd {
+  border-radius: 2px;
+  background: #274670;
+}
+
+.legKey {
+  color: light-dark(#8a93a0, var(--dk-text-3));
+  font-size: 11.5px;
+}
+
+.legPort {
+  font-weight: 600;
+  color: light-dark(#1b2733, var(--dk-text));
+  overflow-wrap: break-word;
+}
+
+.facts {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.fact dt {
+  color: light-dark(#8a93a0, var(--dk-text-3));
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  color: light-dark(#1b2733, var(--dk-text));
+}
+
+.cardAction {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 0;
+  border: none;
+  border-radius: 8px;
+  background: #274670;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cardAction:hover {
+  background: #1d3759;
+}
+
+.cardAction:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(39, 70, 112, 0.3);
+}
+
+/* On a narrow map the toolbar with the page controls (full screen) would cover the Map Style switch
+   at the top left, so it drops to a second row and the card moves down with it. */
+@container (max-width: 720px) {
+  .toolbarWide {
+    top: 58px;
+  }
+}
+
+/* Phones keep the card along the bottom (media query below). */
+@container (min-width: 601px) and (max-width: 720px) {
+  .toolbarWide ~ .card {
+    top: 106px;
+  }
+}
+
+@media (max-width: 600px) {
+  .fullscreenLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .fullscreenBtn {
+    padding: 0 10px;
+  }
+
+  /* Phones: the card sits along the bottom instead of covering the top of a narrow map, above the
+     zoom buttons (Leaflet controls are at z-index 1000). */
+  .card {
+    z-index: 1001;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+    max-height: 55%;
+  }
+}

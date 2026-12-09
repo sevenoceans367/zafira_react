@@ -37,6 +37,7 @@
 }
 
 /* Map Style — top LHS overlay, no section card (Agent Portal segToggle) */
+/* One white pill, like the toolbar at the top right, so the label never sits on map text. */
 .mapStyleBar {
   position: absolute;
   top: 12px;
@@ -44,7 +45,12 @@
   z-index: 500;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  padding: 3px 3px 3px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: light-dark(#fff, var(--dk-surface));
+  box-shadow: 0 2px 10px rgba(15, 25, 40, 0.16);
   pointer-events: auto;
 }
 
@@ -53,16 +59,13 @@
   font-weight: 700;
   color: var(--text-mid);
   white-space: nowrap;
-  text-shadow: 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), var(--dk-border));
 }
 
 .segToggle {
   display: inline-flex;
-  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   overflow: hidden;
   background: light-dark(#fff, var(--dk-surface));
-  box-shadow: 0 2px 10px rgba(15, 25, 40, 0.12);
 }
 
 .segBtn {
@@ -86,23 +89,6 @@
 .segBtnActive:hover {
   background: var(--navy);
   color: #fff;
-}
-
-.introBar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  background: light-dark(#fff, var(--dk-surface));
-  border-bottom: 1px solid var(--line);
-  padding: 12px 20px 14px;
-  margin-bottom: 20px;
-}
-
-.introMain {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .headerTitleStack {
@@ -200,13 +186,11 @@
   display: block;
 }
 
-.legLinePreview,
-.legLineActive {
+.legLinePreview {
   pointer-events: none;
   stroke-linecap: round;
   stroke-dasharray: 2, 8;
 }
-
 
 .controlsRow {
   display: flex;
@@ -236,7 +220,6 @@
   text-transform: uppercase;
   color: var(--text-light);
 }
-
 
 .searchForm {
   flex: 1 1 240px;
@@ -467,48 +450,45 @@
   background: var(--green);
 }
 
+/* The map fills the page under the title row, edge to edge (components/maps/MapFrame). */
 .mapWrap {
   position: relative;
-  margin: 0 0 28px;
-  border-radius: var(--radius);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  background: light-dark(#e8eef5, var(--dk-surface-4));
+  background: light-dark(#93c5e8, var(--dk-blue-border));
 }
 
 .mapWrapDark {
-  border-color: light-dark(#1a2438, #1a2438); /* theme: fixed */
-  background: #0b1323;
+  background: #0d2540;
 }
 
+/* Night ops sea colour, shown while the basemap loads */
 .mapWrapDark .map,
 .mapWrapDark .map :global(.leaflet-container) {
-  background: #0b1323;
-}
-
-/* Flat navy ocean + light blue continents */
-.mapWrapDark :global(.tilesDarkNavy) {
-  filter: invert(1) hue-rotate(188deg) brightness(1.18) contrast(0.92) saturate(0.8);
+  background: #0d2540;
 }
 
 .mapWrapDark :global(.leaflet-control-attribution) {
   background: rgba(11, 19, 35, 0.72);
-  color: light-dark(#8a93a2, #8a93a2); /* theme: fixed */
+  color: #8a93a2; /* theme: fixed */
 }
 
 .mapWrapDark :global(.leaflet-control-attribution a) {
-  color: light-dark(#b8c0cc, #b8c0cc); /* theme: fixed */
+  color: #b8c0cc; /* theme: fixed */
 }
 
 .mapWrapDark :global(.leaflet-control-zoom) {
-  border-color: light-dark(#2a3650, #2a3650) !important; /* theme: fixed */
+  border-color: #2a3650 !important; /* theme: fixed */
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
 .mapWrapDark :global(.leaflet-control-zoom a) {
   background: #152038 !important;
   color: #e8ecf2 !important;
-  border-bottom-color: light-dark(#2a3650, #2a3650) !important; /* theme: fixed */
+  border-bottom-color: #2a3650 !important; /* theme: fixed */
 }
 
 .mapWrapDark :global(.leaflet-control-zoom a:hover) {
@@ -516,19 +496,22 @@
   color: #fff !important;
 }
 
-.mapWrapDark .mapStyleLabel {
-  color: light-dark(#c5cdd8, #c5cdd8); /* theme: fixed */
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-}
-
-.mapWrapDark .segToggle {
-  border-color: light-dark(#2a3650, #2a3650); /* theme: fixed */
+.mapWrapDark .mapStyleBar {
+  border-color: #2a3650; /* theme: fixed */
   background: #152038;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
+.mapWrapDark .mapStyleLabel {
+  color: #c5cdd8; /* theme: fixed */
+}
+
+.mapWrapDark .segToggle {
+  background: #152038;
+}
+
 .mapWrapDark .segBtn {
-  color: light-dark(#9aa3b2, #9aa3b2); /* theme: fixed */
+  color: #9aa3b2; /* theme: fixed */
 }
 
 .mapWrapDark .segBtn:hover {
@@ -542,38 +525,16 @@
   color: #fff;
 }
 
-.continentLabelWrap {
-  background: transparent !important;
-  border: none !important;
-}
-
-.continentLabel {
-  display: inline-block;
-  transform: translate(-50%, -50%);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-  text-shadow:
-    0 0 8px rgba(11, 19, 35, 0.9),
-    0 1px 2px rgba(0, 0, 0, 0.65);
-  opacity: 0.92;
-}
-
+/* Ocean first sea colour, shown while the basemap loads */
 .map {
+  flex: 1 1 auto;
   width: 100%;
-  height: 70vh;
-  min-height: 360px;
-  max-height: 80vh;
-  background: light-dark(#e8eef5, var(--dk-surface-4));
+  min-height: 0;
+  background: light-dark(#93c5e8, var(--dk-blue-border));
 }
 
 .map :global(.leaflet-container) {
-  background: light-dark(#e8eef5, var(--dk-surface-4));
+  background: light-dark(#93c5e8, var(--dk-blue-border));
   font-family: inherit;
 }
 
@@ -608,83 +569,6 @@
   background: var(--field-grey) !important;
 }
 
-/* Leaflet divIcon root — strip default white box */
-.pinIconRoot {
-  background: transparent !important;
-  border: none !important;
-  overflow: visible !important;
-}
-
-.vesselPin {
-  position: relative;
-  display: block;
-  width: 28px;
-  height: 36px;
-  cursor: pointer;
-}
-
-.pinIcon {
-  position: absolute;
-  left: 1px;
-  top: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: var(--navy);
-  border: 2px solid light-dark(#fff, var(--dk-surface));
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  transition: background 0.15s ease;
-}
-
-.pinIconImg {
-  width: 15px;
-  height: 15px;
-  object-fit: contain;
-  transform: rotate(45deg);
-  display: block;
-  pointer-events: none;
-  /* Orange/yellow asset → white glyph */
-  filter: brightness(0) invert(1);
-}
-
-.pinLabel {
-  position: absolute;
-  top: 38px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 10px;
-  color: light-dark(var(--navy), var(--dk-blue-fg));
-  background: light-dark(#fff, var(--dk-surface));
-  padding: 2px 7px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vesselPin:hover .pinIcon,
-.vesselPinActive .pinIcon {
-  background: var(--orange);
-}
-
-.vesselPin:hover .pinLabel,
-.vesselPinActive .pinLabel {
-  color: light-dark(var(--orange), var(--dk-orange-fg));
-  border-color: var(--orange-line);
-}
-
 .fleetBadge {
   display: inline-flex;
   align-items: center;
@@ -698,69 +582,6 @@
   border-radius: 999px;
   padding: 2px 8px;
   margin-left: 8px;
-}
-
-.bubble {
-  position: absolute;
-  z-index: 650;
-  width: 240px;
-  max-width: calc(100% - 24px);
-  --bubble-arrow-shift: 0px;
-  transform: translate(-50%, calc(-100% - 34px));
-  background: light-dark(#fff, var(--dk-surface));
-  border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-  padding: 12px 13px;
-  pointer-events: auto;
-  overflow: hidden;
-}
-
-.bubble::after {
-  content: '';
-  position: absolute;
-  left: calc(50% + var(--bubble-arrow-shift));
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  background: light-dark(#fff, var(--dk-surface));
-  border-right: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-strong);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.bubbleBelow {
-  transform: translate(-50%, 18px);
-}
-
-.bubbleBelow::after {
-  top: -7px;
-  bottom: auto;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 1px solid var(--line-strong);
-  border-top: 1px solid var(--line-strong);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.bubbleTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.bubbleVessel {
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 12.5px;
-  color: var(--text-dark);
-  line-height: 1.25;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .contractChip {
@@ -803,27 +624,6 @@
   background: light-dark(#f1f2f4, var(--dk-surface-3));
   color: light-dark(#5b6472, var(--dk-text-2));
   border: 1px solid light-dark(#d8dce3, var(--dk-border));
-}
-
-.bubbleLegLabel {
-  margin: 0 0 4px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-light);
-}
-
-.bubbleLeg {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-mid);
-  margin-bottom: 9px;
-  min-width: 0;
 }
 
 .tag {
@@ -944,51 +744,6 @@
   font-size: 9px;
   color: var(--text-light);
   line-height: 1.25;
-}
-
-.bubbleMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.bubbleMetaRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-}
-
-.bubbleMetaRow span:first-child {
-  color: var(--text-light);
-}
-
-.bubbleMetaRow span:last-child {
-  color: var(--text-dark);
-  font-weight: 600;
-  text-align: right;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.btnDetails {
-  display: block;
-  width: 100%;
-  text-align: center;
-  font-weight: 700;
-  font-size: 11.5px;
-  color: #fff;
-  background: var(--navy);
-  border: none;
-  border-radius: 999px;
-  padding: 7px 0;
-  cursor: pointer;
-}
-
-.btnDetails:hover {
-  background: #1d3759;
 }
 
 .scrim {
@@ -1389,13 +1144,24 @@
 }
 
 @media (max-width: 768px) {
-  .introBar {
-    flex-direction: column;
-    align-items: stretch;
+  .mapWrap {
+    min-height: 360px;
   }
+}
 
-  .map {
-    height: 55vh;
-    min-height: 280px;
-  }
+/* Vessel card (components/maps/MapFrame): the metrics and agent blocks get card-sized type. */
+.cardMetrics {
+  margin: 14px 0 0;
+}
+
+.cardMetrics .bmetricLabel {
+  font-size: 10.5px;
+}
+
+.cardMetrics .bmetricValue {
+  font-size: 16px;
+}
+
+.cardAgent {
+  margin: 10px 0 0;
 }

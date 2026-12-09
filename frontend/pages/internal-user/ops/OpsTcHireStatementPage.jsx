@@ -136,7 +136,7 @@ function LineRows({ title, rows, setRows, orc, disabled, adjustment, fixtures, v
             {adjustment ? (
               <>
                 <div style={{ minWidth: 130 }}><Select value={row.fixtureNo} options={opts(fixtures)} disabled={disabled} label="Fixture" onChange={(v) => up({ fixtureNo: v, vessel: fixtureVessel.get(String(v)) || '' })} /></div>
-                <div style={{ minWidth: 130 }}><Select value={row.vessel} options={opts(vessels)} disabled={disabled} label="Vessel" onChange={(v) => up({ vessel: v })} /></div>
+                <div style={{ minWidth: 130 }}><Select value={row.vessel} options={opts((vessels || []).filter((v) => String(v.id) === (fixtureVessel.get(String(row.fixtureNo)) || '-') || String(v.id) === String(row.vessel)))} disabled={disabled} label="Vessel" onChange={(v) => up({ vessel: v })} /></div>
               </>
             ) : null}
             <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} placeholder="Description..." value={row.description} disabled={disabled} onChange={(e) => up({ description: e.target.value })} />

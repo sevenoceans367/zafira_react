@@ -76,6 +76,18 @@
   cursor: not-allowed;
 }
 
+/* The Spot Payable / On Hold switch with the TC pages' longer option texts. */
+.root .statusWide {
+  width: 360px;
+  max-width: 100%;
+}
+
+.root .statusWide button {
+  white-space: nowrap;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
 /* Negative totals on the dark navy tile: a light red that stays readable. */
 .root .negOnDark {
   color: #ffb4b4 !important;

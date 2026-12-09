@@ -196,7 +196,7 @@ export default function OpsTcOtherInvoiceView({ vm }) {
 
           <Card num="1" title="Invoice Details">
             <div className={fi.grid3}>
-              <FormSelect id="shipOwner" label="Invoicing Company" required value={form.shipOwner} options={ownerOptions} onChange={(value) => updateField('shipOwner', value)} />
+              <FormSelect id="shipOwner" label="Owner" required value={form.shipOwner} options={ownerOptions} onChange={(value) => updateField('shipOwner', value)} />
               <FormSelect id="invType" label="Invoice Type" required value={form.invType} options={invTypeOptions} onChange={(value) => updateField('invType', value)} />
               <TextField id="atten" label="Attn" required value={form.atten} onChange={(value) => updateField('atten', value)} />
             </div>
@@ -243,6 +243,7 @@ export default function OpsTcOtherInvoiceView({ vm }) {
                 key={section.title}
                 {...section}
                 multiline
+                addLabel="Add row"
                 costOptions={costOptions}
                 fixtureOptions={fixtureOptions}
                 vesselOptionsFor={vesselOptionsFor}
@@ -256,35 +257,32 @@ export default function OpsTcOtherInvoiceView({ vm }) {
 
           <Card num="4" title="Tax">
             <TaxApplySwitch
+              label="GST/VAT Applicable"
               applicable={taxEnabled}
               gst={gstMode}
               onApplicable={(on) => updateField('taxApplicable', on ? '1' : '2')}
               onType={(type) => updateField('gstVat', String(type))}
             />
             {taxEnabled && gstMode ? (
-              <div className={`${fi.grid3} ${fi.mt14}`}>
+              <div className={`${fi.grid4} ${fi.mt14}`}>
                 {[
-                  ['sgstPercent', 'SGST %', totals.sgstAmount, sgstCgstLocked],
-                  ['cgstPercent', 'CGST %', totals.cgstAmount, sgstCgstLocked],
-                  ['igstPercent', 'IGST %', totals.igstAmount, igstLocked],
-                ].map(([key, label, taxAmount, locked]) => (
-                  <Field key={key} id={key} label={label} className={fi.field}>
-                    <div className={tc.taxPair}>
-                      <input id={key} className={fi.input} value={form[key] || ''} readOnly={locked} onChange={(event) => updateGst(key, event.target.value)} />
-                      <input className={`${fi.input} ${negClass(taxAmount)}`} readOnly aria-label={`${label} amount`} value={amount(taxAmount)} />
-                    </div>
-                  </Field>
+                  ['sgst', 'SGST', totals.sgstAmount, sgstCgstLocked],
+                  ['cgst', 'CGST', totals.cgstAmount, sgstCgstLocked],
+                  ['igst', 'IGST', totals.igstAmount, igstLocked],
+                ].map(([key, name, taxAmount, locked]) => (
+                  <React.Fragment key={key}>
+                    <Field id={`${key}Percent`} label={`${name} %`} className={fi.field}>
+                      <input id={`${key}Percent`} className={fi.input} value={form[`${key}Percent`] || ''} readOnly={locked} onChange={(event) => updateGst(`${key}Percent`, event.target.value)} />
+                    </Field>
+                    <TextField id={`${key}Amount`} label={`${name} Amt`} value={amount(taxAmount)} readOnly />
+                  </React.Fragment>
                 ))}
               </div>
             ) : null}
             {taxEnabled && !gstMode ? (
-              <div className={`${fi.grid3} ${fi.mt14}`}>
-                <Field id="vatPercent" label="VAT %" className={fi.field}>
-                  <div className={tc.taxPair}>
-                    <input id="vatPercent" className={fi.input} value={form.vatPercent || ''} onChange={(event) => updateField('vatPercent', event.target.value)} />
-                    <input className={`${fi.input} ${negClass(totals.vatAmount)}`} readOnly aria-label="VAT amount" value={amount(totals.vatAmount)} />
-                  </div>
-                </Field>
+              <div className={`${fi.grid4} ${fi.mt14}`}>
+                <TextField id="vatPercent" label="VAT %" value={form.vatPercent} onChange={(value) => updateField('vatPercent', value)} />
+                <TextField id="vatAmount" label="VAT Amt" value={amount(totals.vatAmount)} readOnly />
               </div>
             ) : null}
           </Card>

@@ -612,8 +612,8 @@ export default function OpsTcHireStatementPage() {
           <div className={styles.docsApprovalRight}>
           {auth.approver2 ? (
             <div>
-              <div className={styles.frLabel}>Payment Status</div>
-              <PaymentStatusSwitch value={form.paymentStatus} disabled={dis} payableTitle="Payment Payable" holdTitle="Payment Hold" onChange={(v) => set({ paymentStatus: v })} />
+              <div className={styles.frLabel}>Payment</div>
+              <PaymentStatusSwitch value={form.paymentStatus} disabled={dis} payableLabel="Payment Payable" holdLabel="Payment Hold" onChange={(v) => set({ paymentStatus: v })} />
             </div>
           ) : null}
           <div className={`${styles.field} ${styles.approverField}`}>

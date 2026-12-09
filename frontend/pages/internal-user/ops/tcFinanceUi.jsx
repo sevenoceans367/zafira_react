@@ -27,34 +27,33 @@ export function RouteChips({ cls, ports }) {
 }
 
 /**
- * Spot "Payable | On Hold" switch (Freight Invoice / Request Port Cost). Values are the saved
- * payment_status codes. With no value yet neither side is highlighted, like the radios it replaces.
+ * Spot "Payable | On Hold" switch (Freight Invoice / Request Port Cost) carrying each page's own
+ * option texts. Values are the saved payment_status codes. With no value yet neither side is
+ * highlighted, like the radios it replaces.
  */
-export function PaymentStatusSwitch({ value, onChange, disabled = false, payableTitle, holdTitle }) {
+export function PaymentStatusSwitch({ value, onChange, disabled = false, payableLabel, holdLabel }) {
   const hold = value === 'payment_hold';
   const payable = value === 'payment_payable';
   return (
-    <div className={[fi.statusToggle, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
+    <div className={[fi.statusToggle, tc.statusWide, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
       {hold || payable ? <div className={fi.stThumb} /> : null}
       <button
         type="button"
         className={`${fi.stOpt} ${payable ? fi.stActive : ''}`}
         aria-pressed={payable}
-        title={payableTitle}
         disabled={disabled}
         onClick={() => onChange('payment_payable')}
       >
-        Payable
+        {payableLabel}
       </button>
       <button
         type="button"
         className={`${fi.stOpt} ${hold ? fi.stActive : ''}`}
         aria-pressed={hold}
-        title={holdTitle}
         disabled={disabled}
         onClick={() => onChange('payment_hold')}
       >
-        On Hold
+        {holdLabel}
       </button>
     </div>
   );
@@ -116,20 +115,20 @@ export function OvalToggle({ cls, on, onToggle, label, disabled = false, childre
 }
 
 /**
- * Spot Freight Invoice "Apply GST or VAT": a Yes / No switch plus a GST | VAT segmented control.
- * onApplicable(true | false); onType(1 = GST, 2 = VAT).
+ * Spot Freight Invoice GST / VAT block: a Yes / No switch plus a GST | VAT segmented control,
+ * under the page's own label. onApplicable(true | false); onType(1 = GST, 2 = VAT).
  */
-export function TaxApplySwitch({ applicable, gst, disabled = false, onApplicable, onType }) {
+export function TaxApplySwitch({ label, applicable, gst, disabled = false, onApplicable, onType }) {
   return (
     <div className={fi.applyBlock}>
-      <div className={fi.applyLabel}>Apply GST or VAT</div>
+      <div className={fi.applyLabel}>{label}</div>
       <div className={fi.applyRow}>
         <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
           <button
             type="button"
             className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}
             aria-pressed={applicable}
-            aria-label="Apply GST or VAT"
+            aria-label={label}
             disabled={disabled}
             onClick={() => onApplicable(!applicable)}
           >
@@ -175,11 +174,12 @@ export function RowSelect({ value, options, onChange, label }) {
 /**
  * Spot Request Port Cost adjustment rows: ADD / LESS tag, column heads, one grid row per line.
  * `costKey` names the row's cost-type field (costType or orcId). `multiline` keeps a page's
- * description box as it was: a text area (Other Invoice) or a one-line input (Payment Advice).
+ * description box as it was: a text area (Other Invoice) or a one-line input (Payment Advice);
+ * `addLabel` keeps the page's add-row button text.
  */
 export function LineSection({
   tag, title, rows, costKey = 'costType', costOptions, fixtureOptions = [], vesselOptionsFor, adjustment = false,
-  onFixture, onAdd, onRemove, onUpdate, multiline = false,
+  onFixture, onAdd, onRemove, onUpdate, multiline = false, addLabel,
 }) {
   const rowClass = `${rpc.adjRow} ${adjustment ? rpc.adjRowFull : rpc.adjRowSimple} ${tc.lineRow}`;
   return (
@@ -234,7 +234,7 @@ export function LineSection({
         </div>
       ))}
       <div className={rpc.adjAddRow}>
-        <RowAddButton title="Add row" aria-label={`Add ${title} row`} onClick={onAdd} />
+        <RowAddButton label={addLabel} aria-label={`Add ${title} row`} onClick={onAdd} />
       </div>
     </div>
   );

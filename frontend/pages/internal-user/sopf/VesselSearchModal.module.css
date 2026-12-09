@@ -11,7 +11,7 @@
 
 .modal {
   width: min(100%, 420px);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 12px;
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
   overflow: hidden;
@@ -51,7 +51,7 @@
   max-height: 180px;
   overflow: auto;
   padding: 8px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 8px;
 }
 

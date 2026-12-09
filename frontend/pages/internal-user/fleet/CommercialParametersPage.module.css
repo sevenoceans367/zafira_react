@@ -19,9 +19,9 @@
 .error {
   margin-bottom: 16px;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: var(--font-size-body, 12px);
 }
 
@@ -31,24 +31,24 @@
   font-family: var(--font-family-heading);
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-primary, #175c84);
+  color: light-dark(var(--color-primary, #175c84), var(--dk-blue-fg));
 }
 
 .section {
   margin-bottom: 20px;
   border: 1px solid var(--color-border, #e5e7eb);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .sectionTitle {
   margin: 0;
   padding: 12px 16px;
   border-bottom: 1px solid var(--color-border, #e5e7eb);
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   font-family: var(--font-family-heading);
   font-size: var(--font-size-highlight, 14px);
   font-weight: 600;
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .sectionBody {
@@ -71,7 +71,7 @@
 .field label {
   font-size: 11px;
   font-weight: 600;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
 }
 
 .cardSelect {
@@ -117,21 +117,21 @@
 }
 
 .table thead th {
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   font-size: var(--font-size-small, 11px);
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
   border-bottom: 1px solid var(--color-border, #e5e7eb);
 }
 
 .table tbody tr:nth-child(even) {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .table tbody tr:hover {
-  background: #f0f7ff;
+  background: light-dark(#f0f7ff, var(--dk-blue-bg));
 }
 
 .table thead .groupHeader {
@@ -149,7 +149,7 @@
 .iconButton {
   border: none;
   background: transparent;
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
   font-size: 20px;
   line-height: 1;
   cursor: pointer;

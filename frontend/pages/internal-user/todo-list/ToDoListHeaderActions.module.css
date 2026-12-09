@@ -63,9 +63,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
-  border: 1.5px solid #d8dce3;
-  color: #57626f;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1.5px solid light-dark(#d8dce3, var(--dk-border));
+  color: light-dark(#57626f, var(--dk-text-2));
   border-radius: 8px;
   width: 36px;
   height: 36px;
@@ -83,18 +83,18 @@
 
 .filterBtn:hover,
 .filterBtnOn {
-  border-color: #274670;
-  color: #274670;
+  border-color: light-dark(#274670, var(--dk-blue-line));
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .filterBtnOn {
-  background: #e6eaf1;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
 }
 
 .filterPanel {
   width: 300px;
-  background: #fff;
-  border: 1px solid #d8dce3;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#d8dce3, var(--dk-border));
   border-radius: 12px;
   box-shadow: 0 16px 36px rgba(20, 30, 50, 0.14);
   padding: 16px;
@@ -108,7 +108,7 @@
   display: block;
   font-size: 10.5px;
   font-weight: 700;
-  color: #8a93a0;
+  color: light-dark(#8a93a0, var(--dk-text-3));
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin-bottom: 5px;
@@ -117,18 +117,18 @@
 .fpField select {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid #dee1e6;
+  border: 1px solid light-dark(#dee1e6, var(--dk-border));
   border-radius: 8px;
-  background: #f8f9fa;
+  background: light-dark(#f8f9fa, var(--dk-surface-2));
   font-size: 12.5px;
   font-family: inherit;
-  color: #1b2733;
+  color: light-dark(#1b2733, var(--dk-text));
 }
 
 .fpField select:focus {
   outline: none;
   border-color: #f4652c;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .fpActions {
@@ -150,14 +150,14 @@
 }
 
 .fpBtnOutline {
-  background: #fff;
-  border: 1.5px solid #d8dce3;
-  color: #57626f;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1.5px solid light-dark(#d8dce3, var(--dk-border));
+  color: light-dark(#57626f, var(--dk-text-2));
 }
 
 .fpBtnNavy {
   background: #274670;
-  border: 1.5px solid #274670;
+  border: 1.5px solid light-dark(#274670, var(--dk-blue-line));
   color: #fff;
 }
 
@@ -199,7 +199,7 @@
   gap: 5px;
   font-size: 11.5px;
   font-weight: 700;
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;

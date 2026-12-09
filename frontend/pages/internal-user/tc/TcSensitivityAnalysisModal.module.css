@@ -27,7 +27,7 @@
   font-size: 10px;
   line-height: 1.3;
   font-weight: 600;
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
   white-space: normal;
   text-align: center;
 }

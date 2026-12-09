@@ -1,5 +1,5 @@
 .titleMuted {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 500;
 }
 
@@ -7,35 +7,35 @@
   margin-bottom: 16px;
   padding: 12px 14px;
   font-size: 12px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   border-radius: 6px;
 }
 
 .page {
   position: relative;
   --navy: #274670;
-  --navy-tint: #e6eaf1;
-  --navy-tint-strong: #d3dae7;
+  --navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
+  --navy-tint-strong: light-dark(#d3dae7, var(--dk-surface-5));
   --orange: #f4652c;
-  --orange-tint: #fdece4;
-  --orange-tint-strong: #fbd9c9;
+  --orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
+  --orange-tint-strong: light-dark(#fbd9c9, var(--dk-orange-bg));
   --teal: #14919b;
-  --teal-tint: #e3f4f4;
-  --teal-tint-strong: #c6e8e9;
-  --grey-accent: #5b6472;
-  --grey-tint: #eef0f3;
-  --grey-tint-strong: #dfe2e7;
-  --line: #eceef2;
-  --line-strong: #dfe2e7;
-  --text-dark: #1b2430;
-  --text-mid: #5b6472;
-  --text-light: #8a93a2;
+  --teal-tint: light-dark(#e3f4f4, var(--dk-teal-bg));
+  --teal-tint-strong: light-dark(#c6e8e9, var(--dk-teal-bg));
+  --grey-accent: light-dark(#5b6472, var(--dk-text-2));
+  --grey-tint: light-dark(#eef0f3, var(--dk-surface-3));
+  --grey-tint-strong: light-dark(#dfe2e7, var(--dk-surface-4));
+  --line: light-dark(#eceef2, var(--dk-border));
+  --line-strong: light-dark(#dfe2e7, var(--dk-border));
+  --text-dark: light-dark(#1b2430, var(--dk-text));
+  --text-mid: light-dark(#5b6472, var(--dk-text-2));
+  --text-light: light-dark(#8a93a2, var(--dk-text-3));
   --num-grey: #2b3444;
-  --field-grey: #f1f2f4;
-  --green-tint: #e8f8ec;
-  --red-tint: #fdecea;
+  --field-grey: light-dark(#f1f2f4, var(--dk-surface-3));
+  --green-tint: light-dark(#e8f8ec, var(--dk-green-bg));
+  --red-tint: light-dark(#fdecea, var(--dk-red-bg));
 }
 
 .hcardGrid {
@@ -65,22 +65,22 @@
 }
 
 .hcardRev {
-  background: linear-gradient(135deg, #e3f4f4 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--teal-tint-strong);
 }
 
 .hcardCost {
-  background: linear-gradient(135deg, #fdece4 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#fdece4, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--orange-tint-strong);
 }
 
 .hcardPnl {
-  background: linear-gradient(135deg, #e8f8ec 0%, #ffffff 65%);
-  border-color: #bfe9c9;
+  background: linear-gradient(135deg, light-dark(#e8f8ec, var(--dk-green-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#bfe9c9, var(--dk-green-border));
 }
 
 .hcardMargin {
-  background: linear-gradient(135deg, #e6eaf1 0%, #ffffff 65%);
+  background: linear-gradient(135deg, light-dark(#e6eaf1, var(--dk-surface-4)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
   border-color: var(--navy-tint-strong);
 }
 
@@ -103,7 +103,7 @@
 }
 
 .hcardRev .hcardIcon {
-  background: linear-gradient(135deg, #5fc7cd, var(--teal));
+  background: linear-gradient(135deg, light-dark(#5fc7cd, var(--dk-teal-border)), var(--teal));
 }
 
 .hcardCost .hcardIcon {
@@ -140,12 +140,12 @@
 
 .hcardDeltaUp {
   background: var(--green-tint);
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .hcardDeltaDown {
   background: var(--red-tint);
-  color: #b4291f;
+  color: light-dark(#b4291f, var(--dk-red-fg));
 }
 
 .hcardLabel {
@@ -161,11 +161,11 @@
   font-weight: 700;
   font-size: 29px;
   line-height: 1;
-  color: var(--num-grey);
+  color: light-dark(var(--num-grey), var(--dk-blue-fg));
 }
 
 .splitCard {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 18px 20px;
@@ -241,7 +241,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px 18px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line);
   border-bottom: none;
   border-radius: 14px 14px 0 0;
@@ -270,7 +270,7 @@
   height: 32px;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   color: var(--text-mid);
   cursor: pointer;
   flex: none;
@@ -299,7 +299,7 @@
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   box-shadow: 0 10px 26px rgba(20, 30, 50, 0.14);
@@ -355,7 +355,7 @@
   font-size: 12px;
   font-weight: 700;
   color: var(--text-mid);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   cursor: pointer;
   font-family: inherit;
   white-space: nowrap;
@@ -415,7 +415,7 @@
 .colPickerReset {
   border: none;
   background: none;
-  color: var(--navy);
+  color: light-dark(var(--navy), var(--dk-blue-fg));
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -424,7 +424,7 @@
 }
 
 .tableCard {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--line);
   border-radius: 0 0 14px 14px;
   overflow: hidden;
@@ -446,7 +446,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-light);
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 12px 14px;
   border-bottom: 1px solid var(--line-strong);
   white-space: nowrap;
@@ -466,7 +466,7 @@
 }
 
 .grid tbody tr:hover {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .cellNum {
@@ -579,12 +579,12 @@
 
 .typeChipSpot {
   background: var(--orange-tint);
-  color: var(--orange);
+  color: light-dark(var(--orange), var(--dk-orange-fg));
 }
 
 .typeChipTc {
   background: var(--teal-tint);
-  color: var(--teal);
+  color: light-dark(var(--teal), var(--dk-teal-fg));
 }
 
 .statusPill {
@@ -599,7 +599,7 @@
 
 .statusActual {
   background: var(--green-tint);
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .statusEstimated {
@@ -621,12 +621,12 @@
 }
 
 .netPos {
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
   font-weight: 700;
 }
 
 .netNeg {
-  color: #b4291f;
+  color: light-dark(#b4291f, var(--dk-red-fg));
   font-weight: 700;
 }
 

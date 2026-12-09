@@ -1,26 +1,26 @@
 .page {
   --fi-navy: #274670;
-  --fi-navy-tint: #e6eaf1;
-  --fi-navy-tint-strong: #d3dae7;
+  --fi-navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
+  --fi-navy-tint-strong: light-dark(#d3dae7, var(--dk-surface-5));
   --fi-navy-line: #8fa1c2;
   --fi-navy-dark: #1b3358;
   --fi-orange: #f4652c;
-  --fi-orange-tint: #fdece4;
-  --fi-orange-line: #f7a47d;
+  --fi-orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
+  --fi-orange-line: light-dark(#f7a47d, var(--dk-orange-border));
   --fi-blue: #3b82f6;
-  --fi-blue-tint: #eaf1fe;
-  --fi-green-tint: #e8f8ec;
+  --fi-blue-tint: light-dark(#eaf1fe, var(--dk-blue-bg));
+  --fi-green-tint: light-dark(#e8f8ec, var(--dk-green-bg));
   --fi-red: #ff3b30;
-  --fi-red-tint: #ffeceb;
-  --fi-page-bg: #f4f5f7;
-  --fi-line: #eceef2;
-  --fi-line-strong: #d8dce3;
-  --fi-text-dark: #1b2733;
-  --fi-num-grey: #454c54;
-  --fi-text-mid: #57626f;
-  --fi-text-light: #8a93a0;
-  --fi-field-grey: #f8f9fa;
-  --fi-field-grey-border: #dee1e6;
+  --fi-red-tint: light-dark(#ffeceb, var(--dk-red-bg));
+  --fi-page-bg: light-dark(#f4f5f7, var(--dk-surface-3));
+  --fi-line: light-dark(#eceef2, var(--dk-border));
+  --fi-line-strong: light-dark(#d8dce3, var(--dk-border));
+  --fi-text-dark: light-dark(#1b2733, var(--dk-text));
+  --fi-num-grey: light-dark(#454c54, var(--dk-text));
+  --fi-text-mid: light-dark(#57626f, var(--dk-text-2));
+  --fi-text-light: light-dark(#8a93a0, var(--dk-text-3));
+  --fi-field-grey: light-dark(#f8f9fa, var(--dk-surface-2));
+  --fi-field-grey-border: light-dark(#dee1e6, var(--dk-border));
   position: relative;
   width: 100%;
   max-width: 100%;
@@ -37,7 +37,7 @@
   outline: 2px solid #dc2626;
   outline-offset: 3px;
   border-radius: 8px;
-  background: #fef2f2;
+  background: light-dark(#fef2f2, var(--dk-red-bg));
 }
 
 .pageHead {
@@ -63,7 +63,7 @@
   height: 32px;
   border-radius: 9px;
   background: var(--fi-navy-tint);
-  color: var(--fi-navy);
+  color: light-dark(var(--fi-navy), var(--dk-blue-fg));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -102,7 +102,7 @@
   padding: 4px 11px;
   border-radius: 999px;
   background: var(--fi-orange-tint);
-  color: var(--fi-orange);
+  color: light-dark(var(--fi-orange), var(--dk-orange-fg));
   font-size: 11px;
   font-weight: 700;
 }
@@ -122,7 +122,7 @@
 }
 
 .card {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--fi-line);
   border-radius: 12px;
   padding: 20px 22px;
@@ -151,7 +151,7 @@
   height: 22px;
   border-radius: 6px;
   background: var(--fi-orange-tint);
-  color: var(--fi-orange);
+  color: light-dark(var(--fi-orange), var(--dk-orange-fg));
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -228,7 +228,7 @@
 }
 
 .req {
-  color: var(--fi-red);
+  color: light-dark(var(--fi-red), var(--dk-red-fg));
 }
 
 .field :global(input),
@@ -261,7 +261,7 @@
 .textarea:focus {
   outline: none;
   border-color: var(--fi-orange);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .readonly :global(input),
@@ -346,7 +346,7 @@
 .autoTag {
   font-size: 8.5px;
   font-weight: 700;
-  color: var(--fi-blue);
+  color: light-dark(var(--fi-blue), var(--dk-blue-fg));
   background: var(--fi-blue-tint);
   padding: 1px 7px;
   border-radius: 999px;
@@ -401,7 +401,7 @@
   padding: 9px 11px;
   border: 1.5px solid var(--fi-line-strong);
   border-radius: 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   font-size: 12.5px;
   font-weight: 600;
   color: var(--fi-text-dark);
@@ -449,7 +449,7 @@
   width: 38px;
   height: 22px;
   border-radius: 999px;
-  background: #d8dce3;
+  background: light-dark(#d8dce3, var(--dk-surface-5));
   cursor: pointer;
   flex: none;
   border: 0;
@@ -468,7 +468,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 1px 3px rgba(20, 20, 40, 0.25);
   transition: left 0.15s ease;
 }
@@ -513,18 +513,18 @@
 }
 
 .segDisabled {
-  background: #edeef1;
+  background: light-dark(#edeef1, var(--dk-surface-4));
   pointer-events: none;
 }
 
 .segDisabled .segOpt {
-  color: #aeb3bd;
+  color: light-dark(#aeb3bd, var(--dk-text-3));
   cursor: not-allowed;
 }
 
 .segDisabled .segActive {
   background: none;
-  color: #aeb3bd;
+  color: light-dark(#aeb3bd, var(--dk-text-3));
 }
 
 .statusToggle {
@@ -622,12 +622,12 @@
 
 .adjTagAdd {
   background: var(--fi-green-tint);
-  color: #0b7a28;
+  color: light-dark(#0b7a28, var(--dk-green-fg));
 }
 
 .adjTagLess {
   background: var(--fi-red-tint);
-  color: #b4291f;
+  color: light-dark(#b4291f, var(--dk-red-fg));
 }
 
 .adjSublabel {
@@ -739,7 +739,7 @@
   flex-shrink: 0;
   margin-bottom: -18px; /* cancel .page gap so title sits on the sticky card */
   padding: 18px 22px 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--fi-line);
   border-bottom: none;
   border-radius: 12px 12px 0 0;
@@ -757,7 +757,7 @@
   border: 1px solid var(--fi-line);
   border-top: none;
   box-shadow: none;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   /* Flex item must not shrink; sticky needs room within .page */
   flex-shrink: 0;
   align-self: stretch;
@@ -774,7 +774,7 @@
   border-bottom-color: transparent !important;
   padding-top: 14px;
   box-shadow:
-    0 -1px 0 rgba(27, 39, 51, 0.06),
+    0 -1px 0 light-dark(rgba(27, 39, 51, 0.06), rgba(255, 255, 255, 0.08)),
     0 -8px 24px rgba(27, 39, 51, 0.16),
     0 -16px 40px rgba(27, 39, 51, 0.1) !important;
 }
@@ -819,7 +819,7 @@
 }
 
 .tileOrange .stLabel {
-  color: #b84b1e;
+  color: light-dark(#b84b1e, var(--dk-orange-fg));
   opacity: 1;
 }
 
@@ -835,7 +835,7 @@
 }
 
 .tileOrange .stValue {
-  color: var(--fi-orange);
+  color: light-dark(var(--fi-orange), var(--dk-orange-fg));
 }
 
 .tileGrey .stValue {
@@ -874,7 +874,7 @@
 }
 
 .dzBrowse {
-  color: var(--fi-blue);
+  color: light-dark(var(--fi-blue), var(--dk-blue-fg));
   font-weight: 700;
   cursor: pointer;
 }
@@ -928,13 +928,13 @@
 .sendApprovalBtn {
   background: rgba(244, 101, 44, 0.2);
   border-color: #f4652c;
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .sendApprovalBtn:hover:not(:disabled) {
   background: rgba(244, 101, 44, 0.35);
   border-color: #f4652c;
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .tableWrap {
@@ -991,7 +991,7 @@
 }
 
 .pendingActions {
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   font-size: 12px;
 }
 
@@ -999,8 +999,8 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 4px;
-  background: #fee2e2;
-  color: #991b1b;
+  background: light-dark(#fee2e2, var(--dk-red-bg));
+  color: light-dark(#991b1b, var(--dk-red-fg));
   font-size: 12px;
   font-weight: 600;
 }
@@ -1008,9 +1008,9 @@
 .error {
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: 12px;
   border-radius: 8px;
 }
@@ -1018,9 +1018,9 @@
 .listHint {
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid #cfe2ff;
-  background: #eef5ff;
-  color: #1e3a5f;
+  border: 1px solid light-dark(#cfe2ff, var(--dk-blue-border));
+  background: light-dark(#eef5ff, var(--dk-blue-bg));
+  color: light-dark(#1e3a5f, var(--dk-blue-fg));
   font-size: 13px;
   border-radius: 8px;
 }
@@ -1086,7 +1086,7 @@
 .modal {
   width: min(420px, 100%);
   border-radius: 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
   padding: 16px 18px;
 }
@@ -1097,7 +1097,7 @@
   max-height: 92vh;
   overflow: auto;
   border-radius: 4px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
   padding: 28px 24px 18px;
 }
@@ -1108,7 +1108,7 @@
   right: 12px;
   border: 0;
   background: transparent;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
@@ -1131,7 +1131,7 @@
 .paymentAttachLabel {
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
 }
 
 .paymentField input,
@@ -1139,15 +1139,15 @@
 .paymentTable input,
 .paymentTable textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid light-dark(#d1d5db, var(--dk-border));
   border-radius: 4px;
   padding: 8px 10px;
   font: inherit;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .paymentReadonly {
-  background: #eeeeee !important;
+  background: light-dark(#eeeeee, var(--dk-surface-4)) !important;
 }
 
 .paymentTableWrap {
@@ -1158,27 +1158,27 @@
 .paymentTable {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .paymentTable th,
 .paymentTable td {
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   padding: 8px;
   vertical-align: middle;
 }
 
 .paymentTable thead th {
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   font-size: 12px;
   font-weight: 700;
   text-align: left;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
 }
 
 .paymentTotalLabel {
   font-weight: 600;
-  color: #111827;
+  color: light-dark(#111827, var(--dk-blue-fg));
 }
 
 .paymentAttach {
@@ -1202,7 +1202,7 @@
   margin: 8px 0 0;
   padding-left: 18px;
   font-size: 12px;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
 }
 
 .paymentFooter {
@@ -1226,12 +1226,12 @@
 .modalField label {
   font-size: 12px;
   font-weight: 600;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
 }
 
 .modalField input,
 .modalField textarea {
-  border: 1px solid #d1d5db;
+  border: 1px solid light-dark(#d1d5db, var(--dk-border));
   border-radius: 6px;
   padding: 8px 10px;
   font: inherit;
@@ -1246,7 +1246,7 @@
 
 .modalError {
   margin-bottom: 10px;
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
   font-size: 12px;
 }
 

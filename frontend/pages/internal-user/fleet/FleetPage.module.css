@@ -11,16 +11,16 @@
 }
 
 .flashSuccess {
-  border: 1px solid #badbcc;
-  background: #d1e7dd;
-  color: #0f5132;
+  border: 1px solid light-dark(#badbcc, var(--dk-green-border));
+  background: light-dark(#d1e7dd, var(--dk-green-bg));
+  color: light-dark(#0f5132, var(--dk-green-fg));
 }
 
 .flashError,
 .error {
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
 }
 
 .hcardGrid {
@@ -37,13 +37,13 @@
 }
 
 .hcardFin {
-  background: linear-gradient(135deg, #fff3ec 0%, #ffffff 65%);
-  border-color: #fbd9c9;
+  background: linear-gradient(135deg, light-dark(#fff3ec, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#fbd9c9, var(--dk-orange-border));
 }
 
 .hcardCnt {
-  background: linear-gradient(135deg, #ecf1f8 0%, #ffffff 65%);
-  border-color: #d3dae7;
+  background: linear-gradient(135deg, light-dark(#ecf1f8, var(--dk-surface-3)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#d3dae7, var(--dk-border));
 }
 
 .hcardHead {
@@ -83,7 +83,7 @@
   margin: 0 0 6px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .hcardValue {
@@ -92,7 +92,7 @@
   font-weight: 700;
   font-size: 29px;
   line-height: 1;
-  color: #2b3444;
+  color: light-dark(#2b3444, var(--dk-blue-fg));
 }
 
 .toolbarActions {
@@ -134,11 +134,11 @@
   gap: 7px;
   height: 36px;
   box-sizing: border-box;
-  background: #f1f2f4;
-  color: #8a93a2;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 700;
   font-size: 13px;
-  border: 1px solid #dfe2e7;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   padding: 0 16px;
   cursor: not-allowed;
@@ -151,19 +151,19 @@
 }
 
 .btnCompareEnabled {
-  background: #fff;
-  color: #274670;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#274670, var(--dk-blue-fg));
   cursor: pointer;
-  border-color: #d3dae7;
+  border-color: light-dark(#d3dae7, var(--dk-border));
 }
 
 .btnCompareEnabled:hover {
-  background: #e6eaf1;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
 }
 
 .tableCard {
-  background: #fff;
-  border: 1px solid #eceef2;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#eceef2, var(--dk-border));
   border-radius: 14px;
   overflow: hidden;
 }
@@ -184,18 +184,18 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #8a93a2;
-  background: #fafbfc;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 12px 14px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
 .grid tbody td {
   padding: 14px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   font-size: 13px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -205,17 +205,17 @@
 }
 
 .grid tbody tr:hover {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .cellItem {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
 }
 
 .cellVessel {
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   white-space: normal;
   min-width: 140px;
 }
@@ -225,7 +225,7 @@
   margin-top: 2px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .cellNum {
@@ -238,7 +238,7 @@
 
 .empty {
   text-align: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   padding: 28px 14px !important;
 }
 
@@ -255,10 +255,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   cursor: pointer;
-  border: 1px solid #dfe2e7;
-  background: #fff;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
   text-decoration: none;
   padding: 0;
   box-sizing: border-box;
@@ -266,8 +266,8 @@
 }
 
 .iconBtn:hover {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .iconBtn svg {
@@ -283,14 +283,14 @@
 .compareHeader svg {
   width: 14px;
   height: 14px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   display: block;
   margin-bottom: 4px;
 }
 
 .tableFooter {
   padding: 8px 14px 10px;
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid light-dark(#eceef2, var(--dk-border));
 }
 
 .modalBackdrop {
@@ -310,8 +310,8 @@
   max-height: 90vh;
   overflow: hidden;
   border-radius: 16px;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   box-shadow: 0 24px 60px rgba(20, 20, 40, 0.24);
   display: flex;
   flex-direction: column;
@@ -323,7 +323,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px 22px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
 }
 
 .modalHeaderActions {
@@ -336,7 +336,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnPdf {
@@ -346,9 +346,9 @@
   width: 36px;
   height: 36px;
   padding: 0;
-  background: #fff;
-  color: #5b6472;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   cursor: pointer;
   font-family: inherit;
@@ -356,8 +356,8 @@
 }
 
 .btnPdf:hover:not(:disabled) {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .btnPdf:disabled {
@@ -371,7 +371,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -379,7 +379,7 @@
 }
 
 .modalClose:hover {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .modalClose svg {
@@ -395,7 +395,7 @@
 }
 
 .sectionRow td {
-  background: #eef2f7;
+  background: light-dark(#eef2f7, var(--dk-surface-3));
   font-weight: 700;
   text-align: center;
 }

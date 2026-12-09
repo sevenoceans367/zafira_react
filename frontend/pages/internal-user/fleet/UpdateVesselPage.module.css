@@ -11,9 +11,9 @@
 .error {
   margin-bottom: 16px;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: var(--font-size-body, 12px);
 }
 
@@ -23,24 +23,24 @@
   font-family: var(--font-family-heading);
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-primary, #175c84);
+  color: light-dark(var(--color-primary, #175c84), var(--dk-blue-fg));
 }
 
 .section {
   margin-bottom: 20px;
   border: 1px solid var(--color-border, #e5e7eb);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .sectionTitle {
   margin: 0;
   padding: 12px 16px;
   border-bottom: 1px solid var(--color-border, #e5e7eb);
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   font-family: var(--font-family-heading);
   font-size: var(--font-size-highlight, 14px);
   font-weight: 600;
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .sectionBody {
@@ -85,19 +85,19 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid #edf0f2;
+  border-bottom: 1px solid light-dark(#edf0f2, var(--dk-border-subtle));
   font-size: 12px;
 }
 
 .attachmentList a {
-  color: #2563eb;
+  color: light-dark(#2563eb, var(--dk-blue-fg));
   text-decoration: none;
 }
 
 .attachmentList button {
   border: none;
   background: transparent;
-  color: #dc2626;
+  color: light-dark(#dc2626, var(--dk-red-fg));
   font-size: 18px;
   line-height: 1;
   cursor: pointer;

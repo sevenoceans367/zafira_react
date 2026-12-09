@@ -20,7 +20,7 @@
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .dropdown {
@@ -34,8 +34,8 @@
   margin: 0;
   padding: 4px 0;
   list-style: none;
-  background: #fff;
-  border: 1px solid #d9dee8;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#d9dee8, var(--dk-border));
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
@@ -52,5 +52,5 @@
 }
 
 .dropdown button:hover {
-  background: #f0f7ff;
+  background: light-dark(#f0f7ff, var(--dk-blue-bg));
 }

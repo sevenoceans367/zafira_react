@@ -1,24 +1,24 @@
 .page {
   --gf-navy: #274670;
-  --gf-navy-tint: #e6eaf1;
+  --gf-navy-tint: light-dark(#e6eaf1, var(--dk-surface-4));
   --gf-orange: #f4652c;
-  --gf-orange-tint: #fdece4;
+  --gf-orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
   --gf-blue: #2e6fe8;
-  --gf-blue-tint: #eaf1fe;
-  --gf-green-tint: #e8f8ec;
-  --gf-green-text: #0b7a28;
+  --gf-blue-tint: light-dark(#eaf1fe, var(--dk-blue-bg));
+  --gf-green-tint: light-dark(#e8f8ec, var(--dk-green-bg));
+  --gf-green-text: light-dark(#0b7a28, var(--dk-green-fg));
   --gf-red: #e4483b;
-  --gf-red-tint: #fdecea;
-  --gf-red-text: #b4291f;
-  --gf-line: #eceef2;
-  --gf-line-strong: #d8dce3;
-  --gf-text-dark: #1b2733;
-  --gf-num-grey: #454c54;
-  --gf-text-mid: #57626f;
-  --gf-text-light: #8a93a0;
-  --gf-field-grey: #f8f9fa;
-  --gf-field-border: #dee1e6;
-  --gf-page-bg: #f4f5f7;
+  --gf-red-tint: light-dark(#fdecea, var(--dk-red-bg));
+  --gf-red-text: light-dark(#b4291f, var(--dk-red-fg));
+  --gf-line: light-dark(#eceef2, var(--dk-border));
+  --gf-line-strong: light-dark(#d8dce3, var(--dk-border));
+  --gf-text-dark: light-dark(#1b2733, var(--dk-text));
+  --gf-num-grey: light-dark(#454c54, var(--dk-text));
+  --gf-text-mid: light-dark(#57626f, var(--dk-text-2));
+  --gf-text-light: light-dark(#8a93a0, var(--dk-text-3));
+  --gf-field-grey: light-dark(#f8f9fa, var(--dk-surface-2));
+  --gf-field-border: light-dark(#dee1e6, var(--dk-border));
+  --gf-page-bg: light-dark(#f4f5f7, var(--dk-surface-3));
 
   width: 100%;
   max-width: 100%;
@@ -33,16 +33,16 @@
 
 .error {
   padding: 11px 16px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   border-radius: 10px;
   font-size: 12.5px;
   font-weight: 600;
 }
 
 .card {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--gf-line);
   border-radius: 12px;
   padding: 20px 22px;
@@ -67,7 +67,7 @@
   height: 22px;
   border-radius: 6px;
   background: var(--gf-orange-tint);
-  color: var(--gf-orange);
+  color: light-dark(var(--gf-orange), var(--dk-orange-fg));
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -131,7 +131,7 @@
 }
 
 .req {
-  color: var(--gf-red);
+  color: light-dark(var(--gf-red), var(--dk-red-fg));
 }
 
 .input,
@@ -156,7 +156,7 @@
 .textarea:focus {
   outline: none;
   border-color: var(--gf-orange);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .cardSelect {
@@ -294,7 +294,7 @@
 }
 
 .dzBrowse {
-  color: var(--gf-blue);
+  color: light-dark(var(--gf-blue), var(--dk-blue-fg));
   font-weight: 700;
   cursor: pointer;
 }
@@ -408,7 +408,7 @@
 
 .corrHead td {
   background: var(--gf-navy-tint) !important;
-  color: var(--gf-navy) !important;
+  color: light-dark(var(--gf-navy), var(--dk-blue-fg)) !important;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;

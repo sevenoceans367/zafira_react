@@ -3,28 +3,28 @@
   --hs-navy-tint: rgba(39, 70, 112, 0.09);
   --hs-navy-tint-strong: rgba(39, 70, 112, 0.16);
   --hs-orange: #f4652c;
-  --hs-orange-tint: #fdece4;
-  --hs-orange-tint-strong: #fbd9c9;
+  --hs-orange-tint: light-dark(#fdece4, var(--dk-orange-bg));
+  --hs-orange-tint-strong: light-dark(#fbd9c9, var(--dk-orange-bg));
   --hs-blue: #2e6fe8;
-  --hs-blue-tint: #eaf1fe;
+  --hs-blue-tint: light-dark(#eaf1fe, var(--dk-blue-bg));
   --hs-teal: #14919b;
-  --hs-teal-tint: #e3f4f4;
-  --hs-peach-bg: #fdece4;
-  --hs-peach-text: #c8551e;
-  --hs-red-tint: #fbeaea;
-  --hs-red-text: #d14343;
-  --hs-grey-tint: #f1f2f4;
-  --hs-row-bg: #fafbfc;
-  --hs-page-bg: #f4f5f7;
-  --hs-line: #eceef2;
-  --hs-line-strong: #d8dce3;
-  --hs-field-border: #dfe1e6;
-  --hs-field-bg: #f8f9fa;
-  --hs-field-bg-ro: #f0f1f4;
-  --hs-text-dark: #1b2733;
-  --hs-title-grey: #474c54;
-  --hs-label-grey: #8a93a0;
-  --hs-placeholder: #8d93a0;
+  --hs-teal-tint: light-dark(#e3f4f4, var(--dk-teal-bg));
+  --hs-peach-bg: light-dark(#fdece4, var(--dk-orange-bg));
+  --hs-peach-text: light-dark(#c8551e, var(--dk-orange-fg));
+  --hs-red-tint: light-dark(#fbeaea, var(--dk-red-bg));
+  --hs-red-text: light-dark(#d14343, var(--dk-red-fg));
+  --hs-grey-tint: light-dark(#f1f2f4, var(--dk-surface-3));
+  --hs-row-bg: light-dark(#fafbfc, var(--dk-surface-2));
+  --hs-page-bg: light-dark(#f4f5f7, var(--dk-surface-3));
+  --hs-line: light-dark(#eceef2, var(--dk-border));
+  --hs-line-strong: light-dark(#d8dce3, var(--dk-border));
+  --hs-field-border: light-dark(#dfe1e6, var(--dk-border));
+  --hs-field-bg: light-dark(#f8f9fa, var(--dk-surface-2));
+  --hs-field-bg-ro: light-dark(#f0f1f4, var(--dk-surface-3));
+  --hs-text-dark: light-dark(#1b2733, var(--dk-text));
+  --hs-title-grey: light-dark(#474c54, var(--dk-text));
+  --hs-label-grey: light-dark(#8a93a0, var(--dk-text-3));
+  --hs-placeholder: light-dark(#8d93a0, var(--dk-text-3));
   position: relative;
   width: 100%;
   max-width: 100%;
@@ -70,7 +70,7 @@
 }
 
 .idLink {
-  color: var(--hs-blue);
+  color: light-dark(var(--hs-blue), var(--dk-blue-fg));
   font-weight: 800;
   text-decoration: none;
 }
@@ -85,7 +85,7 @@
   padding: 5px 14px;
   border-radius: 999px;
   background: var(--hs-orange-tint);
-  color: var(--hs-orange);
+  color: light-dark(var(--hs-orange), var(--dk-orange-fg));
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -133,7 +133,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--hs-teal);
+  color: light-dark(var(--hs-teal), var(--dk-teal-fg));
   background: var(--hs-teal-tint);
   border-radius: 999px;
   padding: 2px 7px;
@@ -142,15 +142,15 @@
 .error {
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: 12px;
   border-radius: 8px;
 }
 
 .card {
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--hs-line);
   border-radius: 14px;
   overflow: hidden;
@@ -173,7 +173,7 @@
   height: 24px;
   border-radius: 7px;
   background: var(--hs-orange-tint);
-  color: var(--hs-orange);
+  color: light-dark(var(--hs-orange), var(--dk-orange-fg));
   font-size: 12px;
   font-weight: 800;
   display: flex;
@@ -196,7 +196,7 @@
 .subhead {
   font-size: 12.5px;
   font-weight: 800;
-  color: var(--hs-navy);
+  color: light-dark(var(--hs-navy), var(--dk-blue-fg));
   background: var(--hs-navy-tint);
   border: 1px solid var(--hs-navy-tint-strong);
   border-radius: 8px;
@@ -214,7 +214,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--hs-label-grey);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--hs-field-border);
   border-radius: 5px;
   padding: 2px 7px;
@@ -228,7 +228,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--hs-navy);
+  color: light-dark(var(--hs-navy), var(--dk-blue-fg));
   background: var(--hs-navy-tint-strong);
   border-radius: 999px;
   padding: 3px 10px;
@@ -242,7 +242,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--hs-teal);
+  color: light-dark(var(--hs-teal), var(--dk-teal-fg));
   background: var(--hs-teal-tint);
   border-radius: 999px;
   padding: 3px 10px;
@@ -269,7 +269,7 @@
 }
 
 .req {
-  color: var(--hs-orange);
+  color: light-dark(var(--hs-orange), var(--dk-orange-fg));
 }
 
 .hint {
@@ -573,7 +573,7 @@
 .docLabel {
   font-size: 13px;
   font-weight: 800;
-  color: var(--hs-navy);
+  color: light-dark(var(--hs-navy), var(--dk-blue-fg));
   margin-bottom: 10px;
 }
 
@@ -620,7 +620,7 @@
 }
 
 .dzBrowse {
-  color: var(--hs-blue);
+  color: light-dark(var(--hs-blue), var(--dk-blue-fg));
   text-decoration: none;
   font-weight: 700;
   cursor: pointer;
@@ -673,7 +673,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--hs-field-border);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 8px;
   padding: 7px 10px;
   font-size: 12px;
@@ -701,7 +701,7 @@
   border: none;
   background: none;
   padding: 0;
-  color: var(--hs-blue);
+  color: light-dark(var(--hs-blue), var(--dk-blue-fg));
   font-size: 11px;
   font-weight: 700;
   text-decoration: underline;
@@ -712,7 +712,7 @@
 .docChipIcon {
   width: 14px;
   height: 14px;
-  color: var(--hs-navy);
+  color: light-dark(var(--hs-navy), var(--dk-blue-fg));
   flex: none;
 }
 
@@ -769,13 +769,13 @@
 .tsl {
   font-size: 12px;
   font-weight: 700;
-  color: var(--hs-navy);
+  color: light-dark(var(--hs-navy), var(--dk-blue-fg));
 }
 
 .tsv {
   font-size: 19px;
   font-weight: 800;
-  color: var(--hs-navy);
+  color: light-dark(var(--hs-navy), var(--dk-blue-fg));
   background: var(--hs-navy-tint);
   border-radius: 8px;
   padding: 8px 18px;
@@ -833,7 +833,7 @@
 
 .addDashed {
   margin-top: 4px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1.5px dashed var(--hs-field-border);
   color: var(--hs-label-grey);
   font-weight: 700;
@@ -875,7 +875,7 @@
   width: 32px;
   height: 18px;
   border-radius: 999px;
-  background: #d8dce3;
+  background: light-dark(#d8dce3, var(--dk-surface-5));
   position: relative;
   cursor: pointer;
   flex: none;
@@ -895,7 +895,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 1px 2px rgba(20, 20, 40, 0.25);
   transition: left 0.15s;
   pointer-events: none;
@@ -916,7 +916,7 @@
   width: 110px;
   padding: 5px 9px;
   border-radius: 999px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   text-align: right;
 }
 
@@ -1018,32 +1018,32 @@
 
 .gradeChipVlsfo :global(button) {
   border-color: #3b82f6;
-  background: #eaf1fe;
-  color: #3b82f6;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
+  color: light-dark(#3b82f6, var(--dk-blue-fg));
 }
 
 .gradeChipLsmgo :global(button) {
   border-color: #0fa836;
-  background: #e8f8ec;
-  color: #0fa836;
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0fa836, var(--dk-green-fg));
 }
 
 .gradeChipMgo :global(button) {
   border-color: #6c47ff;
-  background: #eee9ff;
-  color: #6c47ff;
+  background: light-dark(#eee9ff, var(--dk-violet-bg));
+  color: light-dark(#6c47ff, var(--dk-violet-fg));
 }
 
 .gradeChipHsfo :global(button) {
   border-color: #b9760a;
-  background: #fcf1dd;
-  color: #b9760a;
+  background: light-dark(#fcf1dd, var(--dk-amber-bg));
+  color: light-dark(#b9760a, var(--dk-amber-fg));
 }
 
 .gradeChipScrubber :global(button) {
   border-color: #14919b;
-  background: #e3f4f4;
-  color: #14919b;
+  background: light-dark(#e3f4f4, var(--dk-teal-bg));
+  color: light-dark(#14919b, var(--dk-teal-fg));
 }
 
 /* Hold Cleaning · On/Off Hire Survey — equal columns */
@@ -1127,7 +1127,7 @@
 .surveyRow .textarea {
   flex: 1;
   min-height: 44px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .ownerChk {
@@ -1163,7 +1163,7 @@
   flex-shrink: 0;
   margin-bottom: -18px;
   padding: 18px 22px 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border: 1px solid var(--hs-line);
   border-bottom: none;
   border-radius: 14px 14px 0 0;
@@ -1180,7 +1180,7 @@
   border: 1px solid var(--hs-line);
   border-top: none;
   box-shadow: none;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   flex-shrink: 0;
   align-self: stretch;
   overflow: visible;
@@ -1199,7 +1199,7 @@
   border: 1px solid var(--hs-line-strong) !important;
   border-bottom-color: transparent !important;
   box-shadow:
-    0 -1px 0 rgba(27, 39, 51, 0.06),
+    0 -1px 0 light-dark(rgba(27, 39, 51, 0.06), rgba(255, 255, 255, 0.08)),
     0 -8px 24px rgba(27, 39, 51, 0.16),
     0 -16px 40px rgba(27, 39, 51, 0.1) !important;
 }
@@ -1291,9 +1291,9 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  border: 1px solid #dfe2e7;
-  background: #fff;
-  color: #5b6472;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1309,7 +1309,7 @@
 }
 
 .downloadIconBtn:hover:not(:disabled) {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .downloadIconBtn:disabled {
@@ -1320,7 +1320,7 @@
 .sendApprovalBtn {
   background: var(--hs-orange-tint) !important;
   border-color: var(--hs-orange-tint-strong) !important;
-  color: var(--hs-orange) !important;
+  color: light-dark(var(--hs-orange), var(--dk-orange-fg)) !important;
 }
 
 .sendApprovalBtn:hover:not(:disabled) {
@@ -1406,7 +1406,7 @@
 .modal {
   width: min(420px, 100%);
   border-radius: 12px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
   padding: 16px 18px;
   overflow: visible;
@@ -1430,7 +1430,7 @@
 .modalField label {
   font-size: 12px;
   font-weight: 600;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
 }
 
 .modalField input,

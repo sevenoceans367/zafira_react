@@ -27,7 +27,7 @@
   border: 1px solid var(--color-border, #d9dee8);
   border-radius: var(--border-radius-md, 10px);
   background: var(--color-surface, #fff);
-  color: var(--color-primary, #274670);
+  color: light-dark(var(--color-primary, #274670), var(--dk-blue-fg));
   text-decoration: none;
   font-family: var(--font-family-body, inherit);
   font-size: var(--font-size-body, 12px);
@@ -39,15 +39,15 @@
 }
 
 .guideLink:hover {
-  border-color: var(--color-primary, #274670);
-  background: #f8fafc;
+  border-color: light-dark(var(--color-primary, #274670), var(--dk-blue-line));
+  background: light-dark(#f8fafc, var(--dk-surface-2));
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 .guideIcon {
   font-size: 18px;
   line-height: 1;
-  color: var(--color-primary, #274670);
+  color: light-dark(var(--color-primary, #274670), var(--dk-blue-fg));
 }
 
 .guideTitle {
@@ -55,7 +55,7 @@
 }
 
 .guideChevron {
-  color: #94a3b8;
+  color: light-dark(#94a3b8, var(--dk-blue-fg));
   font-size: 14px;
 }
 
@@ -71,7 +71,7 @@
   border: 1px solid var(--color-border, #d9dee8);
   border-radius: var(--border-radius-md, 10px);
   overflow: hidden;
-  background: #f8fafc;
+  background: light-dark(#f8fafc, var(--dk-surface-2));
 }
 
 .viewerFrame {
@@ -80,20 +80,20 @@
   min-height: 640px;
   border: 0;
   display: block;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .error {
   margin-bottom: 16px;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: var(--font-size-body, 12px);
 }
 
 .empty {
   text-align: center;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   padding: 32px 16px;
 }

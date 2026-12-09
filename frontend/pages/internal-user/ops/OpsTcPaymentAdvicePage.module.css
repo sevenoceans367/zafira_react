@@ -2,15 +2,15 @@
   margin: -8px 0 12px;
   text-align: center;
   font-size: 13px;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
 }
 
 .statusChip {
   margin-left: 10px;
   padding: 2px 8px;
   border-radius: 10px;
-  background: #e0f2fe;
-  color: #075985;
+  background: light-dark(#e0f2fe, var(--dk-blue-bg));
+  color: light-dark(#075985, var(--dk-blue-fg));
   font-size: 11px;
   font-weight: 600;
 }
@@ -19,24 +19,24 @@
   margin: 0 0 12px;
   text-align: center;
   font-size: 11px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .address {
   min-height: 34px;
   padding: 7px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 6px;
-  background: #f9fafb;
+  background: light-dark(#f9fafb, var(--dk-surface-2));
   font-size: 12px;
   line-height: 1.4;
 }
 
 .hireDetails {
   padding: 10px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 8px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .keptFile {
@@ -50,7 +50,7 @@
 .removeFile {
   border: 0;
   background: none;
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
   font-weight: 700;
   cursor: pointer;
 }
@@ -58,7 +58,7 @@
 .paymentFieldset {
   margin: 12px 0 0;
   padding: 6px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 6px;
 }
 
@@ -69,15 +69,15 @@
 }
 
 .empty {
-  color: #b42318;
+  color: light-dark(#b42318, var(--dk-red-fg));
   text-align: center;
 }
 
 .holdGlow {
   padding: 18px;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: light-dark(#fef2f2, var(--dk-red-bg));
+  color: light-dark(#b91c1c, var(--dk-red-fg));
   font-size: 1.4rem;
   font-weight: 800;
   text-align: center;

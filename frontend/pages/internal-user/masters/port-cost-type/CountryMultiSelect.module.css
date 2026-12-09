@@ -11,7 +11,7 @@
   padding: 6px 10px;
   border: 1px solid var(--color-border, #d9dee8);
   border-radius: 4px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   cursor: pointer;
   text-align: left;
 }
@@ -36,7 +36,7 @@
 }
 
 .placeholder {
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   font-size: var(--font-size-body, 12px);
   line-height: 20px;
 }
@@ -71,32 +71,32 @@
 }
 
 .chipGradeVlsfo {
-  background: #eaf1fe;
-  color: #3b82f6;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
+  color: light-dark(#3b82f6, var(--dk-blue-fg));
   border-color: #3b82f6;
 }
 
 .chipGradeLsmgo {
-  background: #e8f8ec;
-  color: #0fa836;
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0fa836, var(--dk-green-fg));
   border-color: #0fa836;
 }
 
 .chipGradeMgo {
-  background: #eee9ff;
-  color: #6c47ff;
+  background: light-dark(#eee9ff, var(--dk-violet-bg));
+  color: light-dark(#6c47ff, var(--dk-violet-fg));
   border-color: #6c47ff;
 }
 
 .chipGradeHsfo {
-  background: #fcf1dd;
-  color: #b9760a;
+  background: light-dark(#fcf1dd, var(--dk-amber-bg));
+  color: light-dark(#b9760a, var(--dk-amber-fg));
   border-color: #b9760a;
 }
 
 .chipGradeScrubber {
-  background: #e3f4f4;
-  color: #14919b;
+  background: light-dark(#e3f4f4, var(--dk-teal-bg));
+  color: light-dark(#14919b, var(--dk-teal-fg));
   border-color: #14919b;
 }
 
@@ -171,7 +171,7 @@
   max-height: 260px;
   border: 1px solid var(--color-border, #d9dee8);
   border-radius: 6px;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
   overflow: hidden;
 }
@@ -246,7 +246,7 @@
   flex-shrink: 0;
   padding: 6px 8px;
   border-top: 1px solid var(--color-border-light, #f3f4f6);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
 }
 
 .closeBtn {
@@ -259,7 +259,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #64748b;
+  color: light-dark(#64748b, var(--dk-blue-fg));
   font-size: 18px;
   font-weight: 500;
   line-height: 1;
@@ -267,8 +267,8 @@
 }
 
 .closeBtn:hover {
-  background: #f1f5f9;
-  color: #334155;
+  background: light-dark(#f1f5f9, var(--dk-surface-3));
+  color: light-dark(#334155, var(--dk-blue-fg));
 }
 
 .options {
@@ -291,7 +291,7 @@
 }
 
 .option:hover {
-  background: #f3f6f9;
+  background: light-dark(#f3f6f9, var(--dk-surface-3));
 }
 
 .optionCheck {
@@ -313,7 +313,7 @@
 
 .empty {
   padding: 12px 10px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   font-size: 12px;
 }
 
@@ -349,7 +349,7 @@
 .compact .placeholder {
   font-size: 10px;
   line-height: 18px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
 }
 
 .compact .chip {
@@ -397,10 +397,10 @@
   min-height: 28px;
   height: auto;
   padding: 4px 9px;
-  border: 1px solid #dee1e6;
+  border: 1px solid light-dark(#dee1e6, var(--dk-border));
   border-radius: 8px;
-  background: #fff;
-  color: #275e9b;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#275e9b, var(--dk-blue-fg));
   font-size: 12px;
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
@@ -408,20 +408,20 @@
 }
 
 .card .control:hover:not(:disabled) {
-  border-color: #c9d4e3;
-  background: #f8fafc;
-  color: #1f4f86;
+  border-color: light-dark(#c9d4e3, var(--dk-border));
+  background: light-dark(#f8fafc, var(--dk-surface-2));
+  color: light-dark(#1f4f86, var(--dk-blue-fg));
 }
 
 .card .control:focus-visible,
 .card .control:focus-within {
-  border-color: #275e9b;
+  border-color: light-dark(#275e9b, var(--dk-blue-line));
   box-shadow: 0 0 0 3px rgba(39, 94, 155, 0.15);
 }
 
 .card .placeholder,
 .card.compact .placeholder {
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -439,7 +439,7 @@
 .card .chevron,
 .card.compact .chevron {
   font-size: 12px;
-  color: #9ca3af;
+  color: light-dark(#9ca3af, var(--dk-text-3));
 }
 
 .toneCargo.compact .control,
@@ -447,8 +447,8 @@
   min-height: 38px;
   height: auto;
   padding: 6px 8px;
-  background: #f7f8fa;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#f7f8fa, var(--dk-surface-2));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 8px;
   box-shadow: none;
   align-items: center;
@@ -461,9 +461,9 @@
   font-size: 11px;
   font-weight: 800;
   line-height: 1.2;
-  background: #fdece4;
-  color: #c8551e;
-  border: 1.5px solid #fbd9c9;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
+  color: light-dark(#c8551e, var(--dk-orange-fg));
+  border: 1.5px solid light-dark(#fbd9c9, var(--dk-orange-border));
 }
 
 .chipTonePort,
@@ -473,13 +473,13 @@
   font-size: 11px;
   font-weight: 800;
   line-height: 1.2;
-  background: #eaf1fe;
-  color: #2e6fe8;
-  border: 1.5px solid #d3e3fd;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
+  color: light-dark(#2e6fe8, var(--dk-blue-fg));
+  border: 1.5px solid light-dark(#d3e3fd, var(--dk-blue-border));
 }
 
 .cardMenu {
   border-radius: 12px;
-  border-color: #e5e7eb;
+  border-color: light-dark(#e5e7eb, var(--dk-border));
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
 }

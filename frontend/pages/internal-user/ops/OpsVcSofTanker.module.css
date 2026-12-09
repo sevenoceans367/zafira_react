@@ -7,9 +7,9 @@
 
 .error {
   padding: 12px 14px;
-  border: 1px solid #f6c6c1;
-  background: #fdecea;
-  color: #e4483b;
+  border: 1px solid light-dark(#f6c6c1, var(--dk-red-border));
+  background: light-dark(#fdecea, var(--dk-red-bg));
+  color: light-dark(#e4483b, var(--dk-red-fg));
   font-size: 12.5px;
   font-weight: 600;
   border-radius: 10px;
@@ -17,9 +17,9 @@
 
 .flashSuccess {
   padding: 12px 14px;
-  border: 1px solid #bfe6c6;
-  background: #e8f8ec;
-  color: #0b7a28;
+  border: 1px solid light-dark(#bfe6c6, var(--dk-green-border));
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0b7a28, var(--dk-green-fg));
   font-size: 12.5px;
   font-weight: 600;
   border-radius: 10px;
@@ -28,11 +28,11 @@
 .empty {
   padding: 28px 18px;
   text-align: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-size: 13px;
   font-weight: 600;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 14px;
 }
 
@@ -50,9 +50,9 @@
   gap: 9px;
   padding: 10px 15px;
   border-radius: 11px;
-  border: 1.5px solid #dfe2e7;
-  background: #fff;
-  color: #5b6472;
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -61,25 +61,25 @@
 }
 
 .portTab:hover {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .portTabActive {
-  background: #e6eaf1;
-  border-color: #274670;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  border-color: light-dark(#274670, var(--dk-blue-line));
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .portTabActive:hover {
-  background: #e6eaf1;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
 }
 
 .ptIco {
   width: 24px;
   height: 24px;
   border-radius: 8px;
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -93,11 +93,11 @@
 }
 
 .ptIcoLp {
-  color: #14919b;
+  color: light-dark(#14919b, var(--dk-teal-fg));
 }
 
 .ptIcoDp {
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .portTabActive .ptIco {
@@ -116,8 +116,8 @@
 
 /* ---- Section cards ---- */
 .cfSection {
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 14px;
   overflow: hidden;
 }
@@ -129,36 +129,36 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 17px 22px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
 }
 
 .cfSectionHeadNavy {
-  background: #e6eaf1;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
 }
 
 .cfSectionHeadOrange {
-  background: #fdece4;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
 }
 
 .cfSectionHeadTeal {
-  background: #e3f4f4;
+  background: light-dark(#e3f4f4, var(--dk-teal-bg));
 }
 
 .cfSectionHeadBlue {
-  background: #eaf1fe;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
 }
 
 .cfSectionHeadGrey {
-  background: #eef0f3;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
 }
 
 .cfSectionHeadFieldGrey {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
 }
 
 .subBanner {
   border-radius: 0;
-  border-top: 1px solid #dfe2e7;
+  border-top: 1px solid light-dark(#dfe2e7, var(--dk-border));
 }
 
 .cfSectionTitleWrap {
@@ -184,40 +184,40 @@
 }
 
 .sectionIcoNavy {
-  background: #e6eaf1;
-  color: #274670;
+  background: light-dark(#e6eaf1, var(--dk-surface-4));
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .sectionIcoOrange {
-  background: #fdece4;
-  color: #f4652c;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .sectionIcoTeal {
-  background: #e3f4f4;
-  color: #14919b;
+  background: light-dark(#e3f4f4, var(--dk-teal-bg));
+  color: light-dark(#14919b, var(--dk-teal-fg));
 }
 
 .sectionIcoBlue {
-  background: #eaf1fe;
-  color: #3b82f6;
+  background: light-dark(#eaf1fe, var(--dk-blue-bg));
+  color: light-dark(#3b82f6, var(--dk-blue-fg));
 }
 
 .sectionIcoGrey {
-  background: #eef0f3;
-  color: #5b6472;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .cfSectionTitle {
   font-size: 15.5px;
   font-weight: 800;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   line-height: 1.25;
 }
 
 .cfSectionSub {
   font-size: 11px;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 600;
   margin-top: 2px;
 }
@@ -233,13 +233,13 @@
   align-items: center;
   gap: 10px;
   padding: 12px 20px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   transition: background 0.12s;
   min-width: 0;
 }
 
 .pcCell:hover {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .pcCell:nth-last-child(-n + 2) {
@@ -253,13 +253,13 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .pcVal {
   font-size: 12.5px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   min-width: 0;
   word-break: break-word;
 }
@@ -267,9 +267,9 @@
 .pcBerthInput {
   font-family: inherit;
   font-size: 12.5px;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 8px;
   padding: 7px 10px;
   width: 100%;
@@ -278,18 +278,18 @@
 
 .pcBerthInput:focus {
   outline: none;
-  border-color: #d3dae7;
-  box-shadow: 0 0 0 3px #e6eaf1;
+  border-color: light-dark(#d3dae7, var(--dk-border));
+  box-shadow: 0 0 0 3px light-dark(#e6eaf1, var(--dk-border));
 }
 
 .pcBerthInput::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   opacity: 1;
 }
 
 .pcBerthInput:disabled {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   cursor: not-allowed;
 }
 
@@ -298,7 +298,7 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   padding: 18px 20px 20px;
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid light-dark(#eceef2, var(--dk-border));
 }
 
 .idSubCell {
@@ -313,17 +313,17 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .roBox {
-  background: #f1f2f4;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 8px;
   padding: 9px 11px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   font-family: inherit;
   width: 100%;
   box-sizing: border-box;
@@ -331,7 +331,7 @@
 }
 
 .roBoxMuted {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
 }
 
@@ -342,7 +342,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 14px 20px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   flex-wrap: wrap;
 }
 
@@ -350,12 +350,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   padding: 8px 12px;
   min-width: 200px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-size: 13px;
 }
 
@@ -370,14 +370,14 @@
   outline: none;
   background: none;
   font-size: 13px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   flex: 1;
   min-width: 0;
   font-family: inherit;
 }
 
 .searchBox input::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   opacity: 1;
 }
 
@@ -394,7 +394,7 @@
   gap: 7px;
   font-size: 12px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 .koPager {
@@ -407,9 +407,9 @@
   width: 28px;
   height: 28px;
   border-radius: 7px;
-  border: 1px solid #dfe2e7;
-  background: #fff;
-  color: #5b6472;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -418,8 +418,8 @@
 }
 
 .pagerBtn:hover:not(:disabled) {
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .pagerBtn:disabled {
@@ -437,8 +437,8 @@
   height: 28px;
   padding: 0 8px;
   border-radius: 7px;
-  background: #f1f2f4;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#1b2430, var(--dk-text));
   font-weight: 700;
   font-size: 12px;
   display: inline-flex;
@@ -448,7 +448,7 @@
 
 .koCount {
   font-size: 11.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
   white-space: nowrap;
 }
@@ -496,18 +496,18 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #8a93a2;
-  background: #fafbfc;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 11px 14px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
 .cfTable td {
   padding: 11px 14px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   font-size: 12.5px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   vertical-align: middle;
   white-space: nowrap;
 }
@@ -517,7 +517,7 @@
 }
 
 .cfTable tbody tr:hover td {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
 }
 
 .opNameCol {
@@ -526,13 +526,13 @@
 
 .opBadge {
   display: block;
-  background: #f1f2f4;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 7px;
   padding: 8px 10px;
   font-weight: 700;
   font-size: 12px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   white-space: normal;
 }
 
@@ -558,7 +558,7 @@
   transform: translateY(-50%);
   width: 13px;
   height: 13px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   pointer-events: none;
   z-index: 1;
   display: flex;
@@ -572,7 +572,7 @@
 }
 
 .sofDateFieldHasValue .sofDateFieldIco {
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .sofDateFieldInput {
@@ -581,10 +581,10 @@
   min-width: 148px !important;
   min-height: 30px;
   padding: 6px 8px 6px 27px !important;
-  border: 1px solid #dfe2e7 !important;
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border)) !important;
   border-radius: 8px !important;
-  background: #fff !important;
-  color: #1b2430;
+  background: light-dark(#fff, var(--dk-surface)) !important;
+  color: light-dark(#1b2430, var(--dk-text));
   font-family: inherit;
   font-size: 11.5px !important;
   font-weight: 600;
@@ -593,26 +593,26 @@
 }
 
 .sofDateFieldInput::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 500;
   font-style: italic;
   opacity: 1;
 }
 
 .sofDateFieldInput:hover:not(:disabled) {
-  border-color: #5b6472 !important;
-  background: #f1f2f4 !important;
+  border-color: light-dark(#5b6472, var(--dk-border-strong)) !important;
+  background: light-dark(#f1f2f4, var(--dk-surface-3)) !important;
 }
 
 .sofDateFieldInput:focus {
   outline: none;
-  border-color: #d3dae7 !important;
-  box-shadow: 0 0 0 3px #e6eaf1;
+  border-color: light-dark(#d3dae7, var(--dk-border)) !important;
+  box-shadow: 0 0 0 3px light-dark(#e6eaf1, var(--dk-border));
 }
 
 .sofDateFieldInput:disabled {
-  background: #f1f2f4 !important;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3)) !important;
+  color: light-dark(#5b6472, var(--dk-text-2));
   cursor: not-allowed;
   opacity: 0.78;
 }
@@ -620,9 +620,9 @@
 .cfInp {
   font-family: inherit;
   font-size: 12px;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 8px;
   padding: 7px 9px;
   width: 100%;
@@ -632,20 +632,20 @@
 
 .cfInp:focus {
   outline: none;
-  border-color: #d3dae7;
-  box-shadow: 0 0 0 3px #e6eaf1;
+  border-color: light-dark(#d3dae7, var(--dk-border));
+  box-shadow: 0 0 0 3px light-dark(#e6eaf1, var(--dk-border));
 }
 
 .cfInp::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-size: 11px;
   font-style: italic;
   opacity: 1;
 }
 
 .cfInp:disabled {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   cursor: not-allowed;
 }
 
@@ -656,8 +656,8 @@
 }
 
 .cumRo {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 700;
 }
 
@@ -690,16 +690,16 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   min-width: 1.4em;
 }
 
 .koNotes {
   font-family: inherit;
   font-size: 12px;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 7px;
   padding: 7px 9px;
   width: 100%;
@@ -715,30 +715,30 @@
 .koNotes:focus,
 .ltNotesSm:focus {
   outline: none;
-  border-color: #d3dae7;
-  box-shadow: 0 0 0 3px #e6eaf1;
+  border-color: light-dark(#d3dae7, var(--dk-border));
+  box-shadow: 0 0 0 3px light-dark(#e6eaf1, var(--dk-border));
 }
 
 .koNotes::placeholder,
 .ltNotesSm::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-style: italic;
   opacity: 1;
 }
 
 .koNotes:disabled,
 .ltNotesSm:disabled {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   cursor: not-allowed;
 }
 
 .ltNotesSm {
   font-family: inherit;
   font-size: 11.5px;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 7px;
   padding: 6px 8px;
   width: 100%;
@@ -759,15 +759,15 @@
 .emptyTableRow td {
   padding: 18px 16px;
   text-align: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-size: 12px;
   font-style: italic;
 }
 
 .totalsRow td {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
   font-weight: 800;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   border-bottom: none;
 }
 
@@ -775,7 +775,7 @@
   background: transparent;
   border: none;
   font-weight: 800;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   padding: 0;
   text-align: right;
   width: 78px;
@@ -792,7 +792,7 @@
 
 .cargoCell {
   padding: 16px 20px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   min-width: 0;
 }
 
@@ -805,13 +805,13 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   display: block;
   margin-bottom: 8px;
 }
 
 .cargoCellLop .cargoCellLabel {
-  background: #f1f2f4;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
   display: inline-block;
   padding: 4px 9px;
   border-radius: 6px;
@@ -821,9 +821,9 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 8px;
   padding: 9px 11px;
   width: 100%;
@@ -831,7 +831,7 @@
 }
 
 .cfNumInp::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
   font-style: italic;
   opacity: 1;
@@ -840,9 +840,9 @@
 .cfTextInp {
   font-family: inherit;
   font-size: 12.5px;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 8px;
   padding: 9px 11px;
   width: 100%;
@@ -850,7 +850,7 @@
 }
 
 .cfTextInp::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-style: italic;
   opacity: 1;
 }
@@ -859,15 +859,15 @@
 .cfTextInp:focus,
 .remarksBox:focus {
   outline: none;
-  border-color: #d3dae7;
-  box-shadow: 0 0 0 3px #e6eaf1;
+  border-color: light-dark(#d3dae7, var(--dk-border));
+  box-shadow: 0 0 0 3px light-dark(#e6eaf1, var(--dk-border));
 }
 
 .cfNumInp:disabled,
 .cfTextInp:disabled,
 .remarksBox:disabled {
-  background: #f1f2f4;
-  color: #5b6472;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  color: light-dark(#5b6472, var(--dk-text-2));
   cursor: not-allowed;
 }
 
@@ -881,9 +881,9 @@
   min-height: 90px;
   font-family: inherit;
   font-size: 12.5px;
-  color: #1b2430;
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   padding: 12px;
   resize: vertical;
@@ -893,7 +893,7 @@
 }
 
 .remarksBox::placeholder {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   opacity: 1;
 }
 
@@ -908,8 +908,8 @@
   bottom: 0;
   z-index: 30;
   margin: 4px -24px 0;
-  background: #fff;
-  border-top: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border-top: 1px solid light-dark(#dfe2e7, var(--dk-border));
   box-shadow: 0 -6px 18px rgba(20, 30, 50, 0.08);
   padding: 14px 28px;
   display: flex;
@@ -923,8 +923,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #f1f3f5;
-  color: #667085;
+  background: light-dark(#f1f3f5, var(--dk-surface-3));
+  color: light-dark(#667085, var(--dk-blue-fg));
   font-size: 11.5px;
   font-weight: 600;
   border-radius: 9px;
@@ -953,7 +953,7 @@
   margin: 0;
   font-size: 12.5px;
   font-weight: 700;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
 }
 
 @media (max-width: 900px) {
@@ -962,7 +962,7 @@
   }
 
   .pcCell:nth-last-child(-n + 2) {
-    border-bottom: 1px solid #eceef2;
+    border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   }
 
   .pcCell:last-child {
@@ -978,7 +978,7 @@
   }
 
   .cargoCell:nth-last-child(-n + 2) {
-    border-bottom: 1px solid #eceef2;
+    border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   }
 
   .cargoCell:last-child {

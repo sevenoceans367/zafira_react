@@ -58,7 +58,7 @@
 .sectionBtnActive {
   color: var(--sidebar-link-color-active, #111);
   font-weight: bold;
-  background-color: #e6e6e6;
+  background-color: light-dark(#e6e6e6, var(--dk-surface-4));
   outline: none;
 }
 
@@ -72,8 +72,8 @@
   padding: 8px;
   overflow-x: hidden;
   overflow-y: auto;
-  background-color: #fff;
-  border: 1px solid #d7dde4;
+  background-color: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#d7dde4, var(--dk-border));
   border-radius: 10px;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
   box-sizing: border-box;
@@ -109,6 +109,6 @@
 .reportLink:global(.active) {
   color: var(--sidebar-link-color-active, #111);
   font-weight: bold;
-  background-color: #e6e6e6;
+  background-color: light-dark(#e6e6e6, var(--dk-surface-4));
   outline: none;
 }

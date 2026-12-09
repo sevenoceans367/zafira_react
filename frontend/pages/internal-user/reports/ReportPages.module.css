@@ -22,9 +22,9 @@
   margin-bottom: 16px;
   padding: 12px 14px;
   font-size: 12px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   border-radius: 6px;
 }
 
@@ -32,10 +32,10 @@
   margin: 24px auto;
   max-width: 520px;
   padding: 20px 18px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, var(--dk-border));
   border-radius: 8px;
-  background: #fff;
-  color: #4b5563;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#4b5563, var(--dk-text-2));
   font-size: 13px;
   text-align: center;
 }
@@ -47,19 +47,19 @@
 .hint {
   margin: 0 0 12px;
   font-size: 12px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .sectionTitle {
   margin: 20px 0 12px;
   font-size: 1rem;
   font-weight: 700;
-  color: #1f2937;
+  color: light-dark(#1f2937, var(--dk-text));
 }
 
 .dashed {
   border: none;
-  border-top: 3px dashed #bbb;
+  border-top: 3px dashed light-dark(#bbb, var(--dk-border-strong));
   margin: 28px 0;
 }
 
@@ -77,7 +77,7 @@
 
 .modal {
   width: min(960px, 100%);
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   border-radius: 10px;
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
   padding: 16px 18px 20px;
@@ -110,17 +110,17 @@
 
 .fieldLabel {
   font-size: 11px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
   margin-bottom: 2px;
 }
 
 .diffNeg {
-  color: #b91c1c;
+  color: light-dark(#b91c1c, var(--dk-red-fg));
   font-weight: 600;
 }
 
 .diffPos {
-  color: #15803d;
+  color: light-dark(#15803d, var(--dk-green-fg));
   font-weight: 600;
 }
 
@@ -148,7 +148,7 @@
 
 .chartValue {
   font-size: 11px;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
   margin-bottom: 6px;
 }
 
@@ -161,7 +161,7 @@
 .chartLabel {
   margin-top: 8px;
   font-size: 11px;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
   text-align: center;
   max-width: 90px;
   word-break: break-word;
@@ -171,16 +171,16 @@
   margin-bottom: 12px;
   padding: 10px 12px;
   font-size: 12px;
-  border: 1px solid #badbcc;
-  background: #d1e7dd;
-  color: #0f5132;
+  border: 1px solid light-dark(#badbcc, var(--dk-green-border));
+  background: light-dark(#d1e7dd, var(--dk-green-bg));
+  color: light-dark(#0f5132, var(--dk-green-fg));
   border-radius: 6px;
 }
 
 .saving {
   margin-left: 4px;
   font-size: 11px;
-  color: #6b7280;
+  color: light-dark(#6b7280, var(--dk-text-2));
 }
 
 .checkLabel {
@@ -241,7 +241,7 @@
   min-height: 14px;
   margin-bottom: 4px;
   font-size: 10px;
-  color: #374151;
+  color: light-dark(#374151, var(--dk-blue-fg));
   line-height: 1;
 }
 
@@ -255,7 +255,7 @@
   margin-top: 8px;
   font-size: 11px;
   font-weight: 700;
-  color: #1f2937;
+  color: light-dark(#1f2937, var(--dk-text));
 }
 
 .legend {
@@ -264,7 +264,7 @@
   gap: 10px 16px;
   margin-top: 16px;
   font-size: 12px;
-  color: #4b5563;
+  color: light-dark(#4b5563, var(--dk-text-2));
 }
 
 .legendItem {

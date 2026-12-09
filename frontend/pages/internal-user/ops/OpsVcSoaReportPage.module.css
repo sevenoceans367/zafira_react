@@ -1,7 +1,7 @@
 .page {
-  --cf-line: #eceef2;
-  --cf-text-mid: #57626f;
-  --cf-num-grey: #454c54;
+  --cf-line: light-dark(#eceef2, var(--dk-border));
+  --cf-text-mid: light-dark(#57626f, var(--dk-text-2));
+  --cf-num-grey: light-dark(#454c54, var(--dk-text));
   --cf-navy: #274670;
   position: relative;
   width: 100%;
@@ -17,16 +17,16 @@
 .error {
   margin-bottom: 0;
   padding: 12px 14px;
-  border: 1px solid #f5c2c7;
-  background: #f8d7da;
-  color: #842029;
+  border: 1px solid light-dark(#f5c2c7, var(--dk-red-border));
+  background: light-dark(#f8d7da, var(--dk-red-bg));
+  color: light-dark(#842029, var(--dk-red-fg));
   font-size: var(--font-size-body, 12px);
 }
 
 .empty {
   padding: 24px;
   text-align: center;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-size: 13px;
 }
 
@@ -65,7 +65,7 @@
 }
 
 .voyLink:hover {
-  color: var(--cf-navy);
+  color: light-dark(var(--cf-navy), var(--dk-blue-fg));
 }
 
 /* Header: Go to Contract Finance — match Back button size */
@@ -74,9 +74,9 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  background: #fff;
-  color: #5b6472;
-  border: 1.5px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  color: light-dark(#5b6472, var(--dk-text-2));
+  border: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 9px;
   padding: 8px 15px;
   font-size: 12.5px;
@@ -91,9 +91,9 @@
 }
 
 .crossNavBtn:hover {
-  background: #f1f2f4;
-  border-color: #dfe2e7;
-  color: #1b2430;
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  border-color: light-dark(#dfe2e7, var(--dk-border));
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .crossNavBtn svg {
@@ -125,18 +125,18 @@
 }
 
 .cfKpiReceivable {
-  background: linear-gradient(135deg, #e3f4f4 0%, #ffffff 65%);
-  border-color: #c6e8e9;
+  background: linear-gradient(135deg, light-dark(#e3f4f4, var(--dk-teal-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#c6e8e9, var(--dk-teal-border));
 }
 
 .cfKpiPayable {
-  background: linear-gradient(135deg, #fdece4 0%, #ffffff 65%);
-  border-color: #fbd9c9;
+  background: linear-gradient(135deg, light-dark(#fdece4, var(--dk-orange-bg)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#fbd9c9, var(--dk-orange-border));
 }
 
 .cfKpiNet {
-  background: linear-gradient(135deg, #e6eaf1 0%, #ffffff 65%);
-  border-color: #d3dae7;
+  background: linear-gradient(135deg, light-dark(#e6eaf1, var(--dk-surface-4)) 0%, light-dark(#ffffff, var(--dk-surface)) 65%);
+  border-color: light-dark(#d3dae7, var(--dk-border));
 }
 
 .cfKpiLabel {
@@ -144,7 +144,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -158,7 +158,7 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 1px 2px rgba(20, 30, 50, 0.08), 0 2px 6px rgba(20, 30, 50, 0.14);
 }
 
@@ -168,27 +168,27 @@
 }
 
 .cfKpiReceivable .cfKpiIco {
-  color: #14919b;
+  color: light-dark(#14919b, var(--dk-teal-fg));
 }
 
 .cfKpiPayable .cfKpiIco {
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .cfKpiNet .cfKpiIco {
-  color: #274670;
+  color: light-dark(#274670, var(--dk-blue-fg));
 }
 
 .cfKpiValue {
   font-weight: 700;
   font-size: 27px;
   line-height: 1;
-  color: #2b3444;
+  color: light-dark(#2b3444, var(--dk-blue-fg));
 }
 
 .cfKpiSub {
   font-size: 11.5px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
   line-height: 1.4;
 }
@@ -212,23 +212,23 @@
 }
 
 .cfTrendOwed {
-  background: #fdecea;
-  color: #e4483b;
+  background: light-dark(#fdecea, var(--dk-red-bg));
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .cfTrendSettled {
-  background: #eef0f3;
-  color: #8a93a2;
+  background: light-dark(#eef0f3, var(--dk-surface-3));
+  color: light-dark(#8a93a2, var(--dk-text-3));
 }
 
 .cfTrendCredit {
-  background: #e8f8ec;
-  color: #0fa836;
+  background: light-dark(#e8f8ec, var(--dk-green-bg));
+  color: light-dark(#0fa836, var(--dk-green-fg));
 }
 
 .cfSection {
-  background: #fff;
-  border: 1px solid #dfe2e7;
+  background: light-dark(#fff, var(--dk-surface));
+  border: 1px solid light-dark(#dfe2e7, var(--dk-border));
   border-radius: 14px;
   margin-bottom: 0;
   overflow: hidden;
@@ -241,15 +241,15 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 17px 22px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
 }
 
 .cfSectionHeadReceivable {
-  background: #e3f4f4;
+  background: light-dark(#e3f4f4, var(--dk-teal-bg));
 }
 
 .cfSectionHeadPayable {
-  background: #fdece4;
+  background: light-dark(#fdece4, var(--dk-orange-bg));
 }
 
 .cfSectionTitleWrap {
@@ -267,7 +267,7 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  background: #fff;
+  background: light-dark(#fff, var(--dk-surface));
   box-shadow: 0 1px 3px rgba(20, 20, 40, 0.08);
 }
 
@@ -277,22 +277,22 @@
 }
 
 .sectionIcoTeal {
-  color: #14919b;
+  color: light-dark(#14919b, var(--dk-teal-fg));
 }
 
 .sectionIcoOrange {
-  color: #f4652c;
+  color: light-dark(#f4652c, var(--dk-orange-fg));
 }
 
 .cfSectionTitle {
   font-size: 15.5px;
   font-weight: 800;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
 }
 
 .cfSectionSub {
   font-size: 11px;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 600;
   margin-top: 2px;
 }
@@ -311,7 +311,7 @@
   flex: 1;
   height: 7px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.75);
+  background: light-dark(rgba(255, 255, 255, 0.75), color-mix(in srgb, var(--dk-surface) 75%, transparent));
   overflow: hidden;
 }
 
@@ -331,14 +331,14 @@
 .cfProgressLabel {
   font-size: 11px;
   font-weight: 800;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   white-space: nowrap;
 }
 
 .cfNoflow {
   font-size: 11.5px;
   font-weight: 600;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-style: italic;
 }
 
@@ -358,10 +358,10 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #8a93a2;
-  background: #fafbfc;
+  color: light-dark(#8a93a2, var(--dk-text-3));
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   padding: 11px 14px;
-  border-bottom: 1px solid #dfe2e7;
+  border-bottom: 1px solid light-dark(#dfe2e7, var(--dk-border));
   white-space: nowrap;
 }
 
@@ -395,32 +395,32 @@
 
 .cfTable td {
   padding: 11px 14px;
-  border-bottom: 1px solid #eceef2;
+  border-bottom: 1px solid light-dark(#eceef2, var(--dk-border));
   font-size: 12.5px;
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   vertical-align: middle;
   white-space: nowrap;
 }
 
 .desc {
-  color: #1b2430;
+  color: light-dark(#1b2430, var(--dk-text));
   font-weight: 700;
   white-space: normal;
 }
 
 .basis {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-size: 11.5px;
   white-space: normal;
 }
 
 .grpRow td {
-  background: #fafbfc;
+  background: light-dark(#fafbfc, var(--dk-surface-2));
   font-size: 10.5px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   padding: 9px 14px;
   white-space: normal;
 }
@@ -428,22 +428,22 @@
 .cfEmptyRow td {
   padding: 12px 14px;
   font-size: 12px;
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-style: italic;
 }
 
 .cfSubRow td {
   font-weight: 800;
-  color: #1b2430;
-  background: #fcfcfd;
-  border-top: 1px dashed #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#fcfcfd, var(--dk-surface-2));
+  border-top: 1px dashed light-dark(#dfe2e7, var(--dk-border));
 }
 
 .cfTotalRow td {
   font-weight: 800;
-  color: #1b2430;
-  background: #f1f2f4;
-  border-top: 1.5px solid #dfe2e7;
+  color: light-dark(#1b2430, var(--dk-text));
+  background: light-dark(#f1f2f4, var(--dk-surface-3));
+  border-top: 1.5px solid light-dark(#dfe2e7, var(--dk-border));
   border-bottom: none;
   font-size: 13px;
   padding: 14px;
@@ -453,7 +453,7 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   font-size: 11px;
-  color: #5b6472;
+  color: light-dark(#5b6472, var(--dk-text-2));
   font-weight: 800;
 }
 
@@ -482,14 +482,14 @@
 }
 
 .balFlagOwed {
-  color: #e4483b;
+  color: light-dark(#e4483b, var(--dk-red-fg));
 }
 
 .balFlagSettled {
-  color: #8a93a2;
+  color: light-dark(#8a93a2, var(--dk-text-3));
   font-weight: 600;
 }
 
 .balFlagCredit {
-  color: #0fa836;
+  color: light-dark(#0fa836, var(--dk-green-fg));
 }

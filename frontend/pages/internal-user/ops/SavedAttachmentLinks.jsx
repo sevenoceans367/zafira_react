@@ -2,15 +2,7 @@ import React from 'react';
 import { attachmentUrl } from '@bainbridge/shared-routing';
 import styles from './SavedAttachmentLinks.module.css';
 
-/**
- * Saved finance attachments are stored as two parallel comma lists: stored file names and display names.
- * Returns dropzone-ready items: { file, name, url }.
- */
-export function savedAttachments(upload, uploadName) {
-  const files = String(upload || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const names = String(uploadName || '').split(',').map((s) => s.trim());
-  return files.map((file, i) => ({ file, name: names[i] || file, url: attachmentUrl(file) }));
-}
+export { savedAttachments } from './savedAttachments.js';
 
 /** Saved-records table cell for [{ file, name }]: first file as a link, the rest behind "+N more". */
 export default function SavedAttachmentLinks({ items }) {

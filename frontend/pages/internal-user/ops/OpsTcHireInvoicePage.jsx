@@ -335,11 +335,12 @@ export default function OpsTcHireInvoicePage() {
     try { await fn(); setFlash(message); await load(); } catch (err) { fail(err.message); } finally { setSaving(false); }
   };
 
+  // The drop zone lists trimmed file names, so compare trimmed (a stored "a.pdf, b.pdf" still removes b.pdf).
   const removeUpload = (file) => {
-    const files1 = m.upload.split(',');
-    const names = m.uploadName.split(',');
-    const keep = files1.map((f, i) => [f, names[i]]).filter(([f]) => f !== file);
-    set({ upload: keep.map((k) => k[0]).join(','), uploadName: keep.map((k) => k[1]).join(',') });
+    const files1 = String(m.upload || '').split(',');
+    const names = String(m.uploadName || '').split(',');
+    const keep = files1.map((f, i) => [f, names[i]]).filter(([f]) => f.trim() !== file);
+    set({ upload: keep.map((k) => k[0]).join(','), uploadName: keep.map((k) => k[1] ?? '').join(',') });
   };
   const uploads = savedAttachments(m.upload, m.uploadName);
 

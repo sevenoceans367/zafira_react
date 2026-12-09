@@ -118,6 +118,21 @@ describe('TC other invoice save', () => {
     assert.ok(lineInserts[0].params.includes('DE0053'));
   });
 
+  it('saves IGST over SGST/CGST and the Legacy payable (otc:346-368, 599-640)', async () => {
+    const pool = fakePool([[/^INSERT INTO invoice_tcother_master/, () => [{ insertId: 9 }]]]);
+    const result = await saveOtherInvoiceOn(pool, getOtherInvoiceStore('tc'), {
+      ...TC_PAYLOAD, taxApplicable: 1, gstVat: 1, sgstPercent: '9', cgstPercent: '9', igstPercent: '18',
+    }, { userId: 1 });
+    // 1275.48 + 18% IGST = 1505.0664 -> 1505.07; SGST/CGST are zeroed, not added
+    assert.equal(result.netPayableTax, 1505.07);
+    const master = insertOf(pool, 'invoice_tcother_master');
+    const cols = master.sql.match(/\(([^)]*)\)\s*VALUES/)[1].split(',').map((c) => c.trim());
+    const at = (col) => master.params[cols.indexOf(col)];
+    assert.equal(Number(at('SGST_PERCENT')), 0);
+    assert.equal(Number(at('CGST_PERCENT')), 0);
+    assert.equal(Number(at('IGST_PERCENT')), 18);
+  });
+
   it('keys the draft by trip, vendor, identity and description', async () => {
     const pool = fakePool([[/^INSERT INTO invoice_tcother_master/, () => [{ insertId: 9 }]]]);
     await saveOtherInvoiceOn(pool, getOtherInvoiceStore('tc'), TC_PAYLOAD, { userId: 1 });

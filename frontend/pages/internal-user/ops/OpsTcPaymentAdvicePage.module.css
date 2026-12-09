@@ -39,22 +39,6 @@
   background: #fff;
 }
 
-.keptFile {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 12px;
-}
-
-.removeFile {
-  border: 0;
-  background: none;
-  color: #b42318;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .paymentFieldset {
   margin: 12px 0 0;
   padding: 6px 12px;

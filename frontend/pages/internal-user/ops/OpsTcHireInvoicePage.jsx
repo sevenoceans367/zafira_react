@@ -224,6 +224,13 @@ export default function OpsTcHireInvoicePage() {
     model.offhireRows = model.offhireRows.map((r) => ({ ...r, bunkers: r.bunkers?.length ? r.bunkers : [bunker()] }));
     ['addRows', 'subRows'].forEach((k) => { if (!model[k]?.length) model[k] = [line()]; });
     ['adjAddRows', 'adjSubRows'].forEach((k) => { if (!model[k]?.length) model[k] = [adj()]; });
+    // Rows saved before 9 Dec hold the vessel name; Legacy stores the vessel id. Map a matching name to its id.
+    ['adjAddRows', 'adjSubRows'].forEach((k) => {
+      model[k] = model[k].map((r) => {
+        const f = (data.fixtures || []).find((x) => x.id === r.fixtureNo);
+        return f?.vesselId && r.vessel && r.vessel === f.vesselName ? { ...r, vessel: f.vesselId } : r;
+      });
+    });
     if (!model.holdRows?.length) model.holdRows = [{ description: 'ILOHC', amount: '' }];
     ['bunkerDelRows', 'bunkerRedelRows', 'bunkerOverRows'].forEach((k) => { if (!model[k]?.length) model[k] = [bunker()]; });
     setM(model);
@@ -375,7 +382,11 @@ export default function OpsTcHireInvoicePage() {
       <div className={styles.subhead}>{title}</div>
       <div className={`${styles.adjHead} ${styles.colsAdjustment}`}><span>Cost Type</span><span>Fixture No</span><span>Vessel</span><span>Description</span><span>Amount</span><span /></div>
       {m[key].map((r, i) => {
-        const vessels = [...new Set(ctx.fixtures.filter((f) => f.id === r.fixtureNo && f.vesselName).map((f) => f.vesselName))];
+        // Legacy getVessel (hireinvoicetc.php:611, options.php:3746): the fixture's own vessel,
+        // already selected, is the only option. Older rows saved a vessel name; keep showing it.
+        const fixture = ctx.fixtures.find((f) => f.id === r.fixtureNo);
+        const vesselOpts = fixture?.vesselId ? [{ value: fixture.vesselId, label: fixture.vesselName || fixture.vesselId }] : [];
+        if (r.vessel && !vesselOpts.some((o) => o.value === r.vessel)) vesselOpts.push({ value: r.vessel, label: r.vessel });
         return (
           <Row
             key={i}
@@ -384,11 +395,11 @@ export default function OpsTcHireInvoicePage() {
             onAdd={dis || i !== m[key].length - 1 ? null : () => addRow(key, adj)}
           >
             <Select value={r.orcId} options={costOptions} disabled={dis} label="Cost type" onChange={(v) => setRow(key, i, { orcId: v })} />
-            <Select value={r.fixtureNo} options={fixtureOptions} disabled={dis} label="Fixture no" onChange={(v) => setRow(key, i, { fixtureNo: v, vessel: '' })} />
+            <Select value={r.fixtureNo} options={fixtureOptions} disabled={dis} label="Fixture no" onChange={(v) => setRow(key, i, { fixtureNo: v, vessel: ctx.fixtures.find((f) => f.id === v)?.vesselId || '' })} />
             <Select
               value={r.vessel}
               onChange={(v) => setRow(key, i, { vessel: v })}
-              options={[...new Set([...vessels, r.vessel].filter(Boolean))].map((v) => ({ value: v, label: v }))}
+              options={vesselOpts}
               disabled={dis}
               label="Vessel"
             />

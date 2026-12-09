@@ -15,6 +15,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { notifyRecentWorkUpdated } from '../../../services/recentWork.js';
 import { OTHER_INVOICE_PROFILES } from './otherInvoiceProfiles.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
+import OpsTcOtherInvoiceView from './OpsTcOtherInvoiceView.jsx';
 import styles from './OpsVcOtherInvoicePage.module.css';
 
 const EMPTY_LINE = () => ({
@@ -1061,6 +1062,91 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
   const amountLabel = context?.amountTitle || amountTitle || 'Amount';
   const currencyLabel = context?.currency || form.exchangeCurrency || 'USD';
   const netLabel = sec.hireDetails ? 'Final Amount (USD) to invoice' : 'Amount Payable';
+
+  // TC Other Invoice has its own screen (Spot finance-page layout); data and saving stay here.
+  if (profile === 'tc') {
+    const actions = [
+      ...(showCreatorActions ? [
+        { label: 'Save', variant: 'primary', onClick: () => handleSubmit(0) },
+        { label: 'Send for Approval', variant: 'accent', onClick: () => handleSubmit(auth.sendForApprovalStatus) },
+      ] : []),
+      ...(showApprover1Actions ? [
+        { label: 'Send for Review', variant: 'primary', onClick: () => handleSubmit(2) },
+        { label: 'Submit & Approve', variant: 'accent', onClick: () => handleSubmit(approveStatusApp1) },
+      ] : []),
+      ...(showApprover2Actions ? [
+        { label: 'Send for Review', variant: 'primary', onClick: () => handleSubmit(reviewStatusApp2) },
+        { label: 'Submit & Approve', variant: 'accent', onClick: () => handleSubmit(5) },
+      ] : []),
+    ];
+    const lineSection = (tag, title, rows, setRows, factory, adjustment = false) => ({
+      tag,
+      title,
+      rows,
+      adjustment,
+      onAdd: () => addLine(rows, setRows, factory),
+      onRemove: (lineId) => removeLine(rows, setRows, lineId, factory),
+      onUpdate: (lineId, patch) => updateLine(rows, setRows, lineId, patch),
+    });
+    return (
+      <OpsTcOtherInvoiceView
+        vm={{
+          context,
+          form,
+          loading,
+          saving,
+          error,
+          loadFailed: !loading && !context && !error,
+          backHref,
+          invoiceId,
+          pageTitle,
+          hasDraft,
+          status,
+          updateField,
+          updateGst,
+          sgstCgstLocked,
+          igstLocked,
+          taxEnabled,
+          gstMode,
+          totals,
+          netLabel,
+          amountLabel,
+          currencyLabel,
+          ownerOptions,
+          invTypeOptions,
+          currencyOptions,
+          bankingOptions: bankingOptions.map((option) => (option.value === '' ? { ...option, label: 'Select' } : option)),
+          bankingDetail,
+          costOptions,
+          fixtureOptions,
+          vesselOptionsFor: (row) => fixtureVesselOptions(row, fixtureOptions, vesselOptions),
+          attachFiles,
+          setAttachFiles,
+          existingUpload,
+          existingUploadName,
+          lines: [
+            lineSection('add', 'Add Adjustment', addAdjRows, setAddAdjRows, EMPTY_ADJ, true),
+            lineSection('add', 'Other Add', addRows, setAddRows, EMPTY_LINE),
+            lineSection('less', 'Less Adjustment', lessAdjRows, setLessAdjRows, EMPTY_ADJ, true),
+            lineSection('less', 'Other Less', subRows, setSubRows, EMPTY_LINE),
+          ],
+          existingInvoices,
+          actions,
+          onInvoiceAction: handleInvoiceAction,
+          onGeneratePdf: handleGeneratePdf,
+          paymentModal: paymentInvoice ? (
+            <PaymentModal
+              key={paymentInvoice.invoiceId}
+              invoice={paymentInvoice}
+              onClose={() => setPaymentInvoice(null)}
+              onSubmit={handlePaymentSubmit}
+              receipt
+            />
+          ) : null,
+        }}
+      />
+    );
+  }
 
   return (
     <div className={`zafira-page ${styles.page}`}>

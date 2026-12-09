@@ -702,6 +702,7 @@ export async function dbGetTcPaymentAdviceForm(params = {}) {
       attachmentsName: str(row.ATTACHMENTS_NAME),
       upload: str(row.UPLOAD),
       uploadName: str(row.UPLOAD_NAME),
+      hold: str(row.PAYMENT_STATUS) === 'payment_hold',
     })),
   };
 }

@@ -94,7 +94,8 @@ function ReadOnlyField({ id, label, value }) {
   );
 }
 
-function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vesselOptions, onFixture, onAdd, onRemove, onUpdate }) {
+/** Adjustment Vessel list: only the chosen fixture's vessel, as Legacy getVessel (options.php:3746). */
+function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vesselOptions, fixtureVessel, onFixture, onAdd, onRemove, onUpdate }) {
   return (
     <div className={base.section}>
       <h3 className={base.sectionTitle}>{title}</h3>
@@ -140,7 +141,9 @@ function LineSection({ title, rows, orcOptions, adjustment, fixtureOptions, vess
                   <td>
                     <CardSelect
                       value={row.vessel}
-                      options={vesselOptions}
+                      options={vesselOptions.filter((o) => !o.value
+                        || String(o.value) === (fixtureVessel?.get(String(row.fixtureNo)) || '-')
+                        || String(o.value) === String(row.vessel))}
                       placeholder="---Select---"
                       ariaLabel={`${title} vessel`}
                       align="start"
@@ -294,6 +297,9 @@ function RequestViewModal({ request, onClose }) {
     <div className={base.modalBackdrop} role="presentation" onClick={onClose}>
       <div className={base.modal} role="dialog" aria-modal="true" aria-label="Payment Actioned" onClick={(e) => e.stopPropagation()}>
         <h4 className={base.modalTitle}>Payment Actioned: {request.paymentNo}</h4>
+        {/* Legacy getPaidAmtForReqTcMaster (options.php:3664): a held request shows only the notice. */}
+        {request.hold ? <div className={own.holdGlow}>Payment Hold</div> : (
+        <>
         <div className={base.modalField}><label>Amount</label><input readOnly value={request.netAmt.toFixed(2)} /></div>
         <div className={base.modalField}><label>Date</label><input readOnly value={request.pDate} /></div>
         <div className={base.modalField}><label>Remarks</label><textarea readOnly rows={3} value={request.pRemarks} /></div>
@@ -302,6 +308,8 @@ function RequestViewModal({ request, onClose }) {
           <input readOnly value={request.pAmt == null ? '' : request.pAmt.toFixed(2)} />
         </div>
         {request.attachmentsName ? <p className={base.muted}>{request.attachmentsName}</p> : null}
+        </>
+        )}
         <div className={base.modalActions}><Button type="button" variant="outline" label="Close" onClick={onClose} /></div>
       </div>
     </div>
@@ -886,6 +894,7 @@ export default function OpsTcPaymentAdvicePage() {
             orcOptions={orcOptions}
             fixtureOptions={fixtureOptions}
             vesselOptions={vesselOptions}
+            fixtureVessel={fixtureVessel}
             onFixture={onFixture(setAdjAddRows)}
             onAdd={() => addRow(adjAddRows, setAdjAddRows, emptyAdj)}
             onRemove={(id) => removeRow(adjAddRows, setAdjAddRows, id, emptyAdj)}
@@ -906,6 +915,7 @@ export default function OpsTcPaymentAdvicePage() {
             orcOptions={orcOptions}
             fixtureOptions={fixtureOptions}
             vesselOptions={vesselOptions}
+            fixtureVessel={fixtureVessel}
             onFixture={onFixture(setAdjSubRows)}
             onAdd={() => addRow(adjSubRows, setAdjSubRows, emptyAdj)}
             onRemove={(id) => removeRow(adjSubRows, setAdjSubRows, id, emptyAdj)}
@@ -1023,11 +1033,12 @@ export default function OpsTcPaymentAdvicePage() {
                     ))}
                     {requests.map((row, index) => (
                       <tr key={`req-${row.reqId}`}>
-                        <td>{saved.length + index + 1}.</td>
+                        {/* Legacy payment_otherstc.php:1785-1794: own numbering, PAYMENT_NO as Statement No., SOA_NO alone. */}
+                        <td>{index + 1}.</td>
                         <td>{row.date}</td>
-                        <td />
+                        <td>{row.paymentNo}</td>
                         <td>{row.type}</td>
-                        <td>{row.paymentNo}{row.soaNo ? ` (${row.soaNo})` : ''}</td>
+                        <td>{row.soaNo}</td>
                         <td>{row.amount.toFixed(2)}</td>
                         <td />
                         <td><Button size="sm" variant="primary" label="Payment Actioned" onClick={() => setRequestModal(row)} /></td>

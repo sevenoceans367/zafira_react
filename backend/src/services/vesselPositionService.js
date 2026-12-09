@@ -85,6 +85,10 @@ function buildMockVessel(index, lat, lng) {
     ShipFlag: MOCK_FLAGS[index % MOCK_FLAGS.length],
     NavigationStatus: MOCK_NAV[index % MOCK_NAV.length],
     SpeedOverGround: Number((4 + Math.random() * 14).toFixed(1)),
+    // Moored and anchored vessels have no course; the map draws them as squares.
+    CourseOverGround: /anchor|moored/i.test(MOCK_NAV[index % MOCK_NAV.length])
+      ? null
+      : Math.floor(Math.random() * 360),
   };
 }
 

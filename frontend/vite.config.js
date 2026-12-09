@@ -25,6 +25,8 @@ function backendProxy() {
 
 export default defineConfig({
   plugins: [react()],
+  // MapLibre's worker is an ES module; the default 'iife' worker format cannot bundle it.
+  worker: { format: 'es' },
   server: {
     fs: {
       allow: [

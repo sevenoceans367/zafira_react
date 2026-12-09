@@ -17,8 +17,10 @@
     "@bainbridge/shared-auth": "*",
     "@bainbridge/shared-routing": "*",
     "@bainbridge/shared-ui": "*",
+    "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "flatpickr": "^4.6.13",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "6.19.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.5.2",

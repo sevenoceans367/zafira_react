@@ -30,13 +30,15 @@ import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
 import SavedAttachmentLinks, { savedAttachments } from './SavedAttachmentLinks.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import styles from './OpsVcHireStatementPage.module.css';
+import tc from './OpsTcFinanceForms.module.css';
+import { OvalToggle, PaymentStatusSwitch, RouteChips, TaxApplySwitch, useStickySummary } from './tcFinanceUi.jsx';
 
 const SOC = { label: 'SOC', href: appPath('/internal-user/vc') };
 const TC_OPS = { label: 'TC Ops', href: appPath('/internal-user/vc/ops-tc/in-ops-glance') };
 
 // Display-only amounts: same 2-decimal rounding as before, with thousands separators.
 const fmt = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? '' : formatAmount(v));
-const negClass = (value) => (isNegativeAmount(value) ? ` ${styles.negative}` : '');
+const negClass = (value) => (isNegativeAmount(value) ? ` ${tc.negative}` : '');
 const num = (v) => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
 const today = () => {
   const d = new Date();
@@ -277,10 +279,11 @@ export default function OpsTcHireInvoicePage() {
   const costOptions = useMemo(() => (ctx?.costOptions || []).map((o) => ({ value: o.value, label: o.name })), [ctx]);
   const fixtureOptions = useMemo(() => (ctx?.fixtures || []).map((f) => ({ value: f.id, label: f.name })), [ctx]);
   const gradeOptions = useMemo(() => (ctx?.bunkerGrades || []).map((g) => ({ value: g.id, label: g.name })), [ctx]);
+  const summary = useStickySummary(Boolean(ctx && m));
 
   if (!ctx || !m) {
     return (
-      <div className={`zafira-page ${styles.page}`}>
+      <div className={`zafira-page ${styles.page} ${tc.root}`}>
         <LoadingOverlay show={loading} label="Loading hire invoice…" />
       </div>
     );
@@ -449,7 +452,7 @@ export default function OpsTcHireInvoicePage() {
   );
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page} ${tc.root}`}>
       <VoyageOpsHeading
         title="Hire Invoice"
         contractType="TC Hire Invoice"
@@ -469,16 +472,18 @@ export default function OpsTcHireInvoicePage() {
         </div>
       ) : null}
       {ctx.accrualLocked && !ctx.hasDraft ? <div className={styles.infoBox}>An approved Accrual invoice exists; the creation form is hidden.</div> : null}
-      {ctx.hasDraft ? (
-        <div className={styles.pageHead}>
-          <div className={styles.pageSub}>
-            <span>(LAST UPDATED BY/TIME) <b>{[m.lastUpdatedBy, m.lastUpdatedAt].filter(Boolean).join(' - ')}</b></span>
-          </div>
+      <div className={styles.pageHead}>
+        <div className={styles.pageSub}>
+          {ctx.cpDate ? <span>CP <b>{ctx.cpDate}</b></span> : null}
+          <RouteChips cls={styles} ports={[ctx.delPort, ctx.redelPort]} />
+          {ctx.hasDraft ? <span>(LAST UPDATED BY/TIME) <b>{[m.lastUpdatedBy, m.lastUpdatedAt].filter(Boolean).join(' - ')}</b></span> : null}
+        </div>
+        {ctx.hasDraft ? (
           <div className={styles.histActions}>
             <Button variant="outline" label="Generate PDF" onClick={() => downloadTcHireInvoicePdf(m.invoiceId).catch((e) => fail(e.message))} />
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       <Card num="1" title="TC Hire Invoice Creation">
         <div className={styles.sdGrid}>
@@ -514,7 +519,8 @@ export default function OpsTcHireInvoicePage() {
       </Card>
 
       <Card num="2" title="Invoice & Hire Details">
-        <div className={`${styles.grid2} ${styles.compact}`}>
+        <div className={styles.s2Fields}>
+        <div className={styles.grid2}>
           <Field id="invType" label="Invoice Type" className={styles.field}>
             <Select value={m.invoiceType} onChange={onType} disabled={dis} label="Invoice Type" options={ctx.invoiceTypes.map((o) => ({ value: o.id, label: o.name }))} />
           </Field>
@@ -531,10 +537,9 @@ export default function OpsTcHireInvoicePage() {
           <Field id="redel" label="Re Delivery Date" className={styles.field}><Input value={ctx.redeliveryDate} readOnly /></Field>
           <Field id="pt" label="Payment Terms" className={styles.field}><Input value={m.paymentTerms} onChange={(v) => set({ paymentTerms: v })} disabled={dis} /></Field>
         </div>
-        <div style={{ marginTop: 14 }}>
-          <Field id="desc" label="Description" className={styles.field}>
-            <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} value={m.description ?? ''} disabled={dis} onChange={(e) => set({ description: e.target.value })} />
-          </Field>
+        <Field id="desc" label="Description" className={styles.field}>
+          <textarea className={`${styles.textarea} ${styles.textareaSmall}`} rows={2} value={m.description ?? ''} disabled={dis} onChange={(e) => set({ description: e.target.value })} />
+        </Field>
         </div>
         <div className={styles.subhead}>{!negative ? 'Banking Details' : 'Banking Details (Charterer)'}</div>
         {!negative ? (
@@ -556,22 +561,14 @@ export default function OpsTcHireInvoicePage() {
             ]) : null}
           </>
         )}
-        <div className={styles.docLabel} style={{ marginTop: 22 }}>Documents</div>
-        <AttachmentDropzone
-          className={styles.docsDropzone}
-          files={files}
-          existing={uploads}
-          readOnly={dis}
-          onAddFiles={(added) => setFiles((current) => [...current, ...added])}
-          onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
-          onRemoveExisting={(item) => removeUpload(item.file)}
-        />
       </Card>
 
       <Card num="3" title="Hire Calculations">
-        <Field id="tth" label={`Total TC Hire (${ctx.currency})`} className={styles.field}><Input readOnly value={fmt(ctx.totalTcHire)} /></Field>
-        <div className={styles.tableWrap} style={{ marginTop: 16 }}>
-          <table className={styles.hireDaysTable}>
+        <div className={styles.s3StatsRow}>
+          <Field id="tth" label={`Total TC Hire (${ctx.currency})`} className={styles.field}><Input readOnly value={fmt(ctx.totalTcHire)} /></Field>
+        </div>
+        <TableScrollCue className={styles.tableWrap}>
+          <table className={`${styles.hireDaysTable} ${tc.hireDaysTable}`}>
             <thead><tr><th>HIRE DAYS</th><th>Hire (USD/Day)</th><th>Hire From</th><th>Hire To</th><th>Hire Day</th><th>Hire (USD)</th></tr></thead>
             <tbody>
               {m.hireRows.map((r, i) => (
@@ -588,7 +585,7 @@ export default function OpsTcHireInvoicePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScrollCue>
         <TotalLine label="Total Hire for this Invoice" value={fmt(t.totalHire)} />
       </Card>
 
@@ -596,9 +593,12 @@ export default function OpsTcHireInvoicePage() {
         {adjRows('adjAddRows', 'Add Adjustment')}
 
         <div className={styles.subhead}>Other Add</div>
-        {check(<>Ballast Bonus</>, Boolean(m.chkBallastBonus), (v) => set({ chkBallastBonus: v }))}
-        {m.chkBallastBonus ? <Input value={fmt(ctx.ballastBonus)} readOnly /> : null}
-        <div className={styles.grid2} style={{ marginTop: 14 }}>
+        <div className={styles.inlineHeadRow} style={{ marginTop: 0 }}>
+          <OvalToggle cls={styles} on={Boolean(m.chkBallastBonus)} disabled={dis} label="Ballast Bonus" onToggle={() => set({ chkBallastBonus: !m.chkBallastBonus })}>
+            {m.chkBallastBonus ? <Input value={fmt(ctx.ballastBonus)} readOnly /> : null}
+          </OvalToggle>
+        </div>
+        <div className={styles.grid2}>
           <Field id="cve" label={`CVE (${ctx.currency})`} className={styles.field}><Input value={m.cveMonth} onChange={(v) => set({ cveMonth: v })} disabled={dis} /></Field>
           <Field id="cveAmt" label="CVE Amount" className={styles.field}><Input value={fmt(t.cveAmount)} readOnly /></Field>
         </div>
@@ -672,11 +672,11 @@ export default function OpsTcHireInvoicePage() {
         {bunkerBlock('bunkerOverRows', 'chkOverconsp', 'Bunker Over Consumption as per Weather Routing', 'bunkerOverRows')}
 
         <div className={styles.subhead}>Hold Cleaning</div>
-        <div className={`${styles.adjHead} ${styles.colsHold}`}><span>Description</span><span>Amount</span><span /></div>
+        <div className={`${styles.adjHead} ${tc.colsHold}`}><span>Description</span><span>Amount</span><span /></div>
         {m.holdRows.map((r, i) => (
           <Row
             key={i}
-            cols={styles.colsHold}
+            cols={tc.colsHold}
             onDel={dis ? null : () => delRow('holdRows', i, hold)}
             onAdd={dis || i !== m.holdRows.length - 1 ? null : () => addRow('holdRows', hold)}
           >
@@ -686,11 +686,11 @@ export default function OpsTcHireInvoicePage() {
         ))}
 
         <div className={styles.subhead}>On/Off hire survey</div>
-        <div className={`${styles.adjHead} ${styles.colsSurvey}`}><span>Description</span><span>Owner&apos;s Account</span><span>Amount</span><span /></div>
+        <div className={`${styles.adjHead} ${tc.colsSurvey}`}><span>Description</span><span>Owner&apos;s Account</span><span>Amount</span><span /></div>
         {m.surveyRows.map((r, i) => (
           <Row
             key={i}
-            cols={styles.colsSurvey}
+            cols={tc.colsSurvey}
             onDel={dis ? null : () => delRow('surveyRows', i, survey)}
             onAdd={dis || i !== m.surveyRows.length - 1 ? null : () => addRow('surveyRows', survey)}
           >
@@ -704,27 +704,19 @@ export default function OpsTcHireInvoicePage() {
         ))}
       </Card>
 
-      <Card num="6" title="Totals & Tax">
-        <TotalLine plain label={`Final Amount (${ctx.currency}) to invoice`} value={fmt(t.finalAmount)} />
-
-        <div className={styles.subhead}>GST/VAT Applicable</div>
-        <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: 18 }}>
-            <label className={styles.checkItem}><input type="radio" name="taxApp" checked={taxOn} disabled={dis} onChange={() => set({ tax: { ...m.tax, applicable: 1 } })} /><span>Yes</span></label>
-            <label className={styles.checkItem}><input type="radio" name="taxApp" checked={!taxOn} disabled={dis} onChange={() => set({ tax: { ...m.tax, applicable: 2 } })} /><span>No</span></label>
-          </div>
-          {taxOn ? (
-            <div style={{ display: 'flex', gap: 18 }}>
-              <label className={styles.checkItem}><input type="radio" name="taxType" checked={gst} disabled={dis} onChange={() => set({ tax: { ...m.tax, type: 1 } })} /><span>GST</span></label>
-              <label className={styles.checkItem}><input type="radio" name="taxType" checked={!gst} disabled={dis} onChange={() => set({ tax: { ...m.tax, type: 2 } })} /><span>VAT</span></label>
-            </div>
-          ) : null}
-        </div>
+      <Card num="6" title="Tax & Previous Invoices">
+        <TaxApplySwitch
+          applicable={taxOn}
+          gst={gst}
+          disabled={dis}
+          onApplicable={(on) => set({ tax: { ...m.tax, applicable: on ? 1 : 2 } })}
+          onType={(type) => set({ tax: { ...m.tax, type } })}
+        />
         {taxOn && gst ? (
           <div className={styles.grid3} style={{ marginTop: 14 }}>
             {[['sgst', 'SGST %', 'sgstAmount'], ['cgst', 'CGST %', 'cgstAmount'], ['igst', 'IGST %', 'igstAmount']].map(([k, label, amt]) => (
               <Field key={k} id={`tax${k}`} label={label} className={styles.field}>
-                <div className={styles.taxPair}>
+                <div className={tc.taxPair}>
                   <Input
                     value={m.tax[k]}
                     disabled={dis || (k === 'igst' ? num(m.tax.sgst) > 0 || num(m.tax.cgst) > 0 : num(m.tax.igst) > 0)}
@@ -739,7 +731,7 @@ export default function OpsTcHireInvoicePage() {
         {taxOn && !gst ? (
           <div className={styles.grid3} style={{ marginTop: 14 }}>
             <Field id="taxvat" label="VAT %" className={styles.field}>
-              <div className={styles.taxPair}>
+              <div className={tc.taxPair}>
                 <Input value={m.tax.vat} onChange={(v) => set({ tax: { ...m.tax, vat: v } })} disabled={dis} />
                 <Input value={fmt(t.vatAmount)} readOnly />
               </div>
@@ -747,35 +739,58 @@ export default function OpsTcHireInvoicePage() {
           </div>
         ) : null}
 
-        <div style={{ marginTop: 18 }}>
-          {ctx.existingInvoices.length ? (
-            <div className={styles.prevList}>
+        {ctx.existingInvoices.length ? (
+          <>
+            <div className={styles.subhead}>Previous Invoices</div>
+            <div className={tc.prevList}>
               {ctx.existingInvoices.map((inv) => (
-                <div key={inv.invoiceId} className={styles.prevRow}>
+                <div key={inv.invoiceId} className={tc.prevRow}>
                   <span>({inv.invoiceNo})({inv.invoiceDate})</span>
                   <b className={negClass(inv.pAmt).trim()}>{fmt(inv.pAmt)}</b>
                 </div>
               ))}
             </div>
-          ) : null}
-          <TotalLine label="Amount Payable (After TAX)" value={fmt(t.netPayable)} />
-          {t.hasPreviousAdjustment ? (
-            <>
-              <TotalLine plain label="Previous Adjustment" value={fmt(t.previousAdjustment)} />
-              <TotalLine plain label="Amount Payable (After Previous Adjustment)" value={fmt(t.payableAfterPreviousAdjustment)} />
-            </>
-          ) : null}
-        </div>
+          </>
+        ) : null}
       </Card>
 
-      <Card num="7" title="Approvals">
+      {/* Spot pattern: the title scrolls with the page; the tiles dock to the bottom of the screen until their section is reached. */}
+      <div ref={summary.headRef} className={styles.payableSummaryInPlaceHead}>
+        <span className={styles.cardNum}>7</span>
+        <div className={styles.cardTitle}>Payable Summary</div>
+      </div>
+      <section ref={summary.cardRef} className={[styles.card, styles.stickyPayableSummary, tc.noDockPhone, summary.stuck ? styles.stickyPayableSummaryStuck : ''].filter(Boolean).join(' ')}>
+        <div className={`${styles.cardBody} ${styles.stickyPayableBody}`}>
+          <div className={`${styles.summaryTiles} ${t.hasPreviousAdjustment ? tc.tiles4 : ''}`}>
+            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Final Amount ({ctx.currency}) to invoice</div><div className={styles.tlVal}>{fmt(t.finalAmount)}</div></div>
+            <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Amount Payable (After TAX)</div><div className={styles.tlVal}>{fmt(t.netPayable)}</div></div>
+            {t.hasPreviousAdjustment ? (
+              <>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Previous Adjustment</div><div className={styles.tlVal}>{fmt(t.previousAdjustment)}</div></div>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Amount Payable (After Previous Adjustment)</div><div className={styles.tlVal}>{fmt(t.payableAfterPreviousAdjustment)}</div></div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <Card num="8" title="Documents & Approvals">
+        <div className={styles.docsApprovalGrid}>
+          <div className={styles.docsApprovalLeft}>
+            <div className={styles.docLabel}>Documents</div>
+            <AttachmentDropzone
+              files={files}
+              existing={uploads}
+              readOnly={dis}
+              onAddFiles={(added) => setFiles((current) => [...current, ...added])}
+              onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+              onRemoveExisting={(item) => removeUpload(item.file)}
+            />
+          </div>
         <div className={styles.docsApprovalRight}>
           <div>
-            <div className={styles.frLabel}>Invoice</div>
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-              <label className={styles.checkItem}><input type="radio" name="payStatus" checked={m.paymentStatus === 'payment_hold'} disabled={dis} onChange={() => set({ paymentStatus: 'payment_hold' })} /><span>Invoice Hold</span></label>
-              <label className={styles.checkItem}><input type="radio" name="payStatus" checked={m.paymentStatus === 'payment_payable'} disabled={dis} onChange={() => set({ paymentStatus: 'payment_payable' })} /><span>Invoice Payable</span></label>
-            </div>
+            <div className={styles.frLabel}>Invoice Status</div>
+            <PaymentStatusSwitch value={m.paymentStatus} disabled={dis} payableTitle="Invoice Payable" holdTitle="Invoice Hold" onChange={(v) => set({ paymentStatus: v })} />
           </div>
           {!readOnlyView ? (
             <div className={`${styles.field} ${styles.approverField}`}>
@@ -798,9 +813,10 @@ export default function OpsTcHireInvoicePage() {
             </div>
           ) : null}
         </div>
+        </div>
       </Card>
 
-      <Card num="8" title="Saved Hire Invoices" className={styles.historyBody}>
+      <Card num="9" title="Saved Hire Invoices" className={styles.historyBody}>
         <TableScrollCue className={styles.tableWrap}>
           <table className={styles.historyTable}>
             <thead>

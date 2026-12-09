@@ -110,7 +110,7 @@
 
 .linesTable th {
   text-align: left;
-  font-size: 10.5px;
+  font-size: 10px;
   text-transform: uppercase;
   color: #6b7280;
 }
@@ -121,42 +121,14 @@
   margin-top: 10px;
 }
 
-/* Totals read like the hire-page total strip: right-aligned label, highlighted value. */
 .totals {
   display: grid;
   grid-template-columns: 1fr 220px;
-  gap: 8px 16px;
+  gap: 8px;
   align-items: center;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px dashed #dfe1e6;
-  font-size: 12.5px;
-  font-weight: 800;
-}
-
-.totals > div {
-  text-align: right;
-  color: #274670;
-}
-
-/* When the totals open their own section (Payment Advice), no divider above them. */
-.totals:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.totals .input:read-only {
-  text-align: right;
-  font-size: 15px;
-  font-weight: 800;
-  color: #274670;
-  background: rgba(39, 70, 112, 0.09);
-  border-color: transparent;
-}
-
-.totals .input.negative {
-  color: #c62828;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .radioRow {
@@ -207,15 +179,6 @@
 
 .cardSelect {
   width: 100%;
-  min-width: 0;
-}
-
-/* Dropdowns fill their column like the inputs beside them (as on the hire forms). */
-.cardSelect > *,
-.cardSelect button {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
 }
 
 /* TC GST rate locked by the other rate (Legacy greys readonly boxes). */
@@ -224,17 +187,13 @@
   cursor: not-allowed;
 }
 
-/* Field look shared with TC Recap and the hire forms: white editable boxes,
-   grey read-only boxes with readable text. */
 .textarea,
 .input {
   width: 100%;
   min-height: 34px;
   padding: 7px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #d1d5db;
   border-radius: 6px;
-  background: #fff;
-  color: #1b2430;
   font: inherit;
   font-size: 12px;
   box-sizing: border-box;
@@ -243,28 +202,6 @@
 .textarea {
   min-height: 64px;
   resize: vertical;
-  /* Grow with the text (Chrome/Edge; others keep the fixed height). */
-  field-sizing: content;
-}
-
-.input:read-only,
-.textarea:read-only {
-  background: #f1f2f4;
-  color: #5b6472;
-}
-
-/* Amounts below zero. */
-.negative,
-.input.negative {
-  color: #c62828;
-}
-
-.existingTable td.negative {
-  color: #c62828;
-}
-
-.docsDropzone {
-  max-width: 640px;
 }
 
 .muted {
@@ -365,7 +302,7 @@
 }
 
 .existingTable th {
-  font-size: 10.5px;
+  font-size: 10px;
   text-transform: uppercase;
   color: #6b7280;
   background: #f8fafc;
@@ -473,14 +410,5 @@
   .taxGrid,
   .approverRow {
     grid-template-columns: 1fr;
-  }
-
-  /* Line tables scroll sideways instead of cutting the amount box to a few letters. */
-  .sectionBody {
-    overflow-x: auto;
-  }
-
-  .linesTable {
-    min-width: 560px;
   }
 }

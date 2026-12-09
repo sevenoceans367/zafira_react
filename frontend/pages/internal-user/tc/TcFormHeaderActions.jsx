@@ -21,20 +21,22 @@ export default function TcFormHeaderActions({
   pdfLoading = false,
   showTcInRecap = false,
   onTcInRecap,
+  /** TC Ops worksheet: "View TC In Hire Recap" on a read-only sheet. */
+  tcInRecapLabel = 'Add TC In Hire Recap',
 }) {
   return (
-    <PageHeaderActions deps={[listHref, disabled, onGeneratePdf, pdfLoading, showTcInRecap, onTcInRecap]}>
+    <PageHeaderActions deps={[listHref, disabled, onGeneratePdf, pdfLoading, showTcInRecap, onTcInRecap, tcInRecapLabel]}>
       <HeaderFilterControls>
         {showTcInRecap ? (
           <button
             type="button"
             className={styles.tcInRecapBtn}
-            title="Add TC In Hire Recap"
+            title={tcInRecapLabel}
             onClick={onTcInRecap}
             disabled={disabled}
           >
             <TcInRecapIcon />
-            Add TC In Hire Recap
+            {tcInRecapLabel}
           </button>
         ) : null}
         {onGeneratePdf ? (

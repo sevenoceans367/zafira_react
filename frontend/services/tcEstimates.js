@@ -303,6 +303,10 @@ export function mergeTcCalcForSave(calcInputs = {}, totals = {}) {
   };
 }
 
+// Unrounded day counts and nett revenue of one period, for the combined Add Period totals. Not enumerable, so a
+// spread (mergeTcCalcForSave) or JSON never carries it into a save.
+const PERIOD_RAW = Symbol('tcPeriodRaw');
+
 function calcTcPeriodTotals(input = {}) {
   const num = (v) => {
     const n = Number(v);
@@ -414,7 +418,7 @@ function calcTcPeriodTotals(input = {}) {
   const utilisationBox = Number(utilisationDays.toFixed(4));
   const profitPerDay = utilisationBox ? round2(voyageEarn) / utilisationBox : 0;
 
-  return {
+  const result = {
     hirePeriods: resolvedPeriods,
     hireIncome: hireIncome.toFixed(2),
     tcDays: String(Number(tcDays.toFixed(4))),
@@ -442,6 +446,8 @@ function calcTcPeriodTotals(input = {}) {
     voyageEarn: voyageEarn.toFixed(2),
     profitPerDay: profitPerDay.toFixed(2),
   };
+  Object.defineProperty(result, PERIOD_RAW, { value: { utilisationDays, nettRev }, enumerable: false });
+  return result;
 }
 
 // Add Period (Extension): each extension prices its own rows with its own terms (X-rate, ballast, CVE/month,
@@ -463,10 +469,14 @@ export function calcTcTotals(input = {}) {
     totalExp: 0,
   }));
   const sum = (key) => [base, ...parts].reduce((s, part) => s + (Number(part[key]) || 0), 0);
+  // Net Hire/Day divides unrounded sums, as one period does, so a block that adds no days leaves it as it was.
+  // The stored totals (days, nett revenue, Profit/Day) keep the per-period sums the server saves (calcTcTotals in
+  // backend tcEstimateMappers.js), so the screen matches the sheet after a reload.
+  const raw = (key) => [base, ...parts].reduce((s, part) => s + (part[PERIOD_RAW]?.[key] ?? (Number(part[key]) || 0)), 0);
   const round2 = (v) => Number(v.toFixed(2));
   const days4 = (v) => String(Number(v.toFixed(4)));
   const utilisationDays = sum('utilisationDays');
-  const nettRev = sum('nettRev');
+  const rawDays = raw('utilisationDays');
   const nettHireInvoice = sum('nettHireInvoice');
   const totalRev = nettHireInvoice + (Number(input.otherIncome) || 0);
   const voyageEarn = round2(totalRev) - round2(Number(input.totalExp) || 0);
@@ -480,7 +490,7 @@ export function calcTcTotals(input = {}) {
     offHireDays: days4(sum('offHireDays')),
     utilisationDays: days4(utilisationDays),
     netTcDays: days4(utilisationDays),
-    netHirePerDay: (utilisationDays > 0 ? nettRev / utilisationDays : 0).toFixed(2),
+    netHirePerDay: (rawDays > 0 ? raw('nettRev') / rawDays : 0).toFixed(2),
     nettHireInvoice: nettHireInvoice.toFixed(2),
     totalRev: totalRev.toFixed(2),
     voyageEarn: voyageEarn.toFixed(2),

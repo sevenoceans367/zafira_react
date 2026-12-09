@@ -34,7 +34,7 @@ export function PaymentStatusSwitch({ value, onChange, disabled = false, payable
   const hold = value === 'payment_hold';
   const payable = value === 'payment_payable';
   return (
-    <div className={`${fi.statusToggle} ${hold ? fi.statusHold : ''}`} role="group" aria-label="Payment status">
+    <div className={[fi.statusToggle, hold ? fi.statusHold : '', disabled ? tc.locked : ''].filter(Boolean).join(' ')} role="group" aria-label="Payment status">
       {hold || payable ? <div className={fi.stThumb} /> : null}
       <button
         type="button"
@@ -98,7 +98,7 @@ export function useStickySummary(ready) {
 /** Spot Hire Statement on/off pill (Ballast Bonus). `cls` is the hire stylesheet. */
 export function OvalToggle({ cls, on, onToggle, label, disabled = false, children }) {
   return (
-    <div className={cls.ovalToggle}>
+    <div className={`${cls.ovalToggle}${disabled ? ` ${tc.locked}` : ''}`}>
       <button
         type="button"
         className={`${cls.sw}${on ? ` ${cls.swOn}` : ''}`}
@@ -124,7 +124,7 @@ export function TaxApplySwitch({ applicable, gst, disabled = false, onApplicable
     <div className={fi.applyBlock}>
       <div className={fi.applyLabel}>Apply GST or VAT</div>
       <div className={fi.applyRow}>
-        <div className={fi.toggleGroup}>
+        <div className={`${fi.toggleGroup}${disabled ? ` ${tc.locked}` : ''}`}>
           <button
             type="button"
             className={`${fi.toggleSwitch} ${applicable ? fi.toggleOn : ''}`}

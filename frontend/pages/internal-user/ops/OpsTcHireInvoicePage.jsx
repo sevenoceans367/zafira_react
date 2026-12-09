@@ -113,9 +113,9 @@ function Row({ cols, style, children, onDel, onAdd }) {
   );
 }
 
-function TotalLine({ label, value, plain }) {
+function TotalLine({ label, value }) {
   return (
-    <div className={styles.totalStrip} style={{ marginTop: 8, paddingTop: plain ? 0 : 8, borderTop: plain ? 'none' : undefined }}>
+    <div className={styles.totalStrip} style={{ marginTop: 8, paddingTop: 8 }}>
       <span className={styles.tsl}>{label}</span>
       <span className={`${styles.tsv}${negClass(value)}`} style={{ minWidth: 130, textAlign: 'right' }}>{value}</span>
     </div>
@@ -762,12 +762,12 @@ export default function OpsTcHireInvoicePage() {
       <section ref={summary.cardRef} className={[styles.card, styles.stickyPayableSummary, tc.noDockPhone, summary.stuck ? styles.stickyPayableSummaryStuck : ''].filter(Boolean).join(' ')}>
         <div className={`${styles.cardBody} ${styles.stickyPayableBody}`}>
           <div className={`${styles.summaryTiles} ${t.hasPreviousAdjustment ? tc.tiles4 : ''}`}>
-            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Final Amount ({ctx.currency}) to invoice</div><div className={styles.tlVal}>{fmt(t.finalAmount)}</div></div>
-            <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Amount Payable (After TAX)</div><div className={styles.tlVal}>{fmt(t.netPayable)}</div></div>
+            <div className={`${styles.tile} ${styles.tileNavy}`}><div className={styles.tlLabel}>Final Amount ({ctx.currency}) to invoice</div><div className={`${styles.tlVal}${isNegativeAmount(t.finalAmount) ? ` ${tc.negOnDark}` : ''}`}>{fmt(t.finalAmount)}</div></div>
+            <div className={`${styles.tile} ${styles.tilePeach}`}><div className={styles.tlLabel}>Amount Payable (After TAX)</div><div className={`${styles.tlVal}${negClass(t.netPayable)}`}>{fmt(t.netPayable)}</div></div>
             {t.hasPreviousAdjustment ? (
               <>
-                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Previous Adjustment</div><div className={styles.tlVal}>{fmt(t.previousAdjustment)}</div></div>
-                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Amount Payable (After Previous Adjustment)</div><div className={styles.tlVal}>{fmt(t.payableAfterPreviousAdjustment)}</div></div>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Previous Adjustment</div><div className={`${styles.tlVal}${negClass(t.previousAdjustment)}`}>{fmt(t.previousAdjustment)}</div></div>
+                <div className={`${styles.tile} ${tc.tileGrey}`}><div className={styles.tlLabel}>Amount Payable (After Previous Adjustment)</div><div className={`${styles.tlVal}${negClass(t.payableAfterPreviousAdjustment)}`}>{fmt(t.payableAfterPreviousAdjustment)}</div></div>
               </>
             ) : null}
           </div>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AttachmentDropzone,
   Button,
   CardSelect,
   DmyDateInput,
@@ -8,10 +9,12 @@ import {
   LoadingOverlay,
   RowAddButton,
   RowDelButton,
+  TableScrollCue,
   useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
-import { appPath } from '@bainbridge/shared-routing';
+import { appPath, attachmentUrl } from '@bainbridge/shared-routing';
+import { formatAmount, isNegativeAmount } from '../../../utils/amountFormat.js';
 import {
   calcTcHireInvoice,
   cancelTcHireInvoice,
@@ -24,13 +27,16 @@ import {
 } from '../../../services/tcHireInvoice.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
 import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
+import SavedAttachmentLinks, { savedAttachments } from './SavedAttachmentLinks.jsx';
 import VoyageOpsHeading from './VoyageOpsHeading.jsx';
 import styles from './OpsVcHireStatementPage.module.css';
 
 const SOC = { label: 'SOC', href: appPath('/internal-user/vc') };
 const TC_OPS = { label: 'TC Ops', href: appPath('/internal-user/vc/ops-tc/in-ops-glance') };
 
-const fmt = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? '' : Number(v).toFixed(2));
+// Display-only amounts: same 2-decimal rounding as before, with thousands separators.
+const fmt = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? '' : formatAmount(v));
+const negClass = (value) => (isNegativeAmount(value) ? ` ${styles.negative}` : '');
 const num = (v) => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
 const today = () => {
   const d = new Date();
@@ -60,7 +66,7 @@ function Card({ num: n, title, children, className = '' }) {
 function Input({ value, onChange, disabled, readOnly, placeholder, style }) {
   return (
     <input
-      className={styles.input}
+      className={`${styles.input}${readOnly ? negClass(value) : ''}`}
       style={style}
       value={value ?? ''}
       disabled={disabled}
@@ -109,7 +115,7 @@ function TotalLine({ label, value, plain }) {
   return (
     <div className={styles.totalStrip} style={{ marginTop: 8, paddingTop: plain ? 0 : 8, borderTop: plain ? 'none' : undefined }}>
       <span className={styles.tsl}>{label}</span>
-      <span className={styles.tsv} style={{ minWidth: 130, textAlign: 'right' }}>{value}</span>
+      <span className={`${styles.tsv}${negClass(value)}`} style={{ minWidth: 130, textAlign: 'right' }}>{value}</span>
     </div>
   );
 }
@@ -171,7 +177,7 @@ function PaymentModal({ invoice, onClose, onSaved }) {
             <div className={styles.docLinks}>
               {existing.map((f) => (
                 <div key={f.file} className={styles.docChip}>
-                  <span className={styles.docChipName}><a href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a></span>
+                  <span className={styles.docChipName}><a href={attachmentUrl(f.file)} target="_blank" rel="noreferrer">{f.name}</a></span>
                   <span className={styles.docChipActs}>
                     <button type="button" onClick={() => setExisting(existing.filter((x) => x.file !== f.file))}>Remove</button>
                   </span>
@@ -335,7 +341,7 @@ export default function OpsTcHireInvoicePage() {
     const keep = files1.map((f, i) => [f, names[i]]).filter(([f]) => f !== file);
     set({ upload: keep.map((k) => k[0]).join(','), uploadName: keep.map((k) => k[1]).join(',') });
   };
-  const uploads = m.upload ? m.upload.split(',').map((f, i) => ({ file: f, name: m.uploadName.split(',')[i] || f })).filter((f) => f.file) : [];
+  const uploads = savedAttachments(m.upload, m.uploadName);
 
   const check = (label, checked, onChange) => (
     <label className={styles.checkItem}>
@@ -347,6 +353,7 @@ export default function OpsTcHireInvoicePage() {
   const otherRows = (key, title) => (
     <>
       <div className={styles.subhead}>{title}</div>
+      <div className={`${styles.adjHead} ${styles.colsOthless}`}><span>Cost Type</span><span>Description</span><span>Amount</span><span /></div>
       {m[key].map((r, i) => (
         <Row
           key={i}
@@ -365,7 +372,7 @@ export default function OpsTcHireInvoicePage() {
   const adjRows = (key, title) => (
     <>
       <div className={styles.subhead}>{title}</div>
-      <div className={`${styles.adjHead} ${styles.colsAdjustment}`}><span>Cost type</span><span>Fixture no</span><span>Vessel</span><span>Description</span><span>Amount</span><span /></div>
+      <div className={`${styles.adjHead} ${styles.colsAdjustment}`}><span>Cost Type</span><span>Fixture No</span><span>Vessel</span><span>Description</span><span>Amount</span><span /></div>
       {m[key].map((r, i) => {
         const vessels = [...new Set(ctx.fixtures.filter((f) => f.id === r.fixtureNo && f.vesselName).map((f) => f.vesselName))];
         return (
@@ -393,7 +400,7 @@ export default function OpsTcHireInvoicePage() {
   );
 
   const bunkerHead = (
-    <div className={`${styles.adjHead} ${styles.colsBunker}`}><span>Bunker Grade</span><span>Qty(MT)</span><span>Price(USD)</span><span>Amount(USD)</span><span /></div>
+    <div className={`${styles.adjHead} ${styles.colsBunker}`}><span>Bunker Grade</span><span>Qty (MT)</span><span>Price (USD)</span><span>Amount (USD)</span><span /></div>
   );
 
   const bunkerBlock = (key, flagKey, title, totalKey) => (
@@ -424,7 +431,7 @@ export default function OpsTcHireInvoicePage() {
   const bankRows = (p, labels) => (
     <div className={styles.hdGrid} style={{ marginTop: 10 }}>
       {labels.map(([label, key]) => (
-        <div key={label} className={styles.hdRow}><span className={styles.hdLabel}>{label}</span><span className={styles.hdVal}>{p[key] || '-'}</span></div>
+        <div key={key} className={styles.hdRow}><span className={styles.hdLabel}>{label}</span><span className={styles.hdVal}>{p[key] || '-'}</span></div>
       ))}
     </div>
   );
@@ -453,7 +460,7 @@ export default function OpsTcHireInvoicePage() {
       {ctx.hasDraft ? (
         <div className={styles.pageHead}>
           <div className={styles.pageSub}>
-            <span>(LAST UPDATED BY/TIME) <b>{m.lastUpdatedBy}-{m.lastUpdatedAt}</b></span>
+            <span>(LAST UPDATED BY/TIME) <b>{[m.lastUpdatedBy, m.lastUpdatedAt].filter(Boolean).join(' - ')}</b></span>
           </div>
           <div className={styles.histActions}>
             <Button variant="outline" label="Generate PDF" onClick={() => downloadTcHireInvoicePdf(m.invoiceId).catch((e) => fail(e.message))} />
@@ -461,30 +468,30 @@ export default function OpsTcHireInvoicePage() {
         </div>
       ) : null}
 
-      <Card num="1" title="TC HIRE INVOICE CREATION">
+      <Card num="1" title="TC Hire Invoice Creation">
         <div className={styles.sdGrid}>
           <div className={styles.sdLeft}>
             <div className={styles.stripCard}>
-              <div className={styles.stripLabel}>Invoicing Company :</div>
+              <div className={styles.stripLabel}>Invoicing Company</div>
               <div className={styles.stripControl}>
                 <Select value={m.shipOwner} onChange={(v) => set({ shipOwner: v })} disabled={dis} label="Invoicing Company" options={ctx.owners.map((o) => ({ value: o.id, label: o.name }))} />
               </div>
             </div>
             <div className={`${styles.stripCard} ${styles.bankStrip}`}>
-              <div className={styles.stripLabel}>Vendor (Manual):</div>
+              <div className={styles.stripLabel}>Vendor (Manual)</div>
               <textarea className={styles.textarea} rows={4} value={m.manualVendorName ?? ''} disabled={dis} onChange={(e) => set({ manualVendorName: e.target.value })} />
             </div>
           </div>
           <div className={styles.sdRight}>
             <div className={styles.infoBox}>
-              <div className={styles.ibTitle}>To :</div>
+              <div className={styles.ibTitle}>To</div>
               <div className={styles.ibSub}>{ctx.charterer?.address || '-'}</div>
             </div>
             <div className={styles.stripCard} style={{ alignItems: 'flex-start' }}>
               <div style={{ width: '100%' }}>
-                <div className={styles.stripLabel}>Hire Details :</div>
+                <div className={styles.stripLabel}>Hire Details</div>
                 <div className={styles.hdGrid}>
-                  {[['TC NO :-', ctx.tcNo], ['Vessel :-', ctx.vesselName], ['CP Date :-', ctx.cpDate], ['DEL :-', ctx.delPort], ['RE DEL :-', ctx.redelPort]].map(([label, value]) => (
+                  {[['TC No.', ctx.tcNo], ['Vessel', ctx.vesselName], ['CP Date', ctx.cpDate], ['DEL', ctx.delPort], ['RE DEL', ctx.redelPort]].map(([label, value]) => (
                     <div key={label} className={styles.hdRow}><span className={styles.hdLabel}>{label}</span><span className={styles.hdVal}>{value || '-'}</span></div>
                   ))}
                 </div>
@@ -522,40 +529,38 @@ export default function OpsTcHireInvoicePage() {
           <>
             <Select value={m.bankingId} onChange={(v) => set({ bankingId: v })} disabled={dis} label="Banking Details" options={ctx.companyBanks.map((b) => ({ value: b.id, label: b.name }))} />
             {bankPick ? bankRows(bankPick, [
-              ['Address:', 'address'], ['Beneficiary A/C No.:', 'accountNo'], ['Beneficiary Bank:', 'bank'], ['Bank Address:', 'bankAddress'],
-              ['Swift:', 'swiftCode'], ['IBAN No.:', 'ibanNo'], ['FED ABA:', 'fedAba'],
-              ['CORRESPONDENT Bank Name:', 'correspondentBankName'], ['Address:', 'correspondentAddress'],
-              ['Account Number:', 'correspondentAccountNo'], ['Swift Code:', 'correspondentSwiftCode'],
+              ['Address', 'address'], ['Beneficiary A/C No.', 'accountNo'], ['Beneficiary Bank', 'bank'], ['Bank Address', 'bankAddress'],
+              ['Swift', 'swiftCode'], ['IBAN No.', 'ibanNo'], ['FED ABA', 'fedAba'],
+              ['CORRESPONDENT Bank Name', 'correspondentBankName'], ['Address', 'correspondentAddress'],
+              ['Account Number', 'correspondentAccountNo'], ['Swift Code', 'correspondentSwiftCode'],
             ]) : null}
           </>
         ) : (
           <>
             <Select value={m.vendorBank} onChange={(v) => set({ vendorBank: v })} disabled={dis} label="Banking Details (Charterer)" options={ctx.vendorBanks.map((b) => ({ value: b.id, label: b.name }))} />
             {vendorPick ? bankRows(vendorPick, [
-              ['Address:', 'address'], ['Account No.:', 'accountNo'], ['Bank:', 'bank'], ['Bank Address:', 'bankAddress'],
-              ['Swift:', 'swiftCode'], ['IBAN No.:', 'ibanNo'],
+              ['Address', 'address'], ['Account No.', 'accountNo'], ['Bank', 'bank'], ['Bank Address', 'bankAddress'],
+              ['Swift', 'swiftCode'], ['IBAN No.', 'ibanNo'],
             ]) : null}
           </>
         )}
         <div className={styles.docLabel} style={{ marginTop: 22 }}>Documents</div>
-        {!dis ? <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} /> : null}
-        {uploads.length ? (
-          <div className={styles.docLinks}>
-            {uploads.map((f) => (
-              <div key={f.file} className={styles.docChip}>
-                <span className={styles.docChipName}><a href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a></span>
-                {!dis ? <span className={styles.docChipActs}><button type="button" onClick={() => removeUpload(f.file)}>Remove</button></span> : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <AttachmentDropzone
+          className={styles.docsDropzone}
+          files={files}
+          existing={uploads}
+          readOnly={dis}
+          onAddFiles={(added) => setFiles((current) => [...current, ...added])}
+          onRemoveFile={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+          onRemoveExisting={(item) => removeUpload(item.file)}
+        />
       </Card>
 
       <Card num="3" title="Hire Calculations">
-        <Field id="tth" label={`Total TC Hire(${ctx.currency}):`} className={styles.field}><Input readOnly value={fmt(ctx.totalTcHire)} /></Field>
+        <Field id="tth" label={`Total TC Hire (${ctx.currency})`} className={styles.field}><Input readOnly value={fmt(ctx.totalTcHire)} /></Field>
         <div className={styles.tableWrap} style={{ marginTop: 16 }}>
           <table className={styles.hireDaysTable}>
-            <thead><tr><th>HIRE DAYS</th><th>Hire(USD/Day)</th><th>Hire From</th><th>Hire To</th><th>Hire Day</th><th>Hire(USD)</th></tr></thead>
+            <thead><tr><th>HIRE DAYS</th><th>Hire (USD/Day)</th><th>Hire From</th><th>Hire To</th><th>Hire Day</th><th>Hire (USD)</th></tr></thead>
             <tbody>
               {m.hireRows.map((r, i) => (
                 <tr key={r.randomId}>
@@ -572,35 +577,35 @@ export default function OpsTcHireInvoicePage() {
             </tbody>
           </table>
         </div>
-        <TotalLine label="Total Hire for this Invoice :" value={fmt(t.totalHire)} />
+        <TotalLine label="Total Hire for this Invoice" value={fmt(t.totalHire)} />
       </Card>
 
       <Card num="4" title="Adjustments">
         {adjRows('adjAddRows', 'Add Adjustment')}
 
-        <div className={styles.subhead}>Other Add:</div>
+        <div className={styles.subhead}>Other Add</div>
         {check(<>Ballast Bonus</>, Boolean(m.chkBallastBonus), (v) => set({ chkBallastBonus: v }))}
         {m.chkBallastBonus ? <Input value={fmt(ctx.ballastBonus)} readOnly /> : null}
         <div className={styles.grid2} style={{ marginTop: 14 }}>
-          <Field id="cve" label={`CVE(${ctx.currency})`} className={styles.field}><Input value={m.cveMonth} onChange={(v) => set({ cveMonth: v })} disabled={dis} /></Field>
+          <Field id="cve" label={`CVE (${ctx.currency})`} className={styles.field}><Input value={m.cveMonth} onChange={(v) => set({ cveMonth: v })} disabled={dis} /></Field>
           <Field id="cveAmt" label="CVE Amount" className={styles.field}><Input value={fmt(t.cveAmount)} readOnly /></Field>
         </div>
         {otherRows('addRows', 'Others (Add)')}
 
         {adjRows('adjSubRows', 'Less Adjustment')}
 
-        <div className={styles.subhead}>Other Less:</div>
+        <div className={styles.subhead}>Other Less</div>
         <div className={styles.grid2}>
-          <Field id="ac" label="Address Commission(%)" className={styles.field}><Input value={m.addrCommPer} onChange={(v) => set({ addrCommPer: v })} disabled={dis} /></Field>
+          <Field id="ac" label="Address Commission (%)" className={styles.field}><Input value={m.addrCommPer} onChange={(v) => set({ addrCommPer: v })} disabled={dis} /></Field>
           <Field id="acAmt" label="Address Commission Amount" className={styles.field}><Input value={fmt(t.addrCommAmount)} readOnly /></Field>
-          <Field id="bc" label="Broker Commission(%)" className={styles.field}><Input value={m.broCommPer} onChange={(v) => set({ broCommPer: v })} disabled={dis} /></Field>
+          <Field id="bc" label="Broker Commission (%)" className={styles.field}><Input value={m.broCommPer} onChange={(v) => set({ broCommPer: v })} disabled={dis} /></Field>
           <Field id="bcAmt" label="Broker Commission Amount" className={styles.field}><Input value={fmt(t.broCommAmount)} readOnly /></Field>
         </div>
         {otherRows('subRows', 'Others (Less)')}
       </Card>
 
       <Card num="5" title="Off-Hire, Bunkers and Hold Cleaning">
-        {check(`Off-hire(${ctx.currency})`, Boolean(m.chkOffhire), (v) => set({ chkOffhire: v }))}
+        {check(`Off-hire (${ctx.currency})`, Boolean(m.chkOffhire), (v) => set({ chkOffhire: v }))}
         {m.chkOffhire ? (
           <div className={styles.checkPanel}>
             {m.offhireRows.map((r, i) => {
@@ -655,10 +660,11 @@ export default function OpsTcHireInvoicePage() {
         {bunkerBlock('bunkerOverRows', 'chkOverconsp', 'Bunker Over Consumption as per Weather Routing', 'bunkerOverRows')}
 
         <div className={styles.subhead}>Hold Cleaning</div>
+        <div className={`${styles.adjHead} ${styles.colsHold}`}><span>Description</span><span>Amount</span><span /></div>
         {m.holdRows.map((r, i) => (
           <Row
             key={i}
-            style={{ gridTemplateColumns: '1.6fr 1fr 60px' }}
+            cols={styles.colsHold}
             onDel={dis ? null : () => delRow('holdRows', i, hold)}
             onAdd={dis || i !== m.holdRows.length - 1 ? null : () => addRow('holdRows', hold)}
           >
@@ -668,10 +674,11 @@ export default function OpsTcHireInvoicePage() {
         ))}
 
         <div className={styles.subhead}>On/Off hire survey</div>
+        <div className={`${styles.adjHead} ${styles.colsSurvey}`}><span>Description</span><span>Owner&apos;s Account</span><span>Amount</span><span /></div>
         {m.surveyRows.map((r, i) => (
           <Row
             key={i}
-            style={{ gridTemplateColumns: '1.6fr auto 1fr 60px', alignItems: 'center' }}
+            cols={styles.colsSurvey}
             onDel={dis ? null : () => delRow('surveyRows', i, survey)}
             onAdd={dis || i !== m.surveyRows.length - 1 ? null : () => addRow('surveyRows', survey)}
           >
@@ -705,12 +712,14 @@ export default function OpsTcHireInvoicePage() {
           <div className={styles.grid3} style={{ marginTop: 14 }}>
             {[['sgst', 'SGST %', 'sgstAmount'], ['cgst', 'CGST %', 'cgstAmount'], ['igst', 'IGST %', 'igstAmount']].map(([k, label, amt]) => (
               <Field key={k} id={`tax${k}`} label={label} className={styles.field}>
-                <Input
-                  value={m.tax[k]}
-                  disabled={dis || (k === 'igst' ? num(m.tax.sgst) > 0 || num(m.tax.cgst) > 0 : num(m.tax.igst) > 0)}
-                  onChange={(v) => set({ tax: { ...m.tax, [k]: v } })}
-                />
-                <Input value={fmt(t[amt])} readOnly />
+                <div className={styles.taxPair}>
+                  <Input
+                    value={m.tax[k]}
+                    disabled={dis || (k === 'igst' ? num(m.tax.sgst) > 0 || num(m.tax.cgst) > 0 : num(m.tax.igst) > 0)}
+                    onChange={(v) => set({ tax: { ...m.tax, [k]: v } })}
+                  />
+                  <Input value={fmt(t[amt])} readOnly />
+                </div>
               </Field>
             ))}
           </div>
@@ -718,21 +727,30 @@ export default function OpsTcHireInvoicePage() {
         {taxOn && !gst ? (
           <div className={styles.grid3} style={{ marginTop: 14 }}>
             <Field id="taxvat" label="VAT %" className={styles.field}>
-              <Input value={m.tax.vat} onChange={(v) => set({ tax: { ...m.tax, vat: v } })} disabled={dis} />
-              <Input value={fmt(t.vatAmount)} readOnly />
+              <div className={styles.taxPair}>
+                <Input value={m.tax.vat} onChange={(v) => set({ tax: { ...m.tax, vat: v } })} disabled={dis} />
+                <Input value={fmt(t.vatAmount)} readOnly />
+              </div>
             </Field>
           </div>
         ) : null}
 
         <div style={{ marginTop: 18 }}>
-          {ctx.existingInvoices.map((inv) => (
-            <TotalLine key={inv.invoiceId} plain label={`(${inv.invoiceNo})(${inv.invoiceDate})`} value={fmt(inv.pAmt)} />
-          ))}
+          {ctx.existingInvoices.length ? (
+            <div className={styles.prevList}>
+              {ctx.existingInvoices.map((inv) => (
+                <div key={inv.invoiceId} className={styles.prevRow}>
+                  <span>({inv.invoiceNo})({inv.invoiceDate})</span>
+                  <b className={negClass(inv.pAmt).trim()}>{fmt(inv.pAmt)}</b>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <TotalLine label="Amount Payable (After TAX)" value={fmt(t.netPayable)} />
           {t.hasPreviousAdjustment ? (
             <>
               <TotalLine plain label="Previous Adjustment" value={fmt(t.previousAdjustment)} />
-              <TotalLine plain label="Amount Payable(After Previous Adjustment)" value={fmt(t.payableAfterPreviousAdjustment)} />
+              <TotalLine plain label="Amount Payable (After Previous Adjustment)" value={fmt(t.payableAfterPreviousAdjustment)} />
             </>
           ) : null}
         </div>
@@ -771,7 +789,7 @@ export default function OpsTcHireInvoicePage() {
       </Card>
 
       <Card num="8" title="Saved Hire Invoices" className={styles.historyBody}>
-        <div className={styles.tableWrap}>
+        <TableScrollCue className={styles.tableWrap}>
           <table className={styles.historyTable}>
             <thead>
               <tr>
@@ -793,10 +811,10 @@ export default function OpsTcHireInvoicePage() {
                   <td>{inv.dueDate}</td>
                   <td><Link className={styles.idLink} to={appPath(`/internal-user/vc/ops-tc/hire-invoice?comid=${comId}&page=${page}&randomid=${ctx.randomId}&invoiceid=${inv.invoiceId}`)} reloadDocument>{inv.invoiceNo}</Link></td>
                   <td>{inv.hireDays.total}{inv.hireDays.ranges.map((r) => <div key={r}>{r}</div>)}</td>
-                  <td>{fmt(inv.amount)}</td>
+                  <td className={negClass(inv.amount).trim()}>{fmt(inv.amount)}</td>
                   <td><Button size="sm" variant="outline" label="Generate PDF" onClick={() => downloadTcHireInvoicePdf(inv.invoiceId).catch((e) => fail(e.message))} /></td>
                   <td>{inv.canReceivePayment ? <Button size="sm" variant="primary" label={inv.paymentLabel} onClick={() => setPayFor(inv)} /> : null}</td>
-                  <td>{inv.upload.map((f) => <div key={f.file}><a className={styles.idLink} href={`/attachment/${f.file}`} target="_blank" rel="noreferrer">{f.name}</a></div>)}</td>
+                  <td><SavedAttachmentLinks items={inv.upload} /></td>
                   {ctx.auth.isMgmtUser ? (
                     <>
                       <td>{inv.canOpen ? <Button size="sm" variant="outline" label="Open" onClick={() => act(() => reopenTcHireInvoice(inv.invoiceId), 'Hire Invoice reopened.')} /> : null}</td>
@@ -812,7 +830,7 @@ export default function OpsTcHireInvoicePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScrollCue>
       </Card>
 
       {payFor ? (

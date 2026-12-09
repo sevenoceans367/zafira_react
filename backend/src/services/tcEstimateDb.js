@@ -14,7 +14,9 @@ import {
   normalizeContractType,
   resolveContractTypeForWrite,
   parsePeriodDate,
+  tcDateForSave,
   toDbDate,
+  todayDbDate,
   calcTcTotals,
   normalizeTcPeriodExtensions,
   parseTcPeriodExtensions,
@@ -357,7 +359,6 @@ function masterPayload(body = {}) {
     VESSEL_IMO_ID: nullIfEmpty(body.vesselImoId),
     VESSEL_TYPE: nullIfEmpty(body.vesselType),
     FLAG: nullIfEmpty(body.flag),
-    TC_DATE: toDbDate(body.tcDate),
     TC_NO: nullIfEmpty(body.tcNo),
     CP_DATE1: toDbDate(body.cpDate),
     SEL_CP_TYPE: nullIfEmpty(body.cpType),
@@ -847,11 +848,12 @@ export async function dbGetTcLookups() {
       FROM expense_type_master
       WHERE MODULEID = ? AND MCOMPANYID = ? AND STATUS = 1
       ORDER BY EXPENSE_TYPE`, [MODULE_ID, COMPANY_ID]).catch(() => [[]]),
-    // PHP #selOwRel / getOwnerRelatedCostListForTallyInvoice(): value=LASER_CODE, label=NAME
-    pool.query(`SELECT LASER_CODE AS id, NAME AS name
+    // PHP #selOwRel / getOwnerRelatedCostListForTallyInvoice(): value=LASER_CODE, label=NAME,
+    // every STATUS=1 cost (a cost without a code is offered with an empty value).
+    pool.query(`SELECT OWNER_RCOSTID AS costId, LASER_CODE AS code, NAME AS name
       FROM owner_related_cost_master
-      WHERE STATUS = 1 AND LASER_CODE IS NOT NULL AND TRIM(LASER_CODE) <> ''
-      ORDER BY NAME`).catch(() => [[]]),
+      WHERE STATUS = 1
+      ORDER BY NAME, OWNER_RCOSTID`).catch(() => [[]]),
     pool.query(`SELECT ROUTEID AS id, ROUTE_NAME AS name FROM baltic_route_master
       WHERE MODULEID = ? AND MCOMPANYID = ? ORDER BY ROUTE_NAME`, [MODULE_ID, COMPANY_ID]).catch(() => [[]]),
     pool.query(
@@ -909,8 +911,16 @@ export async function dbGetTcLookups() {
       description: String(r.description || '').trim(),
     })),
     // TC Expenses "Expense Desc." + Pre-TC "Expense Description" = owner_related_cost_master.
-    ownerRelatedCosts: ownerRelatedCosts.map((r) => ({
-      id: String(r.id),
+    ownerRelatedCosts: ownerRelatedCosts
+      .filter((r) => String(r.code ?? '').trim() !== '')
+      .map((r) => ({
+        id: String(r.code).trim(),
+        name: r.name,
+      })),
+    // Edit TC Recap > TC Expenses "Expense Desc.": Legacy's full list, one option per cost.
+    ownerRelatedCostList: ownerRelatedCosts.map((r) => ({
+      costId: String(r.costId),
+      code: String(r.code ?? '').trim(),
       name: r.name,
     })),
     balticRoutes: routes.map((r) => ({ id: String(r.id), name: r.name })),
@@ -935,11 +945,19 @@ export async function dbGetTcLookups() {
         subtitle,
       };
     }),
+    // Bainbridge getCountyListForChartering (functions_internal_user_dryout.inc.php:34844) has 9 teams; v5 listed 4,
+    // so a TC saved with another team showed no name and a pick overwrote it. The 4 keep their v5 names and order;
+    // the other 5 follow with the Bainbridge labels.
     charteringTeams: [
       { id: '6', name: 'Atlantic' },
       { id: '8', name: 'Pacific' },
       { id: '4', name: 'Southeast Asia' },
       { id: '1', name: 'India' },
+      { id: '2', name: 'Fareast' },
+      { id: '3', name: 'Indian Ocean' },
+      { id: '5', name: 'HANDY & STEEL' },
+      { id: '7', name: 'Tankers' },
+      { id: '9', name: 'BH Cape Holdings' },
     ],
     charteringPics: charteringPics.map((r) => ({ id: String(r.id), name: r.name })),
     vessels: vessels.map((r) => ({
@@ -1302,8 +1320,10 @@ export async function dbCreateTcEstimate(body = {}, upload = {}) {
     await connection.beginTransaction();
     let payload = withEstimateNo(masterPayload(body), body, hasEstimateNo);
     // Draft create always starts as tcout. Calculate sets authoritative mode + children atomically.
+    // Date defaults to today, as Bainbridge addtcestimate.php:155 does.
     payload = {
       ...payload,
+      TC_DATE: tcDateForSave(body.tcDate) ?? todayDbDate(),
       CONTRACT_TYPE: 'tcout',
     };
     if (hasAttachments) {
@@ -1382,6 +1402,9 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
       }
     }
     let payload = withEstimateNo(masterPayload(body), body, hasEstimateNo);
+    // Date is editable on Edit (Bainbridge updatetcestimate.php:151); a save without one keeps the stored date.
+    const tcDate = tcDateForSave(body.tcDate);
+    if (tcDate) payload = { ...payload, TC_DATE: tcDate };
     if (hasAttachments) {
       const attachmentFields = resolveAttachmentFields(
         {
@@ -1422,7 +1445,7 @@ export async function dbUpdateTcEstimate(tcOutId, body = {}, upload = {}) {
   }
 }
 
-async function replaceCalcChildren(connection, slave1Id, body = {}) {
+export async function replaceCalcChildren(connection, slave1Id, body = {}) {
   // Add Period (Extension) rows are saved after Period 1's rows, so Legacy screens and hire invoices see them.
   const extensions = normalizeTcPeriodExtensions(body.tcPeriodExtensions);
   const replaceIncome = Object.prototype.hasOwnProperty.call(body, 'otherIncome');
@@ -1504,18 +1527,21 @@ async function replaceCalcChildren(connection, slave1Id, body = {}) {
     }
   }
   if (replaceExpenses) {
+    // DESCRIPTION = owner-related cost code, EXPENSETYPEID = expense type, OTHER_EXP_VENDOR = vendor
+    // (Legacy selExpOwnerRelated / selExpenseType / selOthExpVendor, functions_internal_user_dryout.inc.php:25306).
     for (const row of body.otherExpenses || []) {
       if (!row.amount && !row.description) continue;
       await connection.query(
         `INSERT INTO chartering_estimate_tc_slave2
-         (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, STATUS)
-         VALUES (?, ?, ?, ?, ?, 2)`,
+         (TC_SLAVE1ID, EXPENSETYPEID, DESCRIPTION, CHK_ADDTTL, OTHER_AMT, OTHER_EXP_VENDOR, STATUS)
+         VALUES (?, ?, ?, ?, ?, ?, 2)`,
         [
           slave1Id,
           nullIfEmpty(row.expenseTypeId),
           nullIfEmpty(row.description),
           (row.addToTotal === true || row.addToTotal === 1) ? 1 : 0,
           nullIfEmpty(row.amount),
+          nullIfEmpty(row.vendor),
         ],
       );
     }

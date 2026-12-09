@@ -24,7 +24,10 @@ import {
   normalizeTcInTerms,
   resolveHireRow,
   syncPeriodOneToLegacy,
-  withResolvedTcInExtensions,
+  finalizeTcInRecapDraft,
+  mapHirePatchToTcIn,
+  patchTcInDraftHire,
+  patchTcInDraftTerms,
 } from './tcInRecapCalcs.js';
 import { formatDaysRateAmount } from './tcPeriodAmounts.js';
 import { getTcAddRowBlockMessage } from './tcRecapValidation.js';
@@ -288,16 +291,6 @@ function hiresToPeriodRows(hires = []) {
   }));
 }
 
-function mapHirePatchToTcIn(fields = {}) {
-  const next = { ...fields };
-  if ('delDate' in fields) next.deliveryDate = fields.delDate;
-  if ('reDelDate' in fields) next.redeliveryDate = fields.reDelDate;
-  if ('days' in fields) next.voyageDays = fields.days;
-  if ('hireRate' in fields) next.dailyHire = fields.hireRate;
-  if ('amount' in fields) next.hireage = fields.amount;
-  return next;
-}
-
 function defaultOffHireBunkers(lookupsBunkers = []) {
   const preferred = ['VLSFO', 'LSMGO'];
   const rows = preferred.map((name) => {
@@ -549,39 +542,9 @@ export default function TcInHireRecapModal({
     }));
   };
 
-  const patchTerms = (key, value) => setDraft((prev) => {
-    const periods = [...(prev.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
-    const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
-    p0.terms = normalizeTcInTerms({ ...(p0.terms || {}), [key]: value });
-    // AD Comm, Brokerage, CVE/Month and Ballast feed every leg, as Legacy's per-leg inputs do.
-    // Only the edited term is copied, so other leg values loaded from Legacy stay as saved.
-    p0.hires = applyTcInTermsToHires(p0.hires || [], { [key]: value }, { onlyPresent: true });
-    periods[0] = p0;
-    return syncPeriodOneToLegacy({ ...prev, terms: p0.terms, periods });
-  });
+  const patchTerms = (key, value) => setDraft((prev) => patchTcInDraftTerms(prev, key, value));
 
-  const patchHire = (index, fields) => setDraft((prev) => {
-    const periods = [...(prev.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
-    const p0 = { ...(periods[0] || { ...EMPTY_TC_IN_PERIOD }) };
-    const hires = [...(p0.hires || [])];
-    // Only recompute Days from dates when a date field changes; otherwise keep user edits.
-    const datesChanging = Object.prototype.hasOwnProperty.call(fields, 'delDate')
-      || Object.prototype.hasOwnProperty.call(fields, 'reDelDate')
-      || Object.prototype.hasOwnProperty.call(fields, 'deliveryDate')
-      || Object.prototype.hasOwnProperty.call(fields, 'redeliveryDate');
-    hires[index] = resolveHireRow(
-      { ...hires[index], ...mapHirePatchToTcIn(fields) },
-      { keepDays: !datesChanging },
-    );
-    p0.hires = hires;
-    // Off-hire Rate/Day is its own typed input (txtTCOffHireRate_); trip edits never rewrite it.
-    periods[0] = p0;
-    return syncPeriodOneToLegacy({
-      ...prev,
-      periods,
-      hires,
-    });
-  });
+  const patchHire = (index, fields) => setDraft((prev) => patchTcInDraftHire(prev, index, fields));
 
   const patchOff = (index, fields) => setDraft((prev) => {
     const periods = [...(prev.periods || [{ ...EMPTY_TC_IN_PERIOD }])];
@@ -804,32 +767,7 @@ export default function TcInHireRecapModal({
   };
 
   const handleApply = () => {
-    const synced = withResolvedTcInExtensions(syncPeriodOneToLegacy(draft));
-    const { extensionPeriods: _extensions, periodOneBunkerOnOwner, ...final } = calcTcInFinalHireage(synced);
-    const gross = calcTcInGrossHireExpense(synced);
-    // Persist new dropzone files as metadata in the TC In JSON snapshot (same UI as TC Out).
-    const pendingDocs = (synced.attachmentFiles || []).map((f) => ({
-      name: f?.name || 'Attachment',
-      size: f?.size || 0,
-      file: f?.name || '',
-    }));
-    const documents = [...(synced.documents || []), ...pendingDocs];
-    onApply({
-      ...synced,
-      ...final,
-      documents,
-      attachmentFiles: [],
-      // Period 1's owner bunkers only, or the next calculation would add the extensions' rows twice.
-      bunkerOnOwner: periodOneBunkerOnOwner,
-      finalHireage: final.finalHireage,
-      offHireCveAmt: final.offHireCveAmt,
-      lessOffHire: final.lessOffHire,
-      grossHireExpense: gross.grossHireExpense,
-      netHireExpense: gross.netHireExpense,
-      recapVersion: 1,
-      recapSource: 'snapshot',
-      recapProvenance: 'edited',
-    });
+    onApply(finalizeTcInRecapDraft(draft));
   };
 
   const ro = readOnly ? styles.inputReadonly : undefined;
@@ -902,6 +840,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchIdentifiers({ charteringTeam: v })}
                     placeholder="Select"
                     ariaLabel="Chartering Team"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Chartering PIC">
@@ -914,6 +853,7 @@ export default function TcInHireRecapModal({
                     })}
                     placeholder="Select"
                     ariaLabel="Chartering PIC"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Ops PIC" className={styles.opsPicItem}>
@@ -923,6 +863,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchIdentifiers({ opsPic: v })}
                     placeholder="Select"
                     ariaLabel="Ops PIC"
+                    disabled={readOnly}
                   />
                 </Field>
               </div>
@@ -937,6 +878,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchCp({ cpType: v })}
                     placeholder="Select CP type"
                     ariaLabel="CP Type"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Law / Arbitration">
@@ -946,6 +888,7 @@ export default function TcInHireRecapModal({
                     onChange={(v) => patchCp({ lawArbit: v })}
                     placeholder="Select"
                     ariaLabel="Law arbitration"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Head Owners">
@@ -962,6 +905,7 @@ export default function TcInHireRecapModal({
                     }}
                     placeholder="Select head owner"
                     ariaLabel="Head owners"
+                    disabled={readOnly}
                   />
                 </Field>
                 <Field label="Address">

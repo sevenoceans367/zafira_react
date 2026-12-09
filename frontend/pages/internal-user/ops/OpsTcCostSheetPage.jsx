@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { LoadingOverlay } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import { fetchOpsTcCostSheet, saveOpsTcCostSheet } from '../../../services/opsTc.js';
 import { fetchTcEstimate } from '../../../services/tcEstimates.js';
-import TcCalculatePage from '../tc/TcCalculatePage.jsx';
+import TcWorksheetView from '../tc/TcWorksheetView.jsx';
+import { daysOnlyExtensionRows } from '../tc/tcPeriodExtensions.js';
+import { blankWorksheetDates, formToCostSheetBody, loadedWorksheetHeader } from './opsTcCostSheetBody.js';
 import styles from './OpsPages.module.css';
 
 const BACK_BY_PAGE = {
@@ -32,6 +34,7 @@ function costSheetToDetail(data) {
     period: header.period || trip.period || '',
     noOfTrip: header.noOfTrip || trip.noOfTrip || '',
     periodId: header.periodId || '',
+    operatorId: header.operatorId ?? '',
     contractType: header.contractType || '',
     hireFixPer: header.hireFixPer || trip.dailyGrossHire || '',
     addComm: header.addComm || trip.addCommPct || '',
@@ -64,7 +67,8 @@ function costSheetToDetail(data) {
 
 /**
  * Legacy updatecost_sheet_tc.php validation: the final hire-age vendor is required on trip 1 (U:1816), and an
- * expense row with a description and an amount needs its vendor (U:1748-1778).
+ * expense row with a description and an amount needs its vendor (U:1748-1778). The Operator is required
+ * (U:337).
  */
 export function worksheetVendorErrors(payload) {
   const errors = [];
@@ -73,83 +77,28 @@ export function worksheetVendorErrors(payload) {
   if (payload.contractType === 'tcinout' && payload.tcInExpenses && (!finalVendor || finalVendor === '0')) {
     errors.push('Select the Final Hire-age Vendor.');
   }
+  const operator = String(payload.form?.operatorId ?? '').trim();
+  if (payload.form && (!operator || operator === '0')) errors.push('Select the Operator.');
   (payload.otherExpenses || []).forEach((row, index) => {
     if (row.description && row.amount && !row.vendor) errors.push(`Select the vendor for TC expense row ${index + 1}.`);
   });
   return errors;
 }
 
-export function formToCostSheetBody(payload, sheetMeta) {
-  const { form, totals, detail } = payload;
-  const firstTrip = (sheetMeta.trips && sheetMeta.trips[0]) || {};
-  const restTrips = (sheetMeta.trips || []).slice(1);
-
-  const tripPayload = {
-    slave1Id: firstTrip.slave1Id || '',
-    randomId: firstTrip.randomId || '',
-    // Same calc as the estimate save: hire-currency inputs plus totals and the TC In tc* scalars
-    // (tcFinalHireage, tcFinalVendor, tcCpDate, …) and the worksheet vendors.
-    ...payload.calc,
-    delDate: form.hirePeriods?.[0]?.delDate || form.calc?.delDate || '',
-    reDelDate: form.hirePeriods?.[0]?.reDelDate || form.calc?.reDelDate || '',
-    tcDays: totals.tcDays || form.hirePeriods?.[0]?.days || '',
-    utilisationDays: totals.utilisationDays || '',
-    hirePeriods: payload.hirePeriods || form.hirePeriods || [],
-    deliveryBunkers: form.deliveryBunkers || [],
-    redeliveryBunkers: form.redeliveryBunkers || [],
-    offHires: form.offHires || [],
-    otherIncome: form.otherIncome || [],
-    otherExpenses: form.otherExpenses || [],
-    itinerary: payload.itinerary,
-    itineraryExpenses: payload.itineraryExpenses,
-    otherIncomeTotal: String(payload.incomeTotal ?? ''),
-    totalRev: totals.totalRev || '',
-    totalExp: String(payload.totalExpenses ?? totals.totalExp ?? ''),
-    voyageEarn: totals.voyageEarn || '',
-    profitPerDay: totals.profitPerDay || '',
-    bunkerDiffAmt: totals.bunkerDiffAmt || '',
-    ballastBonus: form.calc?.ballastBonus || '',
-    cveMonth: form.calc?.cveMonth || '',
-    cve: totals.cve || '',
-    addCommPct: form.calc?.addCommPct || '',
-    addCommAmt: totals.addCommAmt || '',
-    brokerCommPct: form.calc?.brokerCommPct || '',
-    brokerCommAmt: totals.brokerCommAmt || '',
-    nettHire: totals.nettHire || '',
-    nettRev: totals.nettRev || '',
-    lessOffHire: totals.lessOffHire || '',
-    dailyGrossHire: form.calc?.dailyGrossHire || '',
-    exchangeRate: form.calc?.exchangeRate || '1',
-    exchangeCurrency: form.calc?.exchangeCurrency || 'USD',
-    nettHireInvoice: totals.nettHireInvoice || '',
-  };
-  // TC-In section (cost_sheet_tc.php TC In block): only a retained Hire Recap is sent, as on the estimate.
-  if (payload.tcInExpenses) tripPayload.tcInExpenses = payload.tcInExpenses;
-
-  return {
-    contractType: payload.contractType,
-    header: {
-      tripTc: form.calc?.tripTc || detail?.tripTc || '',
-      period: form.calc?.period || detail?.period || '',
-      noOfTrip: form.calc?.noOfTrip || detail?.noOfTrip || '',
-      periodId: detail?.periodId || sheetMeta.header?.periodId || '',
-      totalDays: totals.utilisationDays || sheetMeta.header?.totalDays || '',
-      totalEarning: totals.voyageEarn || sheetMeta.header?.totalEarning || '',
-      hireFixPer: detail?.hireFixPer || sheetMeta.header?.hireFixPer || '',
-      addComm: form.calc?.addCommPct || '',
-      brokerComm: form.calc?.brokerCommPct || '',
-      exchangeRate: form.calc?.exchangeRate || '1',
-      cveMonth: form.calc?.cveMonth || '',
-      ilohcUsd: form.calc?.ilohcAmt ?? '',
-    },
-    trips: [tripPayload, ...restTrips],
-    finalStatus: 0,
-  };
+/**
+ * Save/Submit checks: the vendors above, and no Add Period Trip Schedule row with days only. The server keeps a
+ * row only with a date or a hire rate, so a days-only row would vanish on reload.
+ */
+export function worksheetSaveErrors(payload) {
+  const rows = daysOnlyExtensionRows(payload.form?.tcPeriodExtensions);
+  return [
+    ...worksheetVendorErrors(payload),
+    ...(rows.length ? [`Enter the delivery dates or the hire rate for ${rows.join('; ')}.`] : []),
+  ];
 }
 
-/** Ops TC Financials — reuses TcCalculatePage layout (updatetcestimatecal). */
+/** Ops TC Financials: the TC worksheet in the SOPF Edit TC Recap layout (TcWorksheetView). */
 export default function OpsTcCostSheetPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const comId = searchParams.get('comid') || searchParams.get('comId') || '';
   const costSheetId = searchParams.get('cost_sheet_id') || searchParams.get('costSheetId') || '';
@@ -192,10 +141,14 @@ export default function OpsTcCostSheetPage() {
             // The worksheet edits its first trip, even when the estimate detail exposes a later trip.
             itinerary: detail.itinerary,
             itineraryExpenses: detail.itineraryExpenses,
+            // The sheet GET's Date: the sheet row's own, else the TC's (a sheet row keeps the 1970 placeholder).
+            tcDate: sheet.header?.tcDate || estimate.tcDate || '',
             tripTc: sheet.header?.tripTc || estimate.tripTc,
             period: sheet.header?.period || estimate.period,
             noOfTrip: sheet.header?.noOfTrip || estimate.noOfTrip,
             periodId: sheet.header?.periodId || estimate.periodId,
+            // Operator: the nomination's (chartering_estimate_tc_compare.OPERATOR), from the sheet GET.
+            operatorId: sheet.header?.operatorId ?? '',
           };
           // Legacy shows the master's TRIP_TC / PERIOD / NO_OF_TRIP (txtTripTC, txtPeriod, txtNoOfTrips);
           // slave1's *_EST copies hold '' / 0 because Legacy writes them from undefined variables.
@@ -206,7 +159,7 @@ export default function OpsTcCostSheetPage() {
             noOfTrip: detail.noOfTrip || '',
           };
         }
-        if (!cancelled) setInitialDetail(detail);
+        if (!cancelled) setInitialDetail(blankWorksheetDates(detail));
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load TC Cost Sheet.');
       } finally {
@@ -216,14 +169,18 @@ export default function OpsTcCostSheetPage() {
     return () => { cancelled = true; };
   }, [comId, costSheetId]);
 
-  const handleSave = useCallback(async (payload) => {
+  // Save { finalStatus: 0 } keeps the sheet open, Submit { finalStatus: 1 } closes it, Re-Open sends
+  // { finalStatus: 0, reopen: true }. The server refuses anything but Re-Open on a closed sheet (400 message shown).
+  // Header fields go only when changed against the values loaded with the sheet.
+  const handleSave = useCallback(async (payload, { finalStatus = 0, reopen = false } = {}) => {
     if (!sheetMeta) return;
-    const errors = worksheetVendorErrors(payload);
-    if (errors.length) throw new Error(errors.join(' '));
-    const body = formToCostSheetBody(payload, sheetMeta);
+    const body = formToCostSheetBody(
+      { ...payload, loadedHeader: loadedWorksheetHeader(initialDetail || {}) },
+      sheetMeta,
+      { finalStatus, reopen },
+    );
     await saveOpsTcCostSheet(comId, costSheetId, body);
-    navigate(`${backHref}?msg=0`);
-  }, [sheetMeta, comId, costSheetId, backHref, navigate]);
+  }, [sheetMeta, initialDetail, comId, costSheetId]);
 
   if (loading) {
     return (
@@ -254,18 +211,18 @@ export default function OpsTcCostSheetPage() {
       : `TC Cost Sheet — ${sheetLabel}`;
 
   return (
-    <TcCalculatePage
+    <TcWorksheetView
       key={`${comId}-${costSheetId}-${sheetMeta.tcOutId || 'new'}`}
       initialDetail={initialDetail}
       overrideTcOutId={sheetMeta.tcOutId || null}
       readOnly={readOnly}
+      sheetClosed={mode === 'closed'}
+      viewOnly={viewOnly}
+      sheetName={sheetLabel}
       listHref={backHref}
       pageTitle={title}
       onSave={handleSave}
-      hideEditFixture
-      stickyFooter
-      saveLabel="Submit"
-      worksheetVendors
+      validate={worksheetSaveErrors}
       vendorLocks={sheetMeta.vendorLocks || null}
     />
   );

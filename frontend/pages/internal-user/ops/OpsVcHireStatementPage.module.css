@@ -1406,6 +1406,33 @@
   max-width: 640px;
 }
 
+/* Tax rate and its amount side by side under one label. */
+.taxPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Earlier invoices deducted in the totals: one compact line each. */
+.prevList {
+  margin-top: 6px;
+}
+
+.prevRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hs-title-grey);
+  border-bottom: 1px solid var(--hs-line);
+}
+
+.prevRow b {
+  font-variant-numeric: tabular-nums;
+}
+
 .historyEmpty {
   text-align: center;
   padding: 30px 10px;

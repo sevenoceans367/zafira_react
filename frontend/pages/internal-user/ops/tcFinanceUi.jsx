@@ -162,7 +162,7 @@ export function RowSelect({ value, options, onChange, label }) {
   let selected = '';
   if (value !== '' && value != null) selected = hit >= 0 ? list[hit + 1].id : String(value);
   const pick = (id) => {
-    const m = /^(d+)|/.exec(id || '');
+    const m = /^(\d+)\|/.exec(id || '');
     onChange(m ? String(real[Number(m[1])].value) : (id || ''));
   };
   return (

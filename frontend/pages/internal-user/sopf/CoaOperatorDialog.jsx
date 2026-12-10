@@ -6,6 +6,7 @@ export const COA_OPERATOR_REQUIRED_MESSAGE = 'Please select operator before send
 /**
  * Legacy addcoaestimates.php / updatecoaestimates.php "Operator Assignment" dialog
  * (#compose-modal2): one "Assign an Operator" list and a "Send to Ops" button.
+ * COA Ops reuses it for the Post Ops "Postfix PIC" confirm (coa_in_ops_at_glance.php getValidate3).
  */
 export default function CoaOperatorDialog({
   open,
@@ -16,6 +17,11 @@ export default function CoaOperatorDialog({
   onChange,
   onSend,
   onClose,
+  title = 'Operator Assignment',
+  label = 'Assign an Operator',
+  confirmLabel = 'Send to Ops',
+  hideCancel = true,
+  message,
 }) {
   const selectId = useId();
   return (
@@ -23,15 +29,16 @@ export default function CoaOperatorDialog({
       open={open}
       mode="confirm"
       tone="confirm"
-      title="Operator Assignment"
-      confirmLabel="Send to Ops"
-      hideCancel
+      title={title}
+      message={message}
+      confirmLabel={confirmLabel}
+      hideCancel={hideCancel}
       busy={busy}
       error={error}
       onConfirm={onSend}
       onCancel={onClose}
     >
-      <Field id={selectId} label="Assign an Operator">
+      <Field id={selectId} label={label}>
         <Select
           id={selectId}
           value={value}

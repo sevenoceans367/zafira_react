@@ -1565,6 +1565,7 @@ export async function dbListCoaOpsVoyages({
             coa.COA_ID, coa.COA_NO, vim.VESSEL_NAME,
             c.OPERATOR AS OPERATOR_ID,
             (SELECT op.CONTACT_PERSON FROM login op WHERE op.LOGINID = c.OPERATOR LIMIT 1) AS OPERATOR_NAME,
+            (SELECT pic.CONTACT_PERSON FROM login pic WHERE pic.LOGINID = c.POSTFIXPIC LIMIT 1) AS POSTFIXPIC_NAME,
             CONCAT(charterer.NAME, '(', charterer.CODE, ')') AS CHARTERER,
             COALESCE(NULLIF(TRIM(cargo.MATERIAL_TYPE), ''), cargo.MATERIAL_CODE_DESC) AS CARGO
      FROM freight_cost_estimate_compare c
@@ -1642,6 +1643,8 @@ export async function dbListCoaOpsVoyages({
       // Legacy coa_in_ops_at_glance.php:250 — CONTACT_PERSON of the compare row's OPERATOR.
       operator: row.OPERATOR_NAME ?? '',
       operatorId: row.OPERATOR_ID != null ? String(row.OPERATOR_ID) : '',
+      // Legacy coa_in_post_ops.php "Postfix PIC" column.
+      postfixPic: row.POSTFIXPIC_NAME ?? '',
       charterer: row.CHARTERER ?? '',
       cargo: row.CARGO ?? '',
       cpDate: formatDateDMY(row.TRANS_DATE),
@@ -1689,14 +1692,32 @@ export async function dbListCoaOpsVoyages({
   };
 }
 
-export async function dbMoveVoyageToPostOps(comId) {
+/**
+ * Legacy convertToPostOps(): STATUS 2 and POSTFIXPIC (asked of management users in
+ * coa_in_ops_at_glance.php getValidate3). The Legacy e-mail to the PIC is not ported (no mailer).
+ */
+export async function dbMoveVoyageToPostOps(comId, { postfixPicId = '' } = {}) {
   const pool = getPool();
+  const picId = String(postfixPicId ?? '').trim();
+  if (picId) {
+    const [[pic]] = await pool.query(
+      `SELECT LOGINID FROM login
+       WHERE LOGINID = ? AND STATUS = 1 AND USER_TYPE = 'internal_user'
+       LIMIT 1`,
+      [picId],
+    );
+    if (!pic) {
+      const error = new Error('Please select a Postfix PIC before proceeding.');
+      error.status = 400;
+      throw error;
+    }
+  }
   const [result] = await pool.query(
     `UPDATE freight_cost_estimate_compare
-     SET STATUS = 2
+     SET STATUS = 2, POSTFIXPIC = ?
      WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
        AND STATUS = 1 AND COAAID IS NOT NULL`,
-    [comId, COA_MODULE_ID, appContext.companyId],
+    [picId || null, comId, COA_MODULE_ID, appContext.companyId],
   );
   if (!result.affectedRows) {
     throw new Error('Voyage not found or already in Post Ops.');
@@ -1747,6 +1768,18 @@ export async function dbUpdateCoaOpsOperator(comId, operatorId) {
     throw error;
   }
   return { msg: 0 };
+}
+
+/** Legacy getUserList(1): active internal users, the Postfix PIC list. */
+export async function dbListCoaPostfixPics() {
+  const pool = getPool();
+  const [rows] = await pool.query(
+    `SELECT LOGINID AS id, CONTACT_PERSON AS name
+     FROM login
+     WHERE STATUS = 1 AND USER_TYPE = 'internal_user'
+     ORDER BY CONTACT_PERSON`,
+  );
+  return (rows || []).map((row) => ({ id: String(row.id), name: row.name || String(row.id) }));
 }
 
 export async function dbListCoaOperators() {

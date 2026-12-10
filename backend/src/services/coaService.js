@@ -16,6 +16,7 @@ import {
   dbListRunningCoas,
   dbMoveVoyageToHistory,
   dbUpdateCoaOpsOperator,
+  dbListCoaPostfixPics,
   dbMoveVoyageToPostOps,
   dbNextCargoReletNo,
   dbSaveMonthlyRemarks,
@@ -459,6 +460,11 @@ export async function listCoaOpsVoyages(params) {
   return dbListCoaOpsVoyages(params);
 }
 
+export async function listCoaPostfixPics() {
+  if (!isDbConfigured()) return [{ id: '1', name: 'Internal User' }];
+  return dbListCoaPostfixPics();
+}
+
 export async function updateCoaOpsOperator(comId, operatorId) {
   if (!isDbConfigured()) return { msg: 0 };
   return dbUpdateCoaOpsOperator(comId, operatorId);
@@ -469,7 +475,7 @@ export async function moveVoyageToHistory(comId) {
   return dbMoveVoyageToHistory(comId);
 }
 
-export async function moveVoyageToPostOps(comId) {
+export async function moveVoyageToPostOps(comId, options = {}) {
   if (!isDbConfigured()) return { msg: 0 };
-  return dbMoveVoyageToPostOps(comId);
+  return dbMoveVoyageToPostOps(comId, options);
 }

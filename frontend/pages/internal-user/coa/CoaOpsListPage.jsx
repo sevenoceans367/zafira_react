@@ -18,6 +18,7 @@ import {
 } from '../../../utils/businessTypeSession.js';
 import {
   fetchCargoRelets,
+  fetchCoaPostfixPics,
   fetchCoaOpsVoyages,
   moveVoyageToHistory,
   moveVoyageToPostOps,
@@ -35,6 +36,7 @@ import OpsVcWorksheetStack from '../ops/OpsVcWorksheetStack.jsx';
 import { CompareIcon } from '../ops/OpsVcGlanceUi.jsx';
 import pageStyles from '../ops/OpsPages.module.css';
 import glanceStyles from '../ops/OpsVcInOpsGlancePage.module.css';
+import CoaOperatorDialog from '../sopf/CoaOperatorDialog.jsx';
 import CoaCardSelect from './CoaCardSelect.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
 import styles from './CoaOpsPage.module.css';
@@ -165,8 +167,10 @@ export default function CoaOpsListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [canCompareSheets, setCanCompareSheets] = useState(false);
-  const [canChangeOperator, setCanChangeOperator] = useState(false);
+  const [isMgmtUser, setIsMgmtUser] = useState(false);
   const [operators, setOperators] = useState([]);
+  const [postfixPics, setPostfixPics] = useState([]);
+  const [postOpsPick, setPostOpsPick] = useState({ open: false, row: null, value: '', error: '', busy: false });
   const [compareModal, setCompareModal] = useState({ open: false, comId: '' });
   const [sheetModal, setSheetModal] = useState({ open: false, comId: '', sheetName: '' });
   const [savingSheet, setSavingSheet] = useState(false);
@@ -308,7 +312,7 @@ export default function CoaOpsListPage() {
         search: debouncedSearch,
       });
       setCanCompareSheets(Boolean(data.canCompareSheets));
-      setCanChangeOperator(Boolean(data.canChangeOperator));
+      setIsMgmtUser(Boolean(data.mgmtUser));
       const filtered = (data.records ?? []).filter((row) => {
         if (yearFilter === 'all') return true;
         return yearFromDate(row.cpDate) === Number(yearFilter);
@@ -324,7 +328,7 @@ export default function CoaOpsListPage() {
       setRows([]);
       setTotal(0);
       setCanCompareSheets(false);
-      setCanChangeOperator(false);
+      setIsMgmtUser(false);
     } finally {
       setLoading(false);
     }
@@ -352,11 +356,11 @@ export default function CoaOpsListPage() {
 
   // Legacy getUserListForOp(): every internal / management login, loaded once for management users.
   useEffect(() => {
-    if (!canChangeOperator || operators.length) return;
+    if (!isMgmtUser || operators.length) return;
     fetchOpsVcOperators()
       .then((list) => setOperators(Array.isArray(list) ? list : []))
       .catch(() => {});
-  }, [canChangeOperator, operators.length]);
+  }, [isMgmtUser, operators.length]);
 
   const handleOperatorChange = async (row, operatorId) => {
     try {
@@ -375,8 +379,35 @@ export default function CoaOpsListPage() {
     }
   };
 
+  const sendPostOpsWithPic = async () => {
+    const { row, value } = postOpsPick;
+    if (!value) {
+      setPostOpsPick((prev) => ({ ...prev, error: 'Please select a Postfix PIC before proceeding.' }));
+      return;
+    }
+    setPostOpsPick((prev) => ({ ...prev, busy: true, error: '' }));
+    try {
+      await moveVoyageToPostOps(row.comId, { postfixPicId: value });
+      setPostOpsPick({ open: false, row: null, value: '', error: '', busy: false });
+      load();
+      loadCounts();
+    } catch (err) {
+      setPostOpsPick((prev) => ({ ...prev, busy: false, error: err.message || 'Failed to move voyage.' }));
+    }
+  };
+
   const handleMove = async (row) => {
     const toHistory = statusTab === 'postops';
+    // Legacy getValidate3: a management user picks a Postfix PIC in the Post Ops confirm.
+    if (!toHistory && isMgmtUser) {
+      setPostOpsPick({ open: true, row, value: '', error: '', busy: false });
+      if (!postfixPics.length) {
+        fetchCoaPostfixPics()
+          .then((list) => setPostfixPics(Array.isArray(list) ? list : []))
+          .catch((err) => setPostOpsPick((prev) => ({ ...prev, error: err.message || 'Failed to load Postfix PIC list.' })));
+      }
+      return;
+    }
     // Legacy jConfirm: coa_in_ops_at_glance.php (Post Ops) and coa_in_post_ops.php getValidate2 (History).
     const ok = await confirm({
       title: 'Confirmation',
@@ -772,6 +803,7 @@ export default function CoaOpsListPage() {
                   <th>CP Date</th>
                   <th>Vessel</th>
                   <th>Operator</th>
+                  {statusTab === 'postops' ? <th>Postfix PIC</th> : null}
                   <th>Charterer</th>
                   <th>Cargo</th>
                   <th>LP / DP</th>
@@ -786,7 +818,7 @@ export default function CoaOpsListPage() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={14} className={styles.emptyCell}>{emptyMessage}</td>
+                    <td colSpan={statusTab === 'postops' ? 15 : 14} className={styles.emptyCell}>{emptyMessage}</td>
                   </tr>
                 ) : rows.map((row) => {
                   const sheets = row.costSheets || [];
@@ -805,7 +837,7 @@ export default function CoaOpsListPage() {
                     <td>{liveValue(row.vesselName)}</td>
                     <td>
                       {/* Legacy coa_in_ops_at_glance.php / coa_in_post_ops.php: management users change the operator. */}
-                      {canChangeOperator && !isHistoryTab ? (
+                      {isMgmtUser && !isHistoryTab ? (
                         <div className={`${pageStyles.operatorSelect} ${glanceStyles.opSelect}`}>
                           <CoaCardSelect
                             label="Operator"
@@ -817,6 +849,7 @@ export default function CoaOpsListPage() {
                         </div>
                       ) : liveValue(row.operator)}
                     </td>
+                    {statusTab === 'postops' ? <td>{liveValue(row.postfixPic)}</td> : null}
                     <td>
                       <span className={styles.trunc} title={liveValue(row.charterer)}>{liveValue(row.charterer)}</span>
                     </td>
@@ -931,6 +964,21 @@ export default function CoaOpsListPage() {
           </div>
         ) : null}
 
+        <CoaOperatorDialog
+          open={postOpsPick.open}
+          title="Confirmation"
+          message="Are you sure to send this Nom ID to post ops ?"
+          label="Postfix PIC"
+          confirmLabel="OK"
+          hideCancel={false}
+          operators={postfixPics}
+          value={postOpsPick.value}
+          error={postOpsPick.error}
+          busy={postOpsPick.busy}
+          onChange={(value) => setPostOpsPick((prev) => ({ ...prev, value, error: '' }))}
+          onSend={sendPostOpsWithPic}
+          onClose={() => setPostOpsPick({ open: false, row: null, value: '', error: '', busy: false })}
+        />
         <OpsVcCompareSheetsModal
           open={compareModal.open}
           comId={compareModal.comId}

@@ -12,6 +12,7 @@ import {
   getNextCargoReletNo,
   listCargoRelets,
   listCoaOperators,
+  listCoaPostfixPics,
   listCoaOpsVoyages,
   listRunningCoas,
   moveVoyageToHistory,
@@ -82,6 +83,10 @@ router.delete('/running/:coaId/voyages/:fcaId', asyncHandler(async (req, res) =>
   res.json(await deleteCoaVoyage(req.params.coaId, req.params.fcaId));
 }));
 
+router.get('/postfix-pics', asyncHandler(async (_req, res) => {
+  res.json(await listCoaPostfixPics());
+}));
+
 router.get('/operators', asyncHandler(async (_req, res) => {
   res.json(await listCoaOperators());
 }));
@@ -136,7 +141,8 @@ router.get('/ops', asyncHandler(async (req, res) => {
     fromDate: req.query.fromDate || '',
     toDate: req.query.toDate || '',
   });
-  res.json({ ...result, canChangeOperator: resolveRequestIsMgmtUser(req) });
+  // Management users change the operator and must pick a Postfix PIC on Post Ops (Legacy iutype check).
+  res.json({ ...result, mgmtUser: resolveRequestIsMgmtUser(req) });
 }));
 
 // Legacy shows the operator dropdown on COA In Ops / Post Ops to management users only.
@@ -149,7 +155,12 @@ router.patch('/ops/:comId/operator', asyncHandler(async (req, res) => {
 }));
 
 router.post('/ops/:comId/post-ops', asyncHandler(async (req, res) => {
-  res.json(await moveVoyageToPostOps(req.params.comId));
+  const postfixPicId = String(req.body?.postfixPicId ?? '').trim();
+  if (resolveRequestIsMgmtUser(req) && !postfixPicId) {
+    res.status(400).json({ message: 'Please select a Postfix PIC before proceeding.' });
+    return;
+  }
+  res.json(await moveVoyageToPostOps(req.params.comId, { postfixPicId }));
 }));
 
 router.post('/ops/:comId/history', asyncHandler(async (req, res) => {

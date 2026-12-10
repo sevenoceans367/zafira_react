@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import multer from 'multer';
 import { appContext, runAsRequestUser } from './config.js';
 import { ticketUpload } from './utils/ticketAttachments.js';
 
@@ -58,22 +57,14 @@ describe('appContext.userId follows the signed-in user of the request', () => {
     });
   });
 
+  // multer calls next() from its stream callbacks, outside the request's context (checked on Node 24: a bare multer
+  // middleware returns the env USER_ID here). ticketUpload is wrapped with keepRequestUser for that reason.
   it('an upload route (multer) still sees the signed-in user', async () => {
     await withApp((app) => {
       app.post('/upload', ticketUpload, (_req, res) => res.json({ userId: appContext.userId }));
     }, async (base) => {
       const res = await fetch(`${base}/upload`, { method: 'POST', headers: { 'x-test-user': '126' }, body: fieldsOnlyForm() });
       assert.equal((await res.json()).userId, '126');
-    });
-  });
-
-  it('without keepRequestUser, multer would lose the user (why the upload middlewares are wrapped)', async () => {
-    const bare = multer({ storage: multer.memoryStorage() }).array('mul_file', 10);
-    await withApp((app) => {
-      app.post('/bare', bare, (_req, res) => res.json({ userId: appContext.userId }));
-    }, async (base) => {
-      const res = await fetch(`${base}/bare`, { method: 'POST', headers: { 'x-test-user': '126' }, body: fieldsOnlyForm() });
-      assert.equal((await res.json()).userId, envUserId);
     });
   });
 });

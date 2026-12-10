@@ -21,9 +21,11 @@ import {
   fetchCoaOpsVoyages,
   moveVoyageToHistory,
   moveVoyageToPostOps,
+  updateCoaOpsOperator,
 } from '../../../services/coas.js';
 import {
   createOpsVcCostSheet,
+  fetchOpsVcOperators,
   updateOpsVcCostSheetLayout,
 } from '../../../services/opsVc.js';
 import SopfPagination from '../sopf/SopfPagination.jsx';
@@ -33,6 +35,7 @@ import OpsVcWorksheetStack from '../ops/OpsVcWorksheetStack.jsx';
 import { CompareIcon } from '../ops/OpsVcGlanceUi.jsx';
 import pageStyles from '../ops/OpsPages.module.css';
 import glanceStyles from '../ops/OpsVcInOpsGlancePage.module.css';
+import CoaCardSelect from './CoaCardSelect.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
 import styles from './CoaOpsPage.module.css';
 
@@ -162,6 +165,8 @@ export default function CoaOpsListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [canCompareSheets, setCanCompareSheets] = useState(false);
+  const [canChangeOperator, setCanChangeOperator] = useState(false);
+  const [operators, setOperators] = useState([]);
   const [compareModal, setCompareModal] = useState({ open: false, comId: '' });
   const [sheetModal, setSheetModal] = useState({ open: false, comId: '', sheetName: '' });
   const [savingSheet, setSavingSheet] = useState(false);
@@ -303,6 +308,7 @@ export default function CoaOpsListPage() {
         search: debouncedSearch,
       });
       setCanCompareSheets(Boolean(data.canCompareSheets));
+      setCanChangeOperator(Boolean(data.canChangeOperator));
       const filtered = (data.records ?? []).filter((row) => {
         if (yearFilter === 'all') return true;
         return yearFromDate(row.cpDate) === Number(yearFilter);
@@ -318,6 +324,7 @@ export default function CoaOpsListPage() {
       setRows([]);
       setTotal(0);
       setCanCompareSheets(false);
+      setCanChangeOperator(false);
     } finally {
       setLoading(false);
     }
@@ -342,6 +349,31 @@ export default function CoaOpsListPage() {
       updateQuery({ tab: 'ops' });
     }
   }, [postOpsDisabled, statusTab, updateQuery]);
+
+  // Legacy getUserListForOp(): every internal / management login, loaded once for management users.
+  useEffect(() => {
+    if (!canChangeOperator || operators.length) return;
+    fetchOpsVcOperators()
+      .then((list) => setOperators(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, [canChangeOperator, operators.length]);
+
+  const handleOperatorChange = async (row, operatorId) => {
+    try {
+      await updateCoaOpsOperator(row.comId, operatorId);
+      setRows((prev) => prev.map((item) => (
+        String(item.comId) === String(row.comId)
+          ? {
+            ...item,
+            operatorId,
+            operator: operators.find((opt) => String(opt.id) === String(operatorId))?.name || '',
+          }
+          : item
+      )));
+    } catch (err) {
+      setError(err.message || 'Failed to update operator.');
+    }
+  };
 
   const handleMove = async (row) => {
     const toHistory = statusTab === 'postops';
@@ -771,7 +803,20 @@ export default function CoaOpsListPage() {
                     </td>
                     <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
                     <td>{liveValue(row.vesselName)}</td>
-                    <td>{liveValue(row.operator)}</td>
+                    <td>
+                      {/* Legacy coa_in_ops_at_glance.php / coa_in_post_ops.php: management users change the operator. */}
+                      {canChangeOperator && !isHistoryTab ? (
+                        <div className={`${pageStyles.operatorSelect} ${glanceStyles.opSelect}`}>
+                          <CoaCardSelect
+                            label="Operator"
+                            value={row.operatorId}
+                            options={operators}
+                            placeholder="---Select from list---"
+                            onChange={(value) => handleOperatorChange(row, value)}
+                          />
+                        </div>
+                      ) : liveValue(row.operator)}
+                    </td>
                     <td>
                       <span className={styles.trunc} title={liveValue(row.charterer)}>{liveValue(row.charterer)}</span>
                     </td>

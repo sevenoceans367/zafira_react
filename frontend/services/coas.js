@@ -141,6 +141,15 @@ export async function moveVoyageToHistory(comId) {
   return parseJson(response, 'Failed to move voyage to History.');
 }
 
+export async function updateCoaOpsOperator(comId, operatorId) {
+  const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/operator`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operatorId }),
+  });
+  return parseJson(response, 'Failed to update operator.');
+}
+
 export async function moveVoyageToPostOps(comId) {
   const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/post-ops`, {
     method: 'POST',

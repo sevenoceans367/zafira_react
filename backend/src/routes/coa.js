@@ -19,7 +19,9 @@ import {
   saveMonthlyRemarks,
   updateCargoRelet,
   updateCoa,
+  updateCoaOpsOperator,
 } from '../services/coaService.js';
+import { resolveRequestIsMgmtUser } from '../services/authService.js';
 
 const router = Router();
 
@@ -125,7 +127,7 @@ router.delete('/cargo-relets/:fcaId', asyncHandler(async (req, res) => {
 }));
 
 router.get('/ops', asyncHandler(async (req, res) => {
-  res.json(await listCoaOpsVoyages({
+  const result = await listCoaOpsVoyages({
     selBType: req.query.selBType,
     status: req.query.status || '1',
     page: Number(req.query.page) || 1,
@@ -133,7 +135,17 @@ router.get('/ops', asyncHandler(async (req, res) => {
     search: req.query.search || '',
     fromDate: req.query.fromDate || '',
     toDate: req.query.toDate || '',
-  }));
+  });
+  res.json({ ...result, canChangeOperator: resolveRequestIsMgmtUser(req) });
+}));
+
+// Legacy shows the operator dropdown on COA In Ops / Post Ops to management users only.
+router.patch('/ops/:comId/operator', asyncHandler(async (req, res) => {
+  if (!resolveRequestIsMgmtUser(req)) {
+    res.status(403).json({ message: 'Only management users can change the operator.' });
+    return;
+  }
+  res.json(await updateCoaOpsOperator(req.params.comId, req.body?.operatorId));
 }));
 
 router.post('/ops/:comId/post-ops', asyncHandler(async (req, res) => {

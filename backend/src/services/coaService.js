@@ -15,6 +15,7 @@ import {
   dbListCoaOpsVoyages,
   dbListRunningCoas,
   dbMoveVoyageToHistory,
+  dbUpdateCoaOpsOperator,
   dbMoveVoyageToPostOps,
   dbNextCargoReletNo,
   dbSaveMonthlyRemarks,
@@ -456,6 +457,11 @@ export async function listCoaOpsVoyages(params) {
     };
   }
   return dbListCoaOpsVoyages(params);
+}
+
+export async function updateCoaOpsOperator(comId, operatorId) {
+  if (!isDbConfigured()) return { msg: 0 };
+  return dbUpdateCoaOpsOperator(comId, operatorId);
 }
 
 export async function moveVoyageToHistory(comId) {

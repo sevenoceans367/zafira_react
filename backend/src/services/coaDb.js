@@ -1714,6 +1714,41 @@ function hasComId(value) {
 }
 
 /** Legacy getUserList() (Operator Assignment): active internal and management users. */
+/**
+ * Legacy coa_in_ops_at_glance.php / coa_in_post_ops.php changeOperator(): a management user picks
+ * any internal / management login (getUserListForOp, no STATUS filter) for an In Ops or Post Ops voyage.
+ */
+export async function dbUpdateCoaOpsOperator(comId, operatorId) {
+  const pool = getPool();
+  const opId = String(operatorId ?? '').trim();
+  if (opId) {
+    const [[operator]] = await pool.query(
+      `SELECT LOGINID FROM login
+       WHERE LOGINID = ? AND USER_TYPE IN ('internal_user', 'mgmt_user')
+       LIMIT 1`,
+      [opId],
+    );
+    if (!operator) {
+      const error = new Error('Operator not found.');
+      error.status = 400;
+      throw error;
+    }
+  }
+  const [result] = await pool.query(
+    `UPDATE freight_cost_estimate_compare
+     SET OPERATOR = ?
+     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+       AND STATUS IN (1, 2) AND COAAID IS NOT NULL`,
+    [opId || null, comId, COA_MODULE_ID, appContext.companyId],
+  );
+  if (!result.affectedRows) {
+    const error = new Error('COA voyage not found in In Ops or Post Ops.');
+    error.status = 404;
+    throw error;
+  }
+  return { msg: 0 };
+}
+
 export async function dbListCoaOperators() {
   const pool = getPool();
   const [rows] = await pool.query(

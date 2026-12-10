@@ -345,14 +345,14 @@ export default function CoaOpsListPage() {
 
   const handleMove = async (row) => {
     const toHistory = statusTab === 'postops';
-    const nextLabel = toHistory ? 'History' : 'Post Ops';
+    // Legacy jConfirm: coa_in_ops_at_glance.php (Post Ops) and coa_in_post_ops.php getValidate2 (History).
     const ok = await confirm({
-      title: `Move to ${nextLabel}`,
-      // Legacy confirm texts: coa_in_ops_at_glance.php (Post Ops) and coa_in_post_ops.php getValidate2 (History).
+      title: 'Confirmation',
       message: toHistory
         ? 'Are you sure to send this Nom ID to history ?'
         : 'Are you sure to send this Nom ID to post ops ?',
-      confirmLabel: 'Move',
+      confirmLabel: 'OK',
+      cancelLabel: 'Cancel',
     });
     if (!ok) return;
     try {

@@ -2679,10 +2679,12 @@ function badRequest(message) {
  */
 async function saveCoaVoyageLink(connection, fcaId, coaId, payload, { userId } = {}) {
   const [[coa]] = await connection.query(
-    'SELECT COAID FROM coa_master WHERE COAID = ? LIMIT 1',
+    'SELECT COAID, STATUS FROM coa_master WHERE COAID = ? LIMIT 1',
     [coaId],
   );
   if (!coa) throw badRequest('COA not found.');
+  // v5 keeps a cancelled COA read-only (Add is already disabled); Legacy cancel_coa.php blocks nothing.
+  if (Number(coa.STATUS) === 2) throw badRequest('This COA is cancelled.');
 
   const [[voyage]] = await connection.query(
     `SELECT COAID, COMID FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1 FOR UPDATE`,

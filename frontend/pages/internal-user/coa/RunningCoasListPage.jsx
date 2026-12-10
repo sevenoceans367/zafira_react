@@ -782,7 +782,7 @@ export default function RunningCoasListPage() {
                                 <td>
                                   {!row.fcaId ? (
                                     <span className={styles.iconBtn} aria-hidden><RecapIcon /></span>
-                                  ) : row.sentToOps ? (
+                                  ) : row.sentToOps || modal.cancelled ? (
                                     <Link
                                       className={styles.iconBtn}
                                       to={coaVoyageHref('viewestimate', row, modal.coaId)}
@@ -797,13 +797,11 @@ export default function RunningCoasListPage() {
                                         to={coaVoyageHref('updateestimate', row, modal.coaId)}
                                         title="Edit Details"
                                       />
-                                      {!modal.cancelled ? (
-                                        <RowDelButton
-                                          outlined
-                                          title="Delete"
-                                          onClick={() => handleDeleteVoyage(row)}
-                                        />
-                                      ) : null}
+                                      <RowDelButton
+                                        outlined
+                                        title="Delete"
+                                        onClick={() => handleDeleteVoyage(row)}
+                                      />
                                     </div>
                                   )}
                                 </td>

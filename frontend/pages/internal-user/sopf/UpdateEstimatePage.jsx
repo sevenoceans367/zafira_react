@@ -72,10 +72,18 @@ export default function UpdateEstimatePage() {
     if (!coaId) return undefined;
     let cancelled = false;
     fetchCoa(coaId)
-      .then((coa) => { if (!cancelled) setCoaChipNo(coa?.coaNo || coa?.coaIdentity || ''); })
+      .then((coa) => {
+        if (cancelled) return;
+        // A cancelled COA is read-only: its draft voyages open in View (Add is disabled too).
+        if (Number(coa?.status) === 2) {
+          navigate(appPath(`/internal-user/sopf/viewestimate?${searchParams}`), { replace: true });
+          return;
+        }
+        setCoaChipNo(coa?.coaNo || coa?.coaIdentity || '');
+      })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [coaId]);
+  }, [coaId, navigate, searchParams]);
   const [lookups, setLookups] = useState({
     cargos: [],
     bunkerGrades: [],

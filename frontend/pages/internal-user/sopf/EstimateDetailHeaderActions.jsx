@@ -74,7 +74,7 @@ export function EstimateDetailFooterActions({
   // save-only submit plus "Assign Operator and Send to Ops".
   if (coa) {
     return (
-      <div className={styles.actions}>
+      <div className={`${styles.actions} ${styles.coaActions}`}>
         <Button variant="close" label="Cancel" href={listHref} ariaLabel="Cancel" disabled={disabled} />
         <Button type="submit" variant="saveOutline" label={coa.submitLabel} disabled={disabled} />
         <Button

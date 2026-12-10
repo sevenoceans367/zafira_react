@@ -2799,7 +2799,7 @@ const ESTIMATE_SLAVE_DELETE_ORDER = [
   'freight_cost_estimete_slave20',
 ];
 
-async function deleteEstimateSlaves(connection, fcaId) {
+export async function deleteEstimateSlaves(connection, fcaId) {
   for (const table of ESTIMATE_SLAVE_DELETE_ORDER) {
     try {
       await connection.query(`DELETE FROM ${table} WHERE FCAID = ?`, [fcaId]);

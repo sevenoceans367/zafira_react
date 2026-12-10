@@ -2,7 +2,7 @@ import { appContext, compareSheetsEnabled } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY, parsePeriodDate } from './estimateListMappers.js';
 import { applyCostSheetLayout, loadSheetLayouts } from './opsVcDb.js';
-import { dbDeleteEstimate } from './estimateListDb.js';
+import { deleteEstimateSlaves } from './estimateDetailDb.js';
 
 const COA_MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 
@@ -1747,13 +1747,29 @@ export async function dbDeleteCoaVoyage(coaId, fcaId) {
     error.status = 400;
     throw error;
   }
-  const result = await dbDeleteEstimate(fcaId);
-  if (!result) {
-    const error = new Error('Voyage not found for this COA.');
-    error.status = 404;
+  // Every voyage slave table (the Spot list delete skips slave5-7 and 18-20).
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await deleteEstimateSlaves(connection, fcaId);
+    const [result] = await connection.query(
+      `DELETE FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND COAID = ? AND (COMID IS NULL OR COMID = 0)`,
+      [fcaId, coaId],
+    );
+    if (!result.affectedRows) {
+      const error = new Error('Voyage not found for this COA.');
+      error.status = 404;
+      throw error;
+    }
+    await connection.commit();
+    return { msg: 2 };
+  } catch (error) {
+    await connection.rollback();
     throw error;
+  } finally {
+    connection.release();
   }
-  return { msg: 2 };
 }
 
 /**

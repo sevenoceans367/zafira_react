@@ -27,6 +27,7 @@ import { sanitizeFieldDecimal, sanitizeEstimatePatch, ESTIMATE_DECIMAL_FIELDS } 
 import CoaOperatorDialog from './CoaOperatorDialog.jsx';
 import useCoaOperatorAssignment from './useCoaOperatorAssignment.js';
 import { withCoaVoyageFields } from './coaVoyagePayload.js';
+import { fetchCoa } from '../../../services/coas.js';
 import styles from './UpdateEstimatePage.module.css';
 
 const EMPTY_FORM = toFormState({});
@@ -64,6 +65,17 @@ export default function UpdateEstimatePage() {
   const [form, setForm] = useState(EMPTY_FORM);
   // Only voyages not yet sent to Ops get Submit / Send to Ops (Legacy shows View for sent ones).
   const isCoaDraft = Boolean(coaId) && Boolean(detail) && !detail.comid;
+  const [coaChipNo, setCoaChipNo] = useState('');
+
+  // Same COA No chip as the Add page.
+  useEffect(() => {
+    if (!coaId) return undefined;
+    let cancelled = false;
+    fetchCoa(coaId)
+      .then((coa) => { if (!cancelled) setCoaChipNo(coa?.coaNo || coa?.coaIdentity || ''); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [coaId]);
   const [lookups, setLookups] = useState({
     cargos: [],
     bunkerGrades: [],
@@ -104,6 +116,11 @@ export default function UpdateEstimatePage() {
         fetchEstimateDetail(loadId, { variant }),
         fetchEstimateLookups(estimateType),
       ]);
+      // A COA voyage already sent to Ops is read-only (Legacy coa_list.php links it to viewcoaestimates.php).
+      if (coaId && data?.comid) {
+        navigate(appPath(`/internal-user/sopf/viewestimate?${searchParams}`), { replace: true });
+        return;
+      }
       const resolvedType = data?.estimateType || estimateType;
       const lookupsForType = String(resolvedType) === String(estimateType)
         ? lookupData
@@ -133,7 +150,7 @@ export default function UpdateEstimatePage() {
     } finally {
       setLoading(false);
     }
-  }, [estimateId, estimateType, variant]);
+  }, [estimateId, estimateType, variant, coaId, navigate, searchParams]);
 
   useEffect(() => {
     loadDetail();
@@ -398,6 +415,11 @@ export default function UpdateEstimatePage() {
 
       {!loading && detail ? (
         <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
+          {coaId && coaChipNo ? (
+            <div className={styles.coaMetaRow}>
+              <span className={styles.coaChip}>{`COA No: ${coaChipNo}`}</span>
+            </div>
+          ) : null}
           <EstimateDetailSections
             detail={detail}
             form={form}

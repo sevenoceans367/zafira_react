@@ -1973,6 +1973,8 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
       sentToOps: hasComId(row.COMID),
       vesselName: row.VESSEL_NAME ?? '',
       vesselType: row.VESSEL_TYPE_NAME || row.VESSEL_TYPE || '',
+      // Legacy COA ID/NO column: COA_ID over COA_NO.
+      coaIdentity: coa.COA_ID ?? '',
       coaNo: coa.COA_NO ?? '',
       voyageNo: row.VOYAGE_NO ?? '',
       // Legacy Date column is the COA date, not the estimate date.

@@ -767,7 +767,10 @@ export default function RunningCoasListPage() {
                                   <div className={styles.vesselName}>{liveValue(row.vesselName)}</div>
                                   <div className={styles.vesselType}>{liveValue(row.vesselType)}</div>
                                 </td>
-                                <td>{liveValue(row.coaNo)}</td>
+                                <td>
+                                  <div className={styles.vesselName}>{liveValue(row.coaIdentity)}</div>
+                                  <div className={styles.vesselType}>{liveValue(row.coaNo)}</div>
+                                </td>
                                 <td>{liveValue(row.voyageNo)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.dwt)}</td>

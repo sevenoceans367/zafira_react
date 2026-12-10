@@ -348,10 +348,10 @@ export default function CoaOpsListPage() {
     const nextLabel = toHistory ? 'History' : 'Post Ops';
     const ok = await confirm({
       title: `Move to ${nextLabel}`,
-      // coa_in_post_ops.php getValidate2 confirm text for the History push.
+      // Legacy confirm texts: coa_in_ops_at_glance.php (Post Ops) and coa_in_post_ops.php getValidate2 (History).
       message: toHistory
         ? 'Are you sure to send this Nom ID to history ?'
-        : `Move voyage ${row.voyageNo} to ${nextLabel}?`,
+        : 'Are you sure to send this Nom ID to post ops ?',
       confirmLabel: 'Move',
     });
     if (!ok) return;

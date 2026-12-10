@@ -1829,7 +1829,7 @@ export async function dbMoveVoyageToHistory(comId) {
 export async function dbGetCoaNominations(coaId, { selBType } = {}) {
   const pool = getPool();
   const [[coa]] = await pool.query(
-    'SELECT COA_ID, COA_NO, CURRENCY FROM coa_master WHERE COAID = ? LIMIT 1',
+    'SELECT COA_ID, COA_NO, COA_DATE, CURRENCY FROM coa_master WHERE COAID = ? LIMIT 1',
     [coaId],
   );
   if (!coa) return { coaLabel: '', currency: '', voyages: [], relets: [] };
@@ -1838,6 +1838,7 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
   const [voyageRows] = await pool.query(
     `SELECT m.COMID, c.MESSAGE, m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE,
             m.TOTAL_DAYS, m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE, m.FCAID,
+            m.BL_QTY_FREIGHT, m.DAILY_VESSEL_OPERATION_EXP,
             m.ESTIMATE_TYPE,
             vim.VESSEL_NAME, vim.DWT, vt.VesselType AS VESSEL_TYPE_NAME
      FROM freight_cost_estimete_master m
@@ -1891,6 +1892,10 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
        WHERE FCAID = ? AND STATUS != 3`,
       [row.FCAID],
     );
+    // Legacy getCOAVCEstimates: BL qty wins when set, else the slave10 cargo sum.
+    const cargoQty = (Number(row.BL_QTY_FREIGHT) > 0 || !Number(qtyRow?.SUM))
+      ? (row.BL_QTY_FREIGHT ?? '')
+      : qtyRow.SUM;
     voyages.push({
       index: i + 1,
       comId: hasComId(row.COMID) ? row.COMID : null,
@@ -1902,13 +1907,14 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
       vesselType: row.VESSEL_TYPE_NAME || row.VESSEL_TYPE || '',
       coaNo: coa.COA_NO ?? '',
       voyageNo: row.VOYAGE_NO ?? '',
-      cpDate: formatDateDMY(row.TRANS_DATE),
+      // Legacy Date column is the COA date, not the estimate date.
+      cpDate: formatDateDMY(coa.COA_DATE),
       dwt: row.DWT ?? '',
       lpdp: `${load.filter(Boolean).join(', ')} / ${discharge.filter(Boolean).join(', ')}`.replace(/^\s*\/\s*$/, ''),
       duration: row.TOTAL_DAYS ?? '',
-      cargoQty: qtyRow?.SUM ?? '',
+      cargoQty,
       tce: row.DAILY_EARNING ?? '',
-      hire: '',
+      hire: row.DAILY_VESSEL_OPERATION_EXP ?? '',
       profitLoss: row.PROFIT_LOSS ?? '',
       message: row.MESSAGE ?? '',
     });

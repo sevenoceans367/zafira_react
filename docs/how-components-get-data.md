@@ -164,7 +164,6 @@ TC ops — service `services/opsTc.js`, API `/api/internal-user/vc` (same VC rou
 | Page | Reads |
 | --- | --- |
 | `ops/OpsTcInOpsGlancePage.jsx` | `fetchInOpsAtGlanceTc` |
-| `ops/OpsTcPostOpsPage.jsx` | `fetchPostOpsAtGlanceTc` |
 | `ops/OpsTcYearUpdationPage.jsx` | `fetchYearUpdationTc` |
 | `ops/OpsTcFixtureNotePage.jsx` | `fetchOpsTcFixtureNote` |
 | `ops/OpsTcChecklistPage.jsx` | `fetchTcChecklist` |

@@ -1,7 +1,0 @@
-/*
- * Do not edit tokens here.
- * The app loads @bainbridge/shared-ui/global.css (see src/main.jsx).
- * Change --color-background (and other tokens) in:
- *   packages/shared-ui/src/global.css
- */
-@import './packages/shared-ui/src/global.css';

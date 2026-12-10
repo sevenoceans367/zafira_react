@@ -157,19 +157,14 @@ TC estimates — service `services/tcEstimates.js`, API `/api/internal-user/tc-e
 | `tc/TcViewPage.jsx` | `fetchTcEstimate` |
 | `tc/TcCalculatePage.jsx` | `fetchTcEstimate`. Totals then run through `calcTcTotals` in the browser |
 | `tc/TcDecisionChartsListPage.jsx` | `fetchTcDecisionCharts` |
-| `tc/TcDecisionChartModal.jsx` | `fetchTcCompareEstimates` |
 | `tc/TcDecisionChartDetailsModal.jsx` | `fetchTcDecisionChartDetails` |
-| `tc/TcInExpensesModal.jsx` | No fetch. Date helpers from `tcEstimates.js` only |
 
 TC ops — service `services/opsTc.js`, API `/api/internal-user/vc` (same VC router as voyage ops).
 
 | Page | Reads |
 | --- | --- |
 | `ops/OpsTcInOpsGlancePage.jsx` | `fetchInOpsAtGlanceTc` |
-| `ops/OpsTcPostOpsPage.jsx` | `fetchPostOpsAtGlanceTc` |
-| `ops/OpsTcHistoryPage.jsx` | `fetchHistoryAtGlanceTc` |
 | `ops/OpsTcYearUpdationPage.jsx` | `fetchYearUpdationTc` |
-| `ops/OpsTcFinalisedFixturesPage.jsx` | `fetchFinalisedVoyageFixturesTc` |
 | `ops/OpsTcFixtureNotePage.jsx` | `fetchOpsTcFixtureNote` |
 | `ops/OpsTcChecklistPage.jsx` | `fetchTcChecklist` |
 | `ops/OpsTcCostSheetPage.jsx` | `fetchOpsTcCostSheet`, plus `fetchTcEstimate` for the fixture |
@@ -177,8 +172,6 @@ TC ops — service `services/opsTc.js`, API `/api/internal-user/vc` (same VC rou
 | `ops/OpsTcDocumentsPage.jsx` | `fetchOpsTcDocuments` |
 | `ops/OpsTcPaymentGridPage.jsx` | `fetchPaymentGridTc` |
 | `ops/OpsTcCompareSheetsModal.jsx` | `fetchCompareSheetsTc` |
-
-`OpsTcPage.jsx` is a router shell around those pages. It does not load records itself.
 
 ### COA and cargo relet
 
@@ -242,7 +235,7 @@ Service: `services/reports.js`. API: `/api/internal-user/reports`.
 ### Masters
 
 Each master is one page, one service, one API prefix under `/api/internal-user/masters/...`.  
-`MasterModulePage.jsx` only picks the page from the URL. `useMastersModule` only reads the path. It does not load rows.
+`MasterModulePage.jsx` only picks the page from the URL. It does not load rows.
 
 The page always calls `fetch*` for the list (and `fetch*Lookups` when the form needs dropdowns from other masters). Create, update, status, and delete stay in that same service file.
 
@@ -293,7 +286,6 @@ Full URL example: vessel types are `GET /api/internal-user/masters/vessel-types`
 | E-library list | `elibrary/ElibraryPage.jsx` | `elibrary.js` → `fetchElibraryReferences`, `fetchElibraryLookups` | `/api/internal-user/elibrary` |
 | E-library form | `elibrary/ElibraryFormPage.jsx` | `fetchElibraryReference` | same |
 | To-do list | `todo-list/ToDoListPage.jsx` | `todoList.js` → `fetchTodoList` | `/api/internal-user/todo-list` |
-| Voyage search modal | `todo-list/SearchForVoyageModal.jsx` | `searchTodoVoyageByNumber`, `searchTodoVoyagesByVessel`, plus `fetchVcBusinessTypes` | same, and `/api/internal-user/vc` for business types |
 | Combined SOA payable | `combined-soa-payable/CombinedSoaPayablePage.jsx` | `combinedSoaPayable.js` | `/api/internal-user/combined-soa-payable` |
 | Combined SOA payable (TC) | `CombinedSoaPayableTcPage.jsx` | `fetchCombinedSoaPayableTcList` | same |
 | Add group payment | `AddGroupPaymentPage.jsx` | `fetchGroupPaymentLookups`, `fetchGroupPaymentCostLines`, plus generic-finance lookups | combined SOA + `/api/internal-user/generic-finances` |

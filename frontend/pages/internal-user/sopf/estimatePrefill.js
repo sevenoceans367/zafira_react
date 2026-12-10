@@ -411,6 +411,20 @@ export function applyCoaPrefillToForm(current, coaData, lookups = {}) {
     cargoName: cargoId ? cargoName : '',
   };
 
+  // Lump Sum qty / amount are Tanker fields. On Dry / Gas they would drive the cargo
+  // quantity on every recalculation and lock QTY (MT), so those start from the COA
+  // quantity in the editable QTY (MT) field instead.
+  if (Number(current.estimateType) !== 2) {
+    return {
+      ...current,
+      coaSpot: '2',
+      cargoIds: cargoRow.cargoId ? [cargoRow.cargoId] : [],
+      cargoRows: [cargoRow],
+      cargoQuantity: current.cargoQuantity || qty || '',
+      coaFreightUsdMt: rate || current.coaFreightUsdMt || '',
+    };
+  }
+
   return {
     ...current,
     coaSpot: '2',

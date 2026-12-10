@@ -3,6 +3,7 @@ import {
   cancelCoa,
   createCargoRelet,
   createCoa,
+  deleteCoaVoyage,
   deleteCargoRelet,
   getCargoRelet,
   getCoa,
@@ -10,8 +11,10 @@ import {
   getCoaNominations,
   getNextCargoReletNo,
   listCargoRelets,
+  listCoaOperators,
   listCoaOpsVoyages,
   listRunningCoas,
+  moveVoyageToHistory,
   moveVoyageToPostOps,
   saveMonthlyRemarks,
   updateCargoRelet,
@@ -70,7 +73,15 @@ router.put('/running/:coaId/monthly-remarks', asyncHandler(async (req, res) => {
 }));
 
 router.get('/running/:coaId/nominations', asyncHandler(async (req, res) => {
-  res.json(await getCoaNominations(req.params.coaId));
+  res.json(await getCoaNominations(req.params.coaId, { selBType: req.query.selBType || '' }));
+}));
+
+router.delete('/running/:coaId/voyages/:fcaId', asyncHandler(async (req, res) => {
+  res.json(await deleteCoaVoyage(req.params.coaId, req.params.fcaId));
+}));
+
+router.get('/operators', asyncHandler(async (_req, res) => {
+  res.json(await listCoaOperators());
 }));
 
 router.get('/cargo-relets', asyncHandler(async (req, res) => {
@@ -127,6 +138,10 @@ router.get('/ops', asyncHandler(async (req, res) => {
 
 router.post('/ops/:comId/post-ops', asyncHandler(async (req, res) => {
   res.json(await moveVoyageToPostOps(req.params.comId));
+}));
+
+router.post('/ops/:comId/history', asyncHandler(async (req, res) => {
+  res.json(await moveVoyageToHistory(req.params.comId));
 }));
 
 export default router;

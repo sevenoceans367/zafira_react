@@ -2,6 +2,7 @@ import { appContext, compareSheetsEnabled } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY, parsePeriodDate } from './estimateListMappers.js';
 import { applyCostSheetLayout, loadSheetLayouts } from './opsVcDb.js';
+import { dbDeleteEstimate } from './estimateListDb.js';
 
 const COA_MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 
@@ -1512,7 +1513,8 @@ export async function dbListCoaOpsVoyages({
 } = {}) {
   const pool = getPool();
   const businessType = selBType || '2';
-  const opsStatus = String(status) === '2' ? '2' : '1';
+  // 1 = In Ops, 2 = Post Ops, 4 = History (Legacy coa_in_history.php: STATUS in (3,4)).
+  const opsStatus = ['2', '4'].includes(String(status)) ? String(status) : '1';
   const offset = (Math.max(1, page) - 1) * pageSize;
 
   const conditions = [
@@ -1520,11 +1522,13 @@ export async function dbListCoaOpsVoyages({
     'c.MCOMPANYID = ?',
     "c.FINAL_ID != ''",
     'm.FIXED = 1',
-    'c.STATUS = ?',
+    opsStatus === '4' ? 'c.STATUS IN (3, 4)' : 'c.STATUS = ?',
     'm.ESTIMATE_TYPE = ?',
     'c.COAAID IS NOT NULL',
   ];
-  const params = [COA_MODULE_ID, appContext.companyId, opsStatus, businessType];
+  const params = opsStatus === '4'
+    ? [COA_MODULE_ID, appContext.companyId, businessType]
+    : [COA_MODULE_ID, appContext.companyId, opsStatus, businessType];
 
   if (fromDate && toDate) {
     conditions.push('DATE(m.TRANS_DATE) >= ? AND DATE(m.TRANS_DATE) <= ?');
@@ -1555,6 +1559,8 @@ export async function dbListCoaOpsVoyages({
             m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE, m.TOTAL_DAYS,
             m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE,
             coa.COA_ID, coa.COA_NO, vim.VESSEL_NAME,
+            c.OPERATOR AS OPERATOR_ID,
+            (SELECT op.CONTACT_PERSON FROM login op WHERE op.LOGINID = c.OPERATOR LIMIT 1) AS OPERATOR_NAME,
             CONCAT(charterer.NAME, '(', charterer.CODE, ')') AS CHARTERER,
             COALESCE(NULLIF(TRIM(cargo.MATERIAL_TYPE), ''), cargo.MATERIAL_CODE_DESC) AS CARGO
      FROM freight_cost_estimate_compare c
@@ -1629,7 +1635,9 @@ export async function dbListCoaOpsVoyages({
       voyageNo: row.VOYAGE_NO ?? '',
       vesselName: row.VESSEL_NAME ?? '',
       vesselType: row.VESSEL_TYPE ?? '',
-      operator: '',
+      // Legacy coa_in_ops_at_glance.php:250 — CONTACT_PERSON of the compare row's OPERATOR.
+      operator: row.OPERATOR_NAME ?? '',
+      operatorId: row.OPERATOR_ID != null ? String(row.OPERATOR_ID) : '',
       charterer: row.CHARTERER ?? '',
       cargo: row.CARGO ?? '',
       cpDate: formatDateDMY(row.TRANS_DATE),
@@ -1648,9 +1656,11 @@ export async function dbListCoaOpsVoyages({
       tce: row.DAILY_EARNING ?? '',
       profitLoss: row.PROFIT_LOSS ?? '',
       message: row.MESSAGE ?? '',
-      status: opsStatus === '1' ? 'In Ops' : 'Post Ops',
+      status: { 1: 'In Ops', 2: 'Post Ops', 4: 'History' }[opsStatus],
       statusCode: Number(opsStatus),
       canMoveToPostOps: opsStatus === '1',
+      // Legacy coa_in_post_ops.php History button (completeVoyageEntry).
+      canMoveToHistory: opsStatus === '2',
     });
   }
 
@@ -1695,7 +1705,108 @@ export async function dbMoveVoyageToPostOps(comId) {
   return { msg: 0 };
 }
 
-export async function dbGetCoaNominations(coaId) {
+function hasComId(value) {
+  return value != null && String(value).trim() !== '' && Number(value) !== 0;
+}
+
+/** Legacy getUserList() (Operator Assignment): active internal and management users. */
+export async function dbListCoaOperators() {
+  const pool = getPool();
+  const [rows] = await pool.query(
+    `SELECT LOGINID AS id, CONTACT_PERSON AS name
+     FROM login
+     WHERE STATUS = 1 AND USER_TYPE IN ('internal_user', 'mgmt_user')
+     ORDER BY LOGINID`,
+  );
+  return (rows || []).map((row) => ({
+    id: String(row.id),
+    name: row.name || String(row.id),
+  }));
+}
+
+/**
+ * Legacy coa_list.php delete (deleteFCETempleteRecordsNew): removes a COA voyage that has not
+ * been sent to Ops. Sent voyages only have View in Legacy, so they cannot be deleted here.
+ */
+export async function dbDeleteCoaVoyage(coaId, fcaId) {
+  const pool = getPool();
+  const [[voyage]] = await pool.query(
+    `SELECT FCAID, COAID, COMID
+     FROM freight_cost_estimete_master
+     WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO IS NULL
+     LIMIT 1`,
+    [fcaId, appContext.moduleId, appContext.companyId],
+  );
+  if (!voyage || String(voyage.COAID ?? '') !== String(coaId)) {
+    const error = new Error('Voyage not found for this COA.');
+    error.status = 404;
+    throw error;
+  }
+  if (hasComId(voyage.COMID)) {
+    const error = new Error('This voyage has been sent to Ops and cannot be deleted.');
+    error.status = 400;
+    throw error;
+  }
+  const result = await dbDeleteEstimate(fcaId);
+  if (!result) {
+    const error = new Error('Voyage not found for this COA.');
+    error.status = 404;
+    throw error;
+  }
+  return { msg: 2 };
+}
+
+/**
+ * Legacy getCOAVCEstimates (dryout/options.php:27629): every voyage row of this COA
+ * (COAID, SHEET_NO IS NULL, session business type), newest first. Voyages saved before
+ * COAID was written are still found through their COA compare row.
+ */
+// Legacy completeVoyageEntry (functions_internal_user_dryout.inc.php:21174): compare STATUS = 4,
+// then the voyage's STATUS = 2 agency letter -> 3. Same steps as Spot dbMoveOpsVcToHistory.
+export async function dbMoveVoyageToHistory(comId) {
+  const pool = getPool();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      `UPDATE freight_cost_estimate_compare
+       SET STATUS = 4
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+         AND STATUS = 2 AND COAAID IS NOT NULL`,
+      [comId, COA_MODULE_ID, appContext.companyId],
+    );
+    if (!result.affectedRows) {
+      const error = new Error('Post Ops voyage not found or already in History.');
+      error.status = 404;
+      throw error;
+    }
+    const [[letter]] = await connection.query(
+      `SELECT GEN_AGENCY_ID
+       FROM generate_agency_letter
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ? AND STATUS = 2
+       ORDER BY GEN_AGENCY_ID
+       LIMIT 1`,
+      [comId, COA_MODULE_ID, appContext.companyId],
+    ).catch(() => [[]]);
+    if (letter?.GEN_AGENCY_ID != null) {
+      await connection.query(
+        `UPDATE generate_agency_letter
+         SET STATUS = 3
+         WHERE GEN_AGENCY_ID = ? AND COMID = ? AND MODULEID = ? AND MCOMPANYID = ?`,
+        [letter.GEN_AGENCY_ID, comId, COA_MODULE_ID, appContext.companyId],
+      );
+    }
+    await connection.commit();
+    return { msg: 3 };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function dbGetCoaNominations(coaId, { selBType } = {}) {
   const pool = getPool();
   const [[coa]] = await pool.query(
     'SELECT COA_ID, COA_NO, CURRENCY FROM coa_master WHERE COAID = ? LIMIT 1',
@@ -1703,17 +1814,32 @@ export async function dbGetCoaNominations(coaId) {
   );
   if (!coa) return { coaLabel: '', currency: '', voyages: [], relets: [] };
 
+  const typeFilter = selBType ? 'AND m.ESTIMATE_TYPE = ?' : '';
   const [voyageRows] = await pool.query(
-    `SELECT c.COMID, c.MESSAGE, m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE,
+    `SELECT m.COMID, c.MESSAGE, m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE,
             m.TOTAL_DAYS, m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE, m.FCAID,
+            m.ESTIMATE_TYPE,
             vim.VESSEL_NAME, vim.DWT, vt.VesselType AS VESSEL_TYPE_NAME
-     FROM freight_cost_estimate_compare c
-     INNER JOIN freight_cost_estimete_master m ON m.FCAID = c.FCAID
+     FROM freight_cost_estimete_master m
+     LEFT JOIN freight_cost_estimate_compare c ON c.COMID = m.COMID AND c.COAAID IS NOT NULL
      LEFT JOIN vessel_imo_master vim ON vim.VESSEL_IMO_ID = m.VESSEL_IMO_ID
      LEFT JOIN vessel_type_master vt ON vt.VesselTypeId = m.VESSEL_TYPE
-     WHERE c.COAAID = ? AND c.FINAL_ID != '' AND m.FIXED = 1
-     ORDER BY DATE(m.TRANS_DATE) DESC`,
-    [coaId],
+     WHERE m.MODULEID = ? AND m.MCOMPANYID = ? AND m.SHEET_NO IS NULL
+       ${typeFilter}
+       AND (
+         m.COAID = ?
+         OR (m.COAID IS NULL AND m.FCAID IN (
+           SELECT FCAID FROM freight_cost_estimate_compare WHERE COAAID = ? AND FINAL_ID != ''
+         ))
+       )
+     ORDER BY m.FCAID DESC`,
+    [
+      appContext.moduleId,
+      appContext.companyId,
+      ...(selBType ? [selBType] : []),
+      coaId,
+      coaId,
+    ],
   );
 
   const [reletRows] = await pool.query(
@@ -1747,8 +1873,11 @@ export async function dbGetCoaNominations(coaId) {
     );
     voyages.push({
       index: i + 1,
-      comId: row.COMID,
+      comId: hasComId(row.COMID) ? row.COMID : null,
       fcaId: row.FCAID,
+      estimateType: row.ESTIMATE_TYPE != null ? String(row.ESTIMATE_TYPE) : '',
+      // Legacy: no COMID = draft (Edit / Delete); COMID = sent to Ops (View).
+      sentToOps: hasComId(row.COMID),
       vesselName: row.VESSEL_NAME ?? '',
       vesselType: row.VESSEL_TYPE_NAME || row.VESSEL_TYPE || '',
       coaNo: coa.COA_NO ?? '',

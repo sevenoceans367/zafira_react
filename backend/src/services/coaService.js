@@ -4,14 +4,17 @@ import {
   dbCancelCoa,
   dbCreateCargoRelet,
   dbCreateCoa,
+  dbDeleteCoaVoyage,
   dbDeleteCargoRelet,
   dbGetCargoRelet,
   dbGetCoa,
   dbGetCoaLookups,
   dbGetCoaNominations,
   dbListCargoRelets,
+  dbListCoaOperators,
   dbListCoaOpsVoyages,
   dbListRunningCoas,
+  dbMoveVoyageToHistory,
   dbMoveVoyageToPostOps,
   dbNextCargoReletNo,
   dbSaveMonthlyRemarks,
@@ -230,7 +233,7 @@ export async function saveMonthlyRemarks(coaId, remarks) {
   return dbSaveMonthlyRemarks(coaId, remarks);
 }
 
-export async function getCoaNominations(coaId) {
+export async function getCoaNominations(coaId, { selBType } = {}) {
   if (!isDbConfigured()) {
     return {
       coaLabel: 'COA-001 / 2026/01',
@@ -239,6 +242,7 @@ export async function getCoaNominations(coaId) {
         index: row.index,
         comId: row.comId,
         fcaId: row.fcaId,
+        sentToOps: true,
         vesselName: row.vesselName,
         vesselType: row.vesselType,
         coaNo: row.coaNo,
@@ -271,7 +275,17 @@ export async function getCoaNominations(coaId) {
       })),
     };
   }
-  return dbGetCoaNominations(coaId);
+  return dbGetCoaNominations(coaId, { selBType });
+}
+
+export async function listCoaOperators() {
+  if (!isDbConfigured()) return [{ id: '1', name: 'Internal User' }];
+  return dbListCoaOperators();
+}
+
+export async function deleteCoaVoyage(coaId, fcaId) {
+  if (!isDbConfigured()) return { msg: 2 };
+  return dbDeleteCoaVoyage(coaId, fcaId);
 }
 
 export async function listCargoRelets(params) {
@@ -442,6 +456,11 @@ export async function listCoaOpsVoyages(params) {
     };
   }
   return dbListCoaOpsVoyages(params);
+}
+
+export async function moveVoyageToHistory(comId) {
+  if (!isDbConfigured()) return { msg: 3 };
+  return dbMoveVoyageToHistory(comId);
 }
 
 export async function moveVoyageToPostOps(comId) {

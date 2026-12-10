@@ -748,3 +748,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Shipment Details > Voyages: draft voyage Edit + Delete (Legacy coa_list voyage icons). */
+.voyageDraftActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

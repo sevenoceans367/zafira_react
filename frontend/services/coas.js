@@ -69,9 +69,24 @@ export async function saveCoaMonthlyRemarks(coaId, remarks) {
   return parseJson(response, 'Failed to save monthly remarks.');
 }
 
-export async function fetchCoaNominations(coaId) {
-  const response = await fetch(`${BASE}/running/${encodeURIComponent(coaId)}/nominations`);
+export async function fetchCoaNominations(coaId, { selBType } = {}) {
+  const response = await fetch(`${BASE}/running/${encodeURIComponent(coaId)}/nominations${toQuery({ selBType })}`);
   return parseJson(response, 'Failed to load COA nominations.');
+}
+
+/** Operator Assignment list (Legacy getUserList: active internal and management users). */
+export async function fetchCoaOperators() {
+  const response = await fetch(`${BASE}/operators`);
+  return parseJson(response, 'Failed to load operators.');
+}
+
+/** Delete a COA voyage that has not been sent to Ops. */
+export async function deleteCoaVoyage(coaId, fcaId) {
+  const response = await fetch(
+    `${BASE}/running/${encodeURIComponent(coaId)}/voyages/${encodeURIComponent(fcaId)}`,
+    { method: 'DELETE' },
+  );
+  return parseJson(response, 'Failed to delete voyage.');
 }
 
 export async function fetchCargoRelets(params = {}) {
@@ -117,6 +132,13 @@ export async function deleteCargoRelet(fcaId) {
 export async function fetchCoaOpsVoyages(params = {}) {
   const response = await fetch(`${BASE}/ops${toQuery(params)}`);
   return parseJson(response, 'Failed to load COA operations.');
+}
+
+export async function moveVoyageToHistory(comId) {
+  const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/history`, {
+    method: 'POST',
+  });
+  return parseJson(response, 'Failed to move voyage to History.');
 }
 
 export async function moveVoyageToPostOps(comId) {

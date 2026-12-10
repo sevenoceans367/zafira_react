@@ -19,6 +19,7 @@ import {
 import {
   fetchCargoRelets,
   fetchCoaOpsVoyages,
+  moveVoyageToHistory,
   moveVoyageToPostOps,
 } from '../../../services/coas.js';
 import {
@@ -59,6 +60,7 @@ function parseTradeType(value) {
 
 function statusForTab(tab) {
   if (tab === 'postops') return '2';
+  if (tab === 'history') return '4';
   return '1';
 }
 
@@ -214,7 +216,7 @@ export default function CoaOpsListPage() {
         return;
       }
 
-      const [inOps, postOps] = await Promise.all([
+      const [inOps, postOps, history] = await Promise.all([
         fetchCoaOpsVoyages({
           selBType: businessType,
           status: '1',
@@ -225,6 +227,13 @@ export default function CoaOpsListPage() {
         fetchCoaOpsVoyages({
           selBType: businessType,
           status: '2',
+          page: 1,
+          pageSize: 200,
+          search: debouncedSearch,
+        }),
+        fetchCoaOpsVoyages({
+          selBType: businessType,
+          status: '4',
           page: 1,
           pageSize: 200,
           search: debouncedSearch,
@@ -243,7 +252,7 @@ export default function CoaOpsListPage() {
       setCounts({
         ops: opsRows.length,
         postops: postRows.length,
-        history: 0,
+        history: filterYear(history).length,
         revenue,
       });
     } catch {
@@ -280,13 +289,6 @@ export default function CoaOpsListPage() {
           ...row,
           index: start + index + 1,
         })));
-        return;
-      }
-
-      if (isHistoryTab) {
-        setRows([]);
-        setTotal(0);
-        setCanCompareSheets(false);
         return;
       }
 
@@ -339,19 +341,20 @@ export default function CoaOpsListPage() {
   }, [postOpsDisabled, statusTab, updateQuery]);
 
   const handleMove = async (row) => {
-    const nextLabel = statusTab === 'ops' ? 'Post Ops' : 'History';
+    const toHistory = statusTab === 'postops';
+    const nextLabel = toHistory ? 'History' : 'Post Ops';
     const ok = await confirm({
       title: `Move to ${nextLabel}`,
-      message: `Move voyage ${row.voyageNo} to ${nextLabel}?`,
+      // coa_in_post_ops.php getValidate2 confirm text for the History push.
+      message: toHistory
+        ? 'Are you sure to send this Nom ID to history ?'
+        : `Move voyage ${row.voyageNo} to ${nextLabel}?`,
       confirmLabel: 'Move',
     });
     if (!ok) return;
-    if (statusTab !== 'ops') {
-      setError('History moves are not available yet.');
-      return;
-    }
     try {
-      await moveVoyageToPostOps(row.comId);
+      if (toHistory) await moveVoyageToHistory(row.comId);
+      else await moveVoyageToPostOps(row.comId);
       load();
       loadCounts();
     } catch (err) {
@@ -819,6 +822,14 @@ export default function CoaOpsListPage() {
                       {row.canMoveToPostOps ? (
                         <button type="button" className={styles.pillNext} onClick={() => handleMove(row)}>
                           Post Ops
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M5 12h14" />
+                            <path d="M13 6l6 6-6 6" />
+                          </svg>
+                        </button>
+                      ) : row.canMoveToHistory ? (
+                        <button type="button" className={styles.pillNext} title="Push to History" onClick={() => handleMove(row)}>
+                          History
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M5 12h14" />
                             <path d="M13 6l6 6-6 6" />

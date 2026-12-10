@@ -1526,6 +1526,10 @@ export async function dbListCoaOpsVoyages({
     'm.ESTIMATE_TYPE = ?',
     'c.COAAID IS NOT NULL',
   ];
+  // Legacy coa_in_history.php orders History by the date the voyage was fixed.
+  const historyOrder = opsStatus === '4'
+    ? 'DATE(m.FINAL_DATETIME) DESC, c.COMID DESC'
+    : 'DATE(m.TRANS_DATE) DESC, c.COMID DESC';
   const params = opsStatus === '4'
     ? [COA_MODULE_ID, appContext.companyId, businessType]
     : [COA_MODULE_ID, appContext.companyId, opsStatus, businessType];
@@ -1570,7 +1574,7 @@ export async function dbListCoaOpsVoyages({
      LEFT JOIN vendor_master charterer ON charterer.CODE = coa.CHARTERER
      LEFT JOIN cargo_master cargo ON cargo.MATERIALID = coa.CARGO
      WHERE ${where}
-     ORDER BY DATE(m.TRANS_DATE) DESC, c.COMID DESC
+     ORDER BY ${historyOrder}
      LIMIT ? OFFSET ?`,
     [...params, pageSize, offset],
   );
@@ -1772,11 +1776,6 @@ export async function dbDeleteCoaVoyage(coaId, fcaId) {
   }
 }
 
-/**
- * Legacy getCOAVCEstimates (dryout/options.php:27629): every voyage row of this COA
- * (COAID, SHEET_NO IS NULL, session business type), newest first. Voyages saved before
- * COAID was written are still found through their COA compare row.
- */
 // Legacy completeVoyageEntry (functions_internal_user_dryout.inc.php:21174): compare STATUS = 4,
 // then the voyage's STATUS = 2 agency letter -> 3. Same steps as Spot dbMoveOpsVcToHistory.
 export async function dbMoveVoyageToHistory(comId) {
@@ -1822,6 +1821,11 @@ export async function dbMoveVoyageToHistory(comId) {
   }
 }
 
+/**
+ * Legacy getCOAVCEstimates (dryout/options.php:27629): every voyage row of this COA
+ * (COAID, SHEET_NO IS NULL, session business type), newest first. Voyages saved before
+ * COAID was written are still found through their COA compare row.
+ */
 export async function dbGetCoaNominations(coaId, { selBType } = {}) {
   const pool = getPool();
   const [[coa]] = await pool.query(
@@ -1844,7 +1848,7 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
        ${typeFilter}
        AND (
          m.COAID = ?
-         OR (m.COAID IS NULL AND m.FCAID IN (
+         OR ((m.COAID IS NULL OR m.COAID = 0) AND m.FCAID IN (
            SELECT FCAID FROM freight_cost_estimate_compare WHERE COAAID = ? AND FINAL_ID != ''
          ))
        )

@@ -2803,8 +2803,10 @@ export async function deleteEstimateSlaves(connection, fcaId) {
   for (const table of ESTIMATE_SLAVE_DELETE_ORDER) {
     try {
       await connection.query(`DELETE FROM ${table} WHERE FCAID = ?`, [fcaId]);
-    } catch {
-      // Some slave tables (e.g. slave19) may not exist on older schemas.
+    } catch (error) {
+      // Some slave tables (e.g. slave19) may not exist on older schemas. Anything else
+      // (lock wait, deadlock) must abort the caller's transaction, not be swallowed.
+      if (error?.code !== 'ER_NO_SUCH_TABLE' && error?.errno !== 1146) throw error;
     }
   }
 }

@@ -231,11 +231,12 @@ export default function CoaOpsListPage() {
           pageSize: 200,
           search: debouncedSearch,
         }),
+        // History keeps growing: with no year filter, count from the server total (one row fetched).
         fetchCoaOpsVoyages({
           selBType: businessType,
           status: '4',
           page: 1,
-          pageSize: 200,
+          pageSize: yearFilter === 'all' ? 1 : 200,
           search: debouncedSearch,
         }),
       ]);
@@ -252,7 +253,9 @@ export default function CoaOpsListPage() {
       setCounts({
         ops: opsRows.length,
         postops: postRows.length,
-        history: filterYear(history).length,
+        history: yearFilter === 'all'
+          ? Number(history.recordsTotal) || 0
+          : filterYear(history).length,
         revenue,
       });
     } catch {

@@ -13,6 +13,8 @@ export default function useCoaOperatorAssignment(onSend) {
   const [error, setError] = useState('');
   const [operators, setOperators] = useState([]);
   const loadedRef = useRef(false);
+  // A fast double-click on Send to Ops must not start two saves (two voyages on Add).
+  const sendingRef = useRef(false);
 
   const openDialog = useCallback(async () => {
     setError('');
@@ -27,14 +29,20 @@ export default function useCoaOperatorAssignment(onSend) {
     }
   }, []);
 
-  const send = useCallback(() => {
+  const send = useCallback(async () => {
+    if (sendingRef.current) return;
     if (!value) {
       setError(COA_OPERATOR_REQUIRED_MESSAGE);
       return;
     }
     setError('');
     setOpen(false);
-    onSend?.(value);
+    sendingRef.current = true;
+    try {
+      await onSend?.(value);
+    } finally {
+      sendingRef.current = false;
+    }
   }, [value, onSend]);
 
   return {

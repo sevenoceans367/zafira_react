@@ -213,11 +213,11 @@ router.post('/estimates', estimateUpload, async (req, res) => {
       payload = JSON.parse(payload.payload);
     }
     const upload = mapUploadedFiles(req.files || []);
-    const result = await createEstimateDetail(payload, upload);
+    const result = await createEstimateDetail(payload, upload, { userId: getRequestUser(req)?.id });
     res.status(201).json(result);
   } catch (error) {
     console.error(error);
-    res.status(400).json({ message: error.message || 'Failed to create estimate.', msg: 1 });
+    res.status(error.status || 400).json({ message: error.message || 'Failed to create estimate.', msg: 1 });
   }
 });
 
@@ -253,14 +253,17 @@ router.put('/estimates/:id', estimateUpload, async (req, res) => {
     }
     const upload = mapUploadedFiles(req.files || []);
     const variant = req.query.variant === 'vc-in' ? 'vc-in' : '';
-    const result = await updateEstimateDetail(req.params.id, payload, upload, { variant });
+    const result = await updateEstimateDetail(req.params.id, payload, upload, {
+      variant,
+      userId: getRequestUser(req)?.id,
+    });
     if (!result) {
       return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
     }
     res.json(result);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: error.message || 'Failed to update estimate.' });
+    res.status(error.status || 500).json({ message: error.message || 'Failed to update estimate.' });
   }
 });
 

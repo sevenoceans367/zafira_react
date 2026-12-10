@@ -92,9 +92,9 @@ export async function getPeriodPrefill(periodId) {
   };
 }
 
-export async function updateEstimateDetail(id, payload, upload = {}, { variant } = {}) {
+export async function updateEstimateDetail(id, payload, upload = {}, { variant, userId } = {}) {
   if (variant === 'vc-in' && isDbConfigured()) {
-    return runWithVcInTables(() => updateEstimateDetail(id, payload, upload, {}));
+    return runWithVcInTables(() => updateEstimateDetail(id, payload, upload, { userId }));
   }
   assertEstimateRequiredFields(payload);
 
@@ -115,7 +115,7 @@ export async function updateEstimateDetail(id, payload, upload = {}, { variant }
         throw new Error('Voyage / estimate number combination already exists');
       }
     }
-    return dbUpdateEstimateDetail(id, { ...payload, estimateNo }, upload);
+    return dbUpdateEstimateDetail(id, { ...payload, estimateNo }, upload, { userId });
   }
   return { msg: 0 };
 }
@@ -264,7 +264,7 @@ export async function nextEstimateNo(voyageNo) {
   return dbNextEstimateNo(voyageNo);
 }
 
-export async function createEstimateDetail(payload, upload = {}) {
+export async function createEstimateDetail(payload, upload = {}, { userId } = {}) {
   assertEstimateRequiredFields(payload);
 
   if (isDbConfigured()) {
@@ -284,7 +284,7 @@ export async function createEstimateDetail(payload, upload = {}) {
           : 'Voyage number already exists',
       );
     }
-    return dbCreateEstimateDetail({ ...payload, estimateNo }, upload);
+    return dbCreateEstimateDetail({ ...payload, estimateNo }, upload, { userId });
   }
 
   return { msg: 0, id: '999' };

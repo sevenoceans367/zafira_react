@@ -26,6 +26,9 @@ import { applyCoaPrefillToForm, applyPeriodPrefillToForm, applyVesselPrefillToFo
 import { validateEstimateForm, focusEstimateValidationField } from './estimateValidation.js';
 import { sanitizeFieldDecimal, sanitizeEstimatePatch, ESTIMATE_DECIMAL_FIELDS } from './estimateInputSanitize.js';
 import { buildAddEstimateTestForm } from './addEstimateTestData.js';
+import CoaOperatorDialog from './CoaOperatorDialog.jsx';
+import useCoaOperatorAssignment from './useCoaOperatorAssignment.js';
+import { withCoaVoyageFields } from './coaVoyagePayload.js';
 import styles from './UpdateEstimatePage.module.css';
 
 export default function AddEstimatePage() {
@@ -364,8 +367,8 @@ export default function AddEstimatePage() {
     }
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  // COA voyage: "Submit to Edit" saves only; "Send to Ops" saves and sends with the operator.
+  const saveEstimate = async ({ sendToOps = false, operatorId = '' } = {}) => {
     setError('');
 
     const validationError = validateEstimateForm(form);
@@ -415,7 +418,10 @@ export default function AddEstimatePage() {
       setForm(computed);
       const files = computed.attachmentFiles || [];
       await createEstimateDetail(
-        buildEstimateSubmitPayload(computed, form.estimateType || estimateType, periodId),
+        withCoaVoyageFields(
+          buildEstimateSubmitPayload(computed, form.estimateType || estimateType, periodId),
+          { coaId, sendToOps, operatorId },
+        ),
         files,
       );
       // Clear overlay before alert — LoadingOverlay sits above the dialog and would block OK.
@@ -439,6 +445,15 @@ export default function AddEstimatePage() {
       setSaving(false);
     }
   };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    saveEstimate();
+  };
+
+  const operatorAssignment = useCoaOperatorAssignment(
+    (operatorId) => saveEstimate({ sendToOps: true, operatorId }),
+  );
 
   return (
     <div className={`zafira-page ${styles.page}${isSpot ? ` ${styles.spotWorksheet}` : ''}`}>
@@ -476,11 +491,19 @@ export default function AddEstimatePage() {
             onRecalc={handleRecalc}
             onApplyPatch={handleApplyPatch}
           />
-          <EstimateDetailFooterActions listHref={listHref} disabled={saving} spot={isSpot} />
+          <EstimateDetailFooterActions
+            listHref={listHref}
+            disabled={saving}
+            spot={isSpot}
+            coa={coaId
+              ? { submitLabel: 'Submit to Edit', onAssignOperator: operatorAssignment.openDialog }
+              : null}
+          />
         </form>
       ) : (
         <p className={styles.loading}>Loading estimate form…</p>
       )}
+      {coaId ? <CoaOperatorDialog {...operatorAssignment.dialogProps} busy={saving} /> : null}
     </div>
   );
 }

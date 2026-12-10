@@ -68,7 +68,26 @@ export function EstimateDetailFooterActions({
   listHref,
   disabled = false,
   spot = false,
+  coa = null,
 }) {
+  // COA voyage (Legacy addcoaestimates.php:2018 / updatecoaestimates.php:3101):
+  // save-only submit plus "Assign Operator and Send to Ops".
+  if (coa) {
+    return (
+      <div className={styles.actions}>
+        <Button variant="close" label="Cancel" href={listHref} ariaLabel="Cancel" disabled={disabled} />
+        <Button type="submit" variant="saveOutline" label={coa.submitLabel} disabled={disabled} />
+        <Button
+          type="button"
+          variant="submit"
+          label="Assign Operator and Send to Ops"
+          disabled={disabled}
+          onClick={coa.onAssignOperator}
+        />
+      </div>
+    );
+  }
+
   if (spot) {
     return (
       <div className={styles.spotActionFooter}>

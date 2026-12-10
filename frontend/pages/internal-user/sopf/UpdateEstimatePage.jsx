@@ -24,6 +24,9 @@ import { toFormState } from './estimateDetail.constants.js';
 import { applyPeriodPrefillToForm, applyVesselPrefillToForm } from './estimatePrefill.js';
 import { validateEstimateForm, focusEstimateValidationField } from './estimateValidation.js';
 import { sanitizeFieldDecimal, sanitizeEstimatePatch, ESTIMATE_DECIMAL_FIELDS } from './estimateInputSanitize.js';
+import CoaOperatorDialog from './CoaOperatorDialog.jsx';
+import useCoaOperatorAssignment from './useCoaOperatorAssignment.js';
+import { withCoaVoyageFields } from './coaVoyagePayload.js';
 import styles from './UpdateEstimatePage.module.css';
 
 const EMPTY_FORM = toFormState({});
@@ -37,7 +40,9 @@ export default function UpdateEstimatePage() {
   const estimateType = searchParams.get('estimatetype') || '2';
   const businessType = searchParams.get('selBType') || estimateType;
   const variant = searchParams.get('variant') === 'vc-in' ? 'vc-in' : '';
-  const isSpot = variant !== 'vc-in';
+  // Running COAs › Voyages › Edit (Legacy updatecoaestimates.php?id=&coaid=).
+  const coaId = variant ? '' : (searchParams.get('coaId') || searchParams.get('coaid') || '');
+  const isSpot = variant !== 'vc-in' && !coaId;
   // Ops VC Voyage Financials (updatecost_sheet_tci) returns to In Ops / Post Ops / History
   const returnToRaw = searchParams.get('returnTo') || '';
   const returnTo = (() => {
@@ -57,6 +62,8 @@ export default function UpdateEstimatePage() {
   const [detail, setDetail] = useState(null);
   const [sheetId, setSheetId] = useState(estimateId);
   const [form, setForm] = useState(EMPTY_FORM);
+  // Only voyages not yet sent to Ops get Submit / Send to Ops (Legacy shows View for sent ones).
+  const isCoaDraft = Boolean(coaId) && Boolean(detail) && !detail.comid;
   const [lookups, setLookups] = useState({
     cargos: [],
     bunkerGrades: [],
@@ -272,8 +279,8 @@ export default function UpdateEstimatePage() {
     }
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  // COA draft: "Submit" saves only; "Send to Ops" saves and sends with the operator.
+  const saveEstimate = async ({ sendToOps = false, operatorId = '' } = {}) => {
     if (!estimateId) return;
     setError('');
 
@@ -325,7 +332,10 @@ export default function UpdateEstimatePage() {
       const files = computed.attachmentFiles || [];
       await updateEstimateDetail(
         sheetId || estimateId,
-        buildEstimateSubmitPayload(computed, estimateType),
+        withCoaVoyageFields(
+          buildEstimateSubmitPayload(computed, estimateType),
+          { coaId: isCoaDraft ? coaId : '', sendToOps, operatorId },
+        ),
         files,
         { variant },
       );
@@ -356,6 +366,15 @@ export default function UpdateEstimatePage() {
     }
   };
 
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    saveEstimate();
+  };
+
+  const operatorAssignment = useCoaOperatorAssignment(
+    (operatorId) => saveEstimate({ sendToOps: true, operatorId }),
+  );
+
   if (!estimateId) {
     return <p className={styles.error}>Missing estimate id.</p>;
   }
@@ -370,9 +389,9 @@ export default function UpdateEstimatePage() {
           chipHref={mainEstimateHref}
           estimateMode="edit"
         />
-      ) : (
+      ) : isSpot ? (
         <EstimateSpotBreadcrumbSync mode="edit" fixtureTypeId={form.fixtureTypeId} />
-      )}
+      ) : null}
       <LoadingOverlay show={loading || saving} />
 
       {error ? <p className={styles.error}>{error}</p> : null}
@@ -391,9 +410,17 @@ export default function UpdateEstimatePage() {
             onApplyPatch={handleApplyPatch}
             variant={variant}
           />
-          <EstimateDetailFooterActions listHref={listHref} disabled={saving} spot={isSpot} />
+          <EstimateDetailFooterActions
+            listHref={listHref}
+            disabled={saving}
+            spot={isSpot}
+            coa={isCoaDraft
+              ? { submitLabel: 'Submit', onAssignOperator: operatorAssignment.openDialog }
+              : null}
+          />
         </form>
       ) : null}
+      {isCoaDraft ? <CoaOperatorDialog {...operatorAssignment.dialogProps} busy={saving} /> : null}
 
       {loading ? <p className={styles.loading}>Loading estimate...</p> : null}
     </div>

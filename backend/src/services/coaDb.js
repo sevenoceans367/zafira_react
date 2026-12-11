@@ -2,7 +2,7 @@ import { appContext, compareSheetsEnabled } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY, parsePeriodDate } from './estimateListMappers.js';
 import { applyCostSheetLayout, loadSheetLayouts } from './opsVcDb.js';
-import { deleteEstimateSlaves } from './estimateDetailDb.js';
+import { deleteEstimateSlaves, lockWritableCoa } from './estimateDetailDb.js';
 
 const COA_MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 
@@ -1561,7 +1561,7 @@ export async function dbListCoaOpsVoyages({
   const [rows] = await pool.query(
     `SELECT c.COMID, c.COAAID, c.MESSAGE, c.STATUS, c.FCAID,
             m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE, m.TOTAL_DAYS,
-            m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE,
+            m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE, m.QUANTITY,
             coa.COA_ID, coa.COA_NO, vim.VESSEL_NAME,
             c.OPERATOR AS OPERATOR_ID,
             (SELECT op.CONTACT_PERSON FROM login op WHERE op.LOGINID = c.OPERATOR LIMIT 1) AS OPERATOR_NAME,
@@ -1650,7 +1650,8 @@ export async function dbListCoaOpsVoyages({
       cpDate: formatDateDMY(row.TRANS_DATE),
       ports: `${load.filter(Boolean).join(', ')} / ${discharge.filter(Boolean).join(', ')}`,
       duration: row.TOTAL_DAYS ?? '',
-      cargoQty: qtyRow?.SUM ?? '',
+      // Cargo rows hold the quantity only for Multiple; Single modes keep it on the voyage (QUANTITY).
+      cargoQty: Number(qtyRow?.SUM) > 0 ? qtyRow.SUM : (Number(row.QUANTITY) > 0 ? row.QUANTITY : (qtyRow?.SUM ?? '')),
       worksheet: row.MESSAGE ?? '',
       costSheets: costSheets.map((sheetRow) => ({
         id: sheetRow.COST_SHEETID,
@@ -1712,22 +1713,32 @@ export async function dbMoveVoyageToPostOps(comId, { postfixPicId = '' } = {}) {
       throw error;
     }
   }
-  const [result] = await pool.query(
-    `UPDATE freight_cost_estimate_compare
-     SET STATUS = 2, POSTFIXPIC = ?
-     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
-       AND STATUS = 1 AND COAAID IS NOT NULL`,
-    [picId || null, comId, COA_MODULE_ID, appContext.companyId],
-  );
-  if (!result.affectedRows) {
-    throw new Error('Voyage not found or already in Post Ops.');
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      `UPDATE freight_cost_estimate_compare
+       SET STATUS = 2, POSTFIXPIC = ?
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+         AND STATUS = 1 AND COAAID IS NOT NULL`,
+      [picId || null, comId, COA_MODULE_ID, appContext.companyId],
+    );
+    if (!result.affectedRows) {
+      throw new Error('Voyage not found or already in Post Ops.');
+    }
+    await connection.query(
+      `INSERT INTO recent_work_master (LOGINID, WORK, WORK_DATE)
+       VALUES (?, 'COA voyage moved to Post Ops.', NOW())`,
+      [appContext.userId],
+    );
+    await connection.commit();
+    return { msg: 0 };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
   }
-  await pool.query(
-    `INSERT INTO recent_work_master (LOGINID, WORK, WORK_DATE)
-     VALUES (?, 'COA voyage moved to Post Ops.', NOW())`,
-    [appContext.userId],
-  );
-  return { msg: 0 };
 }
 
 function hasComId(value) {
@@ -1802,27 +1813,28 @@ export async function dbListCoaOperators() {
  */
 export async function dbDeleteCoaVoyage(coaId, fcaId) {
   const pool = getPool();
-  const [[voyage]] = await pool.query(
-    `SELECT FCAID, COAID, COMID
-     FROM freight_cost_estimete_master
-     WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO IS NULL
-     LIMIT 1`,
-    [fcaId, appContext.moduleId, appContext.companyId],
-  );
-  if (!voyage || String(voyage.COAID ?? '') !== String(coaId)) {
-    const error = new Error('Voyage not found for this COA.');
-    error.status = 404;
-    throw error;
-  }
-  if (hasComId(voyage.COMID)) {
-    const error = new Error('This voyage has been sent to Ops and cannot be deleted.');
-    error.status = 400;
-    throw error;
-  }
-  // Every voyage slave table (the Spot list delete skips slave5-7 and 18-20).
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    const [[voyage]] = await connection.query(
+      `SELECT COAID, COMID
+       FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO IS NULL
+       FOR UPDATE`,
+      [fcaId, appContext.moduleId, appContext.companyId],
+    );
+    if (!voyage || String(voyage.COAID ?? '') !== String(coaId)) {
+      const error = new Error('Voyage not found for this COA.');
+      error.status = 404;
+      throw error;
+    }
+    await lockWritableCoa(connection, voyage.COAID);
+    if (hasComId(voyage.COMID)) {
+      const error = new Error('This voyage has been sent to Ops and cannot be deleted.');
+      error.status = 400;
+      throw error;
+    }
+    // Every voyage slave table (the Spot list delete skips slave5-7 and 18-20).
     await deleteEstimateSlaves(connection, fcaId);
     const [result] = await connection.query(
       `DELETE FROM freight_cost_estimete_master
@@ -1870,7 +1882,7 @@ export async function dbMoveVoyageToHistory(comId) {
        ORDER BY GEN_AGENCY_ID
        LIMIT 1`,
       [comId, COA_MODULE_ID, appContext.companyId],
-    ).catch(() => [[]]);
+    );
     if (letter?.GEN_AGENCY_ID != null) {
       await connection.query(
         `UPDATE generate_agency_letter
@@ -1906,7 +1918,7 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
   const [voyageRows] = await pool.query(
     `SELECT m.COMID, c.MESSAGE, m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE,
             m.TOTAL_DAYS, m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE, m.FCAID,
-            m.BL_QTY_FREIGHT, m.DAILY_VESSEL_OPERATION_EXP,
+            m.BL_QTY_FREIGHT, m.QUANTITY, m.DAILY_VESSEL_OPERATION_EXP,
             m.ESTIMATE_TYPE,
             vim.VESSEL_NAME, vim.DWT, vt.VesselType AS VESSEL_TYPE_NAME
      FROM freight_cost_estimete_master m
@@ -1960,10 +1972,13 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
        WHERE FCAID = ? AND STATUS != 3`,
       [row.FCAID],
     );
-    // Legacy getCOAVCEstimates: BL qty wins when set, else the slave10 cargo sum.
-    const cargoQty = (Number(row.BL_QTY_FREIGHT) > 0 || !Number(qtyRow?.SUM))
-      ? (row.BL_QTY_FREIGHT ?? '')
-      : qtyRow.SUM;
+    // Legacy getCOAVCEstimates: BL qty wins when set, else the slave10 cargo sum. The v5 form has no
+    // BL Quantity field, so a voyage saved by v5 (BL_QTY_FREIGHT NULL) falls back to its saved QUANTITY.
+    let cargoQty = row.BL_QTY_FREIGHT ?? '';
+    if (!(Number(row.BL_QTY_FREIGHT) > 0)) {
+      if (Number(qtyRow?.SUM) > 0) cargoQty = qtyRow.SUM;
+      else if (row.BL_QTY_FREIGHT == null && Number(row.QUANTITY) > 0) cargoQty = row.QUANTITY;
+    }
     voyages.push({
       index: i + 1,
       comId: hasComId(row.COMID) ? row.COMID : null,

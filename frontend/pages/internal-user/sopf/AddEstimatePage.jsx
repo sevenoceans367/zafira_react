@@ -22,7 +22,7 @@ import {
 import { applyEstimateCalculations } from './estimateCalculations.js';
 import { buildEstimateSubmitPayload } from './buildEstimateSubmitPayload.js';
 import { createEmptyDetail, createEmptyPortLeg, toFormState, toReplicateFormState } from './estimateDetail.constants.js';
-import { applyCoaPrefillToForm, applyPeriodPrefillToForm, applyVesselPrefillToForm } from './estimatePrefill.js';
+import { applyPeriodPrefillToForm, applyVesselPrefillToForm } from './estimatePrefill.js';
 import { validateEstimateForm, focusEstimateValidationField } from './estimateValidation.js';
 import { sanitizeFieldDecimal, sanitizeEstimatePatch, ESTIMATE_DECIMAL_FIELDS } from './estimateInputSanitize.js';
 import { buildAddEstimateTestForm } from './addEstimateTestData.js';
@@ -185,11 +185,6 @@ export default function AddEstimatePage() {
               fixtureBroker: coaData?.broker || coaMatch?.broker || next.fixtureBroker || '',
               ownerId: coaData?.owner || coaMatch?.owner || next.ownerId || '',
             };
-            if (coaData) {
-              next = applyCoaPrefillToForm(next, coaData, {
-                cargos: lookupsForType.cargos ?? [],
-              });
-            }
           }
           if (periodData) {
             next = applyPeriodPrefillToForm(next, periodData);
@@ -466,11 +461,11 @@ export default function AddEstimatePage() {
 
       {!loading ? (
         <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
+          {/* Legacy addcoaestimates.php header: read-only COA ID and COA No. */}
           {coaId && (coaMeta?.coaNo || coaMeta?.coaIdentity) ? (
             <div className={styles.coaMetaRow}>
-              <span className={styles.coaChip}>
-                {`COA No: ${coaMeta.coaNo || coaMeta.coaIdentity}`}
-              </span>
+              {coaMeta.coaIdentity ? <span className={styles.coaChip}>{`COA ID: ${coaMeta.coaIdentity}`}</span> : null}
+              {coaMeta.coaNo ? <span className={styles.coaChip}>{`COA No: ${coaMeta.coaNo}`}</span> : null}
             </div>
           ) : null}
           {periodId && !coaId && periodChipNo ? (

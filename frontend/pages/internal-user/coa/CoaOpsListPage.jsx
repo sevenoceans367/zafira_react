@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, CardSelect, FilterField, GridDownloadMenu, LoadingOverlay, TextInput, useAlert, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
 import {
@@ -39,6 +39,7 @@ import glanceStyles from '../ops/OpsVcInOpsGlancePage.module.css';
 import CoaOperatorDialog from '../sopf/CoaOperatorDialog.jsx';
 import CoaCardSelect from './CoaCardSelect.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
+import { coaOpsRowMove, coaOpsYearRange, fetchAllPages } from './coaOpsListModel.js';
 import styles from './CoaOpsPage.module.css';
 
 const OPS_TABS = [
@@ -174,6 +175,10 @@ export default function CoaOpsListPage() {
   const [compareModal, setCompareModal] = useState({ open: false, comId: '' });
   const [sheetModal, setSheetModal] = useState({ open: false, comId: '', sheetName: '' });
   const [savingSheet, setSavingSheet] = useState(false);
+  // Only the newest load / counts request may update state: switching tabs while a slower
+  // request is in flight must not let its rows overwrite the new tab's rows.
+  const loadSeq = useRef(0);
+  const countsSeq = useRef(0);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const isRelet = tradeType === 'relet';
   const postOpsDisabled = isRelet;
@@ -202,6 +207,8 @@ export default function CoaOpsListPage() {
   }, []);
 
   const loadCounts = useCallback(async () => {
+    const seq = ++countsSeq.current;
+    const isLatest = () => seq === countsSeq.current;
     try {
       if (isRelet) {
         const data = await fetchCargoRelets({
@@ -210,6 +217,7 @@ export default function CoaOpsListPage() {
           pageSize: 200,
           search: debouncedSearch,
         });
+        if (!isLatest()) return;
         const all = (data.records ?? []).filter((row) => {
           if (yearFilter === 'all') return true;
           return yearFromDate(row.coaDate) === Number(yearFilter);
@@ -225,46 +233,28 @@ export default function CoaOpsListPage() {
         return;
       }
 
+      // The year filter is sent to the server (CP Date range), so every count is a server total.
+      const params = {
+        selBType: businessType,
+        search: debouncedSearch,
+        ...coaOpsYearRange(yearFilter),
+      };
       const [inOps, postOps, history] = await Promise.all([
-        fetchCoaOpsVoyages({
-          selBType: businessType,
-          status: '1',
-          page: 1,
-          pageSize: 200,
-          search: debouncedSearch,
-        }),
-        fetchCoaOpsVoyages({
-          selBType: businessType,
-          status: '2',
-          page: 1,
-          pageSize: 200,
-          search: debouncedSearch,
-        }),
-        // History keeps growing: with no year filter, count from the server total (one row fetched).
-        fetchCoaOpsVoyages({
-          selBType: businessType,
-          status: '4',
-          page: 1,
-          pageSize: yearFilter === 'all' ? 1 : 200,
-          search: debouncedSearch,
-        }),
+        // Revenue sums every In Ops / Post Ops row, so read all pages.
+        fetchAllPages(fetchCoaOpsVoyages, { ...params, status: '1' }),
+        fetchAllPages(fetchCoaOpsVoyages, { ...params, status: '2' }),
+        // History keeps growing: count from the server total (one row fetched).
+        fetchCoaOpsVoyages({ ...params, status: '4', page: 1, pageSize: 1 }),
       ]);
-      const filterYear = (list) => (list.records ?? []).filter((row) => {
-        if (yearFilter === 'all') return true;
-        return yearFromDate(row.cpDate) === Number(yearFilter);
-      });
-      const opsRows = filterYear(inOps);
-      const postRows = filterYear(postOps);
-      const revenue = [...opsRows, ...postRows].reduce(
+      if (!isLatest()) return;
+      const revenue = [...inOps.records, ...postOps.records].reduce(
         (sum, row) => sum + (Number(String(row.profitLoss ?? '').replace(/,/g, '')) || 0),
         0,
       );
       setCounts({
-        ops: opsRows.length,
-        postops: postRows.length,
-        history: yearFilter === 'all'
-          ? Number(history.recordsTotal) || 0
-          : filterYear(history).length,
+        ops: inOps.recordsTotal,
+        postops: postOps.recordsTotal,
+        history: Number(history.recordsTotal) || 0,
         revenue,
       });
     } catch {
@@ -273,10 +263,13 @@ export default function CoaOpsListPage() {
   }, [businessType, debouncedSearch, isRelet, yearFilter]);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const isLatest = () => seq === loadSeq.current;
     setLoading(true);
     setError('');
     try {
       const types = await fetchVcBusinessTypes(businessType);
+      if (!isLatest()) return;
       setBusinessTypes(types);
 
       if (isRelet) {
@@ -291,6 +284,7 @@ export default function CoaOpsListPage() {
           pageSize: 200,
           search: debouncedSearch,
         });
+        if (!isLatest()) return;
         const filtered = (data.records ?? []).filter((row) => {
           if (yearFilter !== 'all' && yearFromDate(row.coaDate) !== Number(yearFilter)) return false;
           return true;
@@ -304,33 +298,33 @@ export default function CoaOpsListPage() {
         return;
       }
 
+      // Page through the server (as Ops VC In Ops / History do); the year filter is a CP Date range.
       const data = await fetchCoaOpsVoyages({
         selBType: businessType,
         status: statusForTab(statusTab),
-        page: 1,
-        pageSize: 200,
+        page,
+        pageSize,
         search: debouncedSearch,
+        ...coaOpsYearRange(yearFilter),
       });
+      if (!isLatest()) return;
       setCanCompareSheets(Boolean(data.canCompareSheets));
       setIsMgmtUser(Boolean(data.mgmtUser));
-      const filtered = (data.records ?? []).filter((row) => {
-        if (yearFilter === 'all') return true;
-        return yearFromDate(row.cpDate) === Number(yearFilter);
-      });
       const start = (page - 1) * pageSize;
-      setTotal(filtered.length);
-      setRows(filtered.slice(start, start + pageSize).map((row, index) => ({
+      setTotal(Number(data.recordsTotal) || 0);
+      setRows((data.records ?? []).map((row, index) => ({
         ...row,
         index: start + index + 1,
       })));
     } catch (err) {
+      if (!isLatest()) return;
       setError(err.message || 'Failed to load COA operations.');
       setRows([]);
       setTotal(0);
       setCanCompareSheets(false);
       setIsMgmtUser(false);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [
     businessType,
@@ -397,7 +391,10 @@ export default function CoaOpsListPage() {
   };
 
   const handleMove = async (row) => {
-    const toHistory = statusTab === 'postops';
+    // Same flags that label the row's button (Post Ops / History), not the active tab.
+    const move = coaOpsRowMove(row);
+    if (!move) return;
+    const toHistory = move === 'history';
     // Legacy getValidate3: a management user picks a Postfix PIC in the Post Ops confirm.
     if (!toHistory && isMgmtUser) {
       setPostOpsPick({ open: true, row, value: '', error: '', busy: false });

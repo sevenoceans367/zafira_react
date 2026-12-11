@@ -4,7 +4,6 @@ import {
   BROKERAGE_COMM_TYPE,
   createEmptyCargoCommissionRow,
   createEmptyCargoRow,
-  defaultPercentForCommType,
   ensureStandardCargoCommissions,
 } from './estimateDetail.constants.js';
 import { sanitizeDecimalInput } from './estimateInputSanitize.js';
@@ -39,15 +38,7 @@ export default function CargoCommissionBlock({
   };
 
   const setCommType = (id, commType) => {
-    const row = rows.find((item) => item.id === id);
-    const current = String(row?.percent ?? '').trim();
-    const prevDefault = defaultPercentForCommType(row?.commType);
-    const patch = { commType };
-    // Only auto-fill % when switching type away from the previous default — not when user cleared it.
-    if (current && current === prevDefault) {
-      patch.percent = defaultPercentForCommType(commType);
-    }
-    patchRow(id, patch);
+    patchRow(id, { commType });
   };
 
   const addRow = () => {

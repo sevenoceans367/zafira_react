@@ -1917,7 +1917,7 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
   const [voyageRows] = await pool.query(
     `SELECT m.COMID, c.MESSAGE, m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE,
             m.TOTAL_DAYS, m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE, m.FCAID,
-            m.BL_QTY_FREIGHT, m.DAILY_VESSEL_OPERATION_EXP,
+            m.BL_QTY_FREIGHT, m.QUANTITY, m.DAILY_VESSEL_OPERATION_EXP,
             m.ESTIMATE_TYPE,
             vim.VESSEL_NAME, vim.DWT, vt.VesselType AS VESSEL_TYPE_NAME
      FROM freight_cost_estimete_master m
@@ -1971,10 +1971,13 @@ export async function dbGetCoaNominations(coaId, { selBType } = {}) {
        WHERE FCAID = ? AND STATUS != 3`,
       [row.FCAID],
     );
-    // Legacy getCOAVCEstimates: BL qty wins when set, else the slave10 cargo sum.
-    const cargoQty = (Number(row.BL_QTY_FREIGHT) > 0 || !Number(qtyRow?.SUM))
-      ? (row.BL_QTY_FREIGHT ?? '')
-      : qtyRow.SUM;
+    // Legacy getCOAVCEstimates: BL qty wins when set, else the slave10 cargo sum. The v5 form has no
+    // BL Quantity field, so a voyage saved by v5 (BL_QTY_FREIGHT NULL) falls back to its saved QUANTITY.
+    let cargoQty = row.BL_QTY_FREIGHT ?? '';
+    if (!(Number(row.BL_QTY_FREIGHT) > 0)) {
+      if (Number(qtyRow?.SUM) > 0) cargoQty = qtyRow.SUM;
+      else if (row.BL_QTY_FREIGHT == null && Number(row.QUANTITY) > 0) cargoQty = row.QUANTITY;
+    }
     voyages.push({
       index: i + 1,
       comId: hasComId(row.COMID) ? row.COMID : null,

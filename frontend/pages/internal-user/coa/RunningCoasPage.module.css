@@ -757,6 +757,18 @@
   gap: 6px;
 }
 
+/* Send to Ops icon: the orange outline of the Spot Business "Send to Ops" button. */
+.sendOpsBtn {
+  color: #f4652c;
+  border-color: #f4652c;
+}
+
+.sendOpsBtn:hover,
+.sendOpsBtn:focus-visible {
+  background: rgba(244, 101, 44, 0.1);
+  color: #f4652c;
+}
+
 /* Shipment Details tables are wider than the dialog: keep the Details / Edit / Delete column in view. */
 .mini thead th:last-child,
 .mini tbody td:last-child {

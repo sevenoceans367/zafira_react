@@ -89,6 +89,19 @@ export async function deleteCoaVoyage(coaId, fcaId) {
   return parseJson(response, 'Failed to delete voyage.');
 }
 
+/** Send a saved draft COA voyage to Ops with the chosen operator. */
+export async function sendCoaVoyageToOps(coaId, fcaId, operatorId) {
+  const response = await fetch(
+    `${BASE}/running/${encodeURIComponent(coaId)}/voyages/${encodeURIComponent(fcaId)}/send-to-ops`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operatorId: String(operatorId ?? '') }),
+    },
+  );
+  return parseJson(response, 'Failed to send voyage to Ops.');
+}
+
 export async function fetchCargoRelets(params = {}) {
   const response = await fetch(`${BASE}/cargo-relets${toQuery(params)}`);
   return parseJson(response, 'Failed to load cargo relets.');

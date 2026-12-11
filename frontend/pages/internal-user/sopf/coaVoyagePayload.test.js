@@ -10,7 +10,7 @@ describe('withCoaVoyageFields', () => {
     assert.equal(withCoaVoyageFields(base, { coaId: '', sendToOps: true, operatorId: '9' }), base);
   });
 
-  it('Submit to Edit links the voyage to its COA without sending it to Ops', () => {
+  it('Save links the voyage to its COA without sending it to Ops', () => {
     assert.deepEqual(withCoaVoyageFields(base, { coaId: 7 }), {
       ...base,
       coaVoyageId: '7',

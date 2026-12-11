@@ -179,7 +179,7 @@ export default function AddEstimatePage() {
               ...next,
               coaSpot: '2',
               coaNumber: String(coaId),
-              coaNumberLabel: coaData?.coaIdentity || coaMatch?.name || next.coaNumberLabel || '',
+              coaNumberLabel: coaData?.coaNo || coaData?.coaIdentity || coaMatch?.name || next.coaNumberLabel || '',
               coaNumberLift: shipments || next.coaNumberLift || '',
               noOfShipment: shipments || next.noOfShipment || '',
               fixtureBroker: coaData?.broker || coaMatch?.broker || next.fixtureBroker || '',
@@ -362,7 +362,7 @@ export default function AddEstimatePage() {
     }
   };
 
-  // COA voyage: "Submit to Edit" saves only; "Send to Ops" saves and sends with the operator.
+  // COA voyage: "Save" saves only; "Send to Ops" saves and sends with the operator.
   const saveEstimate = async ({ sendToOps = false, operatorId = '' } = {}) => {
     setError('');
 
@@ -451,7 +451,7 @@ export default function AddEstimatePage() {
   );
 
   return (
-    <div className={`zafira-page ${styles.page}${isSpot ? ` ${styles.spotWorksheet}` : ''}`}>
+    <div className={`zafira-page ${styles.page}${isSpot || coaId ? ` ${styles.spotWorksheet}` : ''}${coaId ? ` ${styles.coaVoyagePage}` : ''}`}>
       {isSpot ? (
         <EstimateSpotBreadcrumbSync mode="add" fixtureTypeId={form.fixtureTypeId} />
       ) : null}
@@ -460,12 +460,11 @@ export default function AddEstimatePage() {
       {error ? <p className={styles.error}>{error}</p> : null}
 
       {!loading ? (
-        <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
-          {/* Legacy addcoaestimates.php header: read-only COA ID and COA No. */}
+        <form id={ESTIMATE_FORM_ID} className={isSpot || coaId ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
+          {/* One COA number: COA No, or the generated number when the COA has no COA No. */}
           {coaId && (coaMeta?.coaNo || coaMeta?.coaIdentity) ? (
             <div className={styles.coaMetaRow}>
-              {coaMeta.coaIdentity ? <span className={styles.coaChip}>{`COA ID: ${coaMeta.coaIdentity}`}</span> : null}
-              {coaMeta.coaNo ? <span className={styles.coaChip}>{`COA No: ${coaMeta.coaNo}`}</span> : null}
+              <span className={styles.coaChip}>{`COA No: ${coaMeta.coaNo || coaMeta.coaIdentity}`}</span>
             </div>
           ) : null}
           {periodId && !coaId && periodChipNo ? (
@@ -490,9 +489,7 @@ export default function AddEstimatePage() {
             listHref={listHref}
             disabled={saving}
             spot={isSpot}
-            coa={coaId
-              ? { submitLabel: 'Submit to Edit', onAssignOperator: operatorAssignment.openDialog }
-              : null}
+            coa={coaId ? { onAssignOperator: operatorAssignment.openDialog } : null}
           />
         </form>
       ) : (

@@ -18,6 +18,7 @@ import {
   moveVoyageToHistory,
   moveVoyageToPostOps,
   saveMonthlyRemarks,
+  sendCoaVoyageToOps,
   updateCargoRelet,
   updateCoa,
   updateCoaOpsOperator,
@@ -81,6 +82,10 @@ router.get('/running/:coaId/nominations', asyncHandler(async (req, res) => {
 
 router.delete('/running/:coaId/voyages/:fcaId', asyncHandler(async (req, res) => {
   res.json(await deleteCoaVoyage(req.params.coaId, req.params.fcaId));
+}));
+
+router.post('/running/:coaId/voyages/:fcaId/send-to-ops', asyncHandler(async (req, res) => {
+  res.json(await sendCoaVoyageToOps(req.params.coaId, req.params.fcaId, req.body?.operatorId ?? ''));
 }));
 
 router.get('/postfix-pics', asyncHandler(async (_req, res) => {

@@ -2,7 +2,7 @@ import { appContext, compareSheetsEnabled } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY, parsePeriodDate } from './estimateListMappers.js';
 import { applyCostSheetLayout, loadSheetLayouts } from './opsVcDb.js';
-import { deleteEstimateSlaves, lockWritableCoa } from './estimateDetailDb.js';
+import { deleteEstimateSlaves, lockWritableCoa, sendSavedCoaVoyageToOps } from './estimateDetailDb.js';
 
 const COA_MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 
@@ -1848,6 +1848,41 @@ export async function dbDeleteCoaVoyage(coaId, fcaId) {
     }
     await connection.commit();
     return { msg: 2 };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+/**
+ * Shipment Details "Send to Ops" on a draft COA voyage: creates the COA compare row with the
+ * chosen operator and fixes the voyage, as the voyage form's Send to Ops does.
+ */
+export async function dbSendCoaVoyageToOps(coaId, fcaId, operatorId) {
+  const pool = getPool();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[voyage]] = await connection.query(
+      `SELECT COAID, COMID
+       FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO IS NULL
+       FOR UPDATE`,
+      [fcaId, appContext.moduleId, appContext.companyId],
+    );
+    if (!voyage || String(voyage.COAID ?? '') !== String(coaId)) {
+      const error = new Error('Voyage not found for this COA.');
+      error.status = 404;
+      throw error;
+    }
+    await lockWritableCoa(connection, voyage.COAID);
+    await sendSavedCoaVoyageToOps(connection, fcaId, voyage.COAID, operatorId, {
+      comId: hasComId(voyage.COMID) ? voyage.COMID : null,
+    });
+    await connection.commit();
+    return { msg: 0, id: String(fcaId), sentToOps: true };
   } catch (error) {
     await connection.rollback();
     throw error;

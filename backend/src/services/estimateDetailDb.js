@@ -2738,6 +2738,14 @@ async function saveCoaVoyageLink(connection, fcaId, coaId, payload, { userId, co
 }
 
 /**
+ * Running COAs › Shipment Details › Send to Ops on a saved draft voyage: the same steps as
+ * the form's "Send to Ops", without saving the form again. The caller holds the voyage row lock.
+ */
+export async function sendSavedCoaVoyageToOps(connection, fcaId, coaId, operatorId, { comId } = {}) {
+  await saveCoaVoyageLink(connection, fcaId, coaId, { coaSendToOps: true, operatorId }, { comId });
+}
+
+/**
  * Legacy COA compare row: MESSAGE_NO is the next number among this year's COA rows,
  * MESSAGE = YY-NNN; the voyage gets COMID, FIXED = 1, FINAL_STATUS = 1 (In Ops).
  */

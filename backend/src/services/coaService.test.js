@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { dbConfig } from '../config.js';
 import { getPool } from '../db.js';
-import { dbMoveVoyageToHistory, dbMoveVoyageToPostOps } from './coaDb.js';
+import { dbMoveVoyageToHistory, dbMoveVoyageToPostOps, dbSendCoaVoyageToOps } from './coaDb.js';
 import {
   cancelCoa,
   createCargoRelet,
@@ -109,4 +109,82 @@ describe('COA Ops transaction failures', () => {
       assert.deepEqual(calls, ['begin', 'update', 'rollback', 'release']);
     });
   }
+});
+
+describe('Shipment Details Send to Ops on a draft COA voyage', () => {
+  // Answers each query of the send in order; `overrides` replaces rows for one step.
+  function fakeConnection(t, overrides = {}) {
+    const originalDatabase = dbConfig.database;
+    dbConfig.database = 'coa-test';
+    t.after(() => { dbConfig.database = originalDatabase; });
+
+    const calls = [];
+    const rows = {
+      voyage: { COAID: 7, COMID: null },
+      coa: { STATUS: 1 },
+      operator: { LOGINID: 42 },
+      ...overrides,
+    };
+    const connection = {
+      async beginTransaction() { calls.push('begin'); },
+      async query(sql, params) {
+        if (/FROM freight_cost_estimete_master[\s\S]*FOR UPDATE/.test(sql)) return [[rows.voyage].filter(Boolean)];
+        if (/FROM coa_master[\s\S]*FOR UPDATE/.test(sql)) return [[rows.coa].filter(Boolean)];
+        if (/SET COAID = \?/.test(sql)) { calls.push('link'); return [{ affectedRows: 1 }]; }
+        if (/FROM login/.test(sql)) return [[rows.operator].filter(Boolean)];
+        if (/MAX\(MESSAGE_NO\)/.test(sql)) return [[{ MESSAGE_NO: 5 }]];
+        if (/^INSERT INTO freight_cost_estimate_compare/.test(sql)) {
+          calls.push({ insert: params });
+          return [{ insertId: 900 }];
+        }
+        if (/SET COMID = \?, FIXED = 1/.test(sql)) { calls.push({ fix: params }); return [{ affectedRows: 1 }]; }
+        return assert.fail(`Unexpected query: ${sql}`);
+      },
+      async commit() { calls.push('commit'); },
+      async rollback() { calls.push('rollback'); },
+      release() { calls.push('release'); },
+    };
+    const pool = getPool();
+    t.mock.method(pool, 'getConnection', async () => connection);
+    t.mock.method(pool, 'query', async () => assert.fail('Expected a transaction connection.'));
+    return calls;
+  }
+
+  it('creates the COA compare row with the operator and fixes the voyage', async (t) => {
+    const calls = fakeConnection(t);
+    const result = await dbSendCoaVoyageToOps('7', '55', '42');
+    assert.deepEqual(result, { msg: 0, id: '55', sentToOps: true });
+    const insert = calls.find((call) => call.insert).insert;
+    // FCAID, FINAL_ID, MESSAGE_NO, USERID, MESSAGE, MODULEID, MCOMPANYID, COAAID, OPERATOR
+    assert.equal(insert[0], '55');
+    assert.equal(insert[2], '005');
+    assert.equal(insert[7], 7);
+    assert.equal(insert[8], '42');
+    assert.deepEqual(calls.find((call) => call.fix).fix, [900, '55']);
+    assert.deepEqual(calls.slice(-2), ['commit', 'release']);
+  });
+
+  for (const [name, overrides, status, message] of [
+    ['a voyage already in Ops', { voyage: { COAID: 7, COMID: 31 } }, 400, 'This voyage has already been sent to Ops.'],
+    ['a voyage of another COA', { voyage: { COAID: 8, COMID: null } }, 404, 'Voyage not found for this COA.'],
+    ['a voyage that does not exist', { voyage: null }, 404, 'Voyage not found for this COA.'],
+    ['a cancelled COA', { coa: { STATUS: 2 } }, 400, 'This COA is cancelled.'],
+    ['an unknown operator', { operator: null }, 400, 'Please select operator before send to ops.'],
+  ]) {
+    it(`refuses ${name} and rolls back`, async (t) => {
+      const calls = fakeConnection(t, overrides);
+      await assert.rejects(
+        dbSendCoaVoyageToOps('7', '55', '42'),
+        (error) => error.status === status && error.message === message,
+      );
+      assert.equal(calls.some((call) => call.insert), false);
+      assert.deepEqual(calls.slice(-2), ['rollback', 'release']);
+    });
+  }
+
+  it('refuses an empty operator', async (t) => {
+    const calls = fakeConnection(t);
+    await assert.rejects(dbSendCoaVoyageToOps('7', '55', ''), (error) => error.status === 400);
+    assert.equal(calls.some((call) => call.insert), false);
+  });
 });

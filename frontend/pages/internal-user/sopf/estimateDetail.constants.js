@@ -184,8 +184,6 @@ function resolveUniqueRowId(rawId, prefix, seen) {
 
 export const ADCOM_COMM_TYPE = 'Add comm freight';
 export const BROKERAGE_COMM_TYPE = 'Brokerage commission';
-export const ADCOM_COMM_PERCENT = '3.75';
-export const BROKERAGE_COMM_PERCENT = '1.25';
 
 export const CARGO_COMM_TYPE_OPTIONS = [
   { id: ADCOM_COMM_TYPE, name: ADCOM_COMM_TYPE },
@@ -196,16 +194,13 @@ export function isAdcomCommission(type) {
   return /adcom|add\s*comm/i.test(String(type || ''));
 }
 
-export function defaultPercentForCommType(type) {
-  if (isAdcomCommission(type)) return ADCOM_COMM_PERCENT;
-  return BROKERAGE_COMM_PERCENT;
-}
-
+/** Legacy addestimate.php / addcoaestimates.php: Address Commission and Charterers side Brokerage
+ * start blank (txtFrAdjPerAC, txtBrCommPercent_1 value=""). */
 export function createEmptyCargoCommissionRow(commType = ADCOM_COMM_TYPE) {
   return {
     id: newRowId('ccomm'),
     commType,
-    percent: defaultPercentForCommType(commType),
+    percent: '',
     amount: '',
     demmAmt: '',
     vendorId: '',
@@ -213,7 +208,7 @@ export function createEmptyCargoCommissionRow(commType = ADCOM_COMM_TYPE) {
 }
 
 /** Normalize commission rows. Does not re-insert Ad com / Brokerage after the user removes them.
- * Empty percent stays empty (do not snap back to 3.75 / 1.25). */
+ * Empty percent stays empty. */
 export function ensureStandardCargoCommissions(commissions) {
   if (commissions == null) return defaultCargoCommissions();
   const source = Array.isArray(commissions) ? commissions : [];

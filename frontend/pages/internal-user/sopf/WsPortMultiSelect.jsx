@@ -73,7 +73,9 @@ export default function WsPortMultiSelect({
           </button>
         </span>
       ))}
+      {/* New instance after each add/remove: the box empties and closes instead of keeping the picked name. */}
       <PortSearchSelect
+        key={ports.length}
         id={id}
         value=""
         label=""

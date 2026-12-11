@@ -1909,10 +1909,9 @@ export function computeEstimateTotals(form) {
 
   const totalCarbonCost = round2(euaCo2Usd + hsfoPenal + vlsfoPenal + lsmgoPenal);
 
-  // Ops display (PHP): ORC + brokerage + vessel daily ops + demurrage commission.
-  // Brokerage still appears here so Operational Expenses is not blank when only
-  // freight commissions are set — but it is already deducted in Final Net Freight,
-  // so P&L / VC-In totals use ops excluding brokerage (see below).
+  // Ops (PHP txtTotalOperationalCost = ORC + txtBrComm, Bainbridge dryout/addcoaestimates.php:5749,
+  // addestimate.php:5872): ORC + brokerage + vessel daily ops + demurrage commission.
+  // P&L / TCE subtract brokerage once, through revenueNetOfBrokerage below.
   let operationalExpenses = round2(
     totalOrcCost + brokerageAmt + vesselDailyOpsAmt + demurrageBrokerAmt,
   );
@@ -1937,21 +1936,27 @@ export function computeEstimateTotals(form) {
       : (storedSecaExpense > 0
         ? storedSecaExpense
         : round2(num(form.bunkerResultsCost) || num(form.totalBunkerCost) || 0)));
-  // Final Net Freight = gross − address commission − brokerage + other income
-  const revenue = round2((freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome);
-  // Exclude freight brokerage from ops here — already in revenue — so it is not double-counted
+  // Revenue (Final Net Freight) = PHP txtRevenue: gross − address commission + other income.
+  // Brokerage is not deducted here; it sits in Operational Expenses
+  // (Bainbridge dryout/addcoaestimates.php:5534-5557, addestimate.php:5657-5680).
+  const revenue = round2((freightGross - addressCommAmt) + totalOtherIncome);
+  // Earnings below keep their existing arithmetic: brokerage comes off freight here and
+  // out of ops above, so it is counted once (same totals as PHP revenue − ops − port − bunker).
+  const revenueNetOfBrokerage = round2(
+    (freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome,
+  );
   const totalExpensesOpsPortBunker = round2(
     opsExFreightBrokerage + totalPortCost + bunkerExpenseTotal,
   );
   // Voyage Earnings (UI / PHP costbeforebamarage): subtracts hireage CVE only, NOT full hire
   //   revenue − ops − port − bunker − hireageCVE + demurrage
   const voyageEarnings = round2(
-    revenue - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
+    revenueNetOfBrokerage - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
   );
   // Internal voyage_earning for TCE / P&L (PHP txtGTTLVoyageEarnings):
   //   revenue − ops − port − bunker − finalHireage + ilohc
   const voyageEarningForTce = round2(
-    revenue - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
+    revenueNetOfBrokerage - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
   );
   // pl = voyage_earning + demurrage; nettDailyTce = pl / max(totalDays, 1)
   const profitLoss = round2(voyageEarningForTce + demurrageRevenue);

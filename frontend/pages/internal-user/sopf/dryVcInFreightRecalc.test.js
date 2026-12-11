@@ -87,7 +87,7 @@ describe('dry VCIN freight recalc', () => {
     assert.equal(next.freightGross, '');
   });
 
-  it('subtracts address and brokerage commission from Final Net Freight / revenue', () => {
+  it('subtracts address commission from Final Net Freight / revenue; brokerage stays in ops', () => {
     const next = applyEstimateCalculations(
       dryVcInBase({
         cargoRows: [{
@@ -103,12 +103,14 @@ describe('dry VCIN freight recalc', () => {
       }),
       {},
     );
-    // 250000 − 3.75% − 1.25% = 237500
+    // Legacy txtRevenue: 250000 − 3.75% address commission = 240625
     assert.equal(next.freightGross, '250000');
     assert.equal(next.addressCommAmt, '9375.00');
     assert.equal(next.brokerageAmt, '3125.00');
-    assert.equal(next.revenue, '237500');
-    // Brokerage still shows under Operational Expenses (display), already in revenue
+    assert.equal(next.revenue, '240625');
+    // Brokerage is in Operational Expenses (Legacy txtTotalOperationalCost = ORC + txtBrComm)
     assert.equal(next.operationalExpenses, '3125');
+    // Brokerage counted once: 240625 − 3125 = 237500
+    assert.equal(next.profitLoss, '237500');
   });
 });

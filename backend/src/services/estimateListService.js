@@ -153,9 +153,9 @@ export async function getCompareEstimates(ids) {
   };
 }
 
-export async function sendEstimateToOps(id) {
+export async function sendEstimateToOps(id, options = {}) {
   if (isDbConfigured()) {
-    return dbSendEstimateToOps(id);
+    return dbSendEstimateToOps(id, options);
   }
 
   const row = estimates.find((entry) => entry.fcaId === String(id));
@@ -172,9 +172,9 @@ export async function sendEstimateToOps(id) {
   });
 }
 
-export async function submitDecisionChart({ selection }) {
+export async function submitDecisionChart({ selection }, options = {}) {
   if (isDbConfigured()) {
-    return dbSubmitDecisionChart({ selection });
+    return dbSubmitDecisionChart({ selection }, options);
   }
 
   const { id, remarks } = selection ?? {};

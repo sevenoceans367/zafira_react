@@ -571,16 +571,20 @@ export async function dbGetCompareEstimates(ids) {
   };
 }
 
-export async function dbSendEstimateToOps(id) {
+export async function dbSendEstimateToOps(id, { userId } = {}) {
   return dbSubmitDecisionChart({
     selection: {
       id: String(id),
       remarks: 'Sent to Operations',
     },
-  });
+  }, { userId });
 }
 
-export async function dbSubmitDecisionChart({ selection }) {
+/**
+ * userId = the logged-in user who sends the fixture. It is saved as the sender (USERID)
+ * and as the Ops operator (OPERATOR); Ops can change the operator on the Ops grid.
+ */
+export async function dbSubmitDecisionChart({ selection }, { userId = appContext.userId } = {}) {
   const { id, remarks } = selection ?? {};
   if (!id || !remarks?.trim()) {
     throw new Error('Please select one Fixture and fill remarks');
@@ -631,7 +635,7 @@ export async function dbSubmitDecisionChart({ selection }) {
       `INSERT INTO freight_cost_estimate_compare
         (FCAID, FINAL_ID, MESSAGE_NO, USERID, REMARKS, ADD_ON_DATE, MESSAGE, MODULEID, MCOMPANYID, OPERATOR, STATUS)
        VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, 1)`,
-      [id, id, padded, appContext.userId, remarks, message, appContext.moduleId, appContext.companyId, appContext.userId],
+      [id, id, padded, userId, remarks, message, appContext.moduleId, appContext.companyId, userId],
     );
 
     // Ops VC / In Ops requires FIXED=1 (same as COA nominate / fixture finalise).

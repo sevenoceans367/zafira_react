@@ -180,7 +180,6 @@ export { resolveContractTypeForWrite };
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
-const USER_ID = process.env.USER_ID || appContext.userId;
 
 let tcEstimateNoColumnReady = false;
 let tcAttachmentColumnsReady = false;
@@ -2366,7 +2365,7 @@ async function nextMessageNo(connection) {
   return String(next).padStart(3, '0');
 }
 
-export async function dbSubmitTcDecisionChart({ finalId, candidates = [] } = {}) {
+export async function dbSubmitTcDecisionChart({ finalId, candidates = [] } = {}, { userId = appContext.userId } = {}) {
   if (!finalId) {
     const error = new Error('Final selection is required.');
     error.status = 400;
@@ -2398,7 +2397,7 @@ export async function dbSubmitTcDecisionChart({ finalId, candidates = [] } = {})
           tcOutId,
           isFinal ? finalId : '',
           messageNo,
-          USER_ID,
+          userId,
           nullIfEmpty(candidate.remarks) || '',
           message,
           MODULE_ID,
@@ -2433,7 +2432,7 @@ export async function dbSubmitTcDecisionChart({ finalId, candidates = [] } = {})
  * Send TC fixture(s) straight to TC Ops (skip Finalised / Decision Chart).
  * Creates compare Nom, sets FIXED=1, OPERATOR=logged-in user, STATUS=1.
  */
-export async function dbSendTcEstimatesToOps(tcOutIds = []) {
+export async function dbSendTcEstimatesToOps(tcOutIds = [], { userId = appContext.userId } = {}) {
   const ids = [...new Set(
     (Array.isArray(tcOutIds) ? tcOutIds : [tcOutIds])
       .map((id) => String(id || '').trim())
@@ -2483,11 +2482,11 @@ export async function dbSendTcEstimatesToOps(tcOutIds = []) {
           tcOutId,
           tcOutId,
           messageNo,
-          USER_ID,
+          userId,
           message,
           MODULE_ID,
           COMPANY_ID,
-          USER_ID,
+          userId,
         ],
       );
 

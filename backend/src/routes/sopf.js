@@ -295,7 +295,7 @@ router.post('/estimate_list/:id/replicate', async (req, res) => {
 
 router.post('/estimate_list/:id/send_to_ops', async (req, res) => {
   try {
-    const result = await sendEstimateToOps(req.params.id);
+    const result = await sendEstimateToOps(req.params.id, { userId: getRequestUser(req)?.id });
     if (!result) {
       return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
     }
@@ -350,7 +350,7 @@ router.post('/decision_chart', async (req, res) => {
 
 router.post('/decision_chart/submit', async (req, res) => {
   try {
-    const result = await submitDecisionChart(req.body);
+    const result = await submitDecisionChart(req.body, { userId: getRequestUser(req)?.id });
     if (!result) {
       return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
     }

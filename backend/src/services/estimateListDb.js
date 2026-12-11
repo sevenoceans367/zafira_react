@@ -598,22 +598,12 @@ export async function dbSubmitDecisionChart({ selection }) {
   try {
     await connection.beginTransaction();
 
-    const [[master]] = await connection.query(
-      `SELECT COA_SPOT, COA_NUMBER FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1`,
-      [id],
-    );
-    const coaId = master
-      && String(master.COA_SPOT) === '2'
-      && master.COA_NUMBER != null
-      && String(master.COA_NUMBER).trim() !== ''
-      ? String(master.COA_NUMBER).trim()
-      : null;
-    const coaFilter = coaId ? 'COAAID IS NOT NULL' : 'COAAID IS NULL';
-
+    // Legacy Spot Ops (functions_internal_user_dryout.inc.php:20805) never writes COAAID, even when the
+    // estimate's COA/Spot is COA. COA Ops rows come only from the COA voyage flow (saveCoaVoyageLink).
     const [maxRows] = await connection.query(
       `SELECT (MAX(MESSAGE_NO) + 1) AS MESSAGE_NO
        FROM freight_cost_estimate_compare
-       WHERE YEAR(ADD_ON_DATE) = ? AND MCOMPANYID = ? AND ${coaFilter}`,
+       WHERE YEAR(ADD_ON_DATE) = ? AND MCOMPANYID = ? AND COAAID IS NULL`,
       [year, appContext.companyId],
     );
 
@@ -627,9 +617,9 @@ export async function dbSubmitDecisionChart({ selection }) {
 
     const [compareResult] = await connection.query(
       `INSERT INTO freight_cost_estimate_compare
-        (FCAID, FINAL_ID, MESSAGE_NO, USERID, REMARKS, ADD_ON_DATE, MESSAGE, MODULEID, MCOMPANYID, COAAID, OPERATOR, STATUS)
-       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, ?, 1)`,
-      [id, id, padded, appContext.userId, remarks, message, appContext.moduleId, appContext.companyId, coaId, appContext.userId],
+        (FCAID, FINAL_ID, MESSAGE_NO, USERID, REMARKS, ADD_ON_DATE, MESSAGE, MODULEID, MCOMPANYID, OPERATOR, STATUS)
+       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, 1)`,
+      [id, id, padded, appContext.userId, remarks, message, appContext.moduleId, appContext.companyId, appContext.userId],
     );
 
     // Ops VC / In Ops requires FIXED=1 (same as COA nominate / fixture finalise).

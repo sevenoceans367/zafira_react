@@ -2643,8 +2643,6 @@ export async function dbCreateEstimateDetail(payload, upload = {}, options = {})
     const coaVoyageId = coaVoyageIdOf(payload);
     if (coaVoyageId) {
       await saveCoaVoyageLink(connection, fcaId, coaVoyageId, payload, options);
-    } else {
-      await finalizeCoaEstimateCompare(connection, fcaId, payload);
     }
 
     await connection.commit();
@@ -2716,24 +2714,6 @@ async function saveCoaVoyageLink(connection, fcaId, coaId, payload, { userId } =
   await insertCoaCompareRow(connection, fcaId, coaId, {
     userId: userId || appContext.userId,
     operatorId: String(operator.LOGINID),
-  });
-}
-
-/**
- * Legacy COA nomination: when COA Spot = COA and a COA number is supplied,
- * create freight_cost_estimate_compare with COAAID and mark the voyage fixed/In Ops.
- * Used for Spot estimates saved with COA / Spot = COA outside the COA voyage entry.
- */
-async function finalizeCoaEstimateCompare(connection, fcaId, payload) {
-  const coaSpot = String(payload.coaSpot ?? '');
-  const coaId = payload.coaNumber != null && String(payload.coaNumber).trim() !== ''
-    ? String(payload.coaNumber).trim()
-    : '';
-  if (coaSpot !== '2' || !coaId) return;
-
-  await insertCoaCompareRow(connection, fcaId, coaId, {
-    userId: appContext.userId,
-    operatorId: payload.operatorId || appContext.userId || null,
   });
 }
 

@@ -2,7 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CardSelect, GridDownloadMenu, LoadingOverlay, useConfirm } from '@bainbridge/shared-ui';
+import {
+  CardSelect,
+  EditIconButton,
+  GridDownloadMenu,
+  LoadingOverlay,
+  RowDelButton,
+  useAlert,
+  useConfirm,
+} from '@bainbridge/shared-ui';
 import spotNavIcon from '../../../assets/010-pie-chart.png';
 import ModuleTintIcon from '../../../components/ModuleTintIcon.jsx';
 import tintStyles from '../../../components/ModuleTintIcon.module.css';
@@ -23,6 +31,7 @@ import { useCoaModule } from '../../../hooks/useCoaModule.js';
 import { coaBasePath } from '../../../constants/coaModule.js';
 import {
   cancelCoa,
+  deleteCoaVoyage,
   fetchCoaNominations,
   fetchRunningCoas,
 } from '../../../services/coas.js';
@@ -189,6 +198,7 @@ export default function RunningCoasListPage() {
   const navigate = useNavigate();
   const { coaPath, module } = useCoaModule();
   const confirm = useConfirm();
+  const alert = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
   const [businessTypes, setBusinessTypes] = useState([]);
   const [businessType, setBusinessType] = useState(() => readBusinessType(searchParams, BUSINESS_TYPE_KEYS.coa));
@@ -382,7 +392,7 @@ export default function RunningCoasListPage() {
     setSpotShow(10);
     setReletShow(10);
     try {
-      const data = await fetchCoaNominations(row.coaId);
+      const data = await fetchCoaNominations(row.coaId, { selBType: businessType });
       setModal({
         loading: false,
         chip: data.coaLabel || chip,
@@ -395,7 +405,40 @@ export default function RunningCoasListPage() {
       setModal(null);
       setError(err.message || 'Failed to load nominations.');
     }
-  }, []);
+  }, [businessType]);
+
+  // Running COA page to come back to (with this COA's Shipment Details reopened).
+  const coaVoyageReturnTo = (coaId) => encodeURIComponent(
+    `${coaBasePath(module)}/running?selBType=${businessType}&openLink=1&coaId=${coaId}`,
+  );
+  const coaVoyageHref = (screen, row, coaId) => appPath(
+    `/internal-user/sopf/${screen}?id=${encodeURIComponent(row.fcaId)}&coaId=${encodeURIComponent(coaId)}`
+    + `&selBType=${encodeURIComponent(businessType)}&estimatetype=${encodeURIComponent(row.estimateType || businessType)}`
+    + `&returnTo=${coaVoyageReturnTo(coaId)}`,
+  );
+
+  // Legacy coa_list.php getDelete: drafts only (sent voyages have View).
+  const handleDeleteVoyage = async (row) => {
+    if (!modal?.coaId) return;
+    const ok = await confirm({
+      title: 'Confirmation',
+      message: 'Are you sure you want to delete this entry permanently?',
+      confirmLabel: 'OK',
+      cancelLabel: 'Cancel',
+    });
+    if (!ok) return;
+    const coaId = modal.coaId;
+    try {
+      await deleteCoaVoyage(coaId, row.fcaId);
+      const data = await fetchCoaNominations(coaId, { selBType: businessType });
+      setModal((current) => (current && String(current.coaId) === String(coaId)
+        ? { ...current, voyages: data.voyages || [], relets: data.relets || [] }
+        : current));
+      await alert({ title: 'Success', message: 'Congratulations! entry deleted successfully.', confirmLabel: 'OK' });
+    } catch (err) {
+      await alert({ title: 'Error', message: err.message || 'Failed to delete voyage.', confirmLabel: 'OK' });
+    }
+  };
 
   // Re-open Link Spot/Relet after returning from COA Add Estimate
   useEffect(() => {
@@ -682,9 +725,7 @@ export default function RunningCoasListPage() {
                             disabled={modal.cancelled}
                             title={modal.cancelled ? 'Not available — this COA is cancelled' : 'Add Spot Voyage'}
                             onClick={() => {
-                              const returnTo = encodeURIComponent(
-                                `${coaBasePath(module)}/running?selBType=${businessType}&openLink=1&coaId=${modal.coaId}`,
-                              );
+                              const returnTo = coaVoyageReturnTo(modal.coaId);
                               navigate(appPath(
                                 `/internal-user/sopf/addestimate?coaId=${encodeURIComponent(modal.coaId)}&selBType=${encodeURIComponent(businessType)}&estimatetype=${encodeURIComponent(businessType)}&returnTo=${returnTo}`,
                               ));
@@ -726,7 +767,10 @@ export default function RunningCoasListPage() {
                                   <div className={styles.vesselName}>{liveValue(row.vesselName)}</div>
                                   <div className={styles.vesselType}>{liveValue(row.vesselType)}</div>
                                 </td>
-                                <td>{liveValue(row.coaNo)}</td>
+                                <td>
+                                  <div className={styles.vesselName}>{liveValue(row.coaIdentity)}</div>
+                                  <div className={styles.vesselType}>{liveValue(row.coaNo)}</div>
+                                </td>
                                 <td>{liveValue(row.voyageNo)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.dwt)}</td>
@@ -739,16 +783,29 @@ export default function RunningCoasListPage() {
                                 <td className={styles.cellNum}>{liveValue(row.hire)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.profitLoss)}</td>
                                 <td>
-                                  {row.fcaId ? (
+                                  {!row.fcaId ? (
+                                    <span className={styles.iconBtn} aria-hidden><RecapIcon /></span>
+                                  ) : row.sentToOps || modal.cancelled ? (
                                     <Link
                                       className={styles.iconBtn}
-                                      to={appPath(`/internal-user/sopf/viewestimate?id=${row.fcaId}`)}
+                                      to={coaVoyageHref('viewestimate', row, modal.coaId)}
                                       title="Details"
                                     >
                                       <RecapIcon />
                                     </Link>
                                   ) : (
-                                    <span className={styles.iconBtn} aria-hidden><RecapIcon /></span>
+                                    <div className={styles.voyageDraftActions}>
+                                      <EditIconButton
+                                        as={Link}
+                                        to={coaVoyageHref('updateestimate', row, modal.coaId)}
+                                        title="Edit Details"
+                                      />
+                                      <RowDelButton
+                                        outlined
+                                        title="Delete"
+                                        onClick={() => handleDeleteVoyage(row)}
+                                      />
+                                    </div>
                                   )}
                                 </td>
                               </tr>

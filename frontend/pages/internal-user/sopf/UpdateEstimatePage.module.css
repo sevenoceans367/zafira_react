@@ -3345,3 +3345,9 @@
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* COA voyage footer: the three buttons wrap on narrow screens instead of running off both sides. */
+.coaActions {
+  flex-wrap: wrap;
+  padding-inline: 12px;
+}

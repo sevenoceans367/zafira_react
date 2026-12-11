@@ -22,10 +22,13 @@ import {
 import { applyEstimateCalculations } from './estimateCalculations.js';
 import { buildEstimateSubmitPayload } from './buildEstimateSubmitPayload.js';
 import { createEmptyDetail, createEmptyPortLeg, toFormState, toReplicateFormState } from './estimateDetail.constants.js';
-import { applyCoaPrefillToForm, applyPeriodPrefillToForm, applyVesselPrefillToForm } from './estimatePrefill.js';
+import { applyPeriodPrefillToForm, applyVesselPrefillToForm } from './estimatePrefill.js';
 import { validateEstimateForm, focusEstimateValidationField } from './estimateValidation.js';
 import { sanitizeFieldDecimal, sanitizeEstimatePatch, ESTIMATE_DECIMAL_FIELDS } from './estimateInputSanitize.js';
 import { buildAddEstimateTestForm } from './addEstimateTestData.js';
+import CoaOperatorDialog from './CoaOperatorDialog.jsx';
+import useCoaOperatorAssignment from './useCoaOperatorAssignment.js';
+import { withCoaVoyageFields } from './coaVoyagePayload.js';
 import styles from './UpdateEstimatePage.module.css';
 
 export default function AddEstimatePage() {
@@ -182,11 +185,6 @@ export default function AddEstimatePage() {
               fixtureBroker: coaData?.broker || coaMatch?.broker || next.fixtureBroker || '',
               ownerId: coaData?.owner || coaMatch?.owner || next.ownerId || '',
             };
-            if (coaData) {
-              next = applyCoaPrefillToForm(next, coaData, {
-                cargos: lookupsForType.cargos ?? [],
-              });
-            }
           }
           if (periodData) {
             next = applyPeriodPrefillToForm(next, periodData);
@@ -364,8 +362,8 @@ export default function AddEstimatePage() {
     }
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  // COA voyage: "Submit to Edit" saves only; "Send to Ops" saves and sends with the operator.
+  const saveEstimate = async ({ sendToOps = false, operatorId = '' } = {}) => {
     setError('');
 
     const validationError = validateEstimateForm(form);
@@ -415,7 +413,10 @@ export default function AddEstimatePage() {
       setForm(computed);
       const files = computed.attachmentFiles || [];
       await createEstimateDetail(
-        buildEstimateSubmitPayload(computed, form.estimateType || estimateType, periodId),
+        withCoaVoyageFields(
+          buildEstimateSubmitPayload(computed, form.estimateType || estimateType, periodId),
+          { coaId, sendToOps, operatorId },
+        ),
         files,
       );
       // Clear overlay before alert — LoadingOverlay sits above the dialog and would block OK.
@@ -440,6 +441,15 @@ export default function AddEstimatePage() {
     }
   };
 
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    saveEstimate();
+  };
+
+  const operatorAssignment = useCoaOperatorAssignment(
+    (operatorId) => saveEstimate({ sendToOps: true, operatorId }),
+  );
+
   return (
     <div className={`zafira-page ${styles.page}${isSpot ? ` ${styles.spotWorksheet}` : ''}`}>
       {isSpot ? (
@@ -451,11 +461,11 @@ export default function AddEstimatePage() {
 
       {!loading ? (
         <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
+          {/* Legacy addcoaestimates.php header: read-only COA ID and COA No. */}
           {coaId && (coaMeta?.coaNo || coaMeta?.coaIdentity) ? (
             <div className={styles.coaMetaRow}>
-              <span className={styles.coaChip}>
-                {`COA No: ${coaMeta.coaNo || coaMeta.coaIdentity}`}
-              </span>
+              {coaMeta.coaIdentity ? <span className={styles.coaChip}>{`COA ID: ${coaMeta.coaIdentity}`}</span> : null}
+              {coaMeta.coaNo ? <span className={styles.coaChip}>{`COA No: ${coaMeta.coaNo}`}</span> : null}
             </div>
           ) : null}
           {periodId && !coaId && periodChipNo ? (
@@ -476,11 +486,19 @@ export default function AddEstimatePage() {
             onRecalc={handleRecalc}
             onApplyPatch={handleApplyPatch}
           />
-          <EstimateDetailFooterActions listHref={listHref} disabled={saving} spot={isSpot} />
+          <EstimateDetailFooterActions
+            listHref={listHref}
+            disabled={saving}
+            spot={isSpot}
+            coa={coaId
+              ? { submitLabel: 'Submit to Edit', onAssignOperator: operatorAssignment.openDialog }
+              : null}
+          />
         </form>
       ) : (
         <p className={styles.loading}>Loading estimate form…</p>
       )}
+      {coaId ? <CoaOperatorDialog {...operatorAssignment.dialogProps} busy={saving} /> : null}
     </div>
   );
 }

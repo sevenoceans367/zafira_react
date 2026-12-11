@@ -469,7 +469,8 @@
 .assignModal {
   display: flex;
   flex-direction: column;
-  width: 1080px;
+  /* Legacy COA Estimates modal is 95% wide; the voyages table needs ~1180px. */
+  width: min(1400px, 95vw);
   max-width: 100%;
   max-height: 88vh;
   background: #fff;
@@ -747,4 +748,28 @@
   .hcardGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Shipment Details > Voyages: draft voyage Edit + Delete (Legacy coa_list voyage icons). */
+.voyageDraftActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Shipment Details tables are wider than the dialog: keep the Details / Edit / Delete column in view. */
+.mini thead th:last-child,
+.mini tbody td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.25);
+}
+
+.mini thead th:last-child {
+  background: #fafbfc;
+}
+
+.mini tbody td:last-child {
+  background: #fff;
 }

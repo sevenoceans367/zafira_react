@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { dbConfig } from '../config.js';
+import { getPool } from '../db.js';
+import { dbMoveVoyageToHistory, dbMoveVoyageToPostOps } from './coaDb.js';
 import {
   cancelCoa,
   createCargoRelet,
@@ -72,4 +75,38 @@ describe('coaService mock lifecycle', () => {
     const result = await moveVoyageToPostOps(501);
     assert.equal(result.msg, 0);
   });
+});
+
+describe('COA Ops transaction failures', () => {
+  for (const [move, table] of [
+    [dbMoveVoyageToPostOps, 'recent_work_master'],
+    [dbMoveVoyageToHistory, 'generate_agency_letter'],
+  ]) {
+    it(`rolls back the status change when ${table} fails`, async (t) => {
+      const originalDatabase = dbConfig.database;
+      dbConfig.database = 'coa-test';
+      t.after(() => { dbConfig.database = originalDatabase; });
+
+      const calls = [];
+      const failure = new Error('Database query failed.');
+      const connection = {
+        async beginTransaction() { calls.push('begin'); },
+        async query(sql) {
+          if (sql.includes(table)) throw failure;
+          assert.match(sql, /^UPDATE freight_cost_estimate_compare/);
+          calls.push('update');
+          return [{ affectedRows: 1 }];
+        },
+        async commit() { calls.push('commit'); },
+        async rollback() { calls.push('rollback'); },
+        release() { calls.push('release'); },
+      };
+      const pool = getPool();
+      t.mock.method(pool, 'getConnection', async () => connection);
+      t.mock.method(pool, 'query', async () => assert.fail('Expected a transaction connection.'));
+
+      await assert.rejects(move(501), (error) => error === failure);
+      assert.deepEqual(calls, ['begin', 'update', 'rollback', 'release']);
+    });
+  }
 });

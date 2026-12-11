@@ -16,7 +16,7 @@ import elibraryRoutes from './elibrary.js';
 import liveVesselMapRoutes from './liveVesselMap.js';
 import agentRoutes from './agent.js';
 import { pingDb } from '../db.js';
-import { isDbConfigured } from '../config.js';
+import { isDbConfigured, runAsRequestUser } from '../config.js';
 import { getRequestUser } from '../services/authService.js';
 import {
   dbDismissUserAlert,
@@ -59,7 +59,12 @@ router.use((req, res, next) => {
       res.status(403).json({ message: 'Internal users only.' });
       return;
     }
-    next();
+    if (user.userType === 'agent') {
+      next();
+      return;
+    }
+    // Services read the signed-in user as appContext.userId (PHP $_SESSION['uid']), not the env USER_ID.
+    runAsRequestUser(user.id, next);
     return;
   }
   if (req.method === 'GET' && LINK_DOWNLOAD_PATH.test(req.path)) {

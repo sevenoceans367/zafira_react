@@ -1,6 +1,7 @@
 import path from 'path';
 import { Router } from 'express';
 import multer from 'multer';
+import { keepRequestUser } from '../config.js';
 import { getRequestUser, resolveRequestIsMgmtUser } from '../services/authService.js';
 import { normalizeVariant, removeUploadedFiles } from '../services/combinedSoaPayableDb.js';
 import {
@@ -17,8 +18,11 @@ import { attachmentDir } from '../utils/ticketAttachments.js';
 
 const router = Router();
 
-/** Header files arrive as attach_file, line files under the line's fileField (e.g. attach_file_3). */
-const upload = multer({
+/**
+ * Header files arrive as attach_file, line files under the line's fileField (e.g. attach_file_3).
+ * keepRequestUser: multer calls next() outside the request's context, which would lose the signed-in user.
+ */
+const upload = keepRequestUser(multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, attachmentDir),
     filename: (_req, file, cb) => {
@@ -26,7 +30,7 @@ const upload = multer({
     },
   }),
   limits: { files: 50, fileSize: 25 * 1024 * 1024 },
-}).any();
+}).any());
 
 /** Disk-safe stored name, at most 100 characters; the original name is kept as the display name. */
 export function storedUploadName(originalName) {

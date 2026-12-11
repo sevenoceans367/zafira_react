@@ -358,3 +358,22 @@
     text-transform: uppercase;
   }
 }
+
+/* Text Cancel, as on the mockup and the page before (the shared Button turns "Cancel" into an X). */
+.btnCancel {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 18px;
+  border: 1.5px solid var(--fi-line-strong);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--fi-text-mid);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.btnCancel:hover {
+  border-color: var(--fi-navy);
+  color: var(--fi-navy);
+}

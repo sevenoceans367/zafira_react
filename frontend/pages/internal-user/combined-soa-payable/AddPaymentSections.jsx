@@ -93,7 +93,7 @@ export function PaymentDetailsCard({ form, onChange, currencies, banking, banksD
           <input id="gpRate" className={fi.input} value={form.exchangeRate} inputMode="decimal" onChange={(event) => onChange('exchangeRate', event.target.value)} readOnly={disabled} />
         </Field>
         {createBankingHref ? (
-          <Field id="gpBanking" label={<Required>Banking Details</Required>} className={fi.field}>
+          <Field label={<Required>Banking Details</Required>} className={fi.field}>
             <Button
               variant="outline"
               icon="plus"

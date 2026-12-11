@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, HeaderFilterControls, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { groupPaymentsAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
 import {
@@ -12,6 +12,7 @@ import GroupPaymentHeading from './GroupPaymentHeading.jsx';
 import { CostItemsCard, DocumentsCard, PaymentDetailsCard, SelectField } from './AddPaymentSections.jsx';
 import { appendPaymentLines, newRequestKey, paymentFormData, todayDmy, yearOptions } from './groupPaymentForm.js';
 import fi from '../ops/OpsVcFreightInvoicePage.module.css';
+import s from './AddPaymentSections.module.css';
 
 const CONTRACT_OPTIONS = [{ id: 'spot', name: 'Spot' }, { id: 'tc', name: 'TC' }];
 
@@ -50,6 +51,8 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const [linesError, setLinesError] = useState('');
   const [lines, setLines] = useState([]);
   const [banking, setBanking] = useState([]);
+  // Filters the shown bank list was loaded for, so a reload in progress never counts as 'no banks'.
+  const [bankingFor, setBankingFor] = useState('');
   const [files, setFiles] = useState([]);
   // Legacy Spot Add (addcombinedpayablesoa.php:679-684) sets Payment, Exchange and invoice dates to today;
   // Legacy TC Add (addcombinedpayablesoa_tc.php) leaves them blank.
@@ -69,6 +72,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const { vendor, year, businessType } = form;
   const canCreate = lookups?.canCreate === true;
   const filterReady = Boolean(vendor && (isTc ? businessType : year));
+  const filterKey = [variant, vendor, isTc ? businessType : year].join('|');
   const backParams = new URLSearchParams();
   if (isTc) backParams.set('contractType', 'tc');
   if (initialYear && !isTc) backParams.set('year', initialYear);
@@ -77,7 +81,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
 
   // A vendor without bank accounts cannot be saved (Banking Details is required). As on the
   // Operational Costs Payment page, offer the vendor's master record in a new tab instead of an empty list.
-  const bankingMissing = filterReady && !loadingLines && !linesError && banking.length === 0;
+  const bankingMissing = filterReady && bankingFor === filterKey && !linesError && banking.length === 0;
   const vendorId = lookups?.vendors?.find((option) => option.id === vendor)?.vendorId || '';
   const createBankingHref = bankingMissing
     ? '/internal-user/vc/masters/vendor' + (vendorId ? '?' + new URLSearchParams({ edit: vendorId, from: 'payment' }) : '')
@@ -88,6 +92,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
     if (form[field] === value) return;
     setLines([]);
     setBanking([]);
+    setBankingFor('');
     setLinesError('');
     setLoadingLines(false);
     setForm((current) => ({ ...current, [field]: value, bankingId: '' }));
@@ -130,6 +135,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
       .then((data) => {
         if (controller.signal.aborted) return;
         setBanking(data.banking || []);
+        setBankingFor(filterKey);
         setLines((data.records || []).map((line) => ({ ...line, invoiceDate: line.invoiceDate || defaultDate, selected: false })));
       })
       .catch((err) => {
@@ -222,7 +228,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   let emptyMessage = 'Select a vendor to see unpaid cost items.';
   if (loadingLines) emptyMessage = 'Loading cost items…';
   else if (linesError) emptyMessage = 'Cost items could not be loaded.';
-  else if (filterReady) emptyMessage = 'No unpaid cost items for the selected vendor.';
+  else if (filterReady) emptyMessage = 'No unpaid cost items for the selected vendor and filters.';
   else if (vendor && isTc) emptyMessage = 'Select a business type to see unpaid cost items.';
 
   return (
@@ -275,7 +281,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
               disabled={saving}
             />
             <div className={fi.actionRow}>
-              <Button variant="outline" label="Cancel" to={backPath} disabled={saving} />
+              <Link to={backPath} className={s.btnCancel}>Cancel</Link>
               <Button type="submit" label="Save" disabled={saving || loadingLines} />
             </div>
           </form>

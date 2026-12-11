@@ -1,3 +1,5 @@
+import { formatAmount as groupedAmount } from '../../../utils/amountFormat.js';
+
 export function yearOptions(years = []) {
   return years.map((year) => (
     typeof year === 'object' ? { id: String(year.id), name: year.name || String(year.id) }
@@ -21,7 +23,7 @@ export function formatAmount(value) {
 
 /** 12,189.11: grouped, two decimals (Add Payment grid and totals). */
 export function formatMoney(value) {
-  return amount(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return groupedAmount(amount(value));
 }
 
 export function exchangeAmount(actual, rate) {

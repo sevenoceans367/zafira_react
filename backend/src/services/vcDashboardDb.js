@@ -954,6 +954,7 @@ export async function dbGetCoaShipments(coaId) {
       vesselName: await getVesselName(pool, row.VESSEL_IMO_ID),
       vesselType: row.VESSEL_TYPE ?? '',
       coaIdentity: coa.COA_ID ?? '',
+      coaNo: coa.COA_NO ?? '',
       voyageNo: row.VOYAGE_NO ?? '',
       cpDate: formatDateDMY(row.TRANS_DATE),
       ports: `${ports.load} / ${ports.discharge}`,
@@ -966,7 +967,7 @@ export async function dbGetCoaShipments(coaId) {
   }
 
   return {
-    coaLabel: `${coa.COA_ID} - Performed Shipments`,
+    coaLabel: `${String(coa.COA_NO ?? '').trim() || coa.COA_ID} - Performed Shipments`,
     currency: coa.CURRENCY ?? 'USD',
     rows: shipments,
   };

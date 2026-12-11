@@ -179,7 +179,7 @@ export default function AddEstimatePage() {
               ...next,
               coaSpot: '2',
               coaNumber: String(coaId),
-              coaNumberLabel: coaData?.coaIdentity || coaMatch?.name || next.coaNumberLabel || '',
+              coaNumberLabel: coaData?.coaNo || coaData?.coaIdentity || coaMatch?.name || next.coaNumberLabel || '',
               coaNumberLift: shipments || next.coaNumberLift || '',
               noOfShipment: shipments || next.noOfShipment || '',
               fixtureBroker: coaData?.broker || coaMatch?.broker || next.fixtureBroker || '',

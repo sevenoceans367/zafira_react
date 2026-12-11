@@ -69,9 +69,24 @@ export async function saveCoaMonthlyRemarks(coaId, remarks) {
   return parseJson(response, 'Failed to save monthly remarks.');
 }
 
-export async function fetchCoaNominations(coaId) {
-  const response = await fetch(`${BASE}/running/${encodeURIComponent(coaId)}/nominations`);
+export async function fetchCoaNominations(coaId, { selBType } = {}) {
+  const response = await fetch(`${BASE}/running/${encodeURIComponent(coaId)}/nominations${toQuery({ selBType })}`);
   return parseJson(response, 'Failed to load COA nominations.');
+}
+
+/** Operator Assignment list (Legacy getUserList: active internal and management users). */
+export async function fetchCoaOperators() {
+  const response = await fetch(`${BASE}/operators`);
+  return parseJson(response, 'Failed to load operators.');
+}
+
+/** Delete a COA voyage that has not been sent to Ops. */
+export async function deleteCoaVoyage(coaId, fcaId) {
+  const response = await fetch(
+    `${BASE}/running/${encodeURIComponent(coaId)}/voyages/${encodeURIComponent(fcaId)}`,
+    { method: 'DELETE' },
+  );
+  return parseJson(response, 'Failed to delete voyage.');
 }
 
 export async function fetchCargoRelets(params = {}) {
@@ -119,9 +134,32 @@ export async function fetchCoaOpsVoyages(params = {}) {
   return parseJson(response, 'Failed to load COA operations.');
 }
 
-export async function moveVoyageToPostOps(comId) {
+export async function moveVoyageToHistory(comId) {
+  const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/history`, {
+    method: 'POST',
+  });
+  return parseJson(response, 'Failed to move voyage to History.');
+}
+
+export async function updateCoaOpsOperator(comId, operatorId) {
+  const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/operator`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operatorId }),
+  });
+  return parseJson(response, 'Failed to update operator.');
+}
+
+export async function fetchCoaPostfixPics() {
+  const response = await fetch(`${BASE}/postfix-pics`);
+  return parseJson(response, 'Failed to load Postfix PIC list.');
+}
+
+export async function moveVoyageToPostOps(comId, { postfixPicId = '' } = {}) {
   const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/post-ops`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postfixPicId }),
   });
   return parseJson(response, 'Failed to move voyage to Post Ops.');
 }

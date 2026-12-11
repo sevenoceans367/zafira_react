@@ -37,8 +37,10 @@ export async function fetchPeriodPrefill(periodId) {
   return response.json();
 }
 
-export async function searchVessels(query) {
+/** Empty query + businessType → every vessel of that business type (Legacy Vessel select). */
+export async function searchVessels(query, { businessType } = {}) {
   const params = new URLSearchParams({ q: query });
+  if (businessType != null && businessType !== '') params.set('businessType', String(businessType));
   const response = await fetch(`${BASE}/vessels/search?${params}`);
   if (!response.ok) {
     throw new Error('Failed to search vessels.');

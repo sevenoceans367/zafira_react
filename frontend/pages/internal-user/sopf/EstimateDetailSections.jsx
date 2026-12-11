@@ -755,6 +755,7 @@ export default function EstimateDetailSections({
                 <VesselSearchSelect
                   value={form.vesselImoId}
                   label={form.vesselName}
+                  businessType={estimateType}
                   onSelect={onVesselSelect}
                 />
               )}

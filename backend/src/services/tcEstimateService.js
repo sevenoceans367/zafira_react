@@ -761,8 +761,8 @@ export async function getTcDecisionChartDetails(message) {
   };
 }
 
-export async function submitTcDecisionChart(payload = {}) {
-  if (isDbConfigured()) return dbSubmitTcDecisionChart(payload);
+export async function submitTcDecisionChart(payload = {}, options = {}) {
+  if (isDbConfigured()) return dbSubmitTcDecisionChart(payload, options);
   const finalId = payload.finalId;
   const candidates = payload.candidates || [];
   if (!finalId) {
@@ -801,8 +801,8 @@ export async function submitTcDecisionChart(payload = {}) {
 }
 
 /** Send fixture(s) straight into TC Ops (logged-in user as operator). */
-export async function sendTcEstimatesToOps(tcOutIds = []) {
-  if (isDbConfigured()) return dbSendTcEstimatesToOps(tcOutIds);
+export async function sendTcEstimatesToOps(tcOutIds = [], options = {}) {
+  if (isDbConfigured()) return dbSendTcEstimatesToOps(tcOutIds, options);
 
   const ids = [...new Set(
     (Array.isArray(tcOutIds) ? tcOutIds : [tcOutIds])

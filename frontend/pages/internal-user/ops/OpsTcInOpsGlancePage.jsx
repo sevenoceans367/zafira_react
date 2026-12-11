@@ -33,6 +33,7 @@ import {
   updateOpsTcOperator,
 } from '../../../services/opsTc.js';
 import CoaCardSelect from '../coa/CoaCardSelect.jsx';
+import { knownOperatorId } from './opsOperator.js';
 import OpsTcCompareSheetsModal from './OpsTcCompareSheetsModal.jsx';
 import OpsVoyageStatusModal, { VoyageStatusButton } from './OpsVoyageStatusModal.jsx';
 import OpsTcInOpsGlanceHeaderActions from './OpsTcInOpsGlanceHeaderActions.jsx';
@@ -123,10 +124,12 @@ function currentUserOperator(operators = []) {
 
 function resolveOperator(row, operators = []) {
   if (row?.operatorId) {
+    const id = knownOperatorId(row.operatorId, operators);
+    if (!id) return { id: '', name: '' };
     return {
-      id: String(row.operatorId),
+      id,
       name: row.operatorName
-        || operators.find((opt) => String(opt.id) === String(row.operatorId))?.name
+        || operators.find((opt) => String(opt.id) === id)?.name
         || '',
     };
   }

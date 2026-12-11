@@ -22,6 +22,7 @@ import {
 } from '../services/tcDecisionChartPdfService.js';
 import { generateTcEstimatePdf } from '../services/tcEstimatePdfService.js';
 import { estimateUpload, mapUploadedFiles } from '../utils/ticketAttachments.js';
+import { getRequestUser } from '../services/authService.js';
 
 const router = Router();
 
@@ -110,12 +111,12 @@ router.get('/period-tc-in/:periodId', asyncHandler(async (req, res) => {
 }));
 
 router.post('/decision-chart', asyncHandler(async (req, res) => {
-  res.json(await submitTcDecisionChart(req.body || {}));
+  res.json(await submitTcDecisionChart(req.body || {}, { userId: getRequestUser(req)?.id }));
 }));
 
 router.post('/send-to-ops', asyncHandler(async (req, res) => {
   const ids = req.body?.tcOutIds ?? req.body?.ids ?? [];
-  res.json(await sendTcEstimatesToOps(ids));
+  res.json(await sendTcEstimatesToOps(ids, { userId: getRequestUser(req)?.id }));
 }));
 
 router.get('/:tcOutId/pdf', asyncHandler(async (req, res) => {

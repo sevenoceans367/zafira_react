@@ -264,7 +264,7 @@ export async function nextEstimateNo(voyageNo) {
   return dbNextEstimateNo(voyageNo);
 }
 
-export async function createEstimateDetail(payload, upload = {}) {
+export async function createEstimateDetail(payload, upload = {}, options = {}) {
   assertEstimateRequiredFields(payload);
 
   if (isDbConfigured()) {
@@ -284,7 +284,7 @@ export async function createEstimateDetail(payload, upload = {}) {
           : 'Voyage number already exists',
       );
     }
-    return dbCreateEstimateDetail({ ...payload, estimateNo }, upload);
+    return dbCreateEstimateDetail({ ...payload, estimateNo }, upload, options);
   }
 
   return { msg: 0, id: '999' };

@@ -213,7 +213,7 @@ router.post('/estimates', estimateUpload, async (req, res) => {
       payload = JSON.parse(payload.payload);
     }
     const upload = mapUploadedFiles(req.files || []);
-    const result = await createEstimateDetail(payload, upload);
+    const result = await createEstimateDetail(payload, upload, { userId: getRequestUser(req)?.id });
     res.status(201).json(result);
   } catch (error) {
     console.error(error);
@@ -292,7 +292,7 @@ router.post('/estimate_list/:id/replicate', async (req, res) => {
 
 router.post('/estimate_list/:id/send_to_ops', async (req, res) => {
   try {
-    const result = await sendEstimateToOps(req.params.id);
+    const result = await sendEstimateToOps(req.params.id, { userId: getRequestUser(req)?.id });
     if (!result) {
       return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
     }
@@ -347,7 +347,7 @@ router.post('/decision_chart', async (req, res) => {
 
 router.post('/decision_chart/submit', async (req, res) => {
   try {
-    const result = await submitDecisionChart(req.body);
+    const result = await submitDecisionChart(req.body, { userId: getRequestUser(req)?.id });
     res.json(result);
   } catch (error) {
     res.status(400).json({ message: error.message });

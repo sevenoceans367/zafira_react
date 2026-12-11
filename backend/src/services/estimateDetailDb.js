@@ -2546,7 +2546,7 @@ export async function dbGetVesselEstimatePrefill(vesselId) {
   };
 }
 
-export async function dbCreateEstimateDetail(payload, upload = {}) {
+export async function dbCreateEstimateDetail(payload, upload = {}, { userId = appContext.userId } = {}) {
   const pool = getPool();
   await ensureEstimateNoColumn(pool);
   const connection = await pool.getConnection();
@@ -2640,7 +2640,7 @@ export async function dbCreateEstimateDetail(payload, upload = {}) {
       includeAttachment: Boolean(attachment),
     });
     await insertEstimateSlaves(connection, fcaId, payload);
-    await finalizeCoaEstimateCompare(connection, fcaId, payload);
+    await finalizeCoaEstimateCompare(connection, fcaId, payload, userId);
 
     await connection.commit();
     return { msg: 0, id: String(fcaId) };
@@ -2655,8 +2655,9 @@ export async function dbCreateEstimateDetail(payload, upload = {}) {
 /**
  * Legacy COA nomination: when COA Spot = COA and a COA number is supplied,
  * create freight_cost_estimate_compare with COAAID and mark the voyage fixed/In Ops.
+ * userId = the logged-in user: the sender, and the operator when none was picked.
  */
-async function finalizeCoaEstimateCompare(connection, fcaId, payload) {
+async function finalizeCoaEstimateCompare(connection, fcaId, payload, userId) {
   const coaSpot = String(payload.coaSpot ?? '');
   const coaId = payload.coaNumber != null && String(payload.coaNumber).trim() !== ''
     ? String(payload.coaNumber).trim()
@@ -2683,12 +2684,12 @@ async function finalizeCoaEstimateCompare(connection, fcaId, payload) {
       fcaId,
       fcaId,
       padded,
-      appContext.userId,
+      userId,
       message,
       appContext.moduleId,
       appContext.companyId,
       coaId,
-      payload.operatorId || appContext.userId || null,
+      payload.operatorId || userId || null,
     ],
   );
 

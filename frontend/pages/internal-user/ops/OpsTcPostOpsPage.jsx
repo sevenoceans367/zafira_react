@@ -30,6 +30,7 @@ import {
 import SopfPagination from '../sopf/SopfPagination.jsx';
 import ScrollableTable, { DEFAULT_PAGE_SIZE } from '../sopf/ScrollableTable.jsx';
 import CoaCardSelect from '../coa/CoaCardSelect.jsx';
+import { knownOperatorId } from './opsOperator.js';
 import OpsTcCompareSheetsModal from './OpsTcCompareSheetsModal.jsx';
 import OpsTcInOpsGlanceHeaderActions from './OpsTcInOpsGlanceHeaderActions.jsx';
 import styles from './OpsPages.module.css';
@@ -370,7 +371,7 @@ export default function OpsTcPostOpsPage() {
                       <div className={styles.operatorSelect}>
                         <CoaCardSelect
                           label="Operator"
-                          value={row.operatorId || ''}
+                          value={knownOperatorId(row.operatorId, operators)}
                           options={operators}
                           placeholder="---Select from list---"
                           onChange={(value) => handleOperatorChange(row, value)}

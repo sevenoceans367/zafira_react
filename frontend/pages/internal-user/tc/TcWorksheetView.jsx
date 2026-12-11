@@ -69,6 +69,7 @@ import {
   sortBunkersVlsfoFirst,
 } from './tcRecapUi.jsx';
 import { useTcCalcForm } from './useTcCalcForm.js';
+import { knownOperatorId } from '../ops/opsOperator.js';
 import { applyVesselPrefill, clearVesselParticulars, VESSEL_PREFILL_KEYS } from './tcVesselPrefill.js';
 import styles from './TcPages.module.css';
 
@@ -236,6 +237,13 @@ export default function TcWorksheetView({
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
+  // An Operator id with no user behind it (the nomination was sent to Ops with the server's USER_ID, 1 on prod)
+  // shows as not picked and must be picked before Save. The server refuses such an id anyway (writeOpsPic).
+  useEffect(() => {
+    if (!allUsers.length || !form?.operatorId) return;
+    if (knownOperatorId(form.operatorId, allUsers)) return;
+    setForm((prev) => (prev ? { ...prev, operatorId: '' } : prev));
+  }, [allUsers, form?.operatorId, setForm]);
   const [vpData, setVpData] = useState(null);
   const [vpLoading, setVpLoading] = useState(false);
   const [vpError, setVpError] = useState('');

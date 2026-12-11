@@ -405,7 +405,7 @@ export default function UpdateEstimatePage() {
   }
 
   return (
-    <div className={`zafira-page ${styles.page}${isSpot || isCoaDraft ? ` ${styles.spotWorksheet}` : ''}`}>
+    <div className={`zafira-page ${styles.page}${isSpot || isCoaDraft ? ` ${styles.spotWorksheet}` : ''}${isCoaDraft ? ` ${styles.coaVoyagePage}` : ''}`}>
       {variant === 'vc-in' ? (
         <EstimateVcInHeading
           voyageNo={form.voyageNo || detail?.voyageNo || ''}

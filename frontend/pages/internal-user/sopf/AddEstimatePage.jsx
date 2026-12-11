@@ -451,7 +451,7 @@ export default function AddEstimatePage() {
   );
 
   return (
-    <div className={`zafira-page ${styles.page}${isSpot || coaId ? ` ${styles.spotWorksheet}` : ''}`}>
+    <div className={`zafira-page ${styles.page}${isSpot || coaId ? ` ${styles.spotWorksheet}` : ''}${coaId ? ` ${styles.coaVoyagePage}` : ''}`}>
       {isSpot ? (
         <EstimateSpotBreadcrumbSync mode="add" fixtureTypeId={form.fixtureTypeId} />
       ) : null}

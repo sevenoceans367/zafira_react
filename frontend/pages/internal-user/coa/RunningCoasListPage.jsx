@@ -41,6 +41,7 @@ import useCoaOperatorAssignment from '../sopf/useCoaOperatorAssignment.js';
 import SopfPagination from '../sopf/SopfPagination.jsx';
 import ScrollableTable, { DEFAULT_PAGE_SIZE } from '../sopf/ScrollableTable.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
+import { coaDisplayNo } from './coaDisplayNo.js';
 import styles from './RunningCoasPage.module.css';
 
 const FETCH_PAGE_SIZE = 200;
@@ -364,7 +365,7 @@ export default function RunningCoasListPage() {
   const handleCancel = async (row) => {
     const ok = await confirm({
       title: 'Cancel COA',
-      message: `Cancel ${row.coaIdentity || row.coaNo}? This cannot be undone.`,
+      message: `Cancel ${coaDisplayNo(row)}? This cannot be undone.`,
       confirmLabel: 'Cancel COA',
     });
     if (!ok) return;
@@ -807,8 +808,7 @@ export default function RunningCoasListPage() {
                                   <div className={styles.vesselType}>{liveValue(row.vesselType)}</div>
                                 </td>
                                 <td>
-                                  <div className={styles.vesselName}>{liveValue(row.coaIdentity)}</div>
-                                  <div className={styles.vesselType}>{liveValue(row.coaNo)}</div>
+                                  <div className={styles.vesselName}>{liveValue(coaDisplayNo(row))}</div>
                                 </td>
                                 <td>{liveValue(row.voyageNo)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>

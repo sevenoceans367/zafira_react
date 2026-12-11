@@ -1060,7 +1060,7 @@ function mapEstimateDetail(
     fixtureBroker: master.BROKER != null ? String(master.BROKER) : '',
     coaSpot: master.COA_SPOT != null ? String(master.COA_SPOT) : '',
     coaNumber: master.COA_NUMBER != null ? String(master.COA_NUMBER) : '',
-    coaNumberLabel: master.COA_NUMBER_LABEL ?? '',
+    coaNumberLabel: String(master.COA_NUMBER_LABEL ?? '').trim() || (master.COA_GENERATED_NO ?? ''),
     coaNumberLift: master.COA_NUMBER_LIFT ?? '',
     noOfShipment: master.NO_OF_SHIPMENT
       || (master.COA_TOTAL_SHIPMENTS != null ? String(master.COA_TOTAL_SHIPMENTS) : ''),
@@ -1237,7 +1237,7 @@ export async function dbGetEstimateLookups(estimateType = 2) {
   );
 
   const [coaRows] = await pool.query(
-    `SELECT c.COAID AS id, c.COA_NO AS name, c.TOTAL_SHIPMENTS AS noOfShipment,
+    `SELECT c.COAID AS id, c.COA_NO AS name, c.COA_ID AS generatedNo, c.TOTAL_SHIPMENTS AS noOfShipment,
             c.OWNER AS owner, c.BROKER AS broker,
             (SELECT COUNT(*)
              FROM open_vessel_entry_master o
@@ -1329,7 +1329,8 @@ export async function dbGetEstimateLookups(estimateType = 2) {
       })
       .map((row) => ({
         id: String(row.id),
-        name: row.name ?? '',
+        // COA No, or the generated number when the COA has no COA No.
+        name: String(row.name ?? '').trim() || (row.generatedNo ?? ''),
         noOfShipment: row.noOfShipment != null ? String(row.noOfShipment) : '',
         owner: row.owner != null ? String(row.owner) : '',
         broker: row.broker != null ? String(row.broker) : '',
@@ -1489,6 +1490,7 @@ export async function dbGetEstimateDetail(id) {
             l.CONTACT_PERSON AS CHARTERING_PIC_NAME,
             op.PortName AS OPEN_PORT_NAME,
             cm.COA_NO AS COA_NUMBER_LABEL,
+            cm.COA_ID AS COA_GENERATED_NO,
             cm.TOTAL_SHIPMENTS AS COA_TOTAL_SHIPMENTS
      FROM freight_cost_estimete_master m
      LEFT JOIN vessel_imo_master v ON v.VESSEL_IMO_ID = m.VESSEL_IMO_ID

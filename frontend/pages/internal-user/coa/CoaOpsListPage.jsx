@@ -40,6 +40,7 @@ import CoaOperatorDialog from '../sopf/CoaOperatorDialog.jsx';
 import CoaCardSelect from './CoaCardSelect.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
 import { coaOpsRowMove, coaOpsYearRange, fetchAllPages } from './coaOpsListModel.js';
+import { coaDisplayNo } from './coaDisplayNo.js';
 import styles from './CoaOpsPage.module.css';
 
 const OPS_TABS = [
@@ -456,7 +457,7 @@ export default function CoaOpsListPage() {
         ],
         rows: rows.map((row) => ({
           index: row.index,
-          coaNo: row.coaIdentity || row.coaNo || '',
+          coaNo: coaDisplayNo(row),
           reletNo: row.reletNo || '',
           coaDate: row.coaDate || '',
           cargoQty: row.cargoQty || '',
@@ -488,7 +489,7 @@ export default function CoaOpsListPage() {
       ],
       rows: rows.map((row) => ({
         index: row.index,
-        coaNo: row.coaIdentity || row.coaNo || '',
+        coaNo: coaDisplayNo(row),
         voyageNo: row.voyageNo || '',
         cpDate: row.cpDate || '',
         vesselName: row.vesselName || '',
@@ -753,7 +754,7 @@ export default function CoaOpsListPage() {
                     <td className={`${styles.accentCell} ${styles.accentRelet}`}>{row.index}</td>
                     <td>
                       <div className={styles.opsCell}>
-                        <span className={styles.coaNo}>{liveValue(row.coaIdentity || row.coaNo)}</span>
+                        <span className={styles.coaNo}>{liveValue(coaDisplayNo(row))}</span>
                         <span className={styles.subNo}>{liveValue(row.reletNo)}</span>
                         <span className={`${styles.typeChip} ${styles.typeChipRelet}`}>Cargo Relet</span>
                       </div>
@@ -825,7 +826,7 @@ export default function CoaOpsListPage() {
                     <td className={`${styles.accentCell} ${styles.accentCoa}`}>{row.index}</td>
                     <td>
                       <div className={styles.opsCell}>
-                        <span className={styles.coaNo}>{liveValue(row.coaIdentity || row.coaNo)}</span>
+                        <span className={styles.coaNo}>{liveValue(coaDisplayNo(row))}</span>
                         <span className={styles.subNo}>{liveValue(row.voyageNo)}</span>
                         <span className={`${styles.typeChip} ${styles.typeChipSpot}`}>Spot</span>
                       </div>

@@ -1561,7 +1561,7 @@ export async function dbListCoaOpsVoyages({
   const [rows] = await pool.query(
     `SELECT c.COMID, c.COAAID, c.MESSAGE, c.STATUS, c.FCAID,
             m.VESSEL_IMO_ID, m.VOYAGE_NO, m.TRANS_DATE, m.TOTAL_DAYS,
-            m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE,
+            m.DAILY_EARNING, m.PROFIT_LOSS, m.VESSEL_TYPE, m.QUANTITY,
             coa.COA_ID, coa.COA_NO, vim.VESSEL_NAME,
             c.OPERATOR AS OPERATOR_ID,
             (SELECT op.CONTACT_PERSON FROM login op WHERE op.LOGINID = c.OPERATOR LIMIT 1) AS OPERATOR_NAME,
@@ -1650,7 +1650,8 @@ export async function dbListCoaOpsVoyages({
       cpDate: formatDateDMY(row.TRANS_DATE),
       ports: `${load.filter(Boolean).join(', ')} / ${discharge.filter(Boolean).join(', ')}`,
       duration: row.TOTAL_DAYS ?? '',
-      cargoQty: qtyRow?.SUM ?? '',
+      // Cargo rows hold the quantity only for Multiple; Single modes keep it on the voyage (QUANTITY).
+      cargoQty: Number(qtyRow?.SUM) > 0 ? qtyRow.SUM : (Number(row.QUANTITY) > 0 ? row.QUANTITY : (qtyRow?.SUM ?? '')),
       worksheet: row.MESSAGE ?? '',
       costSheets: costSheets.map((sheetRow) => ({
         id: sheetRow.COST_SHEETID,

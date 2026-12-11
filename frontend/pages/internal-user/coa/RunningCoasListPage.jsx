@@ -767,7 +767,10 @@ export default function RunningCoasListPage() {
                                   <div className={styles.vesselName}>{liveValue(row.vesselName)}</div>
                                   <div className={styles.vesselType}>{liveValue(row.vesselType)}</div>
                                 </td>
-                                <td>{liveValue(row.coaNo)}</td>
+                                <td>
+                                  <div className={styles.vesselName}>{liveValue(row.coaIdentity)}</div>
+                                  <div className={styles.vesselType}>{liveValue(row.coaNo)}</div>
+                                </td>
                                 <td>{liveValue(row.voyageNo)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.dwt)}</td>
@@ -782,7 +785,7 @@ export default function RunningCoasListPage() {
                                 <td>
                                   {!row.fcaId ? (
                                     <span className={styles.iconBtn} aria-hidden><RecapIcon /></span>
-                                  ) : row.sentToOps ? (
+                                  ) : row.sentToOps || modal.cancelled ? (
                                     <Link
                                       className={styles.iconBtn}
                                       to={coaVoyageHref('viewestimate', row, modal.coaId)}
@@ -797,13 +800,11 @@ export default function RunningCoasListPage() {
                                         to={coaVoyageHref('updateestimate', row, modal.coaId)}
                                         title="Edit Details"
                                       />
-                                      {!modal.cancelled ? (
-                                        <RowDelButton
-                                          outlined
-                                          title="Delete"
-                                          onClick={() => handleDeleteVoyage(row)}
-                                        />
-                                      ) : null}
+                                      <RowDelButton
+                                        outlined
+                                        title="Delete"
+                                        onClick={() => handleDeleteVoyage(row)}
+                                      />
                                     </div>
                                   )}
                                 </td>

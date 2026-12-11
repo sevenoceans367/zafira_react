@@ -12,6 +12,7 @@ import {
   getNextCargoReletNo,
   listCargoRelets,
   listCoaOperators,
+  listCoaPostfixPics,
   listCoaOpsVoyages,
   listRunningCoas,
   moveVoyageToHistory,
@@ -19,7 +20,9 @@ import {
   saveMonthlyRemarks,
   updateCargoRelet,
   updateCoa,
+  updateCoaOpsOperator,
 } from '../services/coaService.js';
+import { resolveRequestIsMgmtUser } from '../services/authService.js';
 
 const router = Router();
 
@@ -80,6 +83,10 @@ router.delete('/running/:coaId/voyages/:fcaId', asyncHandler(async (req, res) =>
   res.json(await deleteCoaVoyage(req.params.coaId, req.params.fcaId));
 }));
 
+router.get('/postfix-pics', asyncHandler(async (_req, res) => {
+  res.json(await listCoaPostfixPics());
+}));
+
 router.get('/operators', asyncHandler(async (_req, res) => {
   res.json(await listCoaOperators());
 }));
@@ -125,7 +132,7 @@ router.delete('/cargo-relets/:fcaId', asyncHandler(async (req, res) => {
 }));
 
 router.get('/ops', asyncHandler(async (req, res) => {
-  res.json(await listCoaOpsVoyages({
+  const result = await listCoaOpsVoyages({
     selBType: req.query.selBType,
     status: req.query.status || '1',
     page: Number(req.query.page) || 1,
@@ -133,11 +140,28 @@ router.get('/ops', asyncHandler(async (req, res) => {
     search: req.query.search || '',
     fromDate: req.query.fromDate || '',
     toDate: req.query.toDate || '',
-  }));
+  });
+  // Management users change the operator and must pick a Postfix PIC on Post Ops (Legacy iutype check).
+  res.json({ ...result, mgmtUser: resolveRequestIsMgmtUser(req) });
+}));
+
+// Legacy shows the operator dropdown on COA In Ops / Post Ops to management users only.
+router.patch('/ops/:comId/operator', asyncHandler(async (req, res) => {
+  if (!resolveRequestIsMgmtUser(req)) {
+    res.status(403).json({ message: 'Only management users can change the operator.' });
+    return;
+  }
+  res.json(await updateCoaOpsOperator(req.params.comId, req.body?.operatorId));
 }));
 
 router.post('/ops/:comId/post-ops', asyncHandler(async (req, res) => {
-  res.json(await moveVoyageToPostOps(req.params.comId));
+  const isMgmtUser = resolveRequestIsMgmtUser(req);
+  const postfixPicId = isMgmtUser ? String(req.body?.postfixPicId ?? '').trim() : '';
+  if (isMgmtUser && !postfixPicId) {
+    res.status(400).json({ message: 'Please select a Postfix PIC before proceeding.' });
+    return;
+  }
+  res.json(await moveVoyageToPostOps(req.params.comId, { postfixPicId }));
 }));
 
 router.post('/ops/:comId/history', asyncHandler(async (req, res) => {

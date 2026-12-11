@@ -141,9 +141,25 @@ export async function moveVoyageToHistory(comId) {
   return parseJson(response, 'Failed to move voyage to History.');
 }
 
-export async function moveVoyageToPostOps(comId) {
+export async function updateCoaOpsOperator(comId, operatorId) {
+  const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/operator`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operatorId }),
+  });
+  return parseJson(response, 'Failed to update operator.');
+}
+
+export async function fetchCoaPostfixPics() {
+  const response = await fetch(`${BASE}/postfix-pics`);
+  return parseJson(response, 'Failed to load Postfix PIC list.');
+}
+
+export async function moveVoyageToPostOps(comId, { postfixPicId = '' } = {}) {
   const response = await fetch(`${BASE}/ops/${encodeURIComponent(comId)}/post-ops`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postfixPicId }),
   });
   return parseJson(response, 'Failed to move voyage to Post Ops.');
 }

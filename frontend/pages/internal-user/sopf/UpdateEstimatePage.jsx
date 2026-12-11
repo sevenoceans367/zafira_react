@@ -65,17 +65,25 @@ export default function UpdateEstimatePage() {
   const [form, setForm] = useState(EMPTY_FORM);
   // Only voyages not yet sent to Ops get Submit / Send to Ops (Legacy shows View for sent ones).
   const isCoaDraft = Boolean(coaId) && Boolean(detail) && !detail.comid;
-  const [coaChipNo, setCoaChipNo] = useState('');
+  const [coaChip, setCoaChip] = useState({ id: '', no: '' });
 
-  // Same COA No chip as the Add page.
+  // Same COA ID / COA No chips as the Add page.
   useEffect(() => {
     if (!coaId) return undefined;
     let cancelled = false;
     fetchCoa(coaId)
-      .then((coa) => { if (!cancelled) setCoaChipNo(coa?.coaNo || coa?.coaIdentity || ''); })
+      .then((coa) => {
+        if (cancelled) return;
+        // A cancelled COA is read-only: its draft voyages open in View (Add is disabled too).
+        if (Number(coa?.status) === 2) {
+          navigate(appPath(`/internal-user/sopf/viewestimate?${searchParams}`), { replace: true });
+          return;
+        }
+        setCoaChip({ id: coa?.coaIdentity || '', no: coa?.coaNo || '' });
+      })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [coaId]);
+  }, [coaId, navigate, searchParams]);
   const [lookups, setLookups] = useState({
     cargos: [],
     bunkerGrades: [],
@@ -415,9 +423,10 @@ export default function UpdateEstimatePage() {
 
       {!loading && detail ? (
         <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
-          {coaId && coaChipNo ? (
+          {coaId && (coaChip.id || coaChip.no) ? (
             <div className={styles.coaMetaRow}>
-              <span className={styles.coaChip}>{`COA No: ${coaChipNo}`}</span>
+              {coaChip.id ? <span className={styles.coaChip}>{`COA ID: ${coaChip.id}`}</span> : null}
+              {coaChip.no ? <span className={styles.coaChip}>{`COA No: ${coaChip.no}`}</span> : null}
             </div>
           ) : null}
           <EstimateDetailSections

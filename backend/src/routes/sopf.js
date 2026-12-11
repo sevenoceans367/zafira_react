@@ -276,7 +276,7 @@ router.delete('/estimate_list/:id', async (req, res) => {
     res.json(result);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: error.message || 'Failed to delete estimate.' });
+    res.status(error.status || 500).json({ message: error.message || 'Failed to delete estimate.' });
   }
 });
 
@@ -351,6 +351,9 @@ router.post('/decision_chart', async (req, res) => {
 router.post('/decision_chart/submit', async (req, res) => {
   try {
     const result = await submitDecisionChart(req.body, { userId: getRequestUser(req)?.id });
+    if (!result) {
+      return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
+    }
     res.json(result);
   } catch (error) {
     res.status(400).json({ message: error.message });

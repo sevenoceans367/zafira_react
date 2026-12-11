@@ -189,7 +189,6 @@ export default function EstimateDetailSections({
       || (form.chkLumpsum != null ? !!form.chkLumpsum : true)
     )
   );
-  const isCoaSpot = String(form.coaSpot || '') === '2';
   const fixtureType = String(form.fixtureTypeId ?? '');
   // Standalone VC In (4) UI only on Dry; VC-in worksheet (`variant`) always
   const isVcInContract = variant === 'vc-in' || isVcInDryFixture(fixtureType, estimateType);
@@ -1431,11 +1430,10 @@ export default function EstimateDetailSections({
                 chipTone="cargo"
                 options={[...optionMap.values()]}
                 value={selectedCargoIds}
-                disabled={readOnly || isCoaSpot}
+                disabled={readOnly}
                 placeholder="Choose cargo…"
                 searchPlaceholder="Search cargo…"
                 onChange={(selected) => {
-                  if (isCoaSpot) return;
                   const existingById = new Map(
                     (form.cargoRows || []).map((row) => [String(row.cargoId), row]),
                   );

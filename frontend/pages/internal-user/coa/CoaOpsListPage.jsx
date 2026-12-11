@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, CardSelect, FilterField, GridDownloadMenu, LoadingOverlay, TextInput, useAlert, useConfirm, EditRecapIcon } from '@bainbridge/shared-ui';
 import {
@@ -18,12 +18,15 @@ import {
 } from '../../../utils/businessTypeSession.js';
 import {
   fetchCargoRelets,
+  fetchCoaPostfixPics,
   fetchCoaOpsVoyages,
   moveVoyageToHistory,
   moveVoyageToPostOps,
+  updateCoaOpsOperator,
 } from '../../../services/coas.js';
 import {
   createOpsVcCostSheet,
+  fetchOpsVcOperators,
   updateOpsVcCostSheetLayout,
 } from '../../../services/opsVc.js';
 import SopfPagination from '../sopf/SopfPagination.jsx';
@@ -33,7 +36,10 @@ import OpsVcWorksheetStack from '../ops/OpsVcWorksheetStack.jsx';
 import { CompareIcon } from '../ops/OpsVcGlanceUi.jsx';
 import pageStyles from '../ops/OpsPages.module.css';
 import glanceStyles from '../ops/OpsVcInOpsGlancePage.module.css';
+import CoaOperatorDialog from '../sopf/CoaOperatorDialog.jsx';
+import CoaCardSelect from './CoaCardSelect.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
+import { coaOpsRowMove, coaOpsYearRange, fetchAllPages } from './coaOpsListModel.js';
 import styles from './CoaOpsPage.module.css';
 
 const OPS_TABS = [
@@ -162,9 +168,17 @@ export default function CoaOpsListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [canCompareSheets, setCanCompareSheets] = useState(false);
+  const [isMgmtUser, setIsMgmtUser] = useState(false);
+  const [operators, setOperators] = useState([]);
+  const [postfixPics, setPostfixPics] = useState([]);
+  const [postOpsPick, setPostOpsPick] = useState({ open: false, row: null, value: '', error: '', busy: false });
   const [compareModal, setCompareModal] = useState({ open: false, comId: '' });
   const [sheetModal, setSheetModal] = useState({ open: false, comId: '', sheetName: '' });
   const [savingSheet, setSavingSheet] = useState(false);
+  // Only the newest load / counts request may update state: switching tabs while a slower
+  // request is in flight must not let its rows overwrite the new tab's rows.
+  const loadSeq = useRef(0);
+  const countsSeq = useRef(0);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const isRelet = tradeType === 'relet';
   const postOpsDisabled = isRelet;
@@ -193,6 +207,8 @@ export default function CoaOpsListPage() {
   }, []);
 
   const loadCounts = useCallback(async () => {
+    const seq = ++countsSeq.current;
+    const isLatest = () => seq === countsSeq.current;
     try {
       if (isRelet) {
         const data = await fetchCargoRelets({
@@ -201,6 +217,7 @@ export default function CoaOpsListPage() {
           pageSize: 200,
           search: debouncedSearch,
         });
+        if (!isLatest()) return;
         const all = (data.records ?? []).filter((row) => {
           if (yearFilter === 'all') return true;
           return yearFromDate(row.coaDate) === Number(yearFilter);
@@ -216,46 +233,28 @@ export default function CoaOpsListPage() {
         return;
       }
 
+      // The year filter is sent to the server (CP Date range), so every count is a server total.
+      const params = {
+        selBType: businessType,
+        search: debouncedSearch,
+        ...coaOpsYearRange(yearFilter),
+      };
       const [inOps, postOps, history] = await Promise.all([
-        fetchCoaOpsVoyages({
-          selBType: businessType,
-          status: '1',
-          page: 1,
-          pageSize: 200,
-          search: debouncedSearch,
-        }),
-        fetchCoaOpsVoyages({
-          selBType: businessType,
-          status: '2',
-          page: 1,
-          pageSize: 200,
-          search: debouncedSearch,
-        }),
-        // History keeps growing: with no year filter, count from the server total (one row fetched).
-        fetchCoaOpsVoyages({
-          selBType: businessType,
-          status: '4',
-          page: 1,
-          pageSize: yearFilter === 'all' ? 1 : 200,
-          search: debouncedSearch,
-        }),
+        // Revenue sums every In Ops / Post Ops row, so read all pages.
+        fetchAllPages(fetchCoaOpsVoyages, { ...params, status: '1' }),
+        fetchAllPages(fetchCoaOpsVoyages, { ...params, status: '2' }),
+        // History keeps growing: count from the server total (one row fetched).
+        fetchCoaOpsVoyages({ ...params, status: '4', page: 1, pageSize: 1 }),
       ]);
-      const filterYear = (list) => (list.records ?? []).filter((row) => {
-        if (yearFilter === 'all') return true;
-        return yearFromDate(row.cpDate) === Number(yearFilter);
-      });
-      const opsRows = filterYear(inOps);
-      const postRows = filterYear(postOps);
-      const revenue = [...opsRows, ...postRows].reduce(
+      if (!isLatest()) return;
+      const revenue = [...inOps.records, ...postOps.records].reduce(
         (sum, row) => sum + (Number(String(row.profitLoss ?? '').replace(/,/g, '')) || 0),
         0,
       );
       setCounts({
-        ops: opsRows.length,
-        postops: postRows.length,
-        history: yearFilter === 'all'
-          ? Number(history.recordsTotal) || 0
-          : filterYear(history).length,
+        ops: inOps.recordsTotal,
+        postops: postOps.recordsTotal,
+        history: Number(history.recordsTotal) || 0,
         revenue,
       });
     } catch {
@@ -264,10 +263,13 @@ export default function CoaOpsListPage() {
   }, [businessType, debouncedSearch, isRelet, yearFilter]);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const isLatest = () => seq === loadSeq.current;
     setLoading(true);
     setError('');
     try {
       const types = await fetchVcBusinessTypes(businessType);
+      if (!isLatest()) return;
       setBusinessTypes(types);
 
       if (isRelet) {
@@ -282,6 +284,7 @@ export default function CoaOpsListPage() {
           pageSize: 200,
           search: debouncedSearch,
         });
+        if (!isLatest()) return;
         const filtered = (data.records ?? []).filter((row) => {
           if (yearFilter !== 'all' && yearFromDate(row.coaDate) !== Number(yearFilter)) return false;
           return true;
@@ -295,31 +298,33 @@ export default function CoaOpsListPage() {
         return;
       }
 
+      // Page through the server (as Ops VC In Ops / History do); the year filter is a CP Date range.
       const data = await fetchCoaOpsVoyages({
         selBType: businessType,
         status: statusForTab(statusTab),
-        page: 1,
-        pageSize: 200,
+        page,
+        pageSize,
         search: debouncedSearch,
+        ...coaOpsYearRange(yearFilter),
       });
+      if (!isLatest()) return;
       setCanCompareSheets(Boolean(data.canCompareSheets));
-      const filtered = (data.records ?? []).filter((row) => {
-        if (yearFilter === 'all') return true;
-        return yearFromDate(row.cpDate) === Number(yearFilter);
-      });
+      setIsMgmtUser(Boolean(data.mgmtUser));
       const start = (page - 1) * pageSize;
-      setTotal(filtered.length);
-      setRows(filtered.slice(start, start + pageSize).map((row, index) => ({
+      setTotal(Number(data.recordsTotal) || 0);
+      setRows((data.records ?? []).map((row, index) => ({
         ...row,
         index: start + index + 1,
       })));
     } catch (err) {
+      if (!isLatest()) return;
       setError(err.message || 'Failed to load COA operations.');
       setRows([]);
       setTotal(0);
       setCanCompareSheets(false);
+      setIsMgmtUser(false);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [
     businessType,
@@ -343,8 +348,63 @@ export default function CoaOpsListPage() {
     }
   }, [postOpsDisabled, statusTab, updateQuery]);
 
+  // Legacy getUserListForOp(): every internal / management login, loaded once for management users.
+  useEffect(() => {
+    if (!isMgmtUser || operators.length) return;
+    fetchOpsVcOperators()
+      .then((list) => setOperators(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, [isMgmtUser, operators.length]);
+
+  const handleOperatorChange = async (row, operatorId) => {
+    try {
+      await updateCoaOpsOperator(row.comId, operatorId);
+      setRows((prev) => prev.map((item) => (
+        String(item.comId) === String(row.comId)
+          ? {
+            ...item,
+            operatorId,
+            operator: operators.find((opt) => String(opt.id) === String(operatorId))?.name || '',
+          }
+          : item
+      )));
+    } catch (err) {
+      setError(err.message || 'Failed to update operator.');
+    }
+  };
+
+  const sendPostOpsWithPic = async () => {
+    const { row, value } = postOpsPick;
+    if (!value) {
+      setPostOpsPick((prev) => ({ ...prev, error: 'Please select a Postfix PIC before proceeding.' }));
+      return;
+    }
+    setPostOpsPick((prev) => ({ ...prev, busy: true, error: '' }));
+    try {
+      await moveVoyageToPostOps(row.comId, { postfixPicId: value });
+      setPostOpsPick({ open: false, row: null, value: '', error: '', busy: false });
+      load();
+      loadCounts();
+    } catch (err) {
+      setPostOpsPick((prev) => ({ ...prev, busy: false, error: err.message || 'Failed to move voyage.' }));
+    }
+  };
+
   const handleMove = async (row) => {
-    const toHistory = statusTab === 'postops';
+    // Same flags that label the row's button (Post Ops / History), not the active tab.
+    const move = coaOpsRowMove(row);
+    if (!move) return;
+    const toHistory = move === 'history';
+    // Legacy getValidate3: a management user picks a Postfix PIC in the Post Ops confirm.
+    if (!toHistory && isMgmtUser) {
+      setPostOpsPick({ open: true, row, value: '', error: '', busy: false });
+      if (!postfixPics.length) {
+        fetchCoaPostfixPics()
+          .then((list) => setPostfixPics(Array.isArray(list) ? list : []))
+          .catch((err) => setPostOpsPick((prev) => ({ ...prev, error: err.message || 'Failed to load Postfix PIC list.' })));
+      }
+      return;
+    }
     // Legacy jConfirm: coa_in_ops_at_glance.php (Post Ops) and coa_in_post_ops.php getValidate2 (History).
     const ok = await confirm({
       title: 'Confirmation',
@@ -740,6 +800,7 @@ export default function CoaOpsListPage() {
                   <th>CP Date</th>
                   <th>Vessel</th>
                   <th>Operator</th>
+                  {statusTab === 'postops' ? <th>Postfix PIC</th> : null}
                   <th>Charterer</th>
                   <th>Cargo</th>
                   <th>LP / DP</th>
@@ -754,7 +815,7 @@ export default function CoaOpsListPage() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={14} className={styles.emptyCell}>{emptyMessage}</td>
+                    <td colSpan={statusTab === 'postops' ? 15 : 14} className={styles.emptyCell}>{emptyMessage}</td>
                   </tr>
                 ) : rows.map((row) => {
                   const sheets = row.costSheets || [];
@@ -771,7 +832,21 @@ export default function CoaOpsListPage() {
                     </td>
                     <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
                     <td>{liveValue(row.vesselName)}</td>
-                    <td>{liveValue(row.operator)}</td>
+                    <td>
+                      {/* Legacy coa_in_ops_at_glance.php / coa_in_post_ops.php: management users change the operator. */}
+                      {isMgmtUser && !isHistoryTab ? (
+                        <div className={`${pageStyles.operatorSelect} ${glanceStyles.opSelect}`}>
+                          <CoaCardSelect
+                            label="Operator"
+                            value={row.operatorId}
+                            options={operators}
+                            placeholder="---Select from list---"
+                            onChange={(value) => handleOperatorChange(row, value)}
+                          />
+                        </div>
+                      ) : liveValue(row.operator)}
+                    </td>
+                    {statusTab === 'postops' ? <td>{liveValue(row.postfixPic)}</td> : null}
                     <td>
                       <span className={styles.trunc} title={liveValue(row.charterer)}>{liveValue(row.charterer)}</span>
                     </td>
@@ -886,6 +961,21 @@ export default function CoaOpsListPage() {
           </div>
         ) : null}
 
+        <CoaOperatorDialog
+          open={postOpsPick.open}
+          title="Confirmation"
+          message="Are you sure to send this Nom ID to post ops ?"
+          label="Postfix PIC"
+          confirmLabel="OK"
+          hideCancel={false}
+          operators={postfixPics}
+          value={postOpsPick.value}
+          error={postOpsPick.error}
+          busy={postOpsPick.busy}
+          onChange={(value) => setPostOpsPick((prev) => ({ ...prev, value, error: '' }))}
+          onSend={sendPostOpsWithPic}
+          onClose={() => setPostOpsPick({ open: false, row: null, value: '', error: '', busy: false })}
+        />
         <OpsVcCompareSheetsModal
           open={compareModal.open}
           comId={compareModal.comId}

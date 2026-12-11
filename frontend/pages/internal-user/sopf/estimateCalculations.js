@@ -1929,10 +1929,15 @@ export function computeEstimateTotals(form) {
       .filter((row) => String(row.identify || '').toUpperCase() === 'CONSUMPTION')
       .reduce((sum, row) => sum + num(row.cost), 0),
   );
-  const bunkerExpenseTotal = conBunkerExpense > 0
-    ? conBunkerExpense
-    : (totalSecaBunkerCostForResults > 0
-      ? totalSecaBunkerCostForResults
+  const liveBunkerExpense = conBunkerExpense > 0 ? conBunkerExpense : totalSecaBunkerCostForResults;
+  // The stored amounts stand in only until the live calculation has produced a bunker cost
+  // once (a saved estimate whose rows carry an amount but no price). After that an empty
+  // price means no cost; the last amount shown must not come back as the "stored" one.
+  const bunkerCostIsLive = Boolean(form._bunkerCostLive) || liveBunkerExpense > 0;
+  const bunkerExpenseTotal = liveBunkerExpense > 0
+    ? liveBunkerExpense
+    : (form._bunkerCostLive
+      ? 0
       : (storedSecaExpense > 0
         ? storedSecaExpense
         : round2(num(form.bunkerResultsCost) || num(form.totalBunkerCost) || 0)));
@@ -2030,6 +2035,7 @@ export function computeEstimateTotals(form) {
     cargoQuantity: String(cargoQuantity || ''),
     freightGross: String(freightGross || ''),
     ...(form._savedFreightMode != null && !savedFreightPath ? { _savedFreightMode: null } : {}),
+    ...(bunkerCostIsLive ? { _bunkerCostLive: true } : {}),
     dryGrossFreight: String(dryGrossFreight || ''),
     deadFreightAmt: String(deadFreightAmt || ''),
     brokeragePercent: brokeragePercent ? brokeragePercent.toFixed(2) : '',

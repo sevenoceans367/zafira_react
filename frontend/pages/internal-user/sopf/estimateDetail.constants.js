@@ -926,7 +926,25 @@ export function createEmptyDetail(estimateType = 2) {
   };
 }
 
+/** Freight mode controls: Tanker cargo type + Lump Sum, Gas and Dry market. */
+const FREIGHT_MODE_KEYS = ['tankType', 'chkLumpsum', 'gasMarket', 'dryMarket'];
+
+export function freightModeOf(form = {}) {
+  return FREIGHT_MODE_KEYS.map((key) => String(form[key] ?? '')).join('|');
+}
+
+/**
+ * Form state for a saved estimate. It remembers the freight mode it was saved with
+ * (_savedFreightMode) so the calculation keeps the saved estimate's totals until the user
+ * switches mode; see keepsSavedFreightPath in estimateCalculations.js.
+ */
 export function toFormState(detail = {}) {
+  const form = buildFormState(detail);
+  const isSaved = detail.id != null || detail.fcaId != null || detail.FCAID != null;
+  return isSaved ? { ...form, _savedFreightMode: freightModeOf(form) } : form;
+}
+
+function buildFormState(detail = {}) {
   const cargoSeen = new Set();
   const mapCargo = (row) => {
     const rawId = row.cargoId != null ? String(row.cargoId).trim() : '';

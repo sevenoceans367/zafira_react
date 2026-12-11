@@ -2,6 +2,7 @@ import {
   ensureStandardCargoCommissions,
   flattenCargoCommissions,
   isAdcomCommission,
+  freightModeOf,
 } from './estimateDetail.constants.js';
 
 /**
@@ -962,6 +963,48 @@ export function calculatePortLegPercentage(country) {
 /**
  * Core voyage roll-up (simplified from PHP getVoyageTime / getFinalCalculation).
  */
+/** True while a saved estimate is still in the freight mode it was saved with. */
+function keepsSavedFreightPath(form) {
+  return form._savedFreightMode != null && form._savedFreightMode === freightModeOf(form);
+}
+
+/** The freight calculation saved estimates were computed with before the per-mode fix. */
+function savedEstimateFreight(form, ctx) {
+  const {
+    estimateType, gasMarket, tankType, cargoQty, freightFromCargo,
+    totalFreightQty, totalTankerWs, dryGrossFreight, deadFreightAmt,
+  } = ctx;
+  const isTanker = estimateType === 2;
+  const isGas = estimateType === 1;
+  const isDry = estimateType === 3;
+  const gasLumsum = num(form.gasLumsum) || num(form.lumpsum);
+  const lumpsum = isTanker
+    ? (form.chkLumpsum ? num(form.lumpsum) : 0)
+    : isGas
+      ? (gasMarket === '2' ? gasLumsum : 0)
+      : num(form.lumpsum);
+  const tankerFreightRate = num(form.tankerFreightRate || form.marketRate);
+  const rateTimesQty = tankerFreightRate > 0 && cargoQty > 0 ? round2(tankerFreightRate * cargoQty) : 0;
+  if (isGas) {
+    if (gasMarket === '2') return round2(gasLumsum || num(form.freightGross) || freightFromCargo);
+    const gasQty = num(form.cargoQuantity) || cargoQty;
+    const gasBase = num(form.gasBaseRate);
+    const gasFromRate = gasQty > 0 && gasBase > 0 ? round2(gasQty * gasBase) : 0;
+    return round2(gasFromRate || num(form.freightGross) || freightFromCargo);
+  }
+  if (isDry) {
+    if (tankType === '2') return round2(freightFromCargo || totalFreightQty);
+    const dryTotal = round2(dryGrossFreight + deadFreightAmt + totalFreightQty);
+    return round2(dryTotal || freightFromCargo);
+  }
+  if (tankType === '1') {
+    return round2(
+      lumpsum || totalTankerWs || num(form.freightGross) || rateTimesQty || freightFromCargo || totalFreightQty,
+    );
+  }
+  return round2(freightFromCargo || totalFreightQty || num(form.freightGross) || totalTankerWs || lumpsum);
+}
+
 export function computeEstimateTotals(form) {
   const portLegs = form.portLegs || [];
   const bunkerRows = form.bunkerRows || [];
@@ -1129,6 +1172,23 @@ export function computeEstimateTotals(form) {
     cargoQuantity = round2(num(form.cargoQuantity));
   }
 
+  // A saved estimate keeps the calculation it was saved with until the user switches its freight
+  // mode. Some saved rows keep their freight outside the saved mode (prod FCAID 78: Lump Sum flag
+  // with the money in the WS rows; 92: Multiple with the money in Lump Sum), and the old fallback
+  // chain is what users see for them today.
+  const savedFreightPath = keepsSavedFreightPath(form);
+  if (savedFreightPath) {
+    const tankerCargoQty = estimateType === 2
+      ? (form.chkLumpsum ? num(form.lumpsumQty) : tankerWsQtyTotal)
+      : 0;
+    cargoQuantity = round2(
+      cargoFromCargoRows
+      || tankerCargoQty
+      || (estimateType !== 2 ? (num(form.lumpsumQty) || num(form.cargoQuantity)) : 0)
+      || num(form.cargoQuantity),
+    );
+  }
+
   const orcs = orcRows.map((row) => {
     const amountMt = cargoQuantity > 0
       ? round2(num(row.amount) / cargoQuantity)
@@ -1252,7 +1312,7 @@ export function computeEstimateTotals(form) {
   const dryRate = num(form.marketRate || form.tankerFreightRate);
   const dryGrossFreight = dryMarket === '2'
     ? round2(num(form.lumpsum))
-    : round2(dryRate * cargoQuantity);
+    : round2(dryRate * (savedFreightPath ? (num(form.cargoQuantity) || cargoQuantity) : cargoQuantity));
   const deadFreightAmt = dryMarket === '1' ? round2(dryRate * dfQty) : 0;
   // Freight from the selected mode only (see the freight-mode note above cargoQuantity).
   let freightGross = 0;
@@ -1273,6 +1333,12 @@ export function computeEstimateTotals(form) {
   } else {
     // addestimate.php:5380-5451 — Single: ChkLumpsum ? txtLumpsum : Σ WS row amounts.
     freightGross = isTankerLumpsum ? round2(num(form.lumpsum)) : totalTankerWs;
+  }
+  if (savedFreightPath) {
+    freightGross = savedEstimateFreight(form, {
+      estimateType, gasMarket, tankType, cargoQty: cargoQuantity, freightFromCargo,
+      totalFreightQty, totalTankerWs, dryGrossFreight, deadFreightAmt,
+    });
   }
 
   const applyLineCommissions = (rows, fallbackGross) => (rows || []).map((row) => {
@@ -1936,6 +2002,7 @@ export function computeEstimateTotals(form) {
     totalFreightQty: String(totalFreightQty || ''),
     cargoQuantity: String(cargoQuantity || ''),
     freightGross: String(freightGross || ''),
+    ...(form._savedFreightMode != null && !savedFreightPath ? { _savedFreightMode: null } : {}),
     dryGrossFreight: String(dryGrossFreight || ''),
     deadFreightAmt: String(deadFreightAmt || ''),
     brokeragePercent: brokeragePercent ? brokeragePercent.toFixed(2) : '',

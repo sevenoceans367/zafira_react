@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { AttachmentDropzone, CardSelect, DmyDateInput, Field } from '@bainbridge/shared-ui';
+import { AttachmentDropzone, Button, CardSelect, DmyDateInput, Field } from '@bainbridge/shared-ui';
 import { exchangeAmount, exchangeRate, formatMoney, lineTotals } from './groupPaymentForm.js';
 /* Shared Invoices/Payments card system (Freight Invoice, Operational Costs Payment). */
 import fi from '../ops/OpsVcFreightInvoicePage.module.css';
@@ -74,8 +74,11 @@ function BankDetails({ bank }) {
   );
 }
 
-/** Card 1. `children` are the leading fields (Vendor, Contract Type, Year or Business Type). */
-export function PaymentDetailsCard({ form, onChange, currencies, banking, banksDisabled, disabled, children }) {
+/**
+ * Card 1. `children` are the leading fields (Vendor, Contract Type, Year or Business Type).
+ * `createBankingHref` replaces the Banking Details select when the vendor has no bank accounts.
+ */
+export function PaymentDetailsCard({ form, onChange, currencies, banking, banksDisabled, createBankingHref, disabled, children }) {
   const bank = banking.find(({ id }) => String(id) === String(form.bankingId));
   return (
     <SectionCard num="1" title="Payment Details">
@@ -89,15 +92,29 @@ export function PaymentDetailsCard({ form, onChange, currencies, banking, banksD
         <Field id="gpRate" label="Exchange Rate" className={fi.field}>
           <input id="gpRate" className={fi.input} value={form.exchangeRate} inputMode="decimal" onChange={(event) => onChange('exchangeRate', event.target.value)} readOnly={disabled} />
         </Field>
-        <SelectField
-          id="gpBanking"
-          label="Banking Details"
-          required
-          value={form.bankingId}
-          options={banking.map(({ id, label }) => ({ id, name: label }))}
-          onChange={(value) => onChange('bankingId', value)}
-          disabled={disabled || banksDisabled}
-        />
+        {createBankingHref ? (
+          <Field id="gpBanking" label={<Required>Banking Details</Required>} className={fi.field}>
+            <Button
+              variant="outline"
+              icon="plus"
+              label="Create Banking Details"
+              title="This vendor has no bank accounts. Opens the vendor in a new tab; the list here updates when you come back."
+              href={createBankingHref}
+              target="_blank"
+              rel="noopener"
+            />
+          </Field>
+        ) : (
+          <SelectField
+            id="gpBanking"
+            label="Banking Details"
+            required
+            value={form.bankingId}
+            options={banking.map(({ id, label }) => ({ id, name: label }))}
+            onChange={(value) => onChange('bankingId', value)}
+            disabled={disabled || banksDisabled}
+          />
+        )}
       </div>
       <BankDetails bank={bank} />
     </SectionCard>

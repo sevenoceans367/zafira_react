@@ -75,6 +75,14 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const listPath = groupPaymentsAppPath();
   const backPath = listPath + (backParams.size ? '?' + backParams.toString() : '');
 
+  // A vendor without bank accounts cannot be saved (Banking Details is required). As on the
+  // Operational Costs Payment page, offer the vendor's master record in a new tab instead of an empty list.
+  const bankingMissing = filterReady && !loadingLines && !linesError && banking.length === 0;
+  const vendorId = lookups?.vendors?.find((option) => option.id === vendor)?.vendorId || '';
+  const createBankingHref = bankingMissing
+    ? '/internal-user/vc/masters/vendor' + (vendorId ? '?' + new URLSearchParams({ edit: vendorId, from: 'payment' }) : '')
+    : '';
+
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const changeSource = (field, value) => {
     if (form[field] === value) return;
@@ -132,6 +140,27 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
       });
     return () => controller.abort();
   }, [canCreate, filterReady, variant, vendor, isTc, year, businessType, defaultDate]);
+
+  // Back from adding bank accounts in the other tab: reload only the bank list, keep the ticked items.
+  useEffect(() => {
+    if (!bankingMissing) return undefined;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchGroupPaymentCostLines(costLineFilters, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted && data.banking?.length) setBanking(data.banking);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [bankingMissing, variant, vendor, year, businessType]);
 
   const handleSave = async (event) => {
     event.preventDefault();
@@ -218,6 +247,7 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
               currencies={lookups.currencies}
               banking={banking}
               banksDisabled={!filterReady || loadingLines}
+              createBankingHref={createBankingHref}
               disabled={saving}
             >
               <SelectField id="gpVendor" label="Vendor" value={vendor} options={lookups.vendors} required disabled={saving} onChange={(value) => changeSource('vendor', value)} />

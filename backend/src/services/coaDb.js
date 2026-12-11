@@ -2,7 +2,7 @@ import { appContext, compareSheetsEnabled } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY, parsePeriodDate } from './estimateListMappers.js';
 import { applyCostSheetLayout, loadSheetLayouts } from './opsVcDb.js';
-import { deleteEstimateSlaves } from './estimateDetailDb.js';
+import { deleteEstimateSlaves, lockWritableCoa } from './estimateDetailDb.js';
 
 const COA_MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 
@@ -1712,22 +1712,32 @@ export async function dbMoveVoyageToPostOps(comId, { postfixPicId = '' } = {}) {
       throw error;
     }
   }
-  const [result] = await pool.query(
-    `UPDATE freight_cost_estimate_compare
-     SET STATUS = 2, POSTFIXPIC = ?
-     WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
-       AND STATUS = 1 AND COAAID IS NOT NULL`,
-    [picId || null, comId, COA_MODULE_ID, appContext.companyId],
-  );
-  if (!result.affectedRows) {
-    throw new Error('Voyage not found or already in Post Ops.');
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      `UPDATE freight_cost_estimate_compare
+       SET STATUS = 2, POSTFIXPIC = ?
+       WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+         AND STATUS = 1 AND COAAID IS NOT NULL`,
+      [picId || null, comId, COA_MODULE_ID, appContext.companyId],
+    );
+    if (!result.affectedRows) {
+      throw new Error('Voyage not found or already in Post Ops.');
+    }
+    await connection.query(
+      `INSERT INTO recent_work_master (LOGINID, WORK, WORK_DATE)
+       VALUES (?, 'COA voyage moved to Post Ops.', NOW())`,
+      [appContext.userId],
+    );
+    await connection.commit();
+    return { msg: 0 };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
   }
-  await pool.query(
-    `INSERT INTO recent_work_master (LOGINID, WORK, WORK_DATE)
-     VALUES (?, 'COA voyage moved to Post Ops.', NOW())`,
-    [appContext.userId],
-  );
-  return { msg: 0 };
 }
 
 function hasComId(value) {
@@ -1802,27 +1812,28 @@ export async function dbListCoaOperators() {
  */
 export async function dbDeleteCoaVoyage(coaId, fcaId) {
   const pool = getPool();
-  const [[voyage]] = await pool.query(
-    `SELECT FCAID, COAID, COMID
-     FROM freight_cost_estimete_master
-     WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO IS NULL
-     LIMIT 1`,
-    [fcaId, appContext.moduleId, appContext.companyId],
-  );
-  if (!voyage || String(voyage.COAID ?? '') !== String(coaId)) {
-    const error = new Error('Voyage not found for this COA.');
-    error.status = 404;
-    throw error;
-  }
-  if (hasComId(voyage.COMID)) {
-    const error = new Error('This voyage has been sent to Ops and cannot be deleted.');
-    error.status = 400;
-    throw error;
-  }
-  // Every voyage slave table (the Spot list delete skips slave5-7 and 18-20).
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    const [[voyage]] = await connection.query(
+      `SELECT COAID, COMID
+       FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ? AND SHEET_NO IS NULL
+       FOR UPDATE`,
+      [fcaId, appContext.moduleId, appContext.companyId],
+    );
+    if (!voyage || String(voyage.COAID ?? '') !== String(coaId)) {
+      const error = new Error('Voyage not found for this COA.');
+      error.status = 404;
+      throw error;
+    }
+    await lockWritableCoa(connection, voyage.COAID);
+    if (hasComId(voyage.COMID)) {
+      const error = new Error('This voyage has been sent to Ops and cannot be deleted.');
+      error.status = 400;
+      throw error;
+    }
+    // Every voyage slave table (the Spot list delete skips slave5-7 and 18-20).
     await deleteEstimateSlaves(connection, fcaId);
     const [result] = await connection.query(
       `DELETE FROM freight_cost_estimete_master
@@ -1870,7 +1881,7 @@ export async function dbMoveVoyageToHistory(comId) {
        ORDER BY GEN_AGENCY_ID
        LIMIT 1`,
       [comId, COA_MODULE_ID, appContext.companyId],
-    ).catch(() => [[]]);
+    );
     if (letter?.GEN_AGENCY_ID != null) {
       await connection.query(
         `UPDATE generate_agency_letter

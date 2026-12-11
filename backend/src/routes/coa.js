@@ -155,8 +155,9 @@ router.patch('/ops/:comId/operator', asyncHandler(async (req, res) => {
 }));
 
 router.post('/ops/:comId/post-ops', asyncHandler(async (req, res) => {
-  const postfixPicId = String(req.body?.postfixPicId ?? '').trim();
-  if (resolveRequestIsMgmtUser(req) && !postfixPicId) {
+  const isMgmtUser = resolveRequestIsMgmtUser(req);
+  const postfixPicId = isMgmtUser ? String(req.body?.postfixPicId ?? '').trim() : '';
+  if (isMgmtUser && !postfixPicId) {
     res.status(400).json({ message: 'Please select a Postfix PIC before proceeding.' });
     return;
   }

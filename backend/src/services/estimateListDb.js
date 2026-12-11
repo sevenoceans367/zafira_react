@@ -9,7 +9,7 @@ import {
   mapListRow,
   parsePeriodDate,
 } from './estimateListMappers.js';
-import { ensureEstimateNoColumn } from './estimateDetailDb.js';
+import { badRequest, ensureEstimateNoColumn, lockWritableCoa } from './estimateDetailDb.js';
 
 const SLAVE_TABLES = [
   'freight_cost_estimete_slave1',
@@ -445,6 +445,18 @@ export async function dbDeleteEstimate(id) {
   try {
     await connection.beginTransaction();
 
+    const [[estimate]] = await connection.query(
+      `SELECT COAID FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ?
+       FOR UPDATE`,
+      [id, appContext.moduleId, appContext.companyId],
+    );
+    if (!estimate) {
+      await connection.rollback();
+      return null;
+    }
+    await lockWritableCoa(connection, estimate.COAID);
+
     const tables = SLAVE_TABLES;
 
     for (const table of tables) {
@@ -560,23 +572,6 @@ export async function dbGetCompareEstimates(ids) {
 }
 
 export async function dbSendEstimateToOps(id) {
-  const pool = getPool();
-  const [rows] = await pool.query(
-    `SELECT FCAID, COMID
-     FROM freight_cost_estimete_master
-     WHERE FCAID = ?
-       AND MODULEID = ?
-       AND MCOMPANYID = ?`,
-    [id, appContext.moduleId, appContext.companyId],
-  );
-
-  if (!rows.length) return null;
-
-  const comid = rows[0].COMID;
-  if (comid != null && comid !== '' && Number(comid) !== 0) {
-    throw new Error('This estimate has already been sent to Operations.');
-  }
-
   return dbSubmitDecisionChart({
     selection: {
       id: String(id),
@@ -597,6 +592,23 @@ export async function dbSubmitDecisionChart({ selection }) {
 
   try {
     await connection.beginTransaction();
+
+    const [[estimate]] = await connection.query(
+      `SELECT COMID, COAID FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ?
+       FOR UPDATE`,
+      [id, appContext.moduleId, appContext.companyId],
+    );
+    if (!estimate) {
+      await connection.rollback();
+      return null;
+    }
+    if (Number(estimate.COMID)) {
+      throw badRequest('This estimate has already been sent to Ops.');
+    }
+    if (Number(estimate.COAID)) {
+      throw badRequest('This is a COA voyage. Send it from Running COAs.');
+    }
 
     // Legacy Spot Ops (functions_internal_user_dryout.inc.php:20805) never writes COAAID, even when the
     // estimate's COA/Spot is COA. COA Ops rows come only from the COA voyage flow (saveCoaVoyageLink).

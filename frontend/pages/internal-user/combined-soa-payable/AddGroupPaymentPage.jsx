@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, HeaderFilterControls, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { groupPaymentsAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
 import {
   createGroupPayment,
   fetchGroupPaymentCostLines,
   fetchGroupPaymentLookups,
 } from '../../../services/combinedSoaPayable.js';
+import PageHeaderActions from '../PageHeaderActions.jsx';
 import GroupPaymentHeading from './GroupPaymentHeading.jsx';
-import { PaymentAttachments, PaymentDetails, PaymentLines, PaymentSelect } from './GroupPaymentFields.jsx';
+import { CostItemsCard, DocumentsCard, PaymentDetailsCard, SelectField } from './AddPaymentSections.jsx';
 import { appendPaymentLines, newRequestKey, paymentFormData, todayDmy, yearOptions } from './groupPaymentForm.js';
-import styles from './AddGroupPaymentPage.module.css';
+import fi from '../ops/OpsVcFreightInvoicePage.module.css';
 
 const CONTRACT_OPTIONS = [{ id: 'spot', name: 'Spot' }, { id: 'tc', name: 'TC' }];
 
@@ -105,16 +106,19 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
     return () => controller.abort();
   }, [variant, initialYear]);
 
+  // Rebuilt every render; the effects below list its inputs as their deps.
+  const costLineFilters = {
+    contractType: variant,
+    selVendor: vendor,
+    selYear: isTc ? '' : year,
+    businessType: isTc ? businessType : '',
+  };
+
   useEffect(() => {
     if (!canCreate || !filterReady) return undefined;
     const controller = new AbortController();
     setLoadingLines(true);
-    fetchGroupPaymentCostLines({
-      contractType: variant,
-      selVendor: vendor,
-      selYear: isTc ? '' : year,
-      businessType: isTc ? businessType : '',
-    }, controller.signal)
+    fetchGroupPaymentCostLines(costLineFilters, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setBanking(data.banking || []);
@@ -186,59 +190,62 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
     }
   };
 
-  let emptyMessage = 'Select a vendor to see unpaid cost lines.';
-  if (loadingLines) emptyMessage = 'Loading cost lines…';
-  else if (linesError) emptyMessage = 'Cost lines could not be loaded.';
-  else if (filterReady) emptyMessage = 'No unpaid cost lines for the selected vendor and filters.';
-  else if (vendor && isTc) emptyMessage = 'Select a business type to see unpaid cost lines.';
+  let emptyMessage = 'Select a vendor to see unpaid cost items.';
+  if (loadingLines) emptyMessage = 'Loading cost items…';
+  else if (linesError) emptyMessage = 'Cost items could not be loaded.';
+  else if (filterReady) emptyMessage = 'No unpaid cost items for the selected vendor.';
+  else if (vendor && isTc) emptyMessage = 'Select a business type to see unpaid cost items.';
 
   return (
     <>
-      <GroupPaymentHeading title={isTc ? 'Add Payment (TC)' : 'Add Payment'} />
-      <div className={`zafira-page ${styles.page}`} aria-busy={loading || loadingLines || saving}>
+      <GroupPaymentHeading title={isTc ? 'Add Payment (TC)' : 'Add Payment'} icon={null} />
+      <PageHeaderActions deps={[backPath, saving]}>
+        <HeaderFilterControls>
+          <Button variant="secondary" label="Back" to={backPath} disabled={saving} />
+        </HeaderFilterControls>
+      </PageHeaderActions>
+      <div className={`zafira-page ${fi.page}`} aria-busy={loading || loadingLines || saving}>
         <LoadingOverlay active={loading || saving} label={saving ? 'Saving payment…' : 'Loading payment form…'} />
-        <div className={styles.toolbar}><Link to={backPath} className={styles.btnBack}>‹ Back</Link></div>
-        {error || linesError ? <div className={styles.error} role="alert">{error || linesError}</div> : null}
+        {error || linesError ? <div className={fi.error} role="alert">{error || linesError}</div> : null}
         {lookups && !canCreate ? (
-          <div className={styles.error} role="alert">You do not have permission to create group payments.</div>
+          <div className={fi.error} role="alert">You do not have permission to create group payments.</div>
         ) : null}
         {canCreate ? (
-          <form onSubmit={handleSave}>
-            <PaymentDetails
+          <form onSubmit={handleSave} className={fi.page}>
+            <PaymentDetailsCard
               form={form}
               onChange={updateField}
               currencies={lookups.currencies}
               banking={banking}
-              disabled={saving}
               banksDisabled={!filterReady || loadingLines}
+              disabled={saving}
             >
-              <PaymentSelect id="gpVendor" label="Vendor" value={vendor} options={lookups.vendors} required disabled={saving} onChange={(value) => changeSource('vendor', value)} />
-              <PaymentSelect id="gpContract" label="Contract Type" value={variant} options={CONTRACT_OPTIONS} disabled={saving} onChange={onVariantChange} />
+              <SelectField id="gpVendor" label="Vendor" value={vendor} options={lookups.vendors} required disabled={saving} onChange={(value) => changeSource('vendor', value)} />
+              <SelectField id="gpContract" label="Contract Type" value={variant} options={CONTRACT_OPTIONS} disabled={saving} onChange={onVariantChange} />
               {isTc ? (
-                <PaymentSelect id="gpBusinessType" label="Business Type" value={businessType} options={lookups.businessTypes} required disabled={saving} onChange={(value) => changeSource('businessType', value)} />
+                <SelectField id="gpBusinessType" label="Business Type" value={businessType} options={lookups.businessTypes} required disabled={saving} onChange={(value) => changeSource('businessType', value)} />
               ) : (
-                <PaymentSelect id="gpYear" label="Year" value={year} options={lookups.years} disabled={saving} onChange={(value) => changeSource('year', value)} />
+                <SelectField id="gpYear" label="Year" value={year} options={lookups.years} disabled={saving} onChange={(value) => changeSource('year', value)} />
               )}
-            </PaymentDetails>
-            <PaymentLines
+            </PaymentDetailsCard>
+            <CostItemsCard
               lines={lines}
               onChange={(key, patch) => setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line))}
               currency={form.exchangeCurrency}
               rate={form.exchangeRate}
-              selecting
               copyHelpers={!isTc}
               disabled={saving}
               emptyMessage={emptyMessage}
             />
-            <PaymentAttachments
+            <DocumentsCard
               remarks={form.remarks}
               onRemarksChange={(value) => updateField('remarks', value)}
               files={files}
               onFilesChange={setFiles}
               disabled={saving}
             />
-            <div className={styles.actionRow}>
-              <Link to={backPath} className={styles.btnBack}>Cancel</Link>
+            <div className={fi.actionRow}>
+              <Button variant="outline" label="Cancel" to={backPath} disabled={saving} />
               <Button type="submit" label="Save" disabled={saving || loadingLines} />
             </div>
           </form>

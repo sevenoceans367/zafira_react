@@ -28,14 +28,14 @@ export function GroupPaymentStatus({ status, label }) {
   return <StatusBadge variant={variant} className={[styles.statusBadge, className].filter(Boolean).join(' ')}>{label || STATUS_LABELS[code] || '—'}</StatusBadge>;
 }
 
-export default function GroupPaymentHeading({ title, soaNo, status, statusLabel, vendor }) {
+export default function GroupPaymentHeading({ title, soaNo, status, statusLabel, vendor, icon = GROUP_PAYMENTS_ICON }) {
   const setHeading = usePageHeaderHeading();
 
   useLayoutEffect(() => {
     setHeading({
       title: soaNo || title,
       currentPage: soaNo || undefined,
-      icon: GROUP_PAYMENTS_ICON,
+      icon,
       titleExtra: soaNo ? (
         <span className={styles.detailHeading}>
           <GroupPaymentStatus status={status} label={statusLabel} />
@@ -44,7 +44,7 @@ export default function GroupPaymentHeading({ title, soaNo, status, statusLabel,
       ) : null,
     });
     return () => setHeading(null);
-  }, [setHeading, title, soaNo, status, statusLabel, vendor]);
+  }, [setHeading, title, soaNo, status, statusLabel, vendor, icon]);
 
   return null;
 }

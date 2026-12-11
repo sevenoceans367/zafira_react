@@ -148,33 +148,19 @@ function LineCell({ label, className, children }) {
   );
 }
 
-function CostLine({ line, index, selecting, copyHelpers, disabled, onChange, rate, exchangeLabel }) {
+function CostLine({ line, index, disabled, onChange, rate, exchangeLabel }) {
   const label = 'cost line ' + (index + 1) + (line.voyageNo ? ' (' + line.voyageNo + ')' : '');
   const editor = (name, field, extra = {}) => disabled ? (line[field] === '' ? '—' : line[field] ?? '—') : (
     <input
       aria-label={name + ' for ' + label}
       value={line[field] ?? ''}
-      onChange={(event) => {
-        const value = event.target.value;
-        const patch = { [field]: value };
-        if (copyHelpers && field === 'invoiceAmount') patch.actual = value;
-        if (copyHelpers && field === 'paymentNo') patch.remarks = value;
-        onChange(patch);
-      }}
+      onChange={(event) => onChange({ [field]: event.target.value })}
       {...extra}
     />
   );
 
   return (
-    <tr className={selecting && line.selected ? styles.selected : undefined}>
-      {selecting ? (
-        <LineCell className={styles.checkCell}>
-          <label>
-            <input type="checkbox" checked={line.selected} disabled={disabled} onChange={(event) => onChange({ selected: event.target.checked })} aria-label={'Select ' + label} />
-            <span className={styles.mobileCellLabel}>Select cost line</span>
-          </label>
-        </LineCell>
-      ) : null}
+    <tr>
       <LineCell label="Voy No">{line.voyageNo || '—'}</LineCell>
       <LineCell label="Vessel">{line.vessel || '—'}</LineCell>
       <LineCell label="Cost Desc">{line.costDesc || '—'}</LineCell>
@@ -204,10 +190,10 @@ function CostLine({ line, index, selecting, copyHelpers, disabled, onChange, rat
   );
 }
 
-// copyHelpers: Legacy Spot Add only (setamtinActAmt / setValinRemarks). TC Add and the detail page have none.
-export function PaymentLines({ lines, onChange, currency, rate, selecting = false, copyHelpers = false, disabled = false, emptyMessage }) {
+// Detail page lines. Add Payment uses CostItemsCard (AddPaymentSections.jsx).
+export function PaymentLines({ lines, onChange, currency, rate, disabled = false, emptyMessage }) {
   const parsedRate = currency ? exchangeRate(rate) : 0;
-  const totals = lineTotals(selecting ? lines.filter(({ selected }) => selected) : lines, parsedRate);
+  const totals = lineTotals(lines, parsedRate);
   const exchangeLabel = 'EX' + (currency ? ' (' + currency + ')' : '');
   return (
     <PaymentCard title="Voyage Cost Lines">
@@ -216,7 +202,6 @@ export function PaymentLines({ lines, onChange, currency, rate, selecting = fals
           <table className={styles.costTable}>
             <thead>
               <tr>
-                {selecting ? <th scope="col">Select</th> : null}
                 <th scope="col">Voy No</th>
                 <th scope="col">Vessel</th>
                 <th scope="col">Cost Desc</th>
@@ -237,8 +222,6 @@ export function PaymentLines({ lines, onChange, currency, rate, selecting = fals
                   key={line.key ?? line.reqId}
                   line={line}
                   index={index}
-                  selecting={selecting}
-                  copyHelpers={copyHelpers}
                   disabled={disabled}
                   onChange={(patch) => onChange(line.key ?? line.reqId, patch)}
                   rate={parsedRate}

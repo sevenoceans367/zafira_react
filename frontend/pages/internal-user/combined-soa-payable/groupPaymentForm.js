@@ -19,6 +19,11 @@ export function formatAmount(value) {
   return amount(value).toFixed(2);
 }
 
+/** 12,189.11: grouped, two decimals (Add Payment grid and totals). */
+export function formatMoney(value) {
+  return amount(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 export function exchangeAmount(actual, rate) {
   return amount(actual) * rate;
 }

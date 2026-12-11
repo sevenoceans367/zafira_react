@@ -304,7 +304,7 @@ export default function UpdateEstimatePage() {
     }
   };
 
-  // COA draft: "Submit" saves only; "Send to Ops" saves and sends with the operator.
+  // COA draft: "Save" saves only; "Send to Ops" saves and sends with the operator.
   const saveEstimate = async ({ sendToOps = false, operatorId = '' } = {}) => {
     if (!estimateId) return;
     setError('');
@@ -405,7 +405,7 @@ export default function UpdateEstimatePage() {
   }
 
   return (
-    <div className={`zafira-page ${styles.page}${isSpot ? ` ${styles.spotWorksheet}` : ''}`}>
+    <div className={`zafira-page ${styles.page}${isSpot || isCoaDraft ? ` ${styles.spotWorksheet}` : ''}`}>
       {variant === 'vc-in' ? (
         <EstimateVcInHeading
           voyageNo={form.voyageNo || detail?.voyageNo || ''}
@@ -422,11 +422,10 @@ export default function UpdateEstimatePage() {
       {error ? <p className={styles.error}>{error}</p> : null}
 
       {!loading && detail ? (
-        <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
+        <form id={ESTIMATE_FORM_ID} className={isSpot || isCoaDraft ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
           {coaId && (coaChip.id || coaChip.no) ? (
             <div className={styles.coaMetaRow}>
-              {coaChip.id ? <span className={styles.coaChip}>{`COA ID: ${coaChip.id}`}</span> : null}
-              {coaChip.no ? <span className={styles.coaChip}>{`COA No: ${coaChip.no}`}</span> : null}
+              <span className={styles.coaChip}>{`COA No: ${coaChip.no || coaChip.id}`}</span>
             </div>
           ) : null}
           <EstimateDetailSections
@@ -445,9 +444,7 @@ export default function UpdateEstimatePage() {
             listHref={listHref}
             disabled={saving}
             spot={isSpot}
-            coa={isCoaDraft
-              ? { submitLabel: 'Submit', onAssignOperator: operatorAssignment.openDialog }
-              : null}
+            coa={isCoaDraft ? { onAssignOperator: operatorAssignment.openDialog } : null}
           />
         </form>
       ) : null}

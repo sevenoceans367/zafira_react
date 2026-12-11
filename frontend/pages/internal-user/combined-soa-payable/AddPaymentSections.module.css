@@ -1,0 +1,379 @@
+/* Add Payment only. Colours come from the --fi-* tokens set by OpsVcFreightInvoicePage.module.css .page. */
+
+.cardTitle {
+  margin: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.curCode {
+  font-size: 0.85em;
+  font-weight: 600;
+  opacity: 0.7;
+  margin-left: 1px;
+}
+
+/* Banking Details panel: two columns of key / value rows. */
+.bankPanel {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--fi-field-grey-border);
+  border-radius: 10px;
+  background: var(--fi-field-grey);
+}
+
+.bankTitle {
+  margin-bottom: 12px;
+  color: var(--fi-text-light);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.bankGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 28px;
+  margin: 0;
+}
+
+.bankRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--fi-line);
+  font-size: 12px;
+}
+
+.bankRow:nth-last-child(-n + 2) {
+  border-bottom: none;
+}
+
+.bankRow dt {
+  flex: none;
+  color: var(--fi-text-mid);
+  font-weight: 600;
+}
+
+.bankRow dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--fi-num-grey);
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Voyage Cost Items grid. */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.costTable {
+  width: 100%;
+  min-width: 1480px;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.costTable th {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--fi-line);
+  background: var(--fi-field-grey);
+  color: var(--fi-text-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.costTable td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--fi-line);
+  color: var(--fi-text-mid);
+  vertical-align: middle;
+}
+
+.costTable tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.costTable .selected td {
+  background: var(--fi-navy-tint);
+}
+
+.checkCell input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--fi-navy);
+}
+
+.voyCell {
+  color: var(--fi-text-dark);
+  font-weight: 700;
+}
+
+.descCell {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.numHead {
+  text-align: right !important;
+}
+
+.numCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellInput,
+.dateCell input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 84px;
+  padding: 6px 8px;
+  border: 1px solid var(--fi-field-grey-border);
+  border-radius: 6px;
+  background: var(--fi-field-grey);
+  color: var(--fi-text-dark);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.numCell .cellInput {
+  text-align: right;
+}
+
+.cellInput::placeholder {
+  color: var(--fi-text-light);
+}
+
+.cellInput:focus,
+.dateCell input:focus {
+  outline: none;
+  border-color: var(--fi-navy-line);
+  background: #fff;
+}
+
+.cellInput:disabled {
+  background: #fff;
+  color: var(--fi-text-mid);
+  border-color: var(--fi-line);
+}
+
+.dateCell {
+  min-width: 128px;
+}
+
+.lineFiles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.lineFile {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 160px;
+}
+
+/* One line, ellipsis; the full name is in the title tooltip and the remove button stays visible. */
+.lineFileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fi-navy);
+  font-weight: 600;
+}
+
+.lineFileDel {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--fi-red-tint);
+  color: var(--fi-red);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.attachBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--fi-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--fi-text-mid);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.attachBtn:hover:not(:disabled) {
+  border-color: var(--fi-navy-tint-strong);
+  background: var(--fi-navy-tint);
+  color: var(--fi-navy);
+}
+
+.attachBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.emptyBox {
+  padding: 28px 14px;
+  border: 1px dashed var(--fi-field-grey-border);
+  border-radius: 10px;
+  background: var(--fi-field-grey);
+  color: var(--fi-text-light);
+  font-size: 12.5px;
+  font-style: italic;
+  text-align: center;
+}
+
+.tiles {
+  margin-top: 14px;
+}
+
+.remarks {
+  margin-top: 16px;
+}
+
+.remarksInput {
+  min-height: 70px;
+}
+
+@media (max-width: 900px) {
+  .bankGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bankRow:nth-last-child(2) {
+    border-bottom: 1px solid var(--fi-line);
+  }
+}
+
+.cellLabel {
+  display: none;
+}
+
+/* Phones: each cost item is a two-column card with column names, as before the redesign. */
+@media (max-width: 700px) {
+  .tableWrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .costTable {
+    display: block;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .costTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .costTable tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .costTable tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px;
+    border: 1px solid var(--fi-line);
+    border-radius: 10px;
+  }
+
+  .costTable td,
+  .costTable .selected td {
+    display: block;
+    min-width: 0;
+    padding: 6px;
+    border-bottom: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .costTable .selected {
+    background: var(--fi-navy-tint);
+  }
+
+  .checkCell {
+    grid-column: 1 / -1;
+  }
+
+  .descCell {
+    max-width: none;
+  }
+
+  .numCell,
+  .numCell .cellInput {
+    text-align: left;
+  }
+
+  .dateCell,
+  .cellInput {
+    min-width: 0;
+  }
+
+  .cellLabel {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--fi-text-light);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+}
+
+/* Text Cancel, as on the mockup and the page before (the shared Button turns "Cancel" into an X). */
+.btnCancel {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 18px;
+  border: 1.5px solid var(--fi-line-strong);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--fi-text-mid);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.btnCancel:hover {
+  border-color: var(--fi-navy);
+  color: var(--fi-navy);
+}

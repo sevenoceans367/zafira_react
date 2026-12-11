@@ -1022,7 +1022,7 @@ async function getBusinessTypes(db) {
 export async function dbGetGroupPaymentLookups({ variant = 'spot', userId } = {}) {
   const pool = requirePool();
   const [vendorRows] = await pool.query(
-    'SELECT NAME, CODE FROM vendor_master WHERE STATUS = 1 AND MCOMPANYID = ? ORDER BY NAME',
+    'SELECT VENDORID, NAME, CODE FROM vendor_master WHERE STATUS = 1 AND MCOMPANYID = ? ORDER BY NAME',
     [COMPANY_ID],
   );
   const [years, businessTypes, canCreate] = await Promise.all([
@@ -1035,6 +1035,8 @@ export async function dbGetGroupPaymentLookups({ variant = 'spot', userId } = {}
     vendors: vendorRows.map((row) => ({
       id: str(row.CODE),
       name: `${row.NAME ?? ''} ( ${row.CODE ?? ''} )`,
+      // Masters > Vendor edit id, for Create Banking Details when the vendor has no bank accounts.
+      vendorId: str(row.VENDORID),
     })),
     currencies: CURRENCY_OPTIONS.map((c) => ({ ...c })),
     years,

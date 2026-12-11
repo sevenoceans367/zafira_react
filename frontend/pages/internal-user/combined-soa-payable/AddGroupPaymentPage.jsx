@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
+import { Button, HeaderFilterControls, LoadingOverlay, useAlert, useConfirm } from '@bainbridge/shared-ui';
 import { groupPaymentsAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
 import {
   createGroupPayment,
   fetchGroupPaymentCostLines,
   fetchGroupPaymentLookups,
 } from '../../../services/combinedSoaPayable.js';
+import PageHeaderActions from '../PageHeaderActions.jsx';
 import GroupPaymentHeading from './GroupPaymentHeading.jsx';
-import { PaymentAttachments, PaymentDetails, PaymentLines, PaymentSelect } from './GroupPaymentFields.jsx';
+import { CostItemsCard, DocumentsCard, PaymentDetailsCard, SelectField } from './AddPaymentSections.jsx';
 import { appendPaymentLines, newRequestKey, paymentFormData, todayDmy, yearOptions } from './groupPaymentForm.js';
-import styles from './AddGroupPaymentPage.module.css';
+import fi from '../ops/OpsVcFreightInvoicePage.module.css';
+import s from './AddPaymentSections.module.css';
 
 const CONTRACT_OPTIONS = [{ id: 'spot', name: 'Spot' }, { id: 'tc', name: 'TC' }];
 
@@ -49,6 +51,8 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const [linesError, setLinesError] = useState('');
   const [lines, setLines] = useState([]);
   const [banking, setBanking] = useState([]);
+  // Filters the shown bank list was loaded for, so a reload in progress never counts as 'no banks'.
+  const [bankingFor, setBankingFor] = useState('');
   const [files, setFiles] = useState([]);
   // Legacy Spot Add (addcombinedpayablesoa.php:679-684) sets Payment, Exchange and invoice dates to today;
   // Legacy TC Add (addcombinedpayablesoa_tc.php) leaves them blank.
@@ -68,17 +72,27 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
   const { vendor, year, businessType } = form;
   const canCreate = lookups?.canCreate === true;
   const filterReady = Boolean(vendor && (isTc ? businessType : year));
+  const filterKey = [variant, vendor, isTc ? businessType : year].join('|');
   const backParams = new URLSearchParams();
   if (isTc) backParams.set('contractType', 'tc');
   if (initialYear && !isTc) backParams.set('year', initialYear);
   const listPath = groupPaymentsAppPath();
   const backPath = listPath + (backParams.size ? '?' + backParams.toString() : '');
 
+  // A vendor without bank accounts cannot be saved (Banking Details is required). As on the
+  // Operational Costs Payment page, offer the vendor's master record in a new tab instead of an empty list.
+  const bankingMissing = filterReady && bankingFor === filterKey && !linesError && banking.length === 0;
+  const vendorId = lookups?.vendors?.find((option) => option.id === vendor)?.vendorId || '';
+  const createBankingHref = bankingMissing
+    ? '/internal-user/vc/masters/vendor' + (vendorId ? '?' + new URLSearchParams({ edit: vendorId, from: 'payment' }) : '')
+    : '';
+
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const changeSource = (field, value) => {
     if (form[field] === value) return;
     setLines([]);
     setBanking([]);
+    setBankingFor('');
     setLinesError('');
     setLoadingLines(false);
     setForm((current) => ({ ...current, [field]: value, bankingId: '' }));
@@ -105,19 +119,23 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
     return () => controller.abort();
   }, [variant, initialYear]);
 
+  // Rebuilt every render; the effects below list its inputs as their deps.
+  const costLineFilters = {
+    contractType: variant,
+    selVendor: vendor,
+    selYear: isTc ? '' : year,
+    businessType: isTc ? businessType : '',
+  };
+
   useEffect(() => {
     if (!canCreate || !filterReady) return undefined;
     const controller = new AbortController();
     setLoadingLines(true);
-    fetchGroupPaymentCostLines({
-      contractType: variant,
-      selVendor: vendor,
-      selYear: isTc ? '' : year,
-      businessType: isTc ? businessType : '',
-    }, controller.signal)
+    fetchGroupPaymentCostLines(costLineFilters, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setBanking(data.banking || []);
+        setBankingFor(filterKey);
         setLines((data.records || []).map((line) => ({ ...line, invoiceDate: line.invoiceDate || defaultDate, selected: false })));
       })
       .catch((err) => {
@@ -128,6 +146,27 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
       });
     return () => controller.abort();
   }, [canCreate, filterReady, variant, vendor, isTc, year, businessType, defaultDate]);
+
+  // Back from adding bank accounts in the other tab: reload only the bank list, keep the ticked items.
+  useEffect(() => {
+    if (!bankingMissing) return undefined;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchGroupPaymentCostLines(costLineFilters, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted && data.banking?.length) setBanking(data.banking);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [bankingMissing, variant, vendor, year, businessType]);
 
   const handleSave = async (event) => {
     event.preventDefault();
@@ -186,59 +225,63 @@ function AddPaymentForm({ variant, initialYear, onVariantChange }) {
     }
   };
 
-  let emptyMessage = 'Select a vendor to see unpaid cost lines.';
-  if (loadingLines) emptyMessage = 'Loading cost lines…';
-  else if (linesError) emptyMessage = 'Cost lines could not be loaded.';
-  else if (filterReady) emptyMessage = 'No unpaid cost lines for the selected vendor and filters.';
-  else if (vendor && isTc) emptyMessage = 'Select a business type to see unpaid cost lines.';
+  let emptyMessage = 'Select a vendor to see unpaid cost items.';
+  if (loadingLines) emptyMessage = 'Loading cost items…';
+  else if (linesError) emptyMessage = 'Cost items could not be loaded.';
+  else if (filterReady) emptyMessage = 'No unpaid cost items for the selected vendor and filters.';
+  else if (vendor && isTc) emptyMessage = 'Select a business type to see unpaid cost items.';
 
   return (
     <>
-      <GroupPaymentHeading title={isTc ? 'Add Payment (TC)' : 'Add Payment'} />
-      <div className={`zafira-page ${styles.page}`} aria-busy={loading || loadingLines || saving}>
+      <GroupPaymentHeading title={isTc ? 'Add Payment (TC)' : 'Add Payment'} icon={null} />
+      <PageHeaderActions deps={[backPath, saving]}>
+        <HeaderFilterControls>
+          <Button variant="secondary" label="Back" to={backPath} disabled={saving} />
+        </HeaderFilterControls>
+      </PageHeaderActions>
+      <div className={`zafira-page ${fi.page}`} aria-busy={loading || loadingLines || saving}>
         <LoadingOverlay active={loading || saving} label={saving ? 'Saving payment…' : 'Loading payment form…'} />
-        <div className={styles.toolbar}><Link to={backPath} className={styles.btnBack}>‹ Back</Link></div>
-        {error || linesError ? <div className={styles.error} role="alert">{error || linesError}</div> : null}
+        {error || linesError ? <div className={fi.error} role="alert">{error || linesError}</div> : null}
         {lookups && !canCreate ? (
-          <div className={styles.error} role="alert">You do not have permission to create group payments.</div>
+          <div className={fi.error} role="alert">You do not have permission to create group payments.</div>
         ) : null}
         {canCreate ? (
-          <form onSubmit={handleSave}>
-            <PaymentDetails
+          <form onSubmit={handleSave} className={fi.page}>
+            <PaymentDetailsCard
               form={form}
               onChange={updateField}
               currencies={lookups.currencies}
               banking={banking}
-              disabled={saving}
               banksDisabled={!filterReady || loadingLines}
+              createBankingHref={createBankingHref}
+              disabled={saving}
             >
-              <PaymentSelect id="gpVendor" label="Vendor" value={vendor} options={lookups.vendors} required disabled={saving} onChange={(value) => changeSource('vendor', value)} />
-              <PaymentSelect id="gpContract" label="Contract Type" value={variant} options={CONTRACT_OPTIONS} disabled={saving} onChange={onVariantChange} />
+              <SelectField id="gpVendor" label="Vendor" value={vendor} options={lookups.vendors} required disabled={saving} onChange={(value) => changeSource('vendor', value)} />
+              <SelectField id="gpContract" label="Contract Type" value={variant} options={CONTRACT_OPTIONS} disabled={saving} onChange={onVariantChange} />
               {isTc ? (
-                <PaymentSelect id="gpBusinessType" label="Business Type" value={businessType} options={lookups.businessTypes} required disabled={saving} onChange={(value) => changeSource('businessType', value)} />
+                <SelectField id="gpBusinessType" label="Business Type" value={businessType} options={lookups.businessTypes} required disabled={saving} onChange={(value) => changeSource('businessType', value)} />
               ) : (
-                <PaymentSelect id="gpYear" label="Year" value={year} options={lookups.years} disabled={saving} onChange={(value) => changeSource('year', value)} />
+                <SelectField id="gpYear" label="Year" value={year} options={lookups.years} disabled={saving} onChange={(value) => changeSource('year', value)} />
               )}
-            </PaymentDetails>
-            <PaymentLines
+            </PaymentDetailsCard>
+            <CostItemsCard
               lines={lines}
               onChange={(key, patch) => setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line))}
               currency={form.exchangeCurrency}
               rate={form.exchangeRate}
-              selecting
               copyHelpers={!isTc}
               disabled={saving}
               emptyMessage={emptyMessage}
             />
-            <PaymentAttachments
+            <DocumentsCard
               remarks={form.remarks}
               onRemarksChange={(value) => updateField('remarks', value)}
               files={files}
               onFilesChange={setFiles}
               disabled={saving}
             />
-            <div className={styles.actionRow}>
-              <Link to={backPath} className={styles.btnBack}>Cancel</Link>
+            <div className={fi.actionRow}>
+              <Link to={backPath} className={s.btnCancel}>Cancel</Link>
               <Button type="submit" label="Save" disabled={saving || loadingLines} />
             </div>
           </form>

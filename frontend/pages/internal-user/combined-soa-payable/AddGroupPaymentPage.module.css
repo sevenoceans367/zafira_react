@@ -10,7 +10,6 @@
   flex-wrap: wrap;
 }
 
-.toolbar,
 .actionRow {
   display: flex;
   align-items: center;
@@ -209,20 +208,6 @@
   min-width: 114px;
 }
 
-.costTable .checkCell {
-  text-align: center;
-}
-
-.checkCell label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.selected {
-  background: #edf4ff;
-}
-
 .numCell {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -383,20 +368,11 @@
     overflow-wrap: anywhere;
   }
 
-  .costTable .checkCell {
-    grid-column: 1 / -1;
-    text-align: left;
-  }
-
   .mobileCellLabel {
     display: block;
     margin-bottom: 3px;
     color: #57626f;
     font-weight: 700;
-  }
-
-  .checkCell .mobileCellLabel {
-    margin: 0;
   }
 
   .costTable input[id^='gpInvoiceDate-'] {

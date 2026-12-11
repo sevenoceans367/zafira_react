@@ -1870,10 +1870,14 @@ export function computeEstimateTotals(form) {
 
   const factors = form._complianceFactors || {};
   const fac = (key) => factors[key] || { co2Fac: 0, penalty: 0, intensity: 0, ghgRate: 0, euaCo2Rate: 0 };
+  // A voyage with no EU-scoped fuel has no Fuel EU penalty. Bainbridge Legacy has no Fuel EU
+  // panel; Zafira Legacy zeroes the penalty fields when none of the EU ETS MT fields is above 0
+  // (internal-user/dryout/addestimate.php:8067-8074). On EU voyages the penalty is unchanged.
+  const hasEts = complianceEts.HSFO > 0 || complianceEts.VLSFO > 0 || complianceEts.LSMGO > 0;
   // Fuel EU penalties and CO2 use bunker MT only when that grade has a Bunkers price.
-  const hsfoPenal = round2(complianceBunker.HSFO * fac('HSFO').penalty);
-  const vlsfoPenal = round2(complianceBunker.VLSFO * fac('VLSFO').penalty);
-  const lsmgoPenal = round2(complianceBunker.LSMGO * fac('LSMGO').penalty);
+  const hsfoPenal = hasEts ? round2(complianceBunker.HSFO * fac('HSFO').penalty) : 0;
+  const vlsfoPenal = hasEts ? round2(complianceBunker.VLSFO * fac('VLSFO').penalty) : 0;
+  const lsmgoPenal = hasEts ? round2(complianceBunker.LSMGO * fac('LSMGO').penalty) : 0;
 
   const co2mt = round2(
     complianceBunker.HSFO * fac('HSFO').co2Fac
@@ -1899,7 +1903,6 @@ export function computeEstimateTotals(form) {
   const dwtQty = num(form.dwtSummer);
   let eeoi = 0;
   let cii = 0;
-  const hasEts = complianceEts.HSFO > 0 || complianceEts.VLSFO > 0 || complianceEts.LSMGO > 0;
   if (hasEts && co2mt > 0 && cargoQuantity > 0 && sailedDist > 0) {
     eeoi = round2((co2mt * 1e6) / (cargoQuantity * sailedDist));
   }

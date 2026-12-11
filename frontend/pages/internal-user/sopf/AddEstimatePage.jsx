@@ -461,11 +461,11 @@ export default function AddEstimatePage() {
 
       {!loading ? (
         <form id={ESTIMATE_FORM_ID} className={isSpot ? styles.spotWorksheetForm : undefined} onSubmit={handleSubmit}>
+          {/* Legacy addcoaestimates.php header: read-only COA ID and COA No. */}
           {coaId && (coaMeta?.coaNo || coaMeta?.coaIdentity) ? (
             <div className={styles.coaMetaRow}>
-              <span className={styles.coaChip}>
-                {`COA No: ${coaMeta.coaNo || coaMeta.coaIdentity}`}
-              </span>
+              {coaMeta.coaIdentity ? <span className={styles.coaChip}>{`COA ID: ${coaMeta.coaIdentity}`}</span> : null}
+              {coaMeta.coaNo ? <span className={styles.coaChip}>{`COA No: ${coaMeta.coaNo}`}</span> : null}
             </div>
           ) : null}
           {periodId && !coaId && periodChipNo ? (

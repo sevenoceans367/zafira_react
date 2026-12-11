@@ -120,9 +120,10 @@ export async function updateEstimateDetail(id, payload, upload = {}, { variant, 
   return { msg: 0 };
 }
 
-export async function searchVessels(query) {
+/** Empty query lists every vessel of options.businessType (Legacy Vessel select); typed query searches. */
+export async function searchVessels(query, options = {}) {
   if (isDbConfigured()) {
-    const result = await dbSearchVessels(query);
+    const result = await dbSearchVessels(query, options);
     // Newer shape: { rows, source, warning }; keep array fallback for safety.
     if (Array.isArray(result)) return { rows: result };
     return result;

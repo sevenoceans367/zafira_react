@@ -145,6 +145,8 @@ export default function CoaFormPage({ mode = 'edit' }) {
   const [form, setForm] = useState(() => emptyForm(searchParams.get('selBType') || '2'));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // The "COA No." box edits the number users see: COA No when the COA has one, else the generated number.
+  const [coaNoField, setCoaNoField] = useState('coaIdentity');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -162,6 +164,7 @@ export default function CoaFormPage({ mode = 'edit' }) {
           const detail = await fetchCoa(coaId);
           if (cancelled) return;
           if (!detail) throw new Error('COA not found.');
+          setCoaNoField(String(detail.coaNo ?? '').trim() ? 'coaNo' : 'coaIdentity');
           setForm({
             ...emptyForm(detail.businessTypeId),
             ...detail,
@@ -217,7 +220,7 @@ export default function CoaFormPage({ mode = 'edit' }) {
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (!form.coaIdentity?.trim()) {
+    if (!form[coaNoField]?.trim()) {
       setError('COA No. is required.');
       return;
     }
@@ -276,8 +279,8 @@ export default function CoaFormPage({ mode = 'edit' }) {
             <Field id="coaIdentity" label="COA No.">
               <input
                 id="coaIdentity"
-                value={form.coaIdentity}
-                onChange={(e) => patch('coaIdentity', e.target.value)}
+                value={form[coaNoField] ?? ''}
+                onChange={(e) => patch(coaNoField, e.target.value)}
               />
             </Field>
             <Field id="coaDate" label="Date">

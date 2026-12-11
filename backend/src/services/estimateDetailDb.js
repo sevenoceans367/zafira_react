@@ -1060,7 +1060,7 @@ function mapEstimateDetail(
     fixtureBroker: master.BROKER != null ? String(master.BROKER) : '',
     coaSpot: master.COA_SPOT != null ? String(master.COA_SPOT) : '',
     coaNumber: master.COA_NUMBER != null ? String(master.COA_NUMBER) : '',
-    coaNumberLabel: master.COA_NUMBER_LABEL ?? '',
+    coaNumberLabel: String(master.COA_NUMBER_LABEL ?? '').trim() || (master.COA_GENERATED_NO ?? ''),
     coaNumberLift: master.COA_NUMBER_LIFT ?? '',
     noOfShipment: master.NO_OF_SHIPMENT
       || (master.COA_TOTAL_SHIPMENTS != null ? String(master.COA_TOTAL_SHIPMENTS) : ''),
@@ -1237,7 +1237,7 @@ export async function dbGetEstimateLookups(estimateType = 2) {
   );
 
   const [coaRows] = await pool.query(
-    `SELECT c.COAID AS id, c.COA_NO AS name, c.TOTAL_SHIPMENTS AS noOfShipment,
+    `SELECT c.COAID AS id, c.COA_NO AS name, c.COA_ID AS generatedNo, c.TOTAL_SHIPMENTS AS noOfShipment,
             c.OWNER AS owner, c.BROKER AS broker,
             (SELECT COUNT(*)
              FROM open_vessel_entry_master o
@@ -1329,7 +1329,8 @@ export async function dbGetEstimateLookups(estimateType = 2) {
       })
       .map((row) => ({
         id: String(row.id),
-        name: row.name ?? '',
+        // COA No, or the generated number when the COA has no COA No.
+        name: String(row.name ?? '').trim() || (row.generatedNo ?? ''),
         noOfShipment: row.noOfShipment != null ? String(row.noOfShipment) : '',
         owner: row.owner != null ? String(row.owner) : '',
         broker: row.broker != null ? String(row.broker) : '',
@@ -1489,6 +1490,7 @@ export async function dbGetEstimateDetail(id) {
             l.CONTACT_PERSON AS CHARTERING_PIC_NAME,
             op.PortName AS OPEN_PORT_NAME,
             cm.COA_NO AS COA_NUMBER_LABEL,
+            cm.COA_ID AS COA_GENERATED_NO,
             cm.TOTAL_SHIPMENTS AS COA_TOTAL_SHIPMENTS
      FROM freight_cost_estimete_master m
      LEFT JOIN vessel_imo_master v ON v.VESSEL_IMO_ID = m.VESSEL_IMO_ID
@@ -2010,11 +2012,35 @@ function normalizeVesselSearchTerm(raw) {
   return term;
 }
 
+const VESSEL_SEARCH_COLUMNS = `VESSEL_IMO_ID, VESSEL_NAME, IMO_NO, DWT, VESSEL_TYPE, VESSEL_TYPE_API,
+              COUNTRY_CODE, FLAG, LOA, GRT_NRT`;
+
 /**
+ * Every vessel the Legacy estimate Vessel <select> lists — PHP getVesselTypeListMemberWise
+ * (includes/functions_internal_user_dryout.inc.php:7686-7693): vessels of the estimate's business
+ * type ordered by VESSEL_NAME, or every vessel when no business type is given. Never calls NavAPI.
+ */
+export async function listEstimateVesselsOn(db, businessType) {
+  const type = String(businessType ?? '').trim();
+  const byType = /^\d+$/.test(type);
+  const [rows] = await db.query(
+    `SELECT ${VESSEL_SEARCH_COLUMNS}
+       FROM vessel_imo_master
+       ${byType ? 'WHERE BUSINESSTYPEID = ?' : ''}
+       ORDER BY VESSEL_NAME`,
+    byType ? [type] : [],
+  );
+  return rows.map((row) => mapDbVesselSearchRow(row, 'From DB'));
+}
+
+/**
+ * Empty query → the full Legacy vessel list (listEstimateVesselsOn).
+ * Typed query → vessel_imo_master search, then the NavAPI fallback.
  * @returns {Promise<{ rows: object[], warning?: string }>}
  */
-export async function dbSearchVessels(query) {
+export async function dbSearchVessels(query, { businessType } = {}, db = getPool()) {
   const term = normalizeVesselSearchTerm(query);
+  if (!term) return { rows: await listEstimateVesselsOn(db, businessType), source: 'db' };
   if (term.length < 2) return { rows: [] };
 
   // Temporary testing flag: skip vessel_imo_master and always query NavAPI.
@@ -2022,11 +2048,9 @@ export async function dbSearchVessels(query) {
   const skipLocalDb = navApiOnly === '1' || navApiOnly === 'true' || navApiOnly === 'yes';
 
   if (!skipLocalDb) {
-    const pool = getPool();
     const like = `%${term}%`;
-    const [rows] = await pool.query(
-      `SELECT VESSEL_IMO_ID, VESSEL_NAME, IMO_NO, DWT, VESSEL_TYPE, VESSEL_TYPE_API,
-              COUNTRY_CODE, FLAG, LOA, GRT_NRT
+    const [rows] = await db.query(
+      `SELECT ${VESSEL_SEARCH_COLUMNS}
        FROM vessel_imo_master
        WHERE VESSEL_NAME LIKE ? OR IMO_NO LIKE ?
        ORDER BY VESSEL_NAME
@@ -2713,6 +2737,14 @@ async function saveCoaVoyageLink(connection, fcaId, coaId, payload, { userId, co
     userId: userId || appContext.userId,
     operatorId: String(operator.LOGINID),
   });
+}
+
+/**
+ * Running COAs › Shipment Details › Send to Ops on a saved draft voyage: the same steps as
+ * the form's "Send to Ops", without saving the form again. The caller holds the voyage row lock.
+ */
+export async function sendSavedCoaVoyageToOps(connection, fcaId, coaId, operatorId, { comId } = {}) {
+  await saveCoaVoyageLink(connection, fcaId, coaId, { coaSendToOps: true, operatorId }, { comId });
 }
 
 /**

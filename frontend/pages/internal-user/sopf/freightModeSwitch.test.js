@@ -47,6 +47,8 @@ function form(overrides = {}) {
 
 // Saved estimates whose stored freight matches their inputs. Expected values were taken
 // from the calc before this change; opening these must give the same numbers.
+// Revenue is Legacy txtRevenue (freight − address commission); profitLoss still deducts
+// brokerage once, so it is the same as before Revenue stopped netting brokerage.
 const savedLumpsum = () => form({
   lumpsum: '100000', lumpsumQty: '10000', freightGross: '100000', cargoQuantity: '10000',
 });
@@ -165,7 +167,7 @@ describe('saved consistent estimates calculate as before', () => {
       cargoQuantity: '10000',
       addressCommAmt: '2500.00',
       brokerageAmt: '1250.00',
-      revenue: '96250',
+      revenue: '97500',
       profitLoss: '96250',
     });
     assert.deepEqual(totals(calc(first)), totals(first));
@@ -178,7 +180,7 @@ describe('saved consistent estimates calculate as before', () => {
       cargoQuantity: '22000',
       addressCommAmt: '9843.75',
       brokerageAmt: '4921.88',
-      revenue: '378984.37',
+      revenue: '383906.25',
       profitLoss: '378984.37',
     });
     assert.deepEqual(totals(calc(first)), totals(first));
@@ -191,7 +193,7 @@ describe('saved consistent estimates calculate as before', () => {
       cargoQuantity: '5500',
       addressCommAmt: '3750.00',
       brokerageAmt: '1875.00',
-      revenue: '151875',
+      revenue: '153750',
       profitLoss: '151875',
     });
     assert.deepEqual(totals(calc(first)), totals(first));
@@ -203,7 +205,7 @@ describe('saved consistent estimates calculate as before', () => {
         estimateType: 1, gasMarket: '2', gasLumsum: '400000', lumpsum: '400000', cargoQuantity: '10000', freightGross: '400000',
       }))),
       {
-        freightGross: '400000', cargoQuantity: '10000', addressCommAmt: '10000.00', brokerageAmt: '5000.00', revenue: '385000', profitLoss: '385000',
+        freightGross: '400000', cargoQuantity: '10000', addressCommAmt: '10000.00', brokerageAmt: '5000.00', revenue: '390000', profitLoss: '385000',
       },
     );
     assert.deepEqual(
@@ -211,7 +213,7 @@ describe('saved consistent estimates calculate as before', () => {
         estimateType: 1, gasMarket: '1', gasBaseRate: '25', cargoQuantity: '10000', freightGross: '250000',
       }))),
       {
-        freightGross: '250000', cargoQuantity: '10000', addressCommAmt: '6250.00', brokerageAmt: '3125.00', revenue: '240625', profitLoss: '240625',
+        freightGross: '250000', cargoQuantity: '10000', addressCommAmt: '6250.00', brokerageAmt: '3125.00', revenue: '243750', profitLoss: '240625',
       },
     );
     assert.deepEqual(
@@ -219,7 +221,7 @@ describe('saved consistent estimates calculate as before', () => {
         estimateType: 3, dryMarket: '1', marketRate: '23.4', tankerFreightRate: '23.4', cargoQuantity: '32000', dfQty: '1000', freightGross: '772200',
       }))),
       {
-        freightGross: '772200', cargoQuantity: '32000', addressCommAmt: '19305.00', brokerageAmt: '9652.50', revenue: '743242.5', profitLoss: '743242.5',
+        freightGross: '772200', cargoQuantity: '32000', addressCommAmt: '19305.00', brokerageAmt: '9652.50', revenue: '752895', profitLoss: '743242.5',
       },
     );
     assert.deepEqual(
@@ -227,7 +229,7 @@ describe('saved consistent estimates calculate as before', () => {
         estimateType: 3, dryMarket: '2', lumpsum: '600000', cargoQuantity: '50000', freightGross: '600000',
       }))),
       {
-        freightGross: '600000', cargoQuantity: '50000', addressCommAmt: '15000.00', brokerageAmt: '7500.00', revenue: '577500', profitLoss: '577500',
+        freightGross: '600000', cargoQuantity: '50000', addressCommAmt: '15000.00', brokerageAmt: '7500.00', revenue: '585000', profitLoss: '577500',
       },
     );
   });

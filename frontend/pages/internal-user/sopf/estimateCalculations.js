@@ -1579,12 +1579,19 @@ export function computeEstimateTotals(form) {
    * DO total (SBG match): secaDays×S rate + (totalDays−secaDays)×NS rate
    * ETS FO VLSFO: nonSecaDays×NS rate × EU% (overwrites SECA FO ETS)
    * ETS DO LSMGO: secaDays × NS DO rate × EU% (NON-SECA DO ETS path is commented out in PHP)
+   *
+   * Rounding (Bainbridge dryout/addcoaestimates.php:3977, 4243, 4534, 4817; addestimate.php:4100,
+   * 4366, 4657, 4940): each bunker row keeps its SECA qty (SECA sea days + in-port at SECA-ticked
+   * ports) and its NON-SECA qty apart, rounds each with toFixed(2), and only then adds them and
+   * multiplies by price (getBunkerCalculation, addcoaestimates.php:3441-3487).
    */
   const computeFromConsumption = () => {
     const rows = (form.consumptionRows || []).filter((r) => r.bunkerGradeId);
     if (!rows.length || !legsWithDemurrage.length) return null;
     const totals = { HSFO: 0, VLSFO: 0, LSMGO: 0, 'HSFO+SCRUBBER': 0 };
     const ets = { HSFO: 0, VLSFO: 0, LSMGO: 0, 'HSFO+SCRUBBER': 0 };
+    // One Legacy SECA / NON-SECA bunker row per FO|DO + grade.
+    const legacyRows = new Map();
     let any = false;
 
     for (const cons of rows) {
@@ -1592,7 +1599,8 @@ export function computeEstimateTotals(form) {
       const key = classify(cons.bunkerGradeId);
       if (!key) continue;
       const identify = String(cons.identify || 'FO').toUpperCase();
-      let total = 0;
+      let secaQty = 0;
+      let nonSecaQty = 0;
       let etsQty = 0;
 
       for (const leg of legsWithDemurrage) {
@@ -1611,14 +1619,16 @@ export function computeEstimateTotals(form) {
         if (identify === 'FO') {
           // PHP NON-SECA FO qty when selNSBG matches bunker name
           if (gradeMatches(nsGrade, key, gradeName)) {
-            total += (nonSecaDays * nonSecaRate) + (secaDaysVal * secaRate);
+            nonSecaQty += nonSecaDays * nonSecaRate;
+            secaQty += secaDaysVal * secaRate;
             // getEuConsp NON-SECA FO: nonSecaDays × NS rate × EU%
             etsQty += nonSecaDays * nonSecaRate * euPct;
             any = true;
           }
         } else if (gradeMatches(sGrade, key, gradeName)) {
           // PHP NON-SECA DO qty when selSBG matches
-          total += (secaDaysVal * secaRate) + (nonSecaDays * nonSecaRate);
+          secaQty += secaDaysVal * secaRate;
+          nonSecaQty += nonSecaDays * nonSecaRate;
           // getEuConsp SECA DO: secaDays × DO NON-SECA rate × EU%
           etsQty += secaDaysVal * nonSecaRate * euPct;
           any = true;
@@ -1641,9 +1651,11 @@ export function computeEstimateTotals(form) {
             lpSeca: leg.chkLpSeca,
             port: 'lp',
           });
-          total += lw * rates.working + li * rates.idle;
+          const qty = lw * rates.working + li * rates.idle;
+          if (leg.chkLpSeca) secaQty += qty;
+          else nonSecaQty += qty;
           if (leg.chkLpSeca || identify === 'FO') {
-            etsQty += (lw * rates.working + li * rates.idle) * lpEu;
+            etsQty += qty * lpEu;
           }
           any = true;
         }
@@ -1652,9 +1664,11 @@ export function computeEstimateTotals(form) {
             dpSeca: leg.chkDpSeca,
             port: 'dp',
           });
-          total += dw * rates.working + di * rates.idle;
+          const qty = dw * rates.working + di * rates.idle;
+          if (leg.chkDpSeca) secaQty += qty;
+          else nonSecaQty += qty;
           if (leg.chkDpSeca || identify === 'FO') {
-            etsQty += (dw * rates.working + di * rates.idle) * dpEu;
+            etsQty += qty * dpEu;
           }
           any = true;
         }
@@ -1663,16 +1677,24 @@ export function computeEstimateTotals(form) {
             tpSeca: leg.chkTpSeca,
             port: 'tp',
           });
-          total += ti * rates.idle;
+          if (leg.chkTpSeca) secaQty += ti * rates.idle;
+          else nonSecaQty += ti * rates.idle;
           any = true;
         }
       }
 
-      totals[key] = (totals[key] || 0) + total;
+      const rowKey = `${identify === 'FO' ? 'FO' : 'DO'}|${cons.bunkerGradeId}`;
+      const legacyRow = legacyRows.get(rowKey) || { key, seca: 0, nonSeca: 0 };
+      legacyRow.seca += secaQty;
+      legacyRow.nonSeca += nonSecaQty;
+      legacyRows.set(rowKey, legacyRow);
       ets[key] = (ets[key] || 0) + etsQty;
     }
 
     if (!any) return null;
+    for (const { key, seca, nonSeca } of legacyRows.values()) {
+      totals[key] = (totals[key] || 0) + round2(seca) + round2(nonSeca);
+    }
     const bunkerMt = { HSFO: 0, VLSFO: 0, LSMGO: 0 };
     const etsMt = { HSFO: 0, VLSFO: 0, LSMGO: 0 };
     // Fold scrubber into HSFO bunker results display (PHP has separate fields for scrubber in some UIs)
@@ -1887,10 +1909,9 @@ export function computeEstimateTotals(form) {
 
   const totalCarbonCost = round2(euaCo2Usd + hsfoPenal + vlsfoPenal + lsmgoPenal);
 
-  // Ops display (PHP): ORC + brokerage + vessel daily ops + demurrage commission.
-  // Brokerage still appears here so Operational Expenses is not blank when only
-  // freight commissions are set — but it is already deducted in Final Net Freight,
-  // so P&L / VC-In totals use ops excluding brokerage (see below).
+  // Ops (PHP txtTotalOperationalCost = ORC + txtBrComm, Bainbridge dryout/addcoaestimates.php:5749,
+  // addestimate.php:5872): ORC + brokerage + vessel daily ops + demurrage commission.
+  // P&L / TCE subtract brokerage once, through revenueNetOfBrokerage below.
   let operationalExpenses = round2(
     totalOrcCost + brokerageAmt + vesselDailyOpsAmt + demurrageBrokerAmt,
   );
@@ -1915,21 +1936,27 @@ export function computeEstimateTotals(form) {
       : (storedSecaExpense > 0
         ? storedSecaExpense
         : round2(num(form.bunkerResultsCost) || num(form.totalBunkerCost) || 0)));
-  // Final Net Freight = gross − address commission − brokerage + other income
-  const revenue = round2((freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome);
-  // Exclude freight brokerage from ops here — already in revenue — so it is not double-counted
+  // Revenue (Final Net Freight) = PHP txtRevenue: gross − address commission + other income.
+  // Brokerage is not deducted here; it sits in Operational Expenses
+  // (Bainbridge dryout/addcoaestimates.php:5534-5557, addestimate.php:5657-5680).
+  const revenue = round2((freightGross - addressCommAmt) + totalOtherIncome);
+  // Earnings below keep their existing arithmetic: brokerage comes off freight here and
+  // out of ops above, so it is counted once (same totals as PHP revenue − ops − port − bunker).
+  const revenueNetOfBrokerage = round2(
+    (freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome,
+  );
   const totalExpensesOpsPortBunker = round2(
     opsExFreightBrokerage + totalPortCost + bunkerExpenseTotal,
   );
   // Voyage Earnings (UI / PHP costbeforebamarage): subtracts hireage CVE only, NOT full hire
   //   revenue − ops − port − bunker − hireageCVE + demurrage
   const voyageEarnings = round2(
-    revenue - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
+    revenueNetOfBrokerage - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
   );
   // Internal voyage_earning for TCE / P&L (PHP txtGTTLVoyageEarnings):
   //   revenue − ops − port − bunker − finalHireage + ilohc
   const voyageEarningForTce = round2(
-    revenue - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
+    revenueNetOfBrokerage - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
   );
   // pl = voyage_earning + demurrage; nettDailyTce = pl / max(totalDays, 1)
   const profitLoss = round2(voyageEarningForTce + demurrageRevenue);

@@ -1,5 +1,10 @@
 import React, { useId } from 'react';
-import { ConfirmDialog, Field, Select } from '@bainbridge/shared-ui';
+import { CardSelect, ConfirmDialog, Field } from '@bainbridge/shared-ui';
+import styles from './CoaOperatorDialog.module.css';
+
+const EMPTY_OPTION = { id: '', name: '---Select from list---' };
+// ConfirmDialog's overlay is at 40000; the menu must open above it.
+const MENU_Z_INDEX = 40010;
 
 export const COA_OPERATOR_REQUIRED_MESSAGE = 'Please select operator before send to ops.';
 
@@ -39,17 +44,19 @@ export default function CoaOperatorDialog({
       onCancel={onClose}
     >
       <Field id={selectId} label={label}>
-        <Select
-          id={selectId}
-          value={value}
-          disabled={busy}
-          onChange={(event) => onChange?.(event.target.value)}
-        >
-          <option value="">---Select from list---</option>
-          {operators.map((option) => (
-            <option key={option.id} value={option.id}>{option.name}</option>
-          ))}
-        </Select>
+        <div className={styles.select}>
+          <CardSelect
+            id={selectId}
+            value={value}
+            disabled={busy}
+            options={[EMPTY_OPTION, ...operators]}
+            placeholder={EMPTY_OPTION.name}
+            ariaLabel={label}
+            align="start"
+            menuZIndex={MENU_Z_INDEX}
+            onChange={(next) => onChange?.(next)}
+          />
+        </div>
       </Field>
     </ConfirmDialog>
   );

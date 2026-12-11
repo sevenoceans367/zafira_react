@@ -34,10 +34,14 @@ import {
   deleteCoaVoyage,
   fetchCoaNominations,
   fetchRunningCoas,
+  sendCoaVoyageToOps,
 } from '../../../services/coas.js';
+import CoaOperatorDialog from '../sopf/CoaOperatorDialog.jsx';
+import useCoaOperatorAssignment from '../sopf/useCoaOperatorAssignment.js';
 import SopfPagination from '../sopf/SopfPagination.jsx';
 import ScrollableTable, { DEFAULT_PAGE_SIZE } from '../sopf/ScrollableTable.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
+import { coaDisplayNo } from './coaDisplayNo.js';
 import styles from './RunningCoasPage.module.css';
 
 const FETCH_PAGE_SIZE = 200;
@@ -166,6 +170,16 @@ function PlusIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function SendToOpsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h8" />
+      <path d="m12.5 8 4 4-4 4" />
     </svg>
   );
 }
@@ -351,7 +365,7 @@ export default function RunningCoasListPage() {
   const handleCancel = async (row) => {
     const ok = await confirm({
       title: 'Cancel COA',
-      message: `Cancel ${row.coaIdentity || row.coaNo}? This cannot be undone.`,
+      message: `Cancel ${coaDisplayNo(row)}? This cannot be undone.`,
       confirmLabel: 'Cancel COA',
     });
     if (!ok) return;
@@ -438,6 +452,32 @@ export default function RunningCoasListPage() {
     } catch (err) {
       await alert({ title: 'Error', message: err.message || 'Failed to delete voyage.', confirmLabel: 'OK' });
     }
+  };
+
+  // Shipment Details › Send to Ops on a draft voyage: pick the operator, then send (same as the voyage form).
+  const sendVoyageRef = useRef(null);
+  const [sendingVoyage, setSendingVoyage] = useState(false);
+  const operatorAssignment = useCoaOperatorAssignment(async (operatorId) => {
+    const target = sendVoyageRef.current;
+    if (!target) return;
+    setSendingVoyage(true);
+    try {
+      await sendCoaVoyageToOps(target.coaId, target.fcaId, operatorId);
+      const data = await fetchCoaNominations(target.coaId, { selBType: businessType });
+      setModal((current) => (current && String(current.coaId) === String(target.coaId)
+        ? { ...current, voyages: data.voyages || [], relets: data.relets || [] }
+        : current));
+      setSendingVoyage(false);
+      load();
+    } catch (err) {
+      setSendingVoyage(false);
+      await alert({ title: 'Error', message: err.message || 'Failed to send voyage to Ops.', confirmLabel: 'OK' });
+    }
+  });
+  const handleSendVoyageToOps = (row) => {
+    if (!modal?.coaId) return;
+    sendVoyageRef.current = { coaId: modal.coaId, fcaId: row.fcaId };
+    operatorAssignment.openDialog();
   };
 
   // Re-open Link Spot/Relet after returning from COA Add Estimate
@@ -768,8 +808,7 @@ export default function RunningCoasListPage() {
                                   <div className={styles.vesselType}>{liveValue(row.vesselType)}</div>
                                 </td>
                                 <td>
-                                  <div className={styles.vesselName}>{liveValue(row.coaIdentity)}</div>
-                                  <div className={styles.vesselType}>{liveValue(row.coaNo)}</div>
+                                  <div className={styles.vesselName}>{liveValue(coaDisplayNo(row))}</div>
                                 </td>
                                 <td>{liveValue(row.voyageNo)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
@@ -795,6 +834,13 @@ export default function RunningCoasListPage() {
                                     </Link>
                                   ) : (
                                     <div className={styles.voyageDraftActions}>
+                                      <EditIconButton
+                                        className={styles.sendOpsBtn}
+                                        title="Send to Ops"
+                                        onClick={() => handleSendVoyageToOps(row)}
+                                      >
+                                        <SendToOpsIcon />
+                                      </EditIconButton>
                                       <EditIconButton
                                         as={Link}
                                         to={coaVoyageHref('updateestimate', row, modal.coaId)}
@@ -927,6 +973,7 @@ export default function RunningCoasListPage() {
           </div>,
           document.body,
         ) : null}
+        <CoaOperatorDialog {...operatorAssignment.dialogProps} busy={sendingVoyage} />
       </div>
     </>
   );

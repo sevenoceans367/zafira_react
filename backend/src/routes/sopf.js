@@ -57,7 +57,7 @@ router.get('/estimate_list', async (req, res) => {
 
 router.get('/vessels/search', async (req, res) => {
   try {
-    const result = await searchVessels(req.query.q);
+    const result = await searchVessels(req.query.q, { businessType: req.query.businessType });
     if (Array.isArray(result)) {
       res.json({ rows: result });
       return;

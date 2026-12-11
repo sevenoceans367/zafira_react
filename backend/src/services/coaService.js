@@ -21,6 +21,7 @@ import {
   dbNextCargoReletNo,
   dbSaveMonthlyRemarks,
   dbSendCargoReletToOps,
+  dbSendCoaVoyageToOps,
   dbUpdateCargoRelet,
   dbUpdateCoa,
 } from './coaDb.js';
@@ -288,6 +289,11 @@ export async function listCoaOperators() {
 export async function deleteCoaVoyage(coaId, fcaId) {
   if (!isDbConfigured()) return { msg: 2 };
   return dbDeleteCoaVoyage(coaId, fcaId);
+}
+
+export async function sendCoaVoyageToOps(coaId, fcaId, operatorId) {
+  if (!isDbConfigured()) return { msg: 0, id: String(fcaId), sentToOps: true };
+  return dbSendCoaVoyageToOps(coaId, fcaId, operatorId);
 }
 
 export async function listCargoRelets(params) {

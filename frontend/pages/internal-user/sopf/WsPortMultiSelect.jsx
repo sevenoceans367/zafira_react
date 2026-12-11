@@ -80,6 +80,7 @@ export default function WsPortMultiSelect({
         clearable={false}
         placeholder={placeholder}
         searchPorts={searchPorts}
+        listOnFocus
         onChange={addPort}
       />
     </div>

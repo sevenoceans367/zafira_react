@@ -1029,6 +1029,7 @@ export default function EstimateDetailSections({
                           value={leg.fromPortId}
                           label={leg.fromPortName}
                           searchPorts={searchEstimatePorts}
+                          listOnFocus
                           onChange={(portId, portName) => {
                             updateRow('portLegs', leg.id, {
                               fromPortId: portId,
@@ -1155,6 +1156,7 @@ export default function EstimateDetailSections({
                           value={leg.toPortId}
                           label={leg.toPortName}
                           searchPorts={searchEstimatePorts}
+                          listOnFocus
                           onChange={(portId, portName) => {
                             updateRow('portLegs', leg.id, {
                               toPortId: portId,

@@ -47,6 +47,27 @@ function agingDateSql(range, column) {
   return { sql: '', params: [] };
 }
 
+/**
+ * Aging Receivables: Generic Finances invoices for a contract type (options.php l.30435-30487).
+ * Legacy filters the day window on a DATE column that generic_invoice_master does not have, so its
+ * query fails and the rows are skipped. Filter on INVOICE_DATE, the invoice date the report shows.
+ */
+export function genericFinanceAgingQuery({ spotCoa, selBType, vendor, range }) {
+  const params = [spotCoa];
+  let sql = `SELECT INVOICEID, VENDOR, AMOUNT_DESC, INVOICE_NO, INVOICE_DATE, NET_PAYABLE, P_AMT, P_DATE, STATUS
+             FROM generic_invoice_master WHERE CONTRACT_TYPE = ?`;
+  if (selBType) {
+    sql += ' AND BUSINESSTYPEID = ?';
+    params.push(selBType);
+  }
+  if (vendor) {
+    sql += ' AND VENDOR = ?';
+    params.push(vendor);
+  }
+  const date = agingDateSql(range, 'INVOICE_DATE');
+  return { sql: sql + date.sql, params: [...params, ...date.params] };
+}
+
 /** PHP strtotime of a DATE/DATETIME value (Date or 'Y-m-d[ H:i:s]' / 'd-m-Y'); null for blank/zero/1970. */
 export function legacyTimestamp(value) {
   if (value == null || value === '') return null;
@@ -488,18 +509,8 @@ export async function dbAgingReceivablesReport(filters = {}, now = new Date()) {
   }
 
   // l.30435-30487: Generic Finances invoices for the selected contract / business type (USD)
-  const genericDate = agingDateSql(range, 'DATE');
-  const genericParams = [spotCoa];
-  let genericSql = `SELECT INVOICEID, VENDOR, AMOUNT_DESC, INVOICE_NO, INVOICE_DATE, NET_PAYABLE, P_AMT, P_DATE, STATUS
-                    FROM generic_invoice_master WHERE CONTRACT_TYPE = ?`;
-  if (selBType) {
-    genericSql += ' AND BUSINESSTYPEID = ?';
-    genericParams.push(selBType);
-  }
-  const [generics] = await pool.query(
-    genericSql + vendorSql + genericDate.sql,
-    [...genericParams, ...vendorParams, ...genericDate.params],
-  );
+  const genericQuery = genericFinanceAgingQuery({ spotCoa, selBType, vendor, range });
+  const [generics] = await pool.query(genericQuery.sql, genericQuery.params);
   const genericLabel = { 1: 'SPOT', 2: 'COA', 3: 'TC', 4: 'POOL' }[spotCoa] || '';
   for (const inv of generics) {
     if (!inv.VENDOR) continue;

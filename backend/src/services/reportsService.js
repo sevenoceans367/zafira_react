@@ -74,10 +74,10 @@ const MOCK_META = {
   vessels: [],
   daySelections: [
     { id: '1', name: 'All' },
-    { id: '2', name: '0 - 30 Days' },
-    { id: '3', name: '30 - 60 Days' },
-    { id: '4', name: '60 - 90 Days' },
-    { id: '5', name: '> 90 Days' },
+    { id: '2', name: 'less than 30 days' },
+    { id: '3', name: '31-60 days' },
+    { id: '4', name: '61-90 days' },
+    { id: '5', name: 'above 90 days' },
   ],
   spotCoaTcOptions: [
     { id: '1', name: 'Spot' },

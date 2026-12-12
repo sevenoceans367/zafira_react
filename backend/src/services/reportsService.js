@@ -47,6 +47,7 @@ import {
   dbShipmentRegisterReport,
 } from './reportsAccountsDb.js';
 import { dbVesselYearlyPerformance } from './reportsGraphicalDb.js';
+import { dailyPositionsSampleReport, isDailyPositionsSampleEnabled } from './dailyPositionsSample.js';
 
 const MOCK_META = {
   businessTypes: [
@@ -829,6 +830,10 @@ export async function getReport(reportId, filters = {}) {
     const error = new Error(`Unknown report: ${id}`);
     error.status = 404;
     throw error;
+  }
+
+  if (id === 'daily-position-report' && isDailyPositionsSampleEnabled()) {
+    return dailyPositionsSampleReport(filters);
   }
 
   if (!isDbConfigured()) {

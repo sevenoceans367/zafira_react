@@ -76,7 +76,7 @@ export default function CombinedSoaPayableHeaderActions({
           ref={searchRef}
           value={search}
           onChange={onSearchChange}
-          placeholder="Search SOA No., vendor, PIC…"
+          placeholder="SOA, voyage, vendor, PIC"
         />
         <div className={styles.typeSelectWrap}>
           <span

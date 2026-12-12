@@ -252,14 +252,13 @@ export default function TankerFreightModeSection({
     }
     return options.map((v) => ({ id: String(v.code || v.id || ''), name: v.name }));
   };
-  const isCoaSpot = String(form.coaSpot || '') === '2';
-  const tankType = isCoaSpot ? '1' : String(form.tankType || '1');
-  const chkLumpsum = isCoaSpot ? true : (form.chkLumpsum != null ? !!form.chkLumpsum : true);
+  // COA voyages use the same choices as Spot: Legacy addcoaestimates.php keeps rdoTankType
+  // (Single / Distributed) and ChkLumpsum open.
+  const tankType = String(form.tankType || '1');
+  const chkLumpsum = form.chkLumpsum != null ? !!form.chkLumpsum : true;
   const isSingle = tankType === '1';
   const isDistributed = tankType === '2';
-  // Spot voyage inside COA: only Single Lift + Lump Sum.
-  const cargoTypeLocked = isCoaSpot;
-  const calcMethodLocked = isCoaSpot || isDistributed;
+  const calcMethodLocked = isDistributed;
 
   const updateTankerWsRow = (id, patch) => {
     const cleanPatch = sanitizeEstimatePatch(patch);
@@ -308,7 +307,6 @@ export default function TankerFreightModeSection({
   };
 
   const setCargoType = (nextType) => {
-    if (isCoaSpot) return;
     if (nextType === '2') {
       applyPatch({ tankType: '2', chkLumpsum: false });
       return;
@@ -317,7 +315,6 @@ export default function TankerFreightModeSection({
   };
 
   const setCalculationMethod = (method) => {
-    if (isCoaSpot) return;
     handleChkLumpsumChange(method === 'lumpsum');
   };
 
@@ -329,13 +326,12 @@ export default function TankerFreightModeSection({
       <div className={`${styles.tankerModeControls} ${styles.tankerModeControlsInline}`}>
         <div className={styles.tankerModeRow}>
           <span className={styles.tankerModeLabel}>1. Cargo Type</span>
-          <div className={`${styles.segmented} ${cargoTypeLocked ? styles.segmentedDisabled : ''}`.trim()} role="group" aria-label="Cargo type">
+          <div className={styles.segmented} role="group" aria-label="Cargo type">
             <button
               type="button"
               className={`${styles.segmentedBtn} ${isSingle ? styles.segmentedBtnActive : ''}`}
-              disabled={readOnly || cargoTypeLocked}
+              disabled={readOnly}
               aria-pressed={isSingle}
-              title={cargoTypeLocked ? 'Spot voyage inside COA uses Single Lift only' : undefined}
               onClick={() => setCargoType('1')}
             >
               Single Lift
@@ -343,9 +339,8 @@ export default function TankerFreightModeSection({
             <button
               type="button"
               className={`${styles.segmentedBtn} ${isDistributed ? styles.segmentedBtnActive : ''}`}
-              disabled={readOnly || cargoTypeLocked}
+              disabled={readOnly}
               aria-pressed={isDistributed}
-              title={cargoTypeLocked ? 'Spot voyage inside COA uses Single Lift only' : undefined}
               onClick={() => setCargoType('2')}
             >
               Multiple
@@ -360,11 +355,7 @@ export default function TankerFreightModeSection({
               type="button"
               className={`${styles.segmentedBtn} ${!isDistributed && chkLumpsum ? styles.segmentedBtnActive : ''}`.trim()}
               disabled={readOnly || calcMethodLocked}
-              title={
-                isCoaSpot
-                  ? 'Spot voyage inside COA uses Lump Sum only'
-                  : (isDistributed ? 'Calculation method is only available for Single cargo type' : undefined)
-              }
+              title={isDistributed ? 'Calculation method is only available for Single cargo type' : undefined}
               aria-pressed={!isDistributed && chkLumpsum}
               onClick={() => setCalculationMethod('lumpsum')}
             >
@@ -374,11 +365,7 @@ export default function TankerFreightModeSection({
               type="button"
               className={`${styles.segmentedBtn} ${!isDistributed && !chkLumpsum ? styles.segmentedBtnActive : ''}`.trim()}
               disabled={readOnly || calcMethodLocked}
-              title={
-                isCoaSpot
-                  ? 'Spot voyage inside COA uses Lump Sum only'
-                  : (isDistributed ? 'Calculation method is only available for Single cargo type' : undefined)
-              }
+              title={isDistributed ? 'Calculation method is only available for Single cargo type' : undefined}
               aria-pressed={!isDistributed && !chkLumpsum}
               onClick={() => setCalculationMethod('worldscale')}
             >

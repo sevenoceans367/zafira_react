@@ -1151,6 +1151,9 @@ const COST_SHEET_SLAVE_TABLES = [
   'freight_cost_estimete_slave16',
   'freight_cost_estimete_slave17',
   'freight_cost_estimete_slave18',
+  // Additional Bunker Consumption and Profit Sharing (Zafira Legacy cost_sheet_tci.php:2832, :4000).
+  'freight_cost_estimete_slave19',
+  'freight_cost_estimete_slave20',
 ];
 
 async function getInsertableColumns(connection, tableName) {
@@ -1185,7 +1188,7 @@ async function copyEstimateSlaveRows(connection, tableName, sourceId, targetId) 
  * PHP updateTCICostSheetDetails creates the SHEET_NO estimate on first save.
  * React opens Update Estimate by FCAID, so seed that row on first open.
  */
-async function ensureCostSheetEstimate(pool, comId, costSheetId) {
+export async function ensureCostSheetEstimate(pool, comId, costSheetId, { create = true } = {}) {
   const [[existing]] = await pool.query(
     `SELECT FCAID, ESTIMATE_TYPE, FINAL_STATUS, VOYAGE_NO
      FROM freight_cost_estimete_master
@@ -1209,6 +1212,16 @@ async function ensureCostSheetEstimate(pool, comId, costSheetId) {
     const error = new Error('Cost sheet estimate not found for this Voyage Worksheet entry.');
     error.status = 404;
     throw error;
+  }
+  // View mode never writes: show the estimate a first open would copy (Legacy creates it on first save).
+  if (!create) {
+    return {
+      FCAID: source.FCAID,
+      ESTIMATE_TYPE: source.ESTIMATE_TYPE,
+      FINAL_STATUS: 0,
+      VOYAGE_NO: source.VOYAGE_NO,
+      PREVIEW: true,
+    };
   }
 
   const connection = await pool.getConnection();
@@ -1285,7 +1298,7 @@ async function ensureCostSheetEstimate(pool, comId, costSheetId) {
 }
 
 /** PHP getTCICostSheetID + sheet name — open updatecost_sheet_tci. */
-export async function dbGetOpsVcCostSheet(comId, costSheetId) {
+export async function dbGetOpsVcCostSheet(comId, costSheetId, { view = false } = {}) {
   const pool = getPool();
   const safeComId = Number(comId);
   const safeSheetId = Number(costSheetId);
@@ -1308,7 +1321,7 @@ export async function dbGetOpsVcCostSheet(comId, costSheetId) {
     throw error;
   }
 
-  const estimate = await ensureCostSheetEstimate(pool, safeComId, safeSheetId);
+  const estimate = await ensureCostSheetEstimate(pool, safeComId, safeSheetId, { create: !view });
 
   return {
     comId: safeComId,
@@ -1318,6 +1331,8 @@ export async function dbGetOpsVcCostSheet(comId, costSheetId) {
     estimateType: estimate.ESTIMATE_TYPE != null ? String(estimate.ESTIMATE_TYPE) : '2',
     voyageNo: estimate.VOYAGE_NO || '',
     finalStatus: Number(estimate.FINAL_STATUS || 0),
+    // fcaId is the source estimate, not this sheet's: the page must stay read-only.
+    previewOnly: Boolean(estimate.PREVIEW),
   };
 }
 

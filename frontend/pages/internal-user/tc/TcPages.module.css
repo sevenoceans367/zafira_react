@@ -9,6 +9,13 @@
   padding-bottom: 0;
 }
 
+/* TC Ops worksheet only (.wsPage; the TC Recap also uses .worksheetPage): the Off Hire "dd-mm-yyyy HH:MM" hint fits
+   the column (it was cut to "HH:M"). */
+.wsPage .offhireItem input[placeholder^='dd-mm-yyyy'] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 .worksheetForm {
   display: flex;
   flex: 1;
@@ -264,9 +271,34 @@
 .field textarea[readonly],
 .field input:disabled,
 .field select:disabled,
-.field textarea:disabled {
+.field textarea:disabled,
+.fgCell input:disabled,
+.fgCell select:disabled,
+.fgCell textarea:disabled {
   background: #f1f2f4 !important;
   color: #5b6472 !important;
+}
+
+/* A read-only field stays read-only when clicked: no focus ring, no text cursor. The text can still be selected. */
+.inputReadonly:focus,
+.field input[readonly]:focus,
+.field textarea[readonly]:focus,
+.fgCell input[readonly]:focus,
+.fgCell textarea[readonly]:focus,
+.miniTable input[readonly]:focus,
+.miniTable textarea[readonly]:focus,
+.revGrid input[readonly]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.inputReadonly,
+.field input[readonly],
+.field textarea[readonly],
+.fgCell input[readonly],
+.miniTable input[readonly],
+.revGrid input[readonly] {
+  cursor: default;
 }
 
 .viewFieldset {
@@ -1576,7 +1608,10 @@
 
 .viewModeLock .viewModeAllow,
 .viewModeLock .viewModeAllow *,
-.viewModeLock :global(button[aria-expanded]) {
+.viewModeLock :global(button[aria-expanded]),
+/* Section headers (<details><summary>, e.g. the TC In Hire Recap popup) still open and close in view mode. */
+.viewModeLock summary,
+.viewModeLock summary * {
   pointer-events: auto;
 }
 
@@ -3565,4 +3600,172 @@
 :global(button.estimate-field-error) {
   border-color: #e4483b !important;
   box-shadow: 0 0 0 2px rgba(228, 72, 59, 0.18);
+}
+
+/* TC Ops worksheet vendor pickers: a long vendor name truncates instead of widening the column on phones. */
+.wsVendorField {
+  contain: inline-size;
+}
+
+/*
+ * TC Ops worksheet (TcWorksheetView) on tablets and phones. Every rule sits under .wsPage, which only the worksheet
+ * root carries, and inside a max-width query, so the TC Recap, the calculate pages and the desktop worksheet are
+ * unchanged. Row tables scroll sideways in their own container; field grids drop to 2 columns, then 1.
+ */
+@media (max-width: 1100px) {
+  /* The stacked left column takes the page width, so wide tables scroll inside it instead of widening it. */
+  .wsPage .estLayout {
+    align-items: stretch;
+  }
+
+  .wsPage .estLhs {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .wsPage .wsTableScroll,
+  .wsPage .wsTripScroll,
+  .wsPage .wsOffScroll,
+  .wsPage .oiOutline {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .wsPage .wsTableScroll > * {
+    min-width: var(--ws-min, 720px);
+  }
+
+  .wsPage .wsTripScroll > .fieldGrid {
+    min-width: 760px;
+  }
+
+  .wsPage .wsOffScroll > * {
+    min-width: 820px;
+  }
+
+  .wsPage .oiOutline > .fieldGrid {
+    min-width: 560px;
+  }
+
+  /* Long read-only values read in full: Charterer and Charterers' Address take a full row and wrap at spaces. */
+  .wsPage .cpInfoGrid > .cpChartererItem,
+  .wsPage .cpInfoGrid > .cpAddressItem {
+    grid-column: 1 / -1;
+  }
+
+  .wsPage .wsWideOnly {
+    display: none;
+  }
+
+  .wsPage .wsNarrowValue {
+    display: block !important;
+    min-height: 30px;
+    padding: 5px 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: #f1f2f4;
+    color: #5b6472;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16.2px;
+    overflow-wrap: break-word;
+  }
+
+  /* Charterer and the vendor pickers (Hire Income, Add Comm, Broker, Final Hire-age) show the whole name. */
+  .wsPage .cpChartererItem button[aria-haspopup='listbox'],
+  .wsPage .wsVendorField button[aria-haspopup='listbox'] {
+    height: auto;
+    min-height: 30px;
+  }
+
+  .wsPage .cpChartererItem [class*='triggerLabel'],
+  .wsPage .wsVendorField [class*='triggerLabel'] {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .wsPage .denseGrid,
+  .wsPage .dense7,
+  .wsPage .dense9,
+  .wsPage .cpInfoGrid,
+  .wsPage .tcDetailsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wsPage .cpInfoGrid > *,
+  .wsPage .tcDetailsGrid > * {
+    flex: none !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .wsPage .tcDetailsGrid > .laycanWide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .wsPage .denseGrid,
+  .wsPage .dense7,
+  .wsPage .dense9,
+  .wsPage .cpInfoGrid,
+  .wsPage .tcDetailsGrid,
+  /* Pre-TC Itinerary: From, Date/Time and Notes one under the other, so the date reads in full. */
+  .wsPage .tsecItineraryGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* TC Ops worksheet TC In vendors: the hire's dates sit level with the vendor pickers. */
+.wsHireDates {
+  align-self: center;
+  font-size: 12px;
+  color: #374151;
+}
+
+/* TC Ops worksheet: the Final Hire-age Vendor takes a full row so a long vendor name fits. */
+.wsFinalVendor {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+
+/*
+ * TC Ops worksheet sizing at every width (owner's UI pass). Scoped to .wsPage, so the TC Recap is unchanged.
+ * The wrapping copy of a long read-only value only shows on tablets and phones (see the 1100px block).
+ */
+.wsNarrowValue {
+  /* Must beat .estLhs .field > div:not(...) { display: block }, or the copy shows twice above 1100px. */
+  display: none !important;
+}
+
+/*
+ * Table text inputs are as tall as the dropdowns and date inputs beside them (30px, padding as the field-level
+ * inputs); they were 32px.
+ */
+.wsPage .fgCell input:not([type='checkbox']):not([type='radio']) {
+  height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/*
+ * Trip Schedule: "Delivery Date (From) *" fits on one line and Days holds "150.0000"; the room comes from the
+ * Hire Amt column. Off Hire (no Charterer column on the worksheet): Reason and Days hold their values.
+ */
+.wsPage .wsTripScroll > .fieldGrid {
+  --cols: 1.35fr 1.35fr 0.65fr 0.9fr 0.85fr 64px !important;
+}
+
+.wsPage .wsOffScroll .offhireItem > .fieldGrid {
+  --cols: 1.1fr minmax(136px, 1.4fr) minmax(136px, 1.4fr) 0.62fr 0.8fr 0.85fr 44px !important;
+}
+
+/* TC Terms: a two-line label (Charterers side Broker Vendor) keeps its control level with the row's other controls. */
+.wsPage .tcDetailsGrid {
+  align-items: flex-end;
 }

@@ -189,6 +189,9 @@ export const OTHER_INVOICE_STORES = {
     fixtureLimits: null,
     costOptionValue: 'LASER_CODE',
     serverTotals: true,
+    // otherinvoicetc.php readonlytextbox (otc:346-368) and getFullClaculation (otc:599-640):
+    // IGST excludes SGST/CGST, and tax is taken on the unrounded final amount.
+    legacyTax: true,
     receipt: {
       repeatable: true,
       setPaymentStatus: false,

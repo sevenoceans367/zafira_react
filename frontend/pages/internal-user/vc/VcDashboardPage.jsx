@@ -92,6 +92,7 @@ import {
   SparklineSummaryCard,
   VerticalBars,
 } from './DashboardDemoCharts.jsx';
+import { coaDisplayNo } from '../coa/coaDisplayNo.js';
 import styles from './VcDashboardPage.module.css';
 
 const TABS = [
@@ -244,7 +245,7 @@ function CoaShipmentsModal({ open, title, rows, loading, onClose }) {
             columns={[
               { key: 'index', label: '#' },
               { key: 'vesselName', label: 'Vessel Name/Type', render: (row) => `${row.vesselName} / ${row.vesselType}` },
-              { key: 'coaIdentity', label: 'COA ID/NO', render: (row) => `${row.coaIdentity} / ${row.voyageNo}` },
+              { key: 'coaIdentity', label: 'COA No / Voy No', render: (row) => `${coaDisplayNo(row)} / ${row.voyageNo}` },
               { key: 'cpDate', label: 'CP Date' },
               { key: 'ports', label: 'LP/DP' },
               { key: 'duration', label: 'Duration' },
@@ -486,7 +487,7 @@ export default function VcDashboardPage() {
   const coaColumns = [
     { key: 'index', label: '#' },
     { key: 'coaRoute', label: 'Route' },
-    { key: 'coaNo', label: 'COA No.' },
+    { key: 'coaNo', label: 'COA No.', render: (row) => coaDisplayNo(row) },
     { key: 'coaDate', label: 'COA Date' },
     { key: 'charterer', label: 'Charterer' },
     { key: 'cargo', label: 'Cargo' },
@@ -502,7 +503,7 @@ export default function VcDashboardPage() {
         <button
           type="button"
           className={styles.pillDetails}
-          onClick={() => openCoaDetails(row.coaId, row.coaIdentity)}
+          onClick={() => openCoaDetails(row.coaId, coaDisplayNo(row))}
         >
           Details
         </button>

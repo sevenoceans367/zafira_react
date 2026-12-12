@@ -57,7 +57,7 @@ router.get('/estimate_list', async (req, res) => {
 
 router.get('/vessels/search', async (req, res) => {
   try {
-    const result = await searchVessels(req.query.q);
+    const result = await searchVessels(req.query.q, { businessType: req.query.businessType });
     if (Array.isArray(result)) {
       res.json({ rows: result });
       return;
@@ -213,11 +213,11 @@ router.post('/estimates', estimateUpload, async (req, res) => {
       payload = JSON.parse(payload.payload);
     }
     const upload = mapUploadedFiles(req.files || []);
-    const result = await createEstimateDetail(payload, upload);
+    const result = await createEstimateDetail(payload, upload, { userId: getRequestUser(req)?.id });
     res.status(201).json(result);
   } catch (error) {
     console.error(error);
-    res.status(400).json({ message: error.message || 'Failed to create estimate.', msg: 1 });
+    res.status(error.status || 400).json({ message: error.message || 'Failed to create estimate.', msg: 1 });
   }
 });
 
@@ -253,14 +253,17 @@ router.put('/estimates/:id', estimateUpload, async (req, res) => {
     }
     const upload = mapUploadedFiles(req.files || []);
     const variant = req.query.variant === 'vc-in' ? 'vc-in' : '';
-    const result = await updateEstimateDetail(req.params.id, payload, upload, { variant });
+    const result = await updateEstimateDetail(req.params.id, payload, upload, {
+      variant,
+      userId: getRequestUser(req)?.id,
+    });
     if (!result) {
       return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
     }
     res.json(result);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: error.message || 'Failed to update estimate.' });
+    res.status(error.status || 500).json({ message: error.message || 'Failed to update estimate.' });
   }
 });
 
@@ -273,7 +276,7 @@ router.delete('/estimate_list/:id', async (req, res) => {
     res.json(result);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: error.message || 'Failed to delete estimate.' });
+    res.status(error.status || 500).json({ message: error.message || 'Failed to delete estimate.' });
   }
 });
 
@@ -292,7 +295,7 @@ router.post('/estimate_list/:id/replicate', async (req, res) => {
 
 router.post('/estimate_list/:id/send_to_ops', async (req, res) => {
   try {
-    const result = await sendEstimateToOps(req.params.id);
+    const result = await sendEstimateToOps(req.params.id, { userId: getRequestUser(req)?.id });
     if (!result) {
       return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
     }
@@ -347,7 +350,10 @@ router.post('/decision_chart', async (req, res) => {
 
 router.post('/decision_chart/submit', async (req, res) => {
   try {
-    const result = await submitDecisionChart(req.body);
+    const result = await submitDecisionChart(req.body, { userId: getRequestUser(req)?.id });
+    if (!result) {
+      return res.status(404).json({ message: 'Estimate not found.', msg: 1 });
+    }
     res.json(result);
   } catch (error) {
     res.status(400).json({ message: error.message });

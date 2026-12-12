@@ -2,6 +2,7 @@ import {
   ensureStandardCargoCommissions,
   flattenCargoCommissions,
   isAdcomCommission,
+  freightModeOf,
 } from './estimateDetail.constants.js';
 
 /**
@@ -962,6 +963,48 @@ export function calculatePortLegPercentage(country) {
 /**
  * Core voyage roll-up (simplified from PHP getVoyageTime / getFinalCalculation).
  */
+/** True while a saved estimate is still in the freight mode it was saved with. */
+function keepsSavedFreightPath(form) {
+  return form._savedFreightMode != null && form._savedFreightMode === freightModeOf(form);
+}
+
+/** The freight calculation saved estimates were computed with before the per-mode fix. */
+function savedEstimateFreight(form, ctx) {
+  const {
+    estimateType, gasMarket, tankType, cargoQty, freightFromCargo,
+    totalFreightQty, totalTankerWs, dryGrossFreight, deadFreightAmt,
+  } = ctx;
+  const isTanker = estimateType === 2;
+  const isGas = estimateType === 1;
+  const isDry = estimateType === 3;
+  const gasLumsum = num(form.gasLumsum) || num(form.lumpsum);
+  const lumpsum = isTanker
+    ? (form.chkLumpsum ? num(form.lumpsum) : 0)
+    : isGas
+      ? (gasMarket === '2' ? gasLumsum : 0)
+      : num(form.lumpsum);
+  const tankerFreightRate = num(form.tankerFreightRate || form.marketRate);
+  const rateTimesQty = tankerFreightRate > 0 && cargoQty > 0 ? round2(tankerFreightRate * cargoQty) : 0;
+  if (isGas) {
+    if (gasMarket === '2') return round2(gasLumsum || num(form.freightGross) || freightFromCargo);
+    const gasQty = num(form.cargoQuantity) || cargoQty;
+    const gasBase = num(form.gasBaseRate);
+    const gasFromRate = gasQty > 0 && gasBase > 0 ? round2(gasQty * gasBase) : 0;
+    return round2(gasFromRate || num(form.freightGross) || freightFromCargo);
+  }
+  if (isDry) {
+    if (tankType === '2') return round2(freightFromCargo || totalFreightQty);
+    const dryTotal = round2(dryGrossFreight + deadFreightAmt + totalFreightQty);
+    return round2(dryTotal || freightFromCargo);
+  }
+  if (tankType === '1') {
+    return round2(
+      lumpsum || totalTankerWs || num(form.freightGross) || rateTimesQty || freightFromCargo || totalFreightQty,
+    );
+  }
+  return round2(freightFromCargo || totalFreightQty || num(form.freightGross) || totalTankerWs || lumpsum);
+}
+
 export function computeEstimateTotals(form) {
   const portLegs = form.portLegs || [];
   const bunkerRows = form.bunkerRows || [];
@@ -1101,22 +1144,50 @@ export function computeEstimateTotals(form) {
       0,
     ),
   );
-  // Tanker: Lumpsum → txtLumpsumQty; World Scale → Min+Ove (do not fall back across modes)
   const cargoFromCargoRows = round2(
     allCargos.reduce((sum, row) => sum + num(row.cargoMt), 0),
   );
-  const estimateTypeForCargoQty = Number(form.estimateType) || 2;
-  const tankerCargoQty = estimateTypeForCargoQty === 2
-    ? (form.chkLumpsum ? num(form.lumpsumQty) : tankerWsQtyTotal)
-    : 0;
-  const cargoQuantity = round2(
-    cargoFromCargoRows
-    || tankerCargoQty
-    || (estimateTypeForCargoQty !== 2
-      ? (num(form.lumpsumQty) || num(form.cargoQuantity))
-      : 0)
-    || num(form.cargoQuantity),
-  );
+  // Freight mode. Legacy getFinalCalculation reads only the selected mode
+  // (sopf/addestimate.php:5350-5550; dryout/addcoaestimates.php:5085-5285 for COA voyages):
+  //   Gas    — Base Freight: txtGasCQMT × txtBaseRate; Lumpsum: txtGASLumpsum.
+  //   Tanker — Single + Lump Sum: txtLumpsum / txtLumpsumQty; Single + World Scale: WS rows
+  //            (Min + Overage); Distributed (Multiple): Main / Overage / Dead-freight cargo rows.
+  //   Dry    — Single: QTY × Freight $/MT (+ DF) or Lump Sum; Multiple: cargo rows.
+  // An empty mode gives 0. Freight and qty never fall back to another mode's inputs or to the
+  // last computed freightGross / cargoQuantity: that kept the old mode's values after a switch.
+  const estimateType = Number(form.estimateType) || 2;
+  const isGas = estimateType === 1;
+  const isDry = estimateType === 3;
+  const isTanker = !isGas && !isDry;
+  const tankType = String(form.tankType || '1');
+  const isMultipleCargo = !isGas && tankType === '2';
+  const isTankerLumpsum = isTanker && !isMultipleCargo && !!form.chkLumpsum;
+  let cargoQuantity;
+  if (isMultipleCargo) {
+    cargoQuantity = cargoFromCargoRows;
+  } else if (isTanker) {
+    cargoQuantity = isTankerLumpsum ? round2(num(form.lumpsumQty)) : tankerWsQtyTotal;
+  } else {
+    // Gas and Dry single: the typed QTY (MT) field.
+    cargoQuantity = round2(num(form.cargoQuantity));
+  }
+
+  // A saved estimate keeps the calculation it was saved with until the user switches its freight
+  // mode. Some saved rows keep their freight outside the saved mode (prod FCAID 78: Lump Sum flag
+  // with the money in the WS rows; 92: Multiple with the money in Lump Sum), and the old fallback
+  // chain is what users see for them today.
+  const savedFreightPath = keepsSavedFreightPath(form);
+  if (savedFreightPath) {
+    const tankerCargoQty = estimateType === 2
+      ? (form.chkLumpsum ? num(form.lumpsumQty) : tankerWsQtyTotal)
+      : 0;
+    cargoQuantity = round2(
+      cargoFromCargoRows
+      || tankerCargoQty
+      || (estimateType !== 2 ? (num(form.lumpsumQty) || num(form.cargoQuantity)) : 0)
+      || num(form.cargoQuantity),
+    );
+  }
 
   const orcs = orcRows.map((row) => {
     const amountMt = cargoQuantity > 0
@@ -1234,82 +1305,40 @@ export function computeEstimateTotals(form) {
   });
 
   const freightFromCargo = round2(allCargos.reduce((sum, row) => sum + num(row.amountUsd), 0));
-  const estimateType = Number(form.estimateType) || 2;
-  const isTanker = estimateType === 2;
-  const isGas = estimateType === 1;
-  const isDry = estimateType === 3;
   const gasMarket = String(form.gasMarket || '1');
   const dryMarket = String(form.dryMarket || '1');
-  const gasLumsum = num(form.gasLumsum) || num(form.lumpsum);
-  const lumpsum = isTanker
-    ? (form.chkLumpsum ? num(form.lumpsum) : 0)
-    : isGas
-      ? (gasMarket === '2' ? gasLumsum : 0)
-      : num(form.lumpsum);
-  const cargoQtyTotal = round2(
-    cargoFromCargoRows
-    || tankerCargoQty
-    || (estimateType !== 2
-      ? (num(form.lumpsumQty) || num(form.cargoQuantity))
-      : 0)
-    || num(form.cargoQuantity),
-  );
-  // PHP: tankType 1 = Single → lumpsum OR WS (qty×flat×WS/100); tankType 2 = Distributed → cargo MT×rate
-  const tankType = String(form.tankType || '1');
-  const tankerFreightRate = num(form.tankerFreightRate || form.marketRate);
-  const rateTimesQty = tankerFreightRate > 0 && cargoQtyTotal > 0
-    ? round2(tankerFreightRate * cargoQtyTotal)
-    : 0;
-  const dryQty = num(form.cargoQuantity) || cargoQtyTotal;
   const dfQty = num(form.dfQty);
-  // Align with Dry UI (tankerFreightRate || marketRate) and tanker calc path above.
+  // Align with Dry UI (tankerFreightRate || marketRate).
   const dryRate = num(form.marketRate || form.tankerFreightRate);
   const dryGrossFreight = dryMarket === '2'
     ? round2(num(form.lumpsum))
-    : round2(dryRate * dryQty);
+    : round2(dryRate * (savedFreightPath ? (num(form.cargoQuantity) || cargoQuantity) : cargoQuantity));
   const deadFreightAmt = dryMarket === '1' ? round2(dryRate * dfQty) : 0;
+  // Freight from the selected mode only (see the freight-mode note above cargoQuantity).
   let freightGross = 0;
   if (isGas) {
-    // PHP rdoEstimateType==1: base rate × gas qty, or gas lumpsum.
-    const gasQty = num(form.cargoQuantity) || cargoQtyTotal;
-    const gasBase = num(form.gasBaseRate);
-    if (gasMarket === '2') {
-      freightGross = round2(gasLumsum || num(form.freightGross) || freightFromCargo);
-    } else {
-      const gasFromRate = gasQty > 0 && gasBase > 0 ? round2(gasQty * gasBase) : 0;
-      freightGross = round2(
-        gasFromRate
-        || num(form.freightGross)
-        || freightFromCargo,
-      );
-    }
+    // addestimate.php:5351-5370 — rdoQtyMar1: qty × base rate; rdoQtyMar2: gas lumpsum.
+    freightGross = gasMarket === '2'
+      ? round2(num(form.gasLumsum) || num(form.lumpsum))
+      : round2(cargoQuantity * num(form.gasBaseRate));
   } else if (isDry) {
-    // PHP: Multiple (rdoTankType=2) → sum Main/Overage/Deadfreight cargo amounts.
-    // Single → Market freight×qty (+ DF) or LS, plus freight-qty vendor nets.
-    // Always recompute — do not keep loaded freightGross when live calc is 0.
-    if (tankType === '2') {
-      freightGross = round2(freightFromCargo || totalFreightQty);
-    } else {
-      const dryTotal = round2(dryGrossFreight + deadFreightAmt + totalFreightQty);
-      freightGross = round2(dryTotal || freightFromCargo);
-    }
-  } else if (tankType === '1') {
-    freightGross = round2(
-      lumpsum
-      || totalTankerWs
-      || num(form.freightGross)
-      || rateTimesQty
-      || freightFromCargo
-      || totalFreightQty,
-    );
+    // Multiple → Main/Overage/Deadfreight cargo amounts. Single → freight × qty (+ DF) or LS,
+    // plus freight-qty vendor nets. Never the other cargo type's amounts.
+    freightGross = isMultipleCargo
+      ? round2(freightFromCargo || totalFreightQty)
+      : round2(dryGrossFreight + deadFreightAmt + totalFreightQty);
+  } else if (isMultipleCargo) {
+    // addestimate.php:5452-5547 — Distributed: Σ cargo MT × rate (Main + Overage + Dead-freight).
+    freightGross = freightFromCargo;
   } else {
-    freightGross = round2(
-      freightFromCargo
-      || totalFreightQty
-      || num(form.freightGross)
-      || totalTankerWs
-      || lumpsum,
-    );
+    // addestimate.php:5380-5451 — Single: ChkLumpsum ? txtLumpsum : Σ WS row amounts.
+    freightGross = isTankerLumpsum ? round2(num(form.lumpsum)) : totalTankerWs;
+  }
+  if (savedFreightPath) {
+    freightGross = savedEstimateFreight(form, {
+      estimateType, gasMarket, tankType, cargoQty: cargoQuantity, freightFromCargo,
+      totalFreightQty, totalTankerWs, dryGrossFreight, deadFreightAmt,
+    });
   }
 
   const applyLineCommissions = (rows, fallbackGross) => (rows || []).map((row) => {
@@ -1550,12 +1579,19 @@ export function computeEstimateTotals(form) {
    * DO total (SBG match): secaDays×S rate + (totalDays−secaDays)×NS rate
    * ETS FO VLSFO: nonSecaDays×NS rate × EU% (overwrites SECA FO ETS)
    * ETS DO LSMGO: secaDays × NS DO rate × EU% (NON-SECA DO ETS path is commented out in PHP)
+   *
+   * Rounding (Bainbridge dryout/addcoaestimates.php:3977, 4243, 4534, 4817; addestimate.php:4100,
+   * 4366, 4657, 4940): each bunker row keeps its SECA qty (SECA sea days + in-port at SECA-ticked
+   * ports) and its NON-SECA qty apart, rounds each with toFixed(2), and only then adds them and
+   * multiplies by price (getBunkerCalculation, addcoaestimates.php:3441-3487).
    */
   const computeFromConsumption = () => {
     const rows = (form.consumptionRows || []).filter((r) => r.bunkerGradeId);
     if (!rows.length || !legsWithDemurrage.length) return null;
     const totals = { HSFO: 0, VLSFO: 0, LSMGO: 0, 'HSFO+SCRUBBER': 0 };
     const ets = { HSFO: 0, VLSFO: 0, LSMGO: 0, 'HSFO+SCRUBBER': 0 };
+    // One Legacy SECA / NON-SECA bunker row per FO|DO + grade.
+    const legacyRows = new Map();
     let any = false;
 
     for (const cons of rows) {
@@ -1563,7 +1599,8 @@ export function computeEstimateTotals(form) {
       const key = classify(cons.bunkerGradeId);
       if (!key) continue;
       const identify = String(cons.identify || 'FO').toUpperCase();
-      let total = 0;
+      let secaQty = 0;
+      let nonSecaQty = 0;
       let etsQty = 0;
 
       for (const leg of legsWithDemurrage) {
@@ -1582,14 +1619,16 @@ export function computeEstimateTotals(form) {
         if (identify === 'FO') {
           // PHP NON-SECA FO qty when selNSBG matches bunker name
           if (gradeMatches(nsGrade, key, gradeName)) {
-            total += (nonSecaDays * nonSecaRate) + (secaDaysVal * secaRate);
+            nonSecaQty += nonSecaDays * nonSecaRate;
+            secaQty += secaDaysVal * secaRate;
             // getEuConsp NON-SECA FO: nonSecaDays × NS rate × EU%
             etsQty += nonSecaDays * nonSecaRate * euPct;
             any = true;
           }
         } else if (gradeMatches(sGrade, key, gradeName)) {
           // PHP NON-SECA DO qty when selSBG matches
-          total += (secaDaysVal * secaRate) + (nonSecaDays * nonSecaRate);
+          secaQty += secaDaysVal * secaRate;
+          nonSecaQty += nonSecaDays * nonSecaRate;
           // getEuConsp SECA DO: secaDays × DO NON-SECA rate × EU%
           etsQty += secaDaysVal * nonSecaRate * euPct;
           any = true;
@@ -1612,9 +1651,11 @@ export function computeEstimateTotals(form) {
             lpSeca: leg.chkLpSeca,
             port: 'lp',
           });
-          total += lw * rates.working + li * rates.idle;
+          const qty = lw * rates.working + li * rates.idle;
+          if (leg.chkLpSeca) secaQty += qty;
+          else nonSecaQty += qty;
           if (leg.chkLpSeca || identify === 'FO') {
-            etsQty += (lw * rates.working + li * rates.idle) * lpEu;
+            etsQty += qty * lpEu;
           }
           any = true;
         }
@@ -1623,9 +1664,11 @@ export function computeEstimateTotals(form) {
             dpSeca: leg.chkDpSeca,
             port: 'dp',
           });
-          total += dw * rates.working + di * rates.idle;
+          const qty = dw * rates.working + di * rates.idle;
+          if (leg.chkDpSeca) secaQty += qty;
+          else nonSecaQty += qty;
           if (leg.chkDpSeca || identify === 'FO') {
-            etsQty += (dw * rates.working + di * rates.idle) * dpEu;
+            etsQty += qty * dpEu;
           }
           any = true;
         }
@@ -1634,16 +1677,24 @@ export function computeEstimateTotals(form) {
             tpSeca: leg.chkTpSeca,
             port: 'tp',
           });
-          total += ti * rates.idle;
+          if (leg.chkTpSeca) secaQty += ti * rates.idle;
+          else nonSecaQty += ti * rates.idle;
           any = true;
         }
       }
 
-      totals[key] = (totals[key] || 0) + total;
+      const rowKey = `${identify === 'FO' ? 'FO' : 'DO'}|${cons.bunkerGradeId}`;
+      const legacyRow = legacyRows.get(rowKey) || { key, seca: 0, nonSeca: 0 };
+      legacyRow.seca += secaQty;
+      legacyRow.nonSeca += nonSecaQty;
+      legacyRows.set(rowKey, legacyRow);
       ets[key] = (ets[key] || 0) + etsQty;
     }
 
     if (!any) return null;
+    for (const { key, seca, nonSeca } of legacyRows.values()) {
+      totals[key] = (totals[key] || 0) + round2(seca) + round2(nonSeca);
+    }
     const bunkerMt = { HSFO: 0, VLSFO: 0, LSMGO: 0 };
     const etsMt = { HSFO: 0, VLSFO: 0, LSMGO: 0 };
     // Fold scrubber into HSFO bunker results display (PHP has separate fields for scrubber in some UIs)
@@ -1849,8 +1900,8 @@ export function computeEstimateTotals(form) {
   let eeoi = 0;
   let cii = 0;
   const hasEts = complianceEts.HSFO > 0 || complianceEts.VLSFO > 0 || complianceEts.LSMGO > 0;
-  if (hasEts && co2mt > 0 && cargoQtyTotal > 0 && sailedDist > 0) {
-    eeoi = round2((co2mt * 1e6) / (cargoQtyTotal * sailedDist));
+  if (hasEts && co2mt > 0 && cargoQuantity > 0 && sailedDist > 0) {
+    eeoi = round2((co2mt * 1e6) / (cargoQuantity * sailedDist));
   }
   if (hasEts && co2mt > 0 && dwtQty > 0 && sailedDist > 0) {
     cii = round2((co2mt * 1e6) / (dwtQty * sailedDist));
@@ -1858,10 +1909,9 @@ export function computeEstimateTotals(form) {
 
   const totalCarbonCost = round2(euaCo2Usd + hsfoPenal + vlsfoPenal + lsmgoPenal);
 
-  // Ops display (PHP): ORC + brokerage + vessel daily ops + demurrage commission.
-  // Brokerage still appears here so Operational Expenses is not blank when only
-  // freight commissions are set — but it is already deducted in Final Net Freight,
-  // so P&L / VC-In totals use ops excluding brokerage (see below).
+  // Ops (PHP txtTotalOperationalCost = ORC + txtBrComm, Bainbridge dryout/addcoaestimates.php:5749,
+  // addestimate.php:5872): ORC + brokerage + vessel daily ops + demurrage commission.
+  // P&L / TCE subtract brokerage once, through revenueNetOfBrokerage below.
   let operationalExpenses = round2(
     totalOrcCost + brokerageAmt + vesselDailyOpsAmt + demurrageBrokerAmt,
   );
@@ -1879,28 +1929,39 @@ export function computeEstimateTotals(form) {
       .filter((row) => String(row.identify || '').toUpperCase() === 'CONSUMPTION')
       .reduce((sum, row) => sum + num(row.cost), 0),
   );
-  const bunkerExpenseTotal = conBunkerExpense > 0
-    ? conBunkerExpense
-    : (totalSecaBunkerCostForResults > 0
-      ? totalSecaBunkerCostForResults
+  const liveBunkerExpense = conBunkerExpense > 0 ? conBunkerExpense : totalSecaBunkerCostForResults;
+  // The stored amounts stand in only until the live calculation has produced a bunker cost
+  // once (a saved estimate whose rows carry an amount but no price). After that an empty
+  // price means no cost; the last amount shown must not come back as the "stored" one.
+  const bunkerCostIsLive = Boolean(form._bunkerCostLive) || liveBunkerExpense > 0;
+  const bunkerExpenseTotal = liveBunkerExpense > 0
+    ? liveBunkerExpense
+    : (form._bunkerCostLive
+      ? 0
       : (storedSecaExpense > 0
         ? storedSecaExpense
         : round2(num(form.bunkerResultsCost) || num(form.totalBunkerCost) || 0)));
-  // Final Net Freight = gross − address commission − brokerage + other income
-  const revenue = round2((freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome);
-  // Exclude freight brokerage from ops here — already in revenue — so it is not double-counted
+  // Revenue (Final Net Freight) = PHP txtRevenue: gross − address commission + other income.
+  // Brokerage is not deducted here; it sits in Operational Expenses
+  // (Bainbridge dryout/addcoaestimates.php:5534-5557, addestimate.php:5657-5680).
+  const revenue = round2((freightGross - addressCommAmt) + totalOtherIncome);
+  // Earnings below keep their existing arithmetic: brokerage comes off freight here and
+  // out of ops above, so it is counted once (same totals as PHP revenue − ops − port − bunker).
+  const revenueNetOfBrokerage = round2(
+    (freightGross - addressCommAmt - brokerageAmt) + totalOtherIncome,
+  );
   const totalExpensesOpsPortBunker = round2(
     opsExFreightBrokerage + totalPortCost + bunkerExpenseTotal,
   );
   // Voyage Earnings (UI / PHP costbeforebamarage): subtracts hireage CVE only, NOT full hire
   //   revenue − ops − port − bunker − hireageCVE + demurrage
   const voyageEarnings = round2(
-    revenue - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
+    revenueNetOfBrokerage - totalExpensesOpsPortBunker - hireageCveAmt + demurrageRevenue,
   );
   // Internal voyage_earning for TCE / P&L (PHP txtGTTLVoyageEarnings):
   //   revenue − ops − port − bunker − finalHireage + ilohc
   const voyageEarningForTce = round2(
-    revenue - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
+    revenueNetOfBrokerage - totalExpensesOpsPortBunker - netHireage + ilohcAmt,
   );
   // pl = voyage_earning + demurrage; nettDailyTce = pl / max(totalDays, 1)
   const profitLoss = round2(voyageEarningForTce + demurrageRevenue);
@@ -1973,6 +2034,8 @@ export function computeEstimateTotals(form) {
     totalFreightQty: String(totalFreightQty || ''),
     cargoQuantity: String(cargoQuantity || ''),
     freightGross: String(freightGross || ''),
+    ...(form._savedFreightMode != null && !savedFreightPath ? { _savedFreightMode: null } : {}),
+    ...(bunkerCostIsLive ? { _bunkerCostLive: true } : {}),
     dryGrossFreight: String(dryGrossFreight || ''),
     deadFreightAmt: String(deadFreightAmt || ''),
     brokeragePercent: brokeragePercent ? brokeragePercent.toFixed(2) : '',

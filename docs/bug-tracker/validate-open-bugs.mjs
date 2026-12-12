@@ -1,9 +1,10 @@
 /**
- * Re-checks the open entries in docs/bug-tracker/index.html against the
+ * Re-checks the entries filed on 1–2 Dec 2026 (step-by-step reproductions in
+ * the original log, docs/bug-tracker/index.html at 2dd6cbe) against the
  * current modern functions and the Legacy formulas cited on each entry.
  *
- * Exit 0 means every filed bug still reproduces. A later fix should append
- * a resolution entry on the HTML log; do not rewrite the original entry.
+ * Exit 0 means every filed bug still reproduces. When a fix lands, drop its
+ * check here and set the entry's status in issues.json.
  */
 import { readFileSync } from 'node:fs';
 import { calculatePeriodSpan, diffDays } from '../../frontend/pages/internal-user/period-contract/periodContractCalculations.js';

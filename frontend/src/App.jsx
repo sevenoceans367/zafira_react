@@ -58,6 +58,7 @@ import OpsTcYearUpdationPage from '../pages/internal-user/ops/OpsTcYearUpdationP
 import CombinedSoaPayablePage from '../pages/internal-user/combined-soa-payable/CombinedSoaPayablePage.jsx';
 import CombinedSoaPayableTcPage from '../pages/internal-user/combined-soa-payable/CombinedSoaPayableTcPage.jsx';
 import AddGroupPaymentPage from '../pages/internal-user/combined-soa-payable/AddGroupPaymentPage.jsx';
+import GroupPaymentDetailPage from '../pages/internal-user/combined-soa-payable/GroupPaymentDetailPage.jsx';
 import GenericFinancesPage from '../pages/internal-user/generic-finances/GenericFinancesPage.jsx';
 import AddGenericInvoicePage from '../pages/internal-user/generic-finances/AddGenericInvoicePage.jsx';
 import FleetPage from '../pages/internal-user/fleet/FleetPage.jsx';
@@ -256,6 +257,10 @@ export default function App() {
             <Route
               path="/internal-user/vc/group-payments/add"
               element={<AddGroupPaymentPage />}
+            />
+            <Route
+              path="/internal-user/vc/group-payments/:variant/:soaId"
+              element={<GroupPaymentDetailPage />}
             />
             <Route
               path="/internal-user/vc/group-payments/add-tc"

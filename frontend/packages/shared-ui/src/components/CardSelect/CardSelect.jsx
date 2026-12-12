@@ -19,6 +19,8 @@ export default function CardSelect({
   leadingDot = null,
   /** "muted" (app grey #5b6472, default) | "default" (navy — e.g. Contract Type) */
   tone = 'muted',
+  /** Raise only when the select sits inside a dialog stacked above 30000 (e.g. ConfirmDialog). */
+  menuZIndex = 30000,
 }) {
   const wrapRef = useRef(null);
   const triggerRef = useRef(null);
@@ -73,7 +75,7 @@ export default function CardSelect({
         width: `${width}px`,
         maxHeight: `${maxHeight}px`,
         // Above TC In Hire Recap / other high-z modals (backdrop ~20000)
-        zIndex: 30000,
+        zIndex: menuZIndex,
       });
       return;
     }
@@ -85,7 +87,7 @@ export default function CardSelect({
       left: `${left}px`,
       width: `${width}px`,
       maxHeight: `${maxHeight}px`,
-      zIndex: 30000,
+      zIndex: menuZIndex,
     });
   };
 
@@ -150,7 +152,7 @@ export default function CardSelect({
               className={`${styles.menuItem} ${selectedOption ? styles.menuItemSelected : ''}`}
               onClick={() => handleSelect(option.id)}
             >
-              <span>{option.name}</span>
+              <span title={option.name}>{option.name}</span>
               {selectedOption ? <i className={`bi bi-check2 ${styles.check}`} aria-hidden /> : null}
             </button>
           );

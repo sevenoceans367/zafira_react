@@ -77,14 +77,16 @@ export default function EstimateResultsPanels({
   const vlsfoPriced = hasBunkerGradePrice(bunkerSummaryRows, 'VLSFO');
   const lsmgoPriced = hasBunkerGradePrice(bunkerSummaryRows, 'LSMGO');
   const showBunkerTotalCost = hasAnyBunkerGradePrice(bunkerSummaryRows);
+  // A quantity row shows once the worksheet has a quantity for that grade; the cost still needs a price.
+  const noQty = (value, priced) => !priced && !(resultNum(value) > 0);
 
-  // VC-In: Total Voy Expense = demurrage + Final Net Freight + ops + port + bunker.
-  // Freight brokerage is already deducted in revenue (Final Net Freight) and still
-  // listed under Operational Expenses for display — exclude it here so it is not added back.
+  // VC-In: Total Voy Expense = demurrage + freight net of brokerage + ops without brokerage
+  // + port + bunker. Revenue (Final Net Freight) is freight − address commission (PHP txtRevenue),
+  // so brokerage is taken off it here; the total is the same as before that change.
   const vcInTotalVoyExpense = isVcIn
     ? round2Str(
       resultNum(form.demurrageRevenue)
-      + resultNum(form.revenue)
+      + resultNum(form.revenue) - resultNum(form.brokerageAmt)
       + Math.max(0, resultNum(form.operationalExpenses) - resultNum(form.brokerageAmt))
       + resultNum(form.totalPortCost)
       + resultNum(form.totalBunkerCost),
@@ -183,12 +185,12 @@ export default function EstimateResultsPanels({
 
       <CollapsiblePanel title="Bunker Results" defaultOpen={false} round={round} className={styles.panelInverse}>
         <div className={styles.rcardBody}>
-          <Row label="Total VLSFO (MT)" value={form.vlsfoMt} empty={!vlsfoPriced} />
-          <Row label="Total HSFO (MT)" value={form.hsfoMt} empty={!hsfoPriced} />
-          <Row label="Total LSMGO (MT)" value={form.lsmgoMt} empty={!lsmgoPriced} />
-          <Row label="EU ETS/Fuel EU VLSFO (MT)" value={form.etsVlsfoMt} empty={!vlsfoPriced} />
-          <Row label="EU ETS/Fuel EU HSFO (MT)" value={form.etsHsfoMt} empty={!hsfoPriced} />
-          <Row label="EU ETS/Fuel EU LSMGO (MT)" value={form.etsLsmgoMt} empty={!lsmgoPriced} />
+          <Row label="Total VLSFO (MT)" value={form.vlsfoMt} empty={noQty(form.vlsfoMt, vlsfoPriced)} />
+          <Row label="Total HSFO (MT)" value={form.hsfoMt} empty={noQty(form.hsfoMt, hsfoPriced)} />
+          <Row label="Total LSMGO (MT)" value={form.lsmgoMt} empty={noQty(form.lsmgoMt, lsmgoPriced)} />
+          <Row label="EU ETS/Fuel EU VLSFO (MT)" value={form.etsVlsfoMt} empty={noQty(form.etsVlsfoMt, vlsfoPriced)} />
+          <Row label="EU ETS/Fuel EU HSFO (MT)" value={form.etsHsfoMt} empty={noQty(form.etsHsfoMt, hsfoPriced)} />
+          <Row label="EU ETS/Fuel EU LSMGO (MT)" value={form.etsLsmgoMt} empty={noQty(form.etsLsmgoMt, lsmgoPriced)} />
           <Row
             label="Total Cost"
             value={form.bunkerResultsCost}

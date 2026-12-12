@@ -14,16 +14,24 @@ export default function PortSearchSelect({
   clearable = true,
   /** Optional async (query) => [{ id, name }] — defaults to period-contract local search */
   searchPorts,
+  /** Clicking the empty box lists searchPorts('') (a first page of ports) before anything is typed. */
+  listOnFocus = false,
 }) {
   const [query, setQuery] = useState(label || '');
   const [results, setResults] = useState([]);
+  const [firstPage, setFirstPage] = useState(null);
+  const [firstPageLoading, setFirstPageLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(false);
   const [menuStyle, setMenuStyle] = useState(null);
   const wrapRef = useRef(null);
   const menuRef = useRef(null);
+  const firstPageLoadingRef = useRef(false);
   const stateRef = useRef({ query: label || '', label, value, onChange });
   const searchFn = searchPorts || searchPeriodContractPorts;
+  const browsing = listOnFocus && !query.trim();
+  const shownRows = browsing ? (firstPage || []) : results;
 
   stateRef.current = { query, label, value, onChange };
 
@@ -57,6 +65,22 @@ export default function PortSearchSelect({
 
     return () => { cancelled = true; };
   }, [value, label, searchFn]);
+
+  const openFirstPage = async () => {
+    setOpen(true);
+    if (firstPage || firstPageLoadingRef.current) return;
+    firstPageLoadingRef.current = true;
+    setFirstPageLoading(true);
+    try {
+      const rows = await searchFn('');
+      setFirstPage(Array.isArray(rows) ? rows : []);
+    } catch {
+      // Leave the page unloaded so the next click retries; typing still searches.
+    } finally {
+      firstPageLoadingRef.current = false;
+      setFirstPageLoading(false);
+    }
+  };
 
   const dismissWithoutSelection = () => {
     const {
@@ -116,7 +140,7 @@ export default function PortSearchSelect({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open, results, loading]);
+  }, [open, shownRows.length, loading, firstPageLoading]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -143,7 +167,9 @@ export default function PortSearchSelect({
       return undefined;
     }
 
+    setPending(true);
     const timer = setTimeout(async () => {
+      setPending(false);
       setLoading(true);
       try {
         const rows = await searchFn(term);
@@ -157,7 +183,10 @@ export default function PortSearchSelect({
       }
     }, 250);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setPending(false);
+    };
   }, [query, value, label, searchFn]);
 
   const handleSelect = (port) => {
@@ -175,7 +204,9 @@ export default function PortSearchSelect({
   };
 
   const showClear = clearable && !!(value || query);
-  const showMenu = open && menuStyle && (loading || results.length > 0 || query.trim().length > 0);
+  // With the list open, a typed search that is still waiting shows as searching, not "No ports found".
+  const busy = browsing ? firstPageLoading : (loading || (listOnFocus && pending));
+  const showMenu = open && menuStyle && (busy || shownRows.length > 0 || query.trim().length > 0 || browsing);
 
   return (
     <div className={styles.wrap} ref={wrapRef} data-estimate-field-wrap={id || undefined}>
@@ -190,9 +221,17 @@ export default function PortSearchSelect({
         onChange={(event) => {
           setQuery(event.target.value);
           if (!event.target.value) onChange?.('', '');
+          if (listOnFocus && !event.target.value.trim()) openFirstPage();
         }}
         onFocus={() => {
+          if (listOnFocus && !query.trim()) {
+            openFirstPage();
+            return;
+          }
           if (results.length || query.trim().length >= 1) setOpen(true);
+        }}
+        onClick={() => {
+          if (listOnFocus && !open && !query.trim()) openFirstPage();
         }}
         onBlur={() => {
           // Tab/away without picking a port — same as click outside.
@@ -223,12 +262,17 @@ export default function PortSearchSelect({
             style={menuStyle}
             role="listbox"
           >
-            {loading ? <li className={styles.hintItem}>Searching…</li> : null}
-            {!loading && results.length === 0 ? (
+            {busy ? <li className={styles.hintItem}>Searching…</li> : null}
+            {!busy && shownRows.length === 0 ? (
               <li className={styles.hintItem}>No ports found</li>
             ) : null}
-            {!loading
-              ? results.map((port) => (
+            {!busy && browsing && shownRows.length > 0 ? (
+              <li className={styles.hintItem}>
+                Showing the first {shownRows.length} ports. Type to narrow the list.
+              </li>
+            ) : null}
+            {!busy
+              ? shownRows.map((port) => (
                 <li key={port.id}>
                   <button
                     type="button"

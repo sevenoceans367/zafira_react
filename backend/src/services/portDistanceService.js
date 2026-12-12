@@ -39,10 +39,38 @@ async function callSeametrixPorts(query) {
   return data.ports;
 }
 
+/** Rows an empty port picker lists before the user types (port_master has ~10.5k rows on prod). */
+export const PORT_FIRST_PAGE_SIZE = 50;
+
 /**
- * Find/create local port_master rows from Seametrix GetPorts (PHP getportapi.php / options case 83).
+ * First page of local ports for an empty picker. Legacy WS Port(s) Combo source is
+ * options.php?id=84 getLocalPortAPIDetails (internal-user/dryout/options.php:26112-26127):
+ * port_master, no ORDER BY (so PortId, the InnoDB primary key), label "PortName (COUNTRY_KEY)".
+ */
+export async function listPortsPageOn(db, limit = PORT_FIRST_PAGE_SIZE) {
+  const [rows] = await db.query(
+    `SELECT PortId, PortName, PortCode, COUNTRY_KEY
+     FROM port_master
+     ORDER BY PortId
+     LIMIT ?`,
+    [limit],
+  );
+  return rows.map((row) => ({
+    id: String(row.PortId),
+    name: `${row.PortName} (${row.COUNTRY_KEY || row.PortCode || ''})`,
+    portCode: row.PortCode || '',
+  }));
+}
+
+/**
+ * Empty query → first page of local ports (never calls Seametrix).
+ * Typed query → find/create local port_master rows from Seametrix GetPorts (PHP getportapi.php / options case 83).
  */
 export async function searchEstimatePorts(query, limit = 25) {
+  if (!String(query || '').trim()) {
+    return isDbConfigured() ? listPortsPageOn(getPool()) : [];
+  }
+
   const ports = await callSeametrixPorts(query);
   if (!ports.length) return [];
 

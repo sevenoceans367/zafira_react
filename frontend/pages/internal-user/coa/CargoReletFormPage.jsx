@@ -31,6 +31,7 @@ import {
 } from './cargoReletValidation.js';
 import CoaCardSelect from './CoaCardSelect.jsx';
 import CoaFormHeaderActions from './CoaFormHeaderActions.jsx';
+import { coaDisplayNo } from './coaDisplayNo.js';
 import styles from './CargoReletFormPage.module.css';
 
 const ESTIMATE_TAB = { id: 'estimate', label: 'Cargo Relet: Estimate' };
@@ -420,7 +421,7 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
         setBusinessTypes(types);
         setCoaOptions((coas.records || []).map((row) => ({
           id: String(row.coaId),
-          name: `${row.coaIdentity} / ${row.coaNo}`,
+          name: coaDisplayNo(row),
         })));
 
         if (!isAdd) {
@@ -489,6 +490,7 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
             if (cancelled) return;
             next.coaId = queryCoaId;
             next.coaIdentity = coa?.coaIdentity || '';
+            next.coaNo = coa?.coaNo || '';
             next.currency = coa?.currency || 'USD';
             next.bafUsd = coa?.bafAmt || '';
             next.contractFoPrice = coa?.foPrice || '';
@@ -1303,9 +1305,9 @@ export default function CargoReletFormPage({ mode = 'edit' }) {
                 </MetaField>
               </>
             ) : (
-              <MetaField id="coaId" label="COA ID" grow>
+              <MetaField id="coaId" label="COA No" grow>
                 {lockedCoaId ? (
-                  <input id="coaId" className={styles.readonly} readOnly value={form.coaIdentity || lockedCoaId} />
+                  <input id="coaId" className={styles.readonly} readOnly value={coaDisplayNo(form) || lockedCoaId} />
                 ) : (
                   <CoaCardSelect
                     id="coaId"

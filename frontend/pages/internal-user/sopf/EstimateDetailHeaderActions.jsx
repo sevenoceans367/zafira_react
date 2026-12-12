@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, HeaderFilterControls } from '@bainbridge/shared-ui';
 import { appPath } from '@bainbridge/shared-routing';
 import PageHeaderActions from '../PageHeaderActions.jsx';
+import WorksheetActionFooter from '../WorksheetActionFooter.jsx';
 import { usePageHeaderHeading } from '../PageHeaderContext.jsx';
 import { getFixtureTypeLabel } from './estimateDetail.constants.js';
 import headingStyles from '../ops/VoyageOpsHeading.module.css';
@@ -68,7 +69,33 @@ export function EstimateDetailFooterActions({
   listHref,
   disabled = false,
   spot = false,
+  coa = null,
 }) {
+  // COA voyage (Legacy addcoaestimates.php:2018 / updatecoaestimates.php:3101): Save is the
+  // save-only submit, Send to Ops opens Operator Assignment. Same sticky bar as the Spot worksheet.
+  if (coa) {
+    return (
+      <WorksheetActionFooter className={styles.coaActionFooter}>
+        <Button type="submit" variant="saveOutline" label="Save" disabled={disabled} />
+        <Button
+          type="button"
+          variant="submit"
+          label="Send to Ops"
+          disabled={disabled}
+          onClick={coa.onAssignOperator}
+        />
+        <Button
+          variant="saveOutline"
+          icon="chevron-left"
+          label="Back"
+          href={listHref}
+          ariaLabel="Back"
+          disabled={disabled}
+        />
+      </WorksheetActionFooter>
+    );
+  }
+
   if (spot) {
     return (
       <div className={styles.spotActionFooter}>

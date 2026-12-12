@@ -16,11 +16,12 @@ function parseDMYDateTime(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function diffDays(fromValue, toValue) {
+export function diffDays(fromValue, toValue, digits = 4) {
   const from = parseDMYDateTime(fromValue);
   const to = parseDMYDateTime(toValue);
   if (!from || !to) return '';
   const diff = (to - from) / 86400000;
+  if (digits === 5) return Number(diff.toFixed(5)).toFixed(5);
   return diff.toFixed(4);
 }
 
@@ -145,9 +146,11 @@ export function calculatePeriodSpan({
     const end = parseDMYDate(endValue);
     if (!end) return '';
     if (String(periodType) === '1') {
-      let months = (end.getFullYear() - start.getFullYear()) * 12
-        + (end.getMonth() - start.getMonth());
-      if (end.getDate() + 1 < start.getDate()) months -= 1;
+      const next = new Date(end);
+      next.setDate(next.getDate() + 1);
+      let months = (next.getFullYear() - start.getFullYear()) * 12
+        + (next.getMonth() - start.getMonth());
+      if (next.getDate() < start.getDate()) months -= 1;
       return String(Math.max(0, months));
     }
     const days = Math.round((end - start) / 86400000);
@@ -195,12 +198,13 @@ export function recalcHireAndOffHireRows(form) {
   }));
 
   const offHires = form.offHires.map((offHire) => {
-    const days = offHire.from && offHire.to
-      ? diffDays(offHire.from, offHire.to)
+    const exactDays = offHire.from && offHire.to
+      ? diffDays(offHire.from, offHire.to, 5)
       : offHire.days;
+    const days = offHire.from && offHire.to ? Number(exactDays).toFixed(4) : offHire.days;
     const rate = Number(offHire.rate);
-    const amount = days !== '' && !Number.isNaN(rate)
-      ? (Number(days) * rate).toFixed(2)
+    const amount = exactDays !== '' && !Number.isNaN(rate)
+      ? (Number(exactDays) * rate).toFixed(2)
       : offHire.amount;
 
     const bunkers = offHire.bunkers.map((bunker) => ({

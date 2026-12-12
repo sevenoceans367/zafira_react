@@ -181,6 +181,12 @@
   width: 100%;
 }
 
+/* TC GST rate locked by the other rate (Legacy greys readonly boxes). */
+.input.gstLocked {
+  background: #eee;
+  cursor: not-allowed;
+}
+
 .textarea,
 .input {
   width: 100%;

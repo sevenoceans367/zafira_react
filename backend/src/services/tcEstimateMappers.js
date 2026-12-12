@@ -42,6 +42,34 @@ export function toDbDate(value, withTime = false) {
   return `${parsed} 00:00:00`;
 }
 
+/**
+ * The recap's Date (TC_DATE) for a save: '' or absent is null (create stores today, update keeps the stored date);
+ * dd-mm-yyyy or ISO becomes yyyy-mm-dd; anything else, or a date that does not exist (31-02-2026), is a 400.
+ */
+export function tcDateForSave(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  const stored = toDbDate(text);
+  const parts = stored.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let real = false;
+  if (parts && !stored.startsWith('1970-01-01')) {
+    const [y, m, d] = parts.slice(1).map(Number);
+    const day = new Date(Date.UTC(y, m - 1, d));
+    real = day.getUTCFullYear() === y && day.getUTCMonth() === m - 1 && day.getUTCDate() === d;
+  }
+  if (!real) {
+    const error = new Error(`Date: "${text}" is not a valid date.`);
+    error.status = 400;
+    throw error;
+  }
+  return stored;
+}
+
+/** Today as yyyy-mm-dd in the server's time zone (Bainbridge addtcestimate.php:155 date("d-m-Y")). */
+export function todayDbDate(now = new Date()) {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 /** An off-hire date nobody entered: empty, or the 1970 sentinel toDbDate stores for an empty date. */
 function isUnsetOffHireDate(value) {
   if (value == null) return true;
@@ -1162,7 +1190,41 @@ export function calcTcTotals(input = {}) {
   };
 }
 
-const isBlankDate = (value) => value == null || !String(value).trim() || /^0?1-0?1-1970/.test(String(value).trim());
+/**
+ * One format for a Trip Schedule / Off Hire date ('dd-mm-yyyy HH:MM', as a saved row reads back), '' for an empty
+ * date or the 1970-01-01 placeholder toDbDate writes for it. Accepts dd-mm-yyyy, dd-mm-yyyy HH:MM, ISO date and
+ * ISO date-time input.
+ */
+export function canonicalTcDateTime(value) {
+  if (value == null || !String(value).trim()) return '';
+  const iso = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  const stored = iso ? `${iso[1]}-${iso[2]}-${iso[3]} ${iso[4]}:${iso[5]}:00` : toDbDate(value, true);
+  if (stored.startsWith('1970-01-01')) return '';
+  // An impossible date (31-02-2026, 25:00) is not a date: '' rather than the day JavaScript would roll it to.
+  const parts = stored.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
+  if (!parts) return '';
+  const [y, mo, d, hh, mi] = parts.slice(1).map(Number);
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d || hh > 23 || mi > 59) return '';
+  return `${parts[3]}-${parts[2]}-${parts[1]} ${parts[4]}:${parts[5]}`;
+}
+
+/**
+ * A number as a DECIMAL(p, scale) column stores it: rounded half away from zero at `scale`, as MySQL and MariaDB
+ * round, as a fixed-point string ('1.005' at scale 2 is '1.01'). '' for empty; any other text is returned as is.
+ */
+export function roundToColumnScale(value, scale) {
+  const text = String(value ?? '').trim();
+  const m = text.match(/^(-?)(\d*)(?:\.(\d*))?$/);
+  if (!text || !m || (!m[2] && !m[3])) return text;
+  const [, sign, whole, frac = ''] = m;
+  const padded = frac.padEnd(scale + 1, '0');
+  let n = BigInt((whole || '0') + padded.slice(0, scale));
+  if (Number(padded[scale]) >= 5) n += 1n;
+  const digits = n.toString().padStart(scale + 1, '0');
+  const out = scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
+  return sign && n !== 0n ? `-${out}` : out;
+}
 
 /** Trip Schedule / Off Hire rows a save writes to chartering_estimate_tc_slave8 / slave3 (empty rows are skipped). */
 export const isSavedHirePeriodRow = (row = {}) => Boolean(row.delDate || row.reDelDate || row.hireRate);
@@ -1213,16 +1275,17 @@ export function splitTcPeriodExtensions({ hirePeriods = [], offHires = [] } = {}
   const extHire = periods.reduce((n, p) => n + p.hirePeriods.length, 0);
   const extOff = periods.reduce((n, p) => n + p.offHires.length, 0);
   if (hirePeriods.length < extHire || offHires.length < extOff) return none;
-  // Compare at the stored precision: HIRE_RATE / OFF_HIRE rate DECIMAL(12,2), OFF_DAYS 4 decimals.
-  const same = (a, b, dp = 2) => Number(Number(a || 0).toFixed(dp)) === Number(Number(b || 0).toFixed(dp));
-  const sameDate = (a, b) => (isBlankDate(a) ? '' : String(a).trim()) === (isBlankDate(b) ? '' : String(b).trim());
+  // Compare as the columns store them: HIRE_RATE DECIMAL(12,2), OFF_DAYS DECIMAL(12,4), OFF_REASON trimmed by the save.
+  const same = (a, b, dp = 2) => roundToColumnScale(a || 0, dp) === roundToColumnScale(b || 0, dp);
+  const sameText = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+  const sameDate = (a, b) => canonicalTcDateTime(a) === canonicalTcDateTime(b);
   const hireTail = hirePeriods.slice(hirePeriods.length - extHire);
   const offTail = offHires.slice(offHires.length - extOff);
   const savedHire = periods.flatMap((p) => p.hirePeriods);
   const savedOff = periods.flatMap((p) => p.offHires);
   const hireMatches = hireTail.every((row, i) => sameDate(row.delDate, savedHire[i].delDate)
     && sameDate(row.reDelDate, savedHire[i].reDelDate) && same(row.hireRate, savedHire[i].hireRate));
-  const offMatches = offTail.every((row, i) => (row.reason || '') === (savedOff[i].reason || '')
+  const offMatches = offTail.every((row, i) => sameText(row.reason, savedOff[i].reason)
     && sameDate(row.from, savedOff[i].from) && sameDate(row.to, savedOff[i].to)
     && same(row.hireRate, savedOff[i].hireRate) && same(row.days, savedOff[i].days, 4));
   if (!hireMatches || !offMatches) return none;

@@ -2,6 +2,7 @@ import { appContext, isMgmtUser } from '../config.js';
 import { getPool } from '../db.js';
 import { formatDateDMY } from './estimateListMappers.js';
 import { getPortNames } from './freightInvoiceDb.js';
+import { mapCombinedSoaPayableStatus } from './combinedSoaPayableDb.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -622,10 +623,43 @@ async function findDraftRequest(pool, {
        AND GRADEID = ?
        AND VENDOR = ?
        AND STATUS < 5
+       AND (SOAID IS NULL OR SOAID = 0)
      LIMIT 1`,
     [comId, MODULE_ID, COMPANY_ID, nameKey, nameId, gradeId || '0', vendorId],
   ).catch(() => [[null]]);
   return row || null;
+}
+
+/**
+ * Lines of this cost that sit in a Group Payment (combined SOA) still in approval.
+ * Legacy request_port_cost.php loads such a row as the editable request; v5 shows it
+ * read-only with a link to its SOA, because edits and approvals belong to the SOA page.
+ */
+async function loadGroupPaymentLines(pool, { comId, nameKey, nameId, gradeId, vendorId }) {
+  const [rows] = await pool.query(
+    `SELECT r.REQ_ID, r.SOAID, r.REQ_TO_PAY, a.SOA_NO, a.STATUS AS SOA_STATUS
+     FROM request_master r
+     INNER JOIN combined_soa_payable_master a ON a.SOAID = r.SOAID
+     WHERE r.COMID = ?
+       AND r.MODULEID = ?
+       AND r.MCOMPANYID = ?
+       AND r.LOGIN = 'INTERNAL_USER'
+       AND r.NAME = ?
+       AND r.NAME_ID = ?
+       AND r.GRADEID = ?
+       AND r.VENDOR = ?
+       AND r.STATUS < 5
+       AND r.SOAID > 0
+     ORDER BY r.REQ_ID`,
+    [comId, MODULE_ID, COMPANY_ID, nameKey, nameId, gradeId || '0', vendorId],
+  ).catch(() => [[]]);
+  return (rows || []).map((row) => ({
+    reqId: String(row.REQ_ID),
+    soaId: String(row.SOAID),
+    soaNo: str(row.SOA_NO),
+    statusLabel: mapCombinedSoaPayableStatus(row.SOA_STATUS).statusLabel,
+    amount: money2(row.REQ_TO_PAY),
+  }));
 }
 
 async function loadExistingRequests(pool, {
@@ -920,6 +954,14 @@ export async function dbGetRequestPortCostForm({
 
   const canPay = await getPayAccess(pool, userId, mgmtUser);
 
+  const groupPaymentLines = await loadGroupPaymentLines(pool, {
+    comId,
+    nameKey,
+    nameId,
+    gradeId,
+    vendorId,
+  });
+
   const existingRequests = await loadExistingRequests(pool, {
     comId,
     nameKey,
@@ -1024,6 +1066,7 @@ export async function dbGetRequestPortCostForm({
     },
     paidSummary,
     existingRequests,
+    groupPaymentLines,
     currentRequest,
     defaults,
   };
@@ -1108,6 +1151,13 @@ export async function dbSaveRequestPortCost(payload = {}, { userId = appContext.
     gradeId,
     vendorId,
   });
+
+  if (Number(existing?.SOAID) > 0) {
+    throw Object.assign(
+      new Error('This payment line is part of a Group Payment; edit and approve it on its Group Payments page.'),
+      { status: 409 },
+    );
+  }
 
   const { accrualApproved } = await loadPaidSummary(pool, {
     comId, nameKey, nameId, gradeId, vendorId, outstandingAmount: parsed.amount,

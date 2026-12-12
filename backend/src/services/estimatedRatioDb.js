@@ -69,7 +69,7 @@ export async function dbListEstimatedRatios() {
             er.DWT,
             er.PERCENT,
             er.STATUS,
-            COALESCE(bt.NAME, CASE er.BUSINESS_TYPE
+            COALESCE(CONVERT(bt.NAME USING utf8mb4), CASE er.BUSINESS_TYPE
               WHEN 1 THEN 'Gas'
               WHEN 2 THEN 'Tanker'
               WHEN 3 THEN 'Dry Cargo'
@@ -97,7 +97,7 @@ export async function dbGetEstimatedRatio(id) {
             er.DWT,
             er.PERCENT,
             er.STATUS,
-            COALESCE(bt.NAME, CASE er.BUSINESS_TYPE
+            COALESCE(CONVERT(bt.NAME USING utf8mb4), CASE er.BUSINESS_TYPE
               WHEN 1 THEN 'Gas'
               WHEN 2 THEN 'Tanker'
               WHEN 3 THEN 'Dry Cargo'

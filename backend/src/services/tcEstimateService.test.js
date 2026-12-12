@@ -234,3 +234,61 @@ describe('tcEstimateService mock lifecycle', () => {
     await deleteTcEstimate(created.tcOutId);
   });
 });
+
+describe('getTcEstimate trip selector', () => {
+  beforeEach(() => {
+    __resetTcMockStoreForTests();
+  });
+
+  it('loads the estimate when no trip is asked for', async () => {
+    const detail = await getTcEstimate('2001', { slave1Id: '' });
+    assert.ok(detail);
+  });
+
+  it('404s a trip the estimate does not have instead of returning the estimate', async () => {
+    await assert.rejects(
+      () => getTcEstimate('2001', { slave1Id: '999' }),
+      (error) => error.status === 404 && /TC trip not found/.test(error.message),
+    );
+  });
+
+  it('400s a repeated or non-numeric trip ID before any lookup', async () => {
+    for (const slave1Id of [['11', '12'], 'abc', '11,12', { id: 11 }]) {
+      await assert.rejects(
+        () => getTcEstimate('2001', { slave1Id }),
+        (error) => error.status === 400 && /single trip ID/.test(error.message),
+        `slave1Id ${JSON.stringify(slave1Id)}`,
+      );
+    }
+  });
+});
+
+describe('TC Recap Date (TC_DATE)', () => {
+  beforeEach(() => {
+    __resetTcMockStoreForTests();
+  });
+
+  const todayDmy = () => {
+    const now = new Date();
+    return `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
+  };
+
+  it('a create without a Date stores today, as Bainbridge addtcestimate.php does', async () => {
+    const created = await createTcEstimate({ vesselImoId: '100', tcNo: 'TC-DATE-1', tcDate: '' });
+    assert.equal((await getTcEstimate(created.tcOutId)).tcDate, todayDmy());
+  });
+
+  it('a posted Date is stored, and an update without one keeps it', async () => {
+    const created = await createTcEstimate({ vesselImoId: '100', tcNo: 'TC-DATE-2', tcDate: '05-12-2026' });
+    assert.equal((await getTcEstimate(created.tcOutId)).tcDate, '05-12-2026');
+    await updateTcEstimate(created.tcOutId, { tcDate: '07-12-2026' });
+    assert.equal((await getTcEstimate(created.tcOutId)).tcDate, '07-12-2026');
+    await updateTcEstimate(created.tcOutId, { tcDate: '' });
+    assert.equal((await getTcEstimate(created.tcOutId)).tcDate, '07-12-2026');
+  });
+
+  it('refuses a Date that does not exist', async () => {
+    await assert.rejects(() => createTcEstimate({ vesselImoId: '100', tcNo: 'TC-DATE-3', tcDate: '31-02-2026' }),
+      (e) => e.status === 400 && /"31-02-2026" is not a valid date/.test(e.message));
+  });
+});

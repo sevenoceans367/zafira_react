@@ -307,6 +307,16 @@ async function getApproverContext(pool, userId, cols) {
   };
 }
 
+/**
+ * Legacy otherinvoicetc.php readonlytextbox (otc:346-368): an IGST rate zeroes SGST and CGST,
+ * and an SGST or CGST rate zeroes IGST. IGST is checked first, so it wins when both are set.
+ */
+function legacyGstPercents({ sgstPercent, cgstPercent, igstPercent }) {
+  if (igstPercent > 0) return { sgstPercent: 0, cgstPercent: 0, igstPercent };
+  if (sgstPercent > 0 || cgstPercent > 0) return { sgstPercent, cgstPercent, igstPercent: 0 };
+  return { sgstPercent, cgstPercent, igstPercent };
+}
+
 function computePayable({
   grossAmt,
   clubTotal,
@@ -318,7 +328,29 @@ function computePayable({
   cgstPercent,
   igstPercent,
   vatPercent,
+  legacyTax = false,
 }) {
+  if (legacyTax) {
+    // otc:599-640: tax on the unrounded final amount, payable rounded once at the end.
+    const gst = legacyGstPercents({ sgstPercent, cgstPercent, igstPercent });
+    const finalAmt = grossAmt + clubTotal + addTotal - subTotal;
+    const sgst = (finalAmt * gst.sgstPercent) / 100;
+    const cgst = (finalAmt * gst.cgstPercent) / 100;
+    const igst = (finalAmt * gst.igstPercent) / 100;
+    const vat = (finalAmt * vatPercent) / 100;
+    let payable = finalAmt;
+    if (Number(taxApplicable) === 1) payable = Number(gstVat) === 1 ? finalAmt + sgst + cgst + igst : finalAmt + vat;
+    return {
+      netPayable: money2(finalAmt),
+      netPayableTax: money2(payable),
+      sgstAmount: money2(sgst),
+      cgstAmount: money2(cgst),
+      igstAmount: money2(igst),
+      vatAmount: money2(vat),
+      ...gst,
+    };
+  }
+
   const netPayable = money2(grossAmt + clubTotal + addTotal - subTotal);
   const sgstAmount = money2((netPayable * sgstPercent) / 100);
   const cgstAmount = money2((netPayable * cgstPercent) / 100);
@@ -754,7 +786,11 @@ async function findDraftInvoice(pool, store, { invoiceId, comId, key }) {
 
 /** Per-family overrides of one row of the saved invoices list. */
 const LIST_ROW = {
-  spot: () => ({}),
+  // The payment window posts back the attachments it keeps, so it needs the saved list.
+  spot: (store, row) => ({
+    attachments: str(row.ATTACHMENTS),
+    attachmentsName: str(row.ATTACHMENTS_NAME),
+  }),
   tc: (store, row, { status }) => ({
     invoiceType: invTypeLabel(store, row.INVOICE_TYPE),
     shortDesc: str(row.SHORT_DESC),
@@ -1519,9 +1555,12 @@ export async function saveOtherInvoiceOn(pool, store, payload = {}, { userId = a
 
   const taxApplicable = Number(payload.taxApplicable || payload.rdoTaxApplicable || 2) || 2;
   const gstVat = Number(payload.gstVat || payload.rdoGSTVAT || 1) || 1;
-  const sgstPercent = parseAmount(payload.sgstPercent || payload.txtSGST);
-  const cgstPercent = parseAmount(payload.cgstPercent || payload.txtCGST);
-  const igstPercent = parseAmount(payload.igstPercent || payload.txtIGST);
+  const postedGst = {
+    sgstPercent: parseAmount(payload.sgstPercent || payload.txtSGST),
+    cgstPercent: parseAmount(payload.cgstPercent || payload.txtCGST),
+    igstPercent: parseAmount(payload.igstPercent || payload.txtIGST),
+  };
+  const { sgstPercent, cgstPercent, igstPercent } = store.legacyTax ? legacyGstPercents(postedGst) : postedGst;
   const vatPercent = parseAmount(payload.vatPercent || payload.txtVAT);
 
   const computed = computePayable({
@@ -1535,6 +1574,7 @@ export async function saveOtherInvoiceOn(pool, store, payload = {}, { userId = a
     cgstPercent,
     igstPercent,
     vatPercent,
+    legacyTax: Boolean(store.legacyTax),
   });
 
   const trust = !store.serverTotals;
@@ -2075,4 +2115,4 @@ export async function dbGetOtherInvoiceForPdf(invoiceId, profile = 'spot') {
     : dbGetSpotOtherInvoiceForPdf(pool, store, id);
 }
 
-export { computePayable };
+export { computePayable, legacyGstPercents };

@@ -42,6 +42,8 @@ export default function ViewEstimatePage() {
   const estimateType = searchParams.get('estimatetype') || searchParams.get('selBType') || '2';
   const businessType = searchParams.get('selBType') || estimateType;
   const variant = searchParams.get('variant') === 'vc-in' ? 'vc-in' : '';
+  // Running COAs › Voyages › View keeps the Running COA Business crumbs (sopfPageHeaders).
+  const isCoaVoyage = !variant && Boolean(searchParams.get('coaId') || searchParams.get('coaid'));
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -126,7 +128,7 @@ export default function ViewEstimatePage() {
           chipHref={mainEstimateHref}
           estimateMode="view"
         />
-      ) : (
+      ) : isCoaVoyage ? null : (
         <EstimateSpotBreadcrumbSync mode="view" fixtureTypeId={form.fixtureTypeId} />
       )}
       <LoadingOverlay show={loading} />

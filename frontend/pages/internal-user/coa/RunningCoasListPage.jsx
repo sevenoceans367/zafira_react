@@ -2,7 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useTimedFlash from '../../../hooks/useTimedFlash.js';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CardSelect, GridDownloadMenu, LoadingOverlay, useConfirm } from '@bainbridge/shared-ui';
+import {
+  CardSelect,
+  EditIconButton,
+  GridDownloadMenu,
+  LoadingOverlay,
+  RowDelButton,
+  useAlert,
+  useConfirm,
+} from '@bainbridge/shared-ui';
 import spotNavIcon from '../../../assets/010-pie-chart.png';
 import ModuleTintIcon from '../../../components/ModuleTintIcon.jsx';
 import tintStyles from '../../../components/ModuleTintIcon.module.css';
@@ -23,12 +31,17 @@ import { useCoaModule } from '../../../hooks/useCoaModule.js';
 import { coaBasePath } from '../../../constants/coaModule.js';
 import {
   cancelCoa,
+  deleteCoaVoyage,
   fetchCoaNominations,
   fetchRunningCoas,
+  sendCoaVoyageToOps,
 } from '../../../services/coas.js';
+import CoaOperatorDialog from '../sopf/CoaOperatorDialog.jsx';
+import useCoaOperatorAssignment from '../sopf/useCoaOperatorAssignment.js';
 import SopfPagination from '../sopf/SopfPagination.jsx';
 import ScrollableTable, { DEFAULT_PAGE_SIZE } from '../sopf/ScrollableTable.jsx';
 import CoaListHeaderActions from './CoaListHeaderActions.jsx';
+import { coaDisplayNo } from './coaDisplayNo.js';
 import styles from './RunningCoasPage.module.css';
 
 const FETCH_PAGE_SIZE = 200;
@@ -161,6 +174,16 @@ function PlusIcon() {
   );
 }
 
+function SendToOpsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h8" />
+      <path d="m12.5 8 4 4-4 4" />
+    </svg>
+  );
+}
+
 function CloseIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -189,6 +212,7 @@ export default function RunningCoasListPage() {
   const navigate = useNavigate();
   const { coaPath, module } = useCoaModule();
   const confirm = useConfirm();
+  const alert = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
   const [businessTypes, setBusinessTypes] = useState([]);
   const [businessType, setBusinessType] = useState(() => readBusinessType(searchParams, BUSINESS_TYPE_KEYS.coa));
@@ -341,7 +365,7 @@ export default function RunningCoasListPage() {
   const handleCancel = async (row) => {
     const ok = await confirm({
       title: 'Cancel COA',
-      message: `Cancel ${row.coaIdentity || row.coaNo}? This cannot be undone.`,
+      message: `Cancel ${coaDisplayNo(row)}? This cannot be undone.`,
       confirmLabel: 'Cancel COA',
     });
     if (!ok) return;
@@ -382,7 +406,7 @@ export default function RunningCoasListPage() {
     setSpotShow(10);
     setReletShow(10);
     try {
-      const data = await fetchCoaNominations(row.coaId);
+      const data = await fetchCoaNominations(row.coaId, { selBType: businessType });
       setModal({
         loading: false,
         chip: data.coaLabel || chip,
@@ -395,7 +419,66 @@ export default function RunningCoasListPage() {
       setModal(null);
       setError(err.message || 'Failed to load nominations.');
     }
-  }, []);
+  }, [businessType]);
+
+  // Running COA page to come back to (with this COA's Shipment Details reopened).
+  const coaVoyageReturnTo = (coaId) => encodeURIComponent(
+    `${coaBasePath(module)}/running?selBType=${businessType}&openLink=1&coaId=${coaId}`,
+  );
+  const coaVoyageHref = (screen, row, coaId) => appPath(
+    `/internal-user/sopf/${screen}?id=${encodeURIComponent(row.fcaId)}&coaId=${encodeURIComponent(coaId)}`
+    + `&selBType=${encodeURIComponent(businessType)}&estimatetype=${encodeURIComponent(row.estimateType || businessType)}`
+    + `&returnTo=${coaVoyageReturnTo(coaId)}`,
+  );
+
+  // Legacy coa_list.php getDelete: drafts only (sent voyages have View).
+  const handleDeleteVoyage = async (row) => {
+    if (!modal?.coaId) return;
+    const ok = await confirm({
+      title: 'Confirmation',
+      message: 'Are you sure you want to delete this entry permanently?',
+      confirmLabel: 'OK',
+      cancelLabel: 'Cancel',
+    });
+    if (!ok) return;
+    const coaId = modal.coaId;
+    try {
+      await deleteCoaVoyage(coaId, row.fcaId);
+      const data = await fetchCoaNominations(coaId, { selBType: businessType });
+      setModal((current) => (current && String(current.coaId) === String(coaId)
+        ? { ...current, voyages: data.voyages || [], relets: data.relets || [] }
+        : current));
+      await alert({ title: 'Success', message: 'Congratulations! entry deleted successfully.', confirmLabel: 'OK' });
+    } catch (err) {
+      await alert({ title: 'Error', message: err.message || 'Failed to delete voyage.', confirmLabel: 'OK' });
+    }
+  };
+
+  // Shipment Details › Send to Ops on a draft voyage: pick the operator, then send (same as the voyage form).
+  const sendVoyageRef = useRef(null);
+  const [sendingVoyage, setSendingVoyage] = useState(false);
+  const operatorAssignment = useCoaOperatorAssignment(async (operatorId) => {
+    const target = sendVoyageRef.current;
+    if (!target) return;
+    setSendingVoyage(true);
+    try {
+      await sendCoaVoyageToOps(target.coaId, target.fcaId, operatorId);
+      const data = await fetchCoaNominations(target.coaId, { selBType: businessType });
+      setModal((current) => (current && String(current.coaId) === String(target.coaId)
+        ? { ...current, voyages: data.voyages || [], relets: data.relets || [] }
+        : current));
+      setSendingVoyage(false);
+      load();
+    } catch (err) {
+      setSendingVoyage(false);
+      await alert({ title: 'Error', message: err.message || 'Failed to send voyage to Ops.', confirmLabel: 'OK' });
+    }
+  });
+  const handleSendVoyageToOps = (row) => {
+    if (!modal?.coaId) return;
+    sendVoyageRef.current = { coaId: modal.coaId, fcaId: row.fcaId };
+    operatorAssignment.openDialog();
+  };
 
   // Re-open Link Spot/Relet after returning from COA Add Estimate
   useEffect(() => {
@@ -682,9 +765,7 @@ export default function RunningCoasListPage() {
                             disabled={modal.cancelled}
                             title={modal.cancelled ? 'Not available — this COA is cancelled' : 'Add Spot Voyage'}
                             onClick={() => {
-                              const returnTo = encodeURIComponent(
-                                `${coaBasePath(module)}/running?selBType=${businessType}&openLink=1&coaId=${modal.coaId}`,
-                              );
+                              const returnTo = coaVoyageReturnTo(modal.coaId);
                               navigate(appPath(
                                 `/internal-user/sopf/addestimate?coaId=${encodeURIComponent(modal.coaId)}&selBType=${encodeURIComponent(businessType)}&estimatetype=${encodeURIComponent(businessType)}&returnTo=${returnTo}`,
                               ));
@@ -726,7 +807,9 @@ export default function RunningCoasListPage() {
                                   <div className={styles.vesselName}>{liveValue(row.vesselName)}</div>
                                   <div className={styles.vesselType}>{liveValue(row.vesselType)}</div>
                                 </td>
-                                <td>{liveValue(row.coaNo)}</td>
+                                <td>
+                                  <div className={styles.vesselName}>{liveValue(coaDisplayNo(row))}</div>
+                                </td>
                                 <td>{liveValue(row.voyageNo)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.cpDate)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.dwt)}</td>
@@ -739,16 +822,36 @@ export default function RunningCoasListPage() {
                                 <td className={styles.cellNum}>{liveValue(row.hire)}</td>
                                 <td className={styles.cellNum}>{liveValue(row.profitLoss)}</td>
                                 <td>
-                                  {row.fcaId ? (
+                                  {!row.fcaId ? (
+                                    <span className={styles.iconBtn} aria-hidden><RecapIcon /></span>
+                                  ) : row.sentToOps || modal.cancelled ? (
                                     <Link
                                       className={styles.iconBtn}
-                                      to={appPath(`/internal-user/sopf/viewestimate?id=${row.fcaId}`)}
+                                      to={coaVoyageHref('viewestimate', row, modal.coaId)}
                                       title="Details"
                                     >
                                       <RecapIcon />
                                     </Link>
                                   ) : (
-                                    <span className={styles.iconBtn} aria-hidden><RecapIcon /></span>
+                                    <div className={styles.voyageDraftActions}>
+                                      <EditIconButton
+                                        className={styles.sendOpsBtn}
+                                        title="Send to Ops"
+                                        onClick={() => handleSendVoyageToOps(row)}
+                                      >
+                                        <SendToOpsIcon />
+                                      </EditIconButton>
+                                      <EditIconButton
+                                        as={Link}
+                                        to={coaVoyageHref('updateestimate', row, modal.coaId)}
+                                        title="Edit Details"
+                                      />
+                                      <RowDelButton
+                                        outlined
+                                        title="Delete"
+                                        onClick={() => handleDeleteVoyage(row)}
+                                      />
+                                    </div>
                                   )}
                                 </td>
                               </tr>
@@ -870,6 +973,7 @@ export default function RunningCoasListPage() {
           </div>,
           document.body,
         ) : null}
+        <CoaOperatorDialog {...operatorAssignment.dialogProps} busy={sendingVoyage} />
       </div>
     </>
   );

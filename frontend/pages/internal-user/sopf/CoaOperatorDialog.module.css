@@ -1,0 +1,13 @@
+/* The app's card dropdown, stretched to the dialog field width. */
+.select,
+.select > div {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.select > div > button:first-child {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}

@@ -27,23 +27,28 @@ async function loadBusinessTypes(pool) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Normalize mysql DATE / Date / ISO string to YYYY-MM-DD for <input type="date">. */
-function toInputDate(value) {
+/**
+ * Normalize mysql DATE / Date / ISO string to YYYY-MM-DD for <input type="date">.
+ * mysql2 returns DATE columns as local midnight, so read the local parts: the UTC parts
+ * are the previous day on an IST server (list showed 30 Jun for 2024-07-01, and Edit
+ * saved that day back).
+ */
+export function toInputDate(value) {
   if (value == null || value === '') return '';
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return '';
-    const y = value.getUTCFullYear();
-    const m = String(value.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(value.getUTCDate()).padStart(2, '0');
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, '0');
+    const d = String(value.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }
   const str = String(value).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
   const parsed = new Date(str);
   if (!Number.isNaN(parsed.getTime())) {
-    const y = parsed.getUTCFullYear();
-    const m = String(parsed.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(parsed.getUTCDate()).padStart(2, '0');
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }
   return '';
@@ -79,7 +84,7 @@ function mapRecord(row, index) {
 
 const SELECT = `
   SELECT r.ID, r.FROM_PERIOD, r.TO_PERIOD, r.RATE, r.BUSINESS_TYPE, r.STATUS,
-         COALESCE(bt.NAME, CASE r.BUSINESS_TYPE WHEN 1 THEN 'Gas' WHEN 2 THEN 'Tanker' WHEN 3 THEN 'Dry Cargo' ELSE NULL END) AS BUSINESS_TYPE_NAME
+         COALESCE(CONVERT(bt.NAME USING utf8mb4), CASE r.BUSINESS_TYPE WHEN 1 THEN 'Gas' WHEN 2 THEN 'Tanker' WHEN 3 THEN 'Dry Cargo' ELSE NULL END) AS BUSINESS_TYPE_NAME
   FROM rate_net_ton_master r
   LEFT JOIN business_type_master bt ON bt.BUSINESSTYPEID = r.BUSINESS_TYPE
 `;

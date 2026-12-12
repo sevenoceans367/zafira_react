@@ -9,7 +9,7 @@ import {
   mapListRow,
   parsePeriodDate,
 } from './estimateListMappers.js';
-import { ensureEstimateNoColumn } from './estimateDetailDb.js';
+import { badRequest, ensureEstimateNoColumn, lockWritableCoa } from './estimateDetailDb.js';
 
 const SLAVE_TABLES = [
   'freight_cost_estimete_slave1',
@@ -445,6 +445,18 @@ export async function dbDeleteEstimate(id) {
   try {
     await connection.beginTransaction();
 
+    const [[estimate]] = await connection.query(
+      `SELECT COAID FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ?
+       FOR UPDATE`,
+      [id, appContext.moduleId, appContext.companyId],
+    );
+    if (!estimate) {
+      await connection.rollback();
+      return null;
+    }
+    await lockWritableCoa(connection, estimate.COAID);
+
     const tables = SLAVE_TABLES;
 
     for (const table of tables) {
@@ -559,33 +571,20 @@ export async function dbGetCompareEstimates(ids) {
   };
 }
 
-export async function dbSendEstimateToOps(id) {
-  const pool = getPool();
-  const [rows] = await pool.query(
-    `SELECT FCAID, COMID
-     FROM freight_cost_estimete_master
-     WHERE FCAID = ?
-       AND MODULEID = ?
-       AND MCOMPANYID = ?`,
-    [id, appContext.moduleId, appContext.companyId],
-  );
-
-  if (!rows.length) return null;
-
-  const comid = rows[0].COMID;
-  if (comid != null && comid !== '' && Number(comid) !== 0) {
-    throw new Error('This estimate has already been sent to Operations.');
-  }
-
+export async function dbSendEstimateToOps(id, { userId } = {}) {
   return dbSubmitDecisionChart({
     selection: {
       id: String(id),
       remarks: 'Sent to Operations',
     },
-  });
+  }, { userId });
 }
 
-export async function dbSubmitDecisionChart({ selection }) {
+/**
+ * userId = the logged-in user who sends the fixture. It is saved as the sender (USERID)
+ * and as the Ops operator (OPERATOR); Ops can change the operator on the Ops grid.
+ */
+export async function dbSubmitDecisionChart({ selection }, { userId = appContext.userId } = {}) {
   const { id, remarks } = selection ?? {};
   if (!id || !remarks?.trim()) {
     throw new Error('Please select one Fixture and fill remarks');
@@ -598,22 +597,29 @@ export async function dbSubmitDecisionChart({ selection }) {
   try {
     await connection.beginTransaction();
 
-    const [[master]] = await connection.query(
-      `SELECT COA_SPOT, COA_NUMBER FROM freight_cost_estimete_master WHERE FCAID = ? LIMIT 1`,
-      [id],
+    const [[estimate]] = await connection.query(
+      `SELECT COMID, COAID FROM freight_cost_estimete_master
+       WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ?
+       FOR UPDATE`,
+      [id, appContext.moduleId, appContext.companyId],
     );
-    const coaId = master
-      && String(master.COA_SPOT) === '2'
-      && master.COA_NUMBER != null
-      && String(master.COA_NUMBER).trim() !== ''
-      ? String(master.COA_NUMBER).trim()
-      : null;
-    const coaFilter = coaId ? 'COAAID IS NOT NULL' : 'COAAID IS NULL';
+    if (!estimate) {
+      await connection.rollback();
+      return null;
+    }
+    if (Number(estimate.COMID)) {
+      throw badRequest('This estimate has already been sent to Ops.');
+    }
+    if (Number(estimate.COAID)) {
+      throw badRequest('This is a COA voyage. Send it from Running COAs.');
+    }
 
+    // Legacy Spot Ops (functions_internal_user_dryout.inc.php:20805) never writes COAAID, even when the
+    // estimate's COA/Spot is COA. COA Ops rows come only from the COA voyage flow (saveCoaVoyageLink).
     const [maxRows] = await connection.query(
       `SELECT (MAX(MESSAGE_NO) + 1) AS MESSAGE_NO
        FROM freight_cost_estimate_compare
-       WHERE YEAR(ADD_ON_DATE) = ? AND MCOMPANYID = ? AND ${coaFilter}`,
+       WHERE YEAR(ADD_ON_DATE) = ? AND MCOMPANYID = ? AND COAAID IS NULL`,
       [year, appContext.companyId],
     );
 
@@ -627,9 +633,9 @@ export async function dbSubmitDecisionChart({ selection }) {
 
     const [compareResult] = await connection.query(
       `INSERT INTO freight_cost_estimate_compare
-        (FCAID, FINAL_ID, MESSAGE_NO, USERID, REMARKS, ADD_ON_DATE, MESSAGE, MODULEID, MCOMPANYID, COAAID, OPERATOR, STATUS)
-       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, ?, 1)`,
-      [id, id, padded, appContext.userId, remarks, message, appContext.moduleId, appContext.companyId, coaId, appContext.userId],
+        (FCAID, FINAL_ID, MESSAGE_NO, USERID, REMARKS, ADD_ON_DATE, MESSAGE, MODULEID, MCOMPANYID, OPERATOR, STATUS)
+       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, 1)`,
+      [id, id, padded, userId, remarks, message, appContext.moduleId, appContext.companyId, userId],
     );
 
     // Ops VC / In Ops requires FIXED=1 (same as COA nominate / fixture finalise).

@@ -114,7 +114,11 @@ export function showsAccountLedger(desc) {
   return /test/i.test(String(desc || ''));
 }
 
-/** Slave1 line rows. Legacy writes a line only when its amount is above zero (F:35415-35440). */
+/**
+ * Slave1 line rows. Legacy writes a line only when its amount is above zero (F:35415-35440)
+ * yet saves the screen total, which counts negative lines. The port keeps every non-zero line,
+ * so the saved lines add up to the saved Final Amount.
+ */
 export function normalizeLineRows(rows) {
   return parseRows(rows)
     .map((row) => ({
@@ -122,7 +126,7 @@ export function normalizeLineRows(rows) {
       description: str(row.description ?? row.DESCRIPTION),
       amount: parseAmount(row.amount ?? row.AMOUNT),
     }))
-    .filter((row) => row.amount > 0);
+    .filter((row) => row.amount !== 0);
 }
 
 /**
@@ -144,9 +148,10 @@ export function normalizeAdjRows(rows) {
 /**
  * getAmtForPayment (P:525-595), on the server.
  * Balance = invoiced - sum(paid); Final = Balance + Other Add + Add Adj - Less Adj - Other Less.
+ * Each section sum is rounded to 2 decimals before it is added, as Legacy's .toFixed(2) (P:567-571).
  */
 export function computeTotals({ invoicedAmt, paidTotal = 0, addRows = [], subRows = [], adjAddRows = [], adjSubRows = [] }) {
-  const sum = (rows) => rows.reduce((total, row) => total + parseAmount(row.amount), 0);
+  const sum = (rows) => money2(rows.reduce((total, row) => total + parseAmount(row.amount), 0));
   const balance = parseAmount(invoicedAmt) - parseAmount(paidTotal);
   const final = balance + sum(addRows) + sum(adjAddRows) - sum(adjSubRows) - sum(subRows);
   return {
@@ -697,6 +702,7 @@ export async function dbGetTcPaymentAdviceForm(params = {}) {
       attachmentsName: str(row.ATTACHMENTS_NAME),
       upload: str(row.UPLOAD),
       uploadName: str(row.UPLOAD_NAME),
+      hold: str(row.PAYMENT_STATUS) === 'payment_hold',
     })),
   };
 }

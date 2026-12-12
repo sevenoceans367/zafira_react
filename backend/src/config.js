@@ -1,3 +1,5 @@
+import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
+
 /**
  * Database settings — mirrors PHP clsSettings / funConnect()
  *
@@ -15,11 +17,34 @@ export const dbConfig = {
   database: process.env.DB_NAME || '',
 };
 
+/**
+ * The signed-in internal user of the request being handled (PHP $_SESSION['uid']). The auth middleware in
+ * routes/api.js sets it; outside a request (boot, scripts, tests) there is none and appContext.userId falls
+ * back to the env USER_ID.
+ */
+const requestUser = new AsyncLocalStorage();
+const envUserId = process.env.USER_ID || '1';
+
+export function runAsRequestUser(userId, fn) {
+  return requestUser.run({ userId: String(userId) }, fn);
+}
+
+/**
+ * For Express middleware that calls next() from its own stream callbacks (multer): those callbacks run outside
+ * the request's context, so next is bound to it and the route handler still sees the signed-in user.
+ */
+export function keepRequestUser(middleware) {
+  return (req, res, next) => middleware(req, res, AsyncResource.bind(next));
+}
+
 /** Session equivalents used in PHP queries ($_SESSION moduleid, company, uid) */
 export const appContext = {
   moduleId: process.env.MODULE_ID || '1',
   companyId: process.env.COMPANY_ID || '1',
-  userId: process.env.USER_ID || '1',
+  /** The signed-in user of the current request; the env USER_ID only outside a request. */
+  get userId() {
+    return requestUser.getStore()?.userId ?? envUserId;
+  },
   userName: process.env.USER_NAME || 'Internal User',
   userType: process.env.USER_TYPE || 'user',
 };

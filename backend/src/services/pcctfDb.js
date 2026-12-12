@@ -26,7 +26,7 @@ const LIST_SELECT = `SELECT p.ID,
             p.VESSEL_CATEGORY,
             p.RATE,
             p.STATUS,
-            COALESCE(bt.NAME, CASE p.BUSINESS_TYPE
+            COALESCE(CONVERT(bt.NAME USING utf8mb4), CASE p.BUSINESS_TYPE
               WHEN 1 THEN 'Gas'
               WHEN 2 THEN 'Tanker'
               WHEN 3 THEN 'Dry Cargo'

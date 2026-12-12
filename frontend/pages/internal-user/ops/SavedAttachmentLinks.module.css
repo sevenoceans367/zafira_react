@@ -1,0 +1,23 @@
+.root {
+  max-width: 220px;
+}
+
+.link {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+.more summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.more[open] summary {
+  margin-bottom: 2px;
+}

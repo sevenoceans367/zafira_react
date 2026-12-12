@@ -3,6 +3,7 @@ import { getPool } from '../db.js';
 import { formatDateDMY } from './estimateListMappers.js';
 import { normalizeContractType, tcContractTypeLabel } from './tcEstimateMappers.js';
 import { ensureTcContractTypeColumn } from './tcEstimateDb.js'; // probe only — no DDL on list
+import { nextTcWorksheetName } from './opsTcSheetName.js';
 
 const MODULE_ID = process.env.VC_MODULE_ID || process.env.MODULE_ID || appContext.moduleId;
 const COMPANY_ID = process.env.COMPANY_ID || appContext.companyId;
@@ -263,6 +264,7 @@ export async function dbListOpsTcYears() {
   return years.map((year) => ({ id: year, name: year }));
 }
 
+/** Days on the latest TC hire invoice (Legacy in_ops_tc.php:272-305); null when there is no hire invoice. */
 async function resolveTcHireDays(pool, comId) {
   try {
     const [[invoice]] = await pool.query(
@@ -273,7 +275,7 @@ async function resolveTcHireDays(pool, comId) {
        LIMIT 1`,
       [comId],
     );
-    if (!invoice) return '';
+    if (!invoice) return null;
     if (invoice.HIRE_DAYS != null && String(invoice.HIRE_DAYS) !== '' && Number(invoice.HIRE_DAYS) !== 0) {
       return invoice.HIRE_DAYS;
     }
@@ -287,6 +289,73 @@ async function resolveTcHireDays(pool, comId) {
   } catch {
     return '';
   }
+}
+
+/**
+ * TC days of one version of the TC (sum of its trips' TC days), e.g. 150 for 01-10-2026 to 28-02-2027.
+ * The grid passes the newest version: the latest submitted worksheet, else the TC Recap.
+ */
+async function resolveEstimateTcDays(pool, tcOutId) {
+  if (!tcOutId) return '';
+  const [[daysRow]] = await pool.query(
+    `SELECT SUM(TC_DAYS_EST) AS total
+     FROM chartering_tc_estimate_slave1
+     WHERE TCOUTID = ?`,
+    [tcOutId],
+  ).catch(() => [[{ total: null }]]);
+  return daysRow?.total == null ? '' : String(Number(daysRow.total));
+}
+
+/**
+ * Spot Ops Status alerts (Legacy in_ops_at_glance.php:525-537) applied to TC: a hire invoice to the
+ * charterer not yet received (invoice_tchire_master), a hire statement to the owner not yet paid
+ * (invoice_hiretc_master). Credit notes, accruals and cancelled invoices (STATUS 8, hireInvoiceTcDb.js
+ * cancel) are not payments due, so they never raise an alert.
+ */
+async function resolveTcPaymentAlerts(pool, comId) {
+  const hasUnpaid = async (table) => {
+    try {
+      const [[row]] = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM ${table}
+         WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+           AND (P_AMT IS NULL OR P_AMT = 0)
+           AND COALESCE(INVOICE_TYPE, '') NOT IN ('Credit', 'Accrual')
+           AND COALESCE(STATUS, 0) <> 8`,
+        [comId, MODULE_ID, COMPANY_ID],
+      );
+      return Number(row?.total || 0) > 0;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    paymentNotReceived: await hasUnpaid('invoice_tchire_master'),
+    paymentNotPaid: await hasUnpaid('invoice_hiretc_master'),
+  };
+}
+
+/**
+ * Legacy in_ops_tc.php:341-352 (getLatestSheetIDTC + getEstimateDatatc): Add is allowed when the nomination
+ * has no sheet yet or its newest sheet has been submitted. Legacy also wants FINAL_STATUS=1 there, but its
+ * "Submit to Close" button is commented out (cost_sheet_tc.php:1578), so a TC sheet never closes. Submitted
+ * here means the sheet has its own chartering_estimate_tc_master row, which its first Submit creates
+ * (owner decision, 7 Dec 2026). `db` is a pool or a connection.
+ */
+async function canAddTcCostSheet(db, comId) {
+  const [[latest]] = await db.query(
+    `SELECT n.COST_SHEETID,
+            (SELECT COUNT(*)
+             FROM chartering_estimate_tc_master m
+             WHERE m.COMID = n.COMID AND m.MODULEID = n.MODULEID AND m.MCOMPANYID = n.MCOMPANYID
+               AND m.SHEET_NO = n.COST_SHEETID) AS VERSIONS
+     FROM cost_sheettc_name_master n
+     WHERE n.COMID = ? AND n.MODULEID = ? AND n.MCOMPANYID = ?
+     ORDER BY n.COST_SHEETID DESC
+     LIMIT 1`,
+    [comId, MODULE_ID, COMPANY_ID],
+  );
+  return !latest || Number(latest.VERSIONS) > 0;
 }
 
 export async function dbListOpsTcGlance({
@@ -429,17 +498,15 @@ export async function dbListOpsTcGlance({
       [row.COMID, MODULE_ID, COMPANY_ID],
     );
 
+    // Legacy in_ops_tc.php:272-305 shows the latest hire invoice's days and stays blank until one exists;
+    // until then show the TC days of the newest version (worksheet, else TC Recap) (owner, 7 Dec 2026).
     const hireDays = isHistory
-      ? await (async () => {
-        const [[daysRow]] = await pool.query(
-          `SELECT SUM(TC_DAYS_EST) AS total
-           FROM chartering_tc_estimate_slave1
-           WHERE TCOUTID = ?`,
-          [row.TCOUTID],
-        ).catch(() => [[{ total: null }]]);
-        return daysRow?.total ?? '';
-      })()
-      : await resolveTcHireDays(pool, row.COMID);
+      ? await resolveEstimateTcDays(pool, row.TCOUTID)
+      : (await resolveTcHireDays(pool, row.COMID))
+        ?? await resolveEstimateTcDays(pool, row.LATEST_TCOUTID || row.TCOUTID);
+    const alerts = isHistory
+      ? { paymentNotReceived: false, paymentNotPaid: false }
+      : await resolveTcPaymentAlerts(pool, row.COMID);
     const rowStatus = Number(row.OPS_STATUS || safeStatuses[0]);
     const viewTcOutId = row.VIEW_TCOUTID || row.TCOUTID || row.LATEST_TCOUTID;
 
@@ -464,7 +531,9 @@ export async function dbListOpsTcGlance({
       delPort: row.DEL_RANGE_PORT || '',
       reDelPort: row.RE_DEL_RANGE || '',
       ports: [row.DEL_RANGE_PORT, row.RE_DEL_RANGE].filter(Boolean).join(' / '),
-      hireDays: hireDays === '' || hireDays == null ? '' : String(hireDays),
+      hireDays: hireDays === '' || hireDays == null
+        ? ''
+        : String(Number.isFinite(Number(hireDays)) ? Number(hireDays) : hireDays),
       reDelDate: formatCpDate(row.RE_DEL_DATE),
       costSheets: (costSheets || [])
         .filter((sheet) => String(sheet.PROCESS || '') !== 'EST')
@@ -481,7 +550,8 @@ export async function dbListOpsTcGlance({
       canMoveToPostOps: rowStatus === 1,
       canMoveToHistory: rowStatus === 2,
       canEditOperator: allowOperatorEdit,
-      canAddCostSheet: true,
+      canAddCostSheet: isHistory ? false : await canAddTcCostSheet(pool, row.COMID),
+      ...alerts,
       pageContext: isHistory ? 3 : (rowStatus === 2 ? 2 : 1),
     });
   }
@@ -727,19 +797,45 @@ export async function dbDeactivateOpsTcEntry(comId) {
 }
 
 export async function dbCreateOpsTcCostSheet(comId, sheetName) {
-  const name = String(sheetName || '').trim();
-  if (!name) {
-    const error = new Error('TC Sheet Name is required.');
-    error.status = 400;
-    throw error;
+  const connection = await getPool().getConnection();
+  // One Add at a time per nomination, so two clicks can't both pass the rule or take the same name.
+  // A named lock works the same on MariaDB 10.1 and MySQL 8, whatever the table engine.
+  const lockName = `zafira:tc-sheet-add:${Number(comId)}`;
+  let locked = false;
+  try {
+    const [[lock]] = await connection.query('SELECT GET_LOCK(?, 10) AS ok', [lockName]);
+    locked = Number(lock?.ok) === 1;
+    if (!locked) {
+      const error = new Error('Another worksheet is being added for this nomination. Please try again.');
+      error.status = 409;
+      throw error;
+    }
+    if (!(await canAddTcCostSheet(connection, comId))) {
+      const error = new Error('Please make sure the last TC Sheet is Submitted');
+      error.status = 400;
+      throw error;
+    }
+    let name = String(sheetName || '').trim();
+    if (!name) {
+      const [existing] = await connection.query(
+        `SELECT SHEET_NAME
+         FROM cost_sheettc_name_master
+         WHERE COMID = ? AND MODULEID = ? AND MCOMPANYID = ?
+           AND COALESCE(PROCESS, '') <> 'EST'`,
+        [comId, MODULE_ID, COMPANY_ID],
+      );
+      name = nextTcWorksheetName(existing.map((row) => row.SHEET_NAME));
+    }
+    const [result] = await connection.query(
+      `INSERT INTO cost_sheettc_name_master (SHEET_NAME, COMID, MODULEID, MCOMPANYID, PROCESS)
+       VALUES (?, ?, ?, ?, 'Actual')`,
+      [name, comId, MODULE_ID, COMPANY_ID],
+    );
+    return { msg: 4, costSheetId: result.insertId, sheetName: name };
+  } finally {
+    if (locked) await connection.query('SELECT RELEASE_LOCK(?)', [lockName]).catch(() => {});
+    connection.release();
   }
-  const pool = getPool();
-  const [result] = await pool.query(
-    `INSERT INTO cost_sheettc_name_master (SHEET_NAME, COMID, MODULEID, MCOMPANYID, PROCESS)
-     VALUES (?, ?, ?, ?, 'Actual')`,
-    [name, comId, MODULE_ID, COMPANY_ID],
-  );
-  return { msg: 4, costSheetId: result.insertId };
 }
 
 /** PHP getLatestCostSheetIDTC — latest TCOUTID for a COMID. */

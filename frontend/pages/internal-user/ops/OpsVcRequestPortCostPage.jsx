@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AttachmentDropzone,
   RowAddButton,
@@ -22,6 +22,7 @@ import {
   saveRequestPortCost,
 } from '../../../services/opsVc.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
+import { groupPaymentsAppPath } from '../../../constants/combinedSoaPayablePageHeaders.js';
 import OpsVcBackHeaderActions from './OpsVcBackHeaderActions.jsx';
 import { usePageHeaderHeading } from '../PageHeaderContext.jsx';
 /* Shared Invoices/Payments card system (Freight Invoice Creation). */
@@ -793,6 +794,9 @@ export default function OpsVcRequestPortCostPage() {
   const invoiceAmount = parseAmount(form.vendorInvoiceAmount);
   const balance = money2(invoiceAmount - totalPaid);
   const accrualLocked = Boolean(paidSummary.accrualApproved);
+  // A line sitting in a Group Payment still in approval is edited on its SOA page, not here.
+  const groupLines = Array.isArray(context?.groupPaymentLines) ? context.groupPaymentLines : [];
+  const formLocked = accrualLocked || groupLines.length > 0;
 
   const totals = useMemo(() => {
     const addTotal = addRows.reduce((sum, row) => sum + parseAmount(row.amount), 0);
@@ -988,7 +992,7 @@ export default function OpsVcRequestPortCostPage() {
     );
     observer.observe(head);
     return () => observer.disconnect();
-  }, [loading, context, accrualLocked]);
+  }, [loading, context, formLocked]);
 
   const updateField = (key, value) => {
     if (key === 'requestedToPay') requestedDirtyRef.current = true;
@@ -1376,11 +1380,19 @@ export default function OpsVcRequestPortCostPage() {
             />
           </div>
 
-          {accrualLocked ? (
+          {formLocked ? (
             <section className={fi.card}>
-              <p className={s.lockNote}>
-                An approved accrual already exists for this cost, so no further payment can be raised here.
-              </p>
+              {accrualLocked ? (
+                <p className={s.lockNote}>
+                  An approved accrual already exists for this cost, so no further payment can be raised here.
+                </p>
+              ) : groupLines.map((line) => (
+                <p key={line.reqId} className={s.lockNote}>
+                  This payment ({formatMoney(line.amount)}) is part of Group Payment{' '}
+                  <Link to={groupPaymentsAppPath() + '/spot/' + line.soaId}>{line.soaNo || 'SOA ' + line.soaId}</Link>
+                  {line.statusLabel ? ' (' + line.statusLabel + ')' : ''}. It is edited and approved there.
+                </p>
+              ))}
             </section>
           ) : (
           <>
@@ -1706,7 +1718,7 @@ export default function OpsVcRequestPortCostPage() {
           )}
 
           <PaidPaymentsCard
-            num={accrualLocked ? '1' : '6'}
+            num={formLocked ? '1' : '6'}
             rows={context.existingRequests || []}
             onPaidPayment={setPaidRequest}
             onPdf={handleApprovedPdf}

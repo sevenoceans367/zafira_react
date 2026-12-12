@@ -24,6 +24,7 @@ import {
   updateOpsVcOperator,
 } from '../../../services/opsVc.js';
 import CoaCardSelect from '../coa/CoaCardSelect.jsx';
+import { knownOperatorId } from './opsOperator.js';
 import OpsVcListHeaderActions from './OpsVcListHeaderActions.jsx';
 import { readOpsVcBusinessType, rememberOpsVcBusinessType, useOpsVcScrollRestore } from './opsVcListFilters.js';
 import OpsVcCompareSheetsModal from './OpsVcCompareSheetsModal.jsx';
@@ -76,10 +77,12 @@ function currentUserOperator(operators = []) {
 
 function resolveOperator(row, operators = []) {
   if (row?.operatorId) {
+    const id = knownOperatorId(row.operatorId, operators);
+    if (!id) return { id: '', name: '' };
     return {
-      id: String(row.operatorId),
+      id,
       name: row.operatorName
-        || operators.find((opt) => String(opt.id) === String(row.operatorId))?.name
+        || operators.find((opt) => String(opt.id) === id)?.name
         || '',
     };
   }

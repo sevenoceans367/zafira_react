@@ -9,6 +9,7 @@ import {
   RowDelButton,
   SecondaryActionButton,
   SendToOpsButton,
+  useAlert,
   useConfirm,
 } from '@bainbridge/shared-ui';
 import {
@@ -32,7 +33,11 @@ import {
   rememberBusinessType,
 } from '../../../utils/businessTypeSession.js';
 import TcListHeaderActions from './TcListHeaderActions.jsx';
+import TcSensitivityAnalysisModal from './TcSensitivityAnalysisModal.jsx';
+import { CompareIcon } from '../ops/OpsVcGlanceUi.jsx';
+import { MAX_COMPARE, compareHeaderState, toggleCompareSelection } from '../sopf/compareSelection.js';
 import styles from './TcBusinessPage.module.css';
+import toolbarStyles from '../sopf/EstimateListTableToolbar.module.css';
 
 const DEFAULT_BUSINESS_TYPE = '2';
 const BTYPE_KEY = BUSINESS_TYPE_KEYS.tc;
@@ -129,6 +134,28 @@ function EyeIcon() {
   );
 }
 
+function SensitivityIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 19V5" />
+      <path d="M8 19v-7" />
+      <path d="M12 19V9" />
+      <path d="M16 19v-4" />
+      <path d="M20 19V6" />
+    </svg>
+  );
+}
+
+/** What the Sensitivity Analysis modal needs of a selected row (kept across pages and reloads). */
+function sensitivitySelection(row) {
+  return {
+    tcOutId: String(row.tcOutId),
+    vesselName: row.vesselName || '',
+    tcNo: row.tcNo || '',
+    canSendToOps: Boolean(row.canCompare),
+  };
+}
+
 function stageForRow(row) {
   const raw = String(row.opsStage || row.stage || '').toLowerCase();
   if (raw.includes('post')) return 'postops';
@@ -138,6 +165,7 @@ function stageForRow(row) {
 export default function TcOutEstimatesListPage() {
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const alert = useAlert();
   const { tcPath } = useTcModule();
   const [searchParams, setSearchParams] = useSearchParams();
   const [businessTypes, setBusinessTypes] = useState([]);
@@ -155,6 +183,9 @@ export default function TcOutEstimatesListPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  // Sensitivity Analysis: up to MAX_COMPARE Active rows, kept by id across pages.
+  const [selected, setSelected] = useState([]);
+  const [saOpen, setSaOpen] = useState(false);
 
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const businessType = readBusinessType(searchParams, BTYPE_KEY, DEFAULT_BUSINESS_TYPE);
@@ -233,6 +264,43 @@ export default function TcOutEstimatesListPage() {
   const activeRows = useMemo(() => rows.filter((row) => !isInOps(row)), [rows]);
   const opsRows = useMemo(() => rows.filter((row) => isInOps(row)), [rows]);
   const visibleRows = statusTab === 'activeInOps' ? opsRows : activeRows;
+  const selectedIds = selected.map((item) => item.tcOutId);
+  const pageIds = visibleRows.map((row) => String(row.tcOutId));
+  const compareHeader = compareHeaderState(pageIds, selectedIds);
+
+  // A row that moved to Performing (sent to Ops) leaves the selection.
+  useEffect(() => {
+    const opsIds = new Set(opsRows.map((row) => String(row.tcOutId)));
+    setSelected((prev) => {
+      const next = prev.filter((item) => !opsIds.has(item.tcOutId));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [opsRows]);
+
+  const toggleRow = async (row) => {
+    const id = String(row.tcOutId);
+    if (!selectedIds.includes(id) && selectedIds.length >= MAX_COMPARE) {
+      await alert({
+        title: 'Notice',
+        message: `A maximum of ${MAX_COMPARE} TC estimates can be compared.`,
+        confirmLabel: 'OK',
+      });
+      return;
+    }
+    setSelected((prev) => (
+      prev.some((item) => item.tcOutId === id)
+        ? prev.filter((item) => item.tcOutId !== id)
+        : [...prev, sensitivitySelection(row)]
+    ));
+  };
+
+  const toggleAll = () => {
+    const nextIds = toggleCompareSelection(pageIds, selectedIds);
+    const byId = new Map(visibleRows.map((row) => [String(row.tcOutId), row]));
+    setSelected((prev) => nextIds.map((id) => (
+      prev.find((item) => item.tcOutId === id) || sensitivitySelection(byId.get(id))
+    )));
+  };
 
   const tcExportPayload = () => ({
     columns: [
@@ -340,6 +408,7 @@ export default function TcOutEstimatesListPage() {
     { key: 'water', title: 'Vessels on Water', value: stats.vesselsOnWater ?? 0, variant: 'cnt' },
   ];
 
+  const sensitivityEnabled = selected.length >= 2;
   const toolbarActions = statusTab === 'active' ? (
     <div className={styles.toolbarActions}>
       <button
@@ -351,6 +420,18 @@ export default function TcOutEstimatesListPage() {
           <path d="M12 5v14M5 12h14" />
         </svg>
         Add
+      </button>
+      <button
+        type="button"
+        className={`${toolbarStyles.btnSensitivity} ${sensitivityEnabled ? toolbarStyles.btnSensitivityEnabled : ''}`}
+        disabled={!sensitivityEnabled}
+        title={sensitivityEnabled
+          ? 'Open Sensitivity Analysis for the selected TC estimates'
+          : 'Select 2 or more TC estimates to enable'}
+        onClick={() => setSaOpen(true)}
+      >
+        <SensitivityIcon />
+        Sensitivity Analysis
       </button>
     </div>
   ) : null;
@@ -455,6 +536,19 @@ export default function TcOutEstimatesListPage() {
                 <th>Hire Out</th>
                 <th>Total Rev</th>
                 <th>TC Recap</th>
+                <th className={styles.compareHeader} title="Compare">
+                  <CompareIcon />
+                  <input
+                    type="checkbox"
+                    className={styles.compareCheckbox}
+                    ref={(el) => { if (el) el.indeterminate = compareHeader.indeterminate; }}
+                    checked={compareHeader.checked}
+                    onChange={toggleAll}
+                    disabled={!visibleRows.length}
+                    title={compareHeader.label}
+                    aria-label={compareHeader.label}
+                  />
+                </th>
                 <th className={styles.center}>Details</th>
               </tr>
             </thead>
@@ -495,6 +589,15 @@ export default function TcOutEstimatesListPage() {
                     </ActionButtonStack>
                   </td>
                   <td className={styles.center}>
+                    <input
+                      type="checkbox"
+                      className={styles.compareCheckbox}
+                      checked={selectedIds.includes(String(row.tcOutId))}
+                      onChange={() => toggleRow(row)}
+                      aria-label={`Select ${row.tcNo || row.vesselName || row.tcOutId} for Sensitivity Analysis`}
+                    />
+                  </td>
+                  <td className={styles.center}>
                     <div className={styles.iconPair}>
                       <Link
                         className={styles.iconBtn}
@@ -515,7 +618,7 @@ export default function TcOutEstimatesListPage() {
               ))}
               {!visibleRows.length && !loading ? (
                 <tr>
-                  <td colSpan={12} className={styles.empty}>No active TC recaps found.</td>
+                  <td colSpan={13} className={styles.empty}>No active TC recaps found.</td>
                 </tr>
               ) : null}
             </tbody>
@@ -586,6 +689,18 @@ export default function TcOutEstimatesListPage() {
           </table>
         )}
       </ScrollableTable>
+
+      <TcSensitivityAnalysisModal
+        open={saOpen}
+        selections={selected}
+        onClose={async () => {
+          setSaOpen(false);
+          await load();
+        }}
+        onSent={(tcOutId) => {
+          setSelected((prev) => prev.filter((item) => item.tcOutId !== String(tcOutId)));
+        }}
+      />
     </div>
   );
 }

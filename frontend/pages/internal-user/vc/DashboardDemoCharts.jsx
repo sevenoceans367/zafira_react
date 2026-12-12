@@ -195,12 +195,10 @@ export function PaceCard({ item, live = false }) {
     <div className={styles.paceCard}>
       <div className={styles.coaCardHead}>
         <div>
-          <div className={styles.coaId}>{item.id}</div>
-          {item.no || item.charterer ? (
+          <div className={styles.coaId}>{item.no || item.id}</div>
+          {item.charterer ? (
             <div className={styles.coaMeta}>
-              {item.no ? `COA No. ${item.no}` : null}
-              {item.no && item.charterer ? ' · ' : null}
-              {item.charterer || null}
+              {item.charterer}
             </div>
           ) : null}
           <div className={styles.coaRouteChips}>

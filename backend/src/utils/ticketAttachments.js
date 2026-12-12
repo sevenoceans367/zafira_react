@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
+import { keepRequestUser } from '../config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const attachmentDir = path.join(__dirname, '../../attachment');
@@ -16,8 +17,9 @@ const storage = multer.diskStorage({
   },
 });
 
-export const ticketUpload = multer({ storage }).array('mul_file', 10);
-export const estimateUpload = multer({ storage }).array('attach_file', 10);
+// keepRequestUser: multer calls next() outside the request's context, which would lose the signed-in user.
+export const ticketUpload = keepRequestUser(multer({ storage }).array('mul_file', 10));
+export const estimateUpload = keepRequestUser(multer({ storage }).array('attach_file', 10));
 
 export function mapUploadedFiles(files = []) {
   const stored = [];

@@ -34,13 +34,10 @@ import {
 import {
   AUTO_LOAD_MAX_ZOOM,
   collectFlags,
-  CONTINENT_LABEL_MAX_ZOOM,
-  CONTINENT_LABELS,
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_STYLE,
   DEFAULT_MAP_ZOOM,
   MAP_ATTRIBUTION,
-  MAP_STYLES,
   MAX_AUTO_ROUTES,
   ROUTE_COLORS,
   SEARCH_MAP_ZOOM,
@@ -51,7 +48,25 @@ import {
   voyageLegKey,
 } from './liveVesselMap.constants.js';
 import styles from './LiveVesselMapPage.module.css';
-import shipIconUrl from '../../../assets/ship.png';
+import { attachBasemap } from '../../../components/maps/basemap.js';
+import {
+  attachNameDeclutter,
+  bearingBetween,
+  syncMarketNames,
+  vesselIcon,
+} from '../../../components/maps/vesselMarkers.js';
+import { routeLayer } from '../../../components/maps/routeLines.js';
+import MapLegend from '../../../components/maps/MapLegend.jsx';
+import {
+  CardAction,
+  CardFacts,
+  CardLeg,
+  MAP_FRAME_CLASS,
+  MAP_PAGE_CLASS,
+  MapToolbar,
+  VesselCard,
+} from '../../../components/maps/MapFrame.jsx';
+import { observeMapSize, useMapFullscreen } from '../../../components/maps/useMapFullscreen.js';
 import {
   LIVE_VESSEL_MAP_BADGE,
   LIVE_VESSEL_MAP_HINT,
@@ -73,26 +88,10 @@ const REFRESH_ICON = (
 );
 
 const LEG_PREVIEW = { color: '#B7BEC9', weight: 2, opacity: 0.85, dashArray: '2 8' };
-const LEG_ACTIVE = { color: '#f4652c', weight: 3, opacity: 1, dashArray: '2 8' };
-const BUBBLE_WIDTH = 240;
-const BUBBLE_EST_HEIGHT = 240;
-const BUBBLE_PIN_GAP = 34;
-const BUBBLE_EDGE_PAD = 18;
-
-function clampNumber(value, min, max) {
-  if (!Number.isFinite(value)) return min;
-  if (min > max) return min;
-  return Math.min(Math.max(value, min), max);
-}
-
-function isBubbleOffScreen(point, size) {
-  return (
-    point.x - BUBBLE_WIDTH / 2 < BUBBLE_EDGE_PAD
-    || point.x + BUBBLE_WIDTH / 2 > size.x - BUBBLE_EDGE_PAD
-    || point.y - BUBBLE_EST_HEIGHT - BUBBLE_PIN_GAP < BUBBLE_EDGE_PAD
-    || point.y > size.y - BUBBLE_EDGE_PAD
-  );
-}
+/** Width of the vessel card docked at the top right, plus its margins (components/maps/MapFrame). */
+const CARD_SPACE = 320 + 24;
+/** Below this map width the card sits along the bottom instead (MapFrame.module.css). */
+const CARD_SIDE_MIN_WIDTH = 600;
 
 /** Gas=1, Tankers=2, Dry=3. Empty id keeps every In Ops business type. */
 const BUSINESS_TYPE_OPTIONS = [
@@ -167,9 +166,6 @@ function haversineKm(a, b) {
 
 /** Max distance to pull an AIS pin onto the Seametrix sea corridor. */
 const LEG_SNAP_MAX_KM = 180;
-/** Tip of the teardrop sits on the lat/lng (label floats below, outside the hit box). */
-const PIN_ICON_SIZE = [28, 36];
-const PIN_ICON_ANCHOR = [14, 36];
 
 function normalizeLng(lng) {
   let lon = lng;
@@ -309,34 +305,26 @@ const EMPTY_FILTERS = {
   speedMax: '',
 };
 
-function createVesselIcon(name, active, { fleet = false } = {}) {
-  const classes = [styles.vesselPin];
-  if (fleet) classes.push(styles.vesselPinFleet);
-  if (active) classes.push(styles.vesselPinActive);
-  const label = String(name || 'Vessel').slice(0, 22);
-
-  return L.divIcon({
-    className: styles.pinIconRoot,
-    html: `
-      <div class="${classes.join(' ')}">
-        <div class="${styles.pinIcon}">
-          <img class="${styles.pinIconImg}" src="${shipIconUrl}" alt="" draggable="false" />
-        </div>
-        <div class="${styles.pinLabel}">${escapeHtml(label)}</div>
-      </div>
-    `,
-    iconSize: PIN_ICON_SIZE,
-    iconAnchor: PIN_ICON_ANCHOR,
-    popupAnchor: [0, -36],
+function createVesselIcon(vessel, active, themeId) {
+  return vesselIcon(vessel, {
+    name: vesselDisplayName(vessel),
+    fleet: Boolean(vessel?.isFleet),
+    selected: active,
+    themeId,
   });
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+/** Remembers the planned route's bearing at the vessel, used when AIS sends no heading. */
+function rememberRouteHeading(vessel, waypoints, snapped) {
+  if (!vessel || !snapped || !Number.isInteger(snapped.segmentIndex)) return;
+  // segmentIndex counts valid points only (see closestPointOnRoute / pointAlongRoute).
+  const valid = (waypoints || []).filter(
+    (wp) => Number.isFinite(wp?.lat) && Number.isFinite(wp?.lng),
+  );
+  const a = valid[snapped.segmentIndex];
+  const b = valid[snapped.segmentIndex + 1];
+  if (!a || !b) return;
+  vessel.routeHeading = bearingBetween(a, b);
 }
 
 function vesselKey(vessel) {
@@ -416,6 +404,43 @@ function TermsRow({ value, onChange }) {
   );
 }
 
+/** Page title row controls. In full screen the title row is hidden, so the map toolbar shows them. */
+function LiveMapHeaderControls({ businessType, onBusinessTypeChange, onDailyPositions, onRefresh }) {
+  return (
+    <>
+      <span className={styles.headerSelect}>
+        <CardSelect
+          options={BUSINESS_TYPE_OPTIONS}
+          value={businessType}
+          onChange={onBusinessTypeChange}
+          placeholder="All"
+          ariaLabel="Business type"
+          align="end"
+        />
+      </span>
+      <button
+        type="button"
+        className={modalStyles.dailyPosBtn}
+        onClick={onDailyPositions}
+      >
+        Daily Positions
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+          <path d="M7 17L17 7" />
+          <path d="M8 7h9v9" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className={styles.refreshBtn}
+        aria-label="Refresh"
+        onClick={onRefresh}
+      >
+        <span className={styles.refreshIcon} aria-hidden="true">{REFRESH_ICON}</span>
+      </button>
+    </>
+  );
+}
+
 export default function LiveVesselMapPage() {
   const alert = useAlert();
   const setHeading = usePageHeaderHeading();
@@ -424,9 +449,9 @@ export default function LiveVesselMapPage() {
   const mapContainerRef = useRef(null);
   const mapWrapRef = useRef(null);
   const mapRef = useRef(null);
-  const tileLayerRef = useRef(null);
-  const continentLabelsLayerRef = useRef(null);
+  const basemapRef = useRef(null);
   const mapStyleRef = useRef(DEFAULT_MAP_STYLE);
+  const activeLegArgsRef = useRef(null);
   const markerLayerRef = useRef(null);
   const routesLayerRef = useRef(null);
   const routeLayersRef = useRef(new Map());
@@ -438,7 +463,6 @@ export default function LiveVesselMapPage() {
   const activeLegTokenRef = useRef(0);
   const vesselMarkersRef = useRef(new Map());
   const selectedVesselRef = useRef(null);
-  const centeringPanRef = useRef(false);
   const selectedLegKeyRef = useRef(null);
   const loadFleetRef = useRef(async () => {});
   const businessTypeRef = useRef('');
@@ -458,7 +482,8 @@ export default function LiveVesselMapPage() {
   const [selectedVessel, setSelectedVessel] = useState(null);
   const [routeInfo, setRouteInfo] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [bubblePos, setBubblePos] = useState(null);
+  const [cardOpen, setCardOpen] = useState(false);
+  const { fullscreen, toggleFullscreen } = useMapFullscreen(mapRef);
   const [hiddenBlocks, setHiddenBlocks] = useState({
     voyage: false,
     commercial: false,
@@ -498,11 +523,12 @@ export default function LiveVesselMapPage() {
     return [...ais, ...fleet];
   }, [aisVessels, fleetVessels, filters, showAis, showFleet]);
 
-  const updateBubblePosition = useCallback((vessel, { bringToCenter = false } = {}) => {
+  // Shows the vessel card (docked at the top right) for the selected vessel. With `bringToCenter`,
+  // pans the map just enough that the vessel is not hidden under the card.
+  const showVesselCard = useCallback((vessel, { bringToCenter = false } = {}) => {
     const map = mapRef.current;
-    const wrap = mapWrapRef.current;
-    if (!map || !wrap || !vessel) {
-      setBubblePos(null);
+    if (!map || !vessel) {
+      setCardOpen(false);
       return;
     }
     const marker = vesselMarkersRef.current.get(vesselKey(vessel));
@@ -510,60 +536,19 @@ export default function LiveVesselMapPage() {
     const lat = Number.isFinite(ll?.lat) ? ll.lat : Number(vessel.Latitude);
     const lng = Number.isFinite(ll?.lng) ? ll.lng : Number(vessel.Longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      setBubblePos(null);
+      setCardOpen(false);
       return;
     }
-
-    const size = map.getSize();
-    let point = map.latLngToContainerPoint([lat, lng]);
-
-    if (
-      bringToCenter
-      && !centeringPanRef.current
-      && isBubbleOffScreen(point, size)
-    ) {
-      const desired = L.point(
-        size.x / 2,
-        size.y / 2 + (BUBBLE_EST_HEIGHT + BUBBLE_PIN_GAP) / 2,
-      );
-      const dx = point.x - desired.x;
-      const dy = point.y - desired.y;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        centeringPanRef.current = true;
-        map.panBy([dx, dy], { animate: true, duration: 0.4 });
-        map.once('moveend', () => {
-          centeringPanRef.current = false;
-          const current = selectedVesselRef.current;
-          if (current && vesselKey(current) === vesselKey(vessel)) {
-            updateBubblePosition(current);
-          }
-        });
-      }
+    if (bringToCenter) {
+      const size = map.getSize();
+      const sideCard = size.x >= CARD_SIDE_MIN_WIDTH;
+      map.panInside([lat, lng], {
+        paddingTopLeft: [60, 60],
+        paddingBottomRight: [sideCard ? CARD_SPACE + 40 : 60, sideCard ? 60 : size.y * 0.55 + 20],
+      });
     }
-
-    point = map.latLngToContainerPoint([lat, lng]);
-    const halfW = Math.min(BUBBLE_WIDTH, Math.max(96, size.x - BUBBLE_EDGE_PAD * 2)) / 2;
-    const placeBelow = point.y - BUBBLE_EST_HEIGHT - BUBBLE_PIN_GAP < BUBBLE_EDGE_PAD;
-    const left = clampNumber(
-      point.x,
-      BUBBLE_EDGE_PAD + halfW,
-      size.x - BUBBLE_EDGE_PAD - halfW,
-    );
-    const top = clampNumber(
-      point.y,
-      placeBelow ? BUBBLE_EDGE_PAD + 10 : BUBBLE_EDGE_PAD + BUBBLE_EST_HEIGHT + BUBBLE_PIN_GAP,
-      size.y - BUBBLE_EDGE_PAD,
-    );
-    const maxArrow = Math.max(12, halfW - 16);
-
-    setBubblePos({
-      left,
-      top,
-      placeBelow,
-      arrowShift: clampNumber(point.x - left, -maxArrow, maxArrow),
-    });
+    setCardOpen(true);
   }, []);
-
   const clearLegLayer = useCallback((layerRef) => {
     const map = mapRef.current;
     if (layerRef.current && map) {
@@ -579,17 +564,34 @@ export default function LiveVesselMapPage() {
 
   const clearActiveLeg = useCallback(() => {
     activeLegTokenRef.current += 1;
+    activeLegArgsRef.current = null;
     clearLegLayer(activeLegLayerRef);
   }, [clearLegLayer]);
 
-  const drawLegPath = useCallback((layerRef, waypoints, mode) => {
+  const drawLegPath = useCallback((layerRef, waypoints, mode, legArgs = {}) => {
     const map = mapRef.current;
     const points = (waypoints || []).filter(
       (wp) => Number.isFinite(wp?.lat) && Number.isFinite(wp?.lng),
     );
     if (!map || points.length < 2) return;
     clearLegLayer(layerRef);
-    const style = mode === 'active' ? LEG_ACTIVE : LEG_PREVIEW;
+    if (mode === 'active') {
+      // Sailed part solid, part still to sail dashed, split at the vessel; ring and square at the ports.
+      activeLegArgsRef.current = { waypoints: points, ...legArgs };
+      const layer = routeLayer({
+        waypoints: points,
+        split: legArgs.split || null,
+        fromName: legArgs.fromName || '',
+        toName: legArgs.toName || '',
+        themeId: mapStyleRef.current,
+        colorKey: 'leg',
+      });
+      if (!layer) return;
+      layer.addTo(map);
+      layerRef.current = layer;
+      return;
+    }
+    const style = LEG_PREVIEW;
     const dest = points[points.length - 1];
     const layer = L.layerGroup();
     L.polyline(
@@ -597,11 +599,11 @@ export default function LiveVesselMapPage() {
       {
         ...style,
         interactive: false,
-        className: mode === 'active' ? styles.legLineActive : styles.legLinePreview,
+        className: styles.legLinePreview,
       },
     ).addTo(layer);
     L.circleMarker([dest.lat, dest.lng], {
-      radius: mode === 'active' ? 5 : 4,
+      radius: 4,
       color: style.color,
       fillColor: style.color,
       fillOpacity: 0.95,
@@ -670,13 +672,19 @@ export default function LiveVesselMapPage() {
       if (snapped && marker) {
         vessel.Latitude = snapped.lat;
         vessel.Longitude = snapped.lng;
+        rememberRouteHeading(vessel, route.waypoints, snapped);
         if (marker.vesselData) {
           marker.vesselData.Latitude = snapped.lat;
           marker.vesselData.Longitude = snapped.lng;
+          marker.vesselData.routeHeading = vessel.routeHeading;
         }
         marker.setLatLng([snapped.lat, snapped.lng]);
-        if (mode === 'active') updateBubblePosition(vessel);
+        if (mode === 'active') {
+          marker.setIcon(createVesselIcon(marker.vesselData || vessel, true, mapStyleRef.current));
+          showVesselCard(vessel);
+        }
       }
+      // Waypoints and the snap point index count only valid points, as markerPosForVessel does.
       const path = route.waypoints.filter(
         (wp) => Number.isFinite(wp?.lat) && Number.isFinite(wp?.lng),
       );
@@ -684,11 +692,16 @@ export default function LiveVesselMapPage() {
         if (mode === 'preview') clearPreviewLeg();
         return;
       }
-      drawLegPath(layerRef, path, mode);
+      const commercial = resolveCommercial(vessel);
+      drawLegPath(layerRef, path, mode, {
+        split: snapped || null,
+        fromName: commercial.legFrom || origin,
+        toName: commercial.legTo || destination,
+      });
     } catch {
       if (token === tokenRef.current && mode === 'preview') clearPreviewLeg();
     }
-  }, [clearPreviewLeg, drawLegPath, resolveLegSeaRoute, updateBubblePosition]);
+  }, [clearPreviewLeg, drawLegPath, resolveLegSeaRoute, showVesselCard]);
 
   const selectVessel = useCallback((vessel) => {
     selectedVesselRef.current = vessel;
@@ -701,7 +714,7 @@ export default function LiveVesselMapPage() {
       financials: false,
       agents: false,
     });
-    updateBubblePosition(vessel, { bringToCenter: true });
+    showVesselCard(vessel, { bringToCenter: true });
     clearPreviewLeg();
 
     const leg = vesselVoyageLeg(vessel);
@@ -710,11 +723,8 @@ export default function LiveVesselMapPage() {
 
     vesselMarkersRef.current.forEach((marker, key) => {
       const active = key === vesselKey(vessel);
-      marker.setIcon(createVesselIcon(
-        vesselDisplayName(marker.vesselData || vessel),
-        active,
-        { fleet: Boolean(marker.vesselData?.isFleet) },
-      ));
+      marker.setIcon(createVesselIcon(marker.vesselData || vessel, active, mapStyleRef.current));
+      marker.setZIndexOffset(active ? 1000 : (marker.vesselData?.isFleet ? 200 : 0));
     });
 
     routeLayersRef.current.forEach((entry, legKey) => {
@@ -727,7 +737,7 @@ export default function LiveVesselMapPage() {
     });
 
     showCurrentLeg(vessel, 'active');
-  }, [clearPreviewLeg, showCurrentLeg, updateBubblePosition]);
+  }, [clearPreviewLeg, showCurrentLeg, showVesselCard]);
 
   const clearAllRoutes = useCallback(() => {
     const map = mapRef.current;
@@ -752,11 +762,15 @@ export default function LiveVesselMapPage() {
       // Persist so later re-renders don't drop the pin back onto raw AIS/origin.
       vessel.Latitude = snapped.lat;
       vessel.Longitude = snapped.lng;
+      rememberRouteHeading(vessel, route.waypoints, snapped);
       marker.setLatLng([snapped.lat, snapped.lng]);
+      const selectedNow = selectedVesselRef.current
+        && vesselKey(selectedVesselRef.current) === vesselKey(vessel);
+      marker.setIcon(createVesselIcon(vessel, Boolean(selectedNow), mapStyleRef.current));
     });
     const selected = selectedVesselRef.current;
-    if (selected) updateBubblePosition(selected);
-  }, [updateBubblePosition]);
+    if (selected) showVesselCard(selected);
+  }, [showVesselCard]);
 
   const cacheFleetRoutes = useCallback((routes) => {
     const fleet = fleetVesselsRef.current || [];
@@ -840,15 +854,12 @@ export default function LiveVesselMapPage() {
     setSelectedVessel(null);
     setRouteInfo(null);
     setPanelOpen(false);
-    setBubblePos(null);
+    setCardOpen(false);
     clearPreviewLeg();
     clearActiveLeg();
     vesselMarkersRef.current.forEach((marker) => {
-      marker.setIcon(createVesselIcon(
-        vesselDisplayName(marker.vesselData),
-        false,
-        { fleet: Boolean(marker.vesselData?.isFleet) },
-      ));
+      marker.setIcon(createVesselIcon(marker.vesselData, false, mapStyleRef.current));
+      marker.setZIndexOffset(marker.vesselData?.isFleet ? 200 : 0);
     });
     routeLayersRef.current.forEach((entry) => {
       entry.polyline.setStyle({
@@ -877,9 +888,8 @@ export default function LiveVesselMapPage() {
       const lng = Number(vessel.Longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      const name = vesselDisplayName(vessel);
       const marker = L.marker([lat, lng], {
-        icon: createVesselIcon(name, false, { fleet: Boolean(vessel.isFleet) }),
+        icon: createVesselIcon(vessel, false, mapStyleRef.current),
         riseOnHover: true,
         zIndexOffset: vessel.isFleet ? 200 : 0,
       }).addTo(layer);
@@ -1051,54 +1061,26 @@ export default function LiveVesselMapPage() {
     }
   }, [alert, applyVisibility, searchQuery, selectVessel]);
 
-  const syncContinentLabels = useCallback((styleId = mapStyleRef.current) => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    const show = styleId === 'dark' && map.getZoom() <= CONTINENT_LABEL_MAX_ZOOM;
-    if (!show) {
-      if (continentLabelsLayerRef.current) {
-        map.removeLayer(continentLabelsLayerRef.current);
-        continentLabelsLayerRef.current = null;
-      }
-      return;
-    }
-
-    if (continentLabelsLayerRef.current) return;
-
-    const layer = L.layerGroup();
-    CONTINENT_LABELS.forEach((continent) => {
-      const icon = L.divIcon({
-        className: styles.continentLabelWrap,
-        html: `<span class="${styles.continentLabel}">${continent.name}</span>`,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      });
-      L.marker([continent.lat, continent.lng], {
-        icon,
-        interactive: false,
-        keyboard: false,
-      }).addTo(layer);
-    });
-    layer.addTo(map);
-    continentLabelsLayerRef.current = layer;
-  }, []);
-
   const handleMapStyleChange = useCallback((styleId) => {
+    if (styleId === mapStyleRef.current) return;
     setMapStyle(styleId);
     mapStyleRef.current = styleId;
     const map = mapRef.current;
-    const style = MAP_STYLES[styleId];
-    if (!map || !style) return;
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
+    if (!map) return;
+    basemapRef.current?.remove();
+    basemapRef.current = attachBasemap(map, styleId, { attribution: MAP_ATTRIBUTION });
+    // Vessel and route colours follow the map look.
+    vesselMarkersRef.current.forEach((marker, key) => {
+      const active = Boolean(selectedVesselRef.current)
+        && key === vesselKey(selectedVesselRef.current);
+      marker.setIcon(createVesselIcon(marker.vesselData, active, styleId));
+    });
+    const legArgs = activeLegArgsRef.current;
+    if (legArgs && activeLegLayerRef.current) {
+      const { waypoints, ...rest } = legArgs;
+      drawLegPath(activeLegLayerRef, waypoints, 'active', rest);
     }
-    tileLayerRef.current = L.tileLayer(style.url, {
-      attribution: MAP_ATTRIBUTION,
-      className: style.tileClassName || '',
-    }).addTo(map);
-    syncContinentLabels(styleId);
-  }, [syncContinentLabels]);
+  }, [drawLegPath]);
 
   useEffect(() => {
     applyVisibility();
@@ -1138,47 +1120,26 @@ export default function LiveVesselMapPage() {
     return () => setHeading(null);
   }, [setHeading]);
 
+  const handleBusinessTypeChange = useCallback((value) => {
+    rememberBusinessType(BUSINESS_TYPE_KEYS.liveVesselMap, value);
+    setBusinessType(value);
+  }, []);
+  const openDailyPositions = useCallback(() => setDailyPositionsOpen(true), []);
+  const refreshFleet = useCallback(() => loadFleetRef.current(), []);
+
   useEffect(() => {
     const ownerId = headerOwnerIdRef.current;
     setActions(
-      <>
-        <span className={styles.headerSelect}>
-          <CardSelect
-            options={BUSINESS_TYPE_OPTIONS}
-            value={businessType}
-            onChange={(value) => {
-              rememberBusinessType(BUSINESS_TYPE_KEYS.liveVesselMap, value);
-              setBusinessType(value);
-            }}
-            placeholder="All"
-            ariaLabel="Business type"
-            align="end"
-          />
-        </span>
-        <button
-          type="button"
-          className={modalStyles.dailyPosBtn}
-          onClick={() => setDailyPositionsOpen(true)}
-        >
-          Daily Positions
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-            <path d="M7 17L17 7" />
-            <path d="M8 7h9v9" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className={styles.refreshBtn}
-          aria-label="Refresh"
-          onClick={() => loadFleetRef.current()}
-        >
-          <span className={styles.refreshIcon} aria-hidden="true">{REFRESH_ICON}</span>
-        </button>
-      </>,
+      <LiveMapHeaderControls
+        businessType={businessType}
+        onBusinessTypeChange={handleBusinessTypeChange}
+        onDailyPositions={openDailyPositions}
+        onRefresh={refreshFleet}
+      />,
       ownerId,
     );
     return () => clearActions(ownerId);
-  }, [setActions, clearActions, businessType]);
+  }, [setActions, clearActions, businessType, handleBusinessTypeChange, openDailyPositions, refreshFleet]);
 
   const handleMapClick = useCallback(() => {
     clearSelection();
@@ -1193,49 +1154,34 @@ export default function LiveVesselMapPage() {
 
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
+      // MapLibre's basemap loses sync with Leaflet at zoom 0.
+      minZoom: 1,
     }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.attributionControl.setPrefix(false);
-    const initialStyle = MAP_STYLES[DEFAULT_MAP_STYLE];
-    tileLayerRef.current = L.tileLayer(initialStyle.url, {
-      attribution: MAP_ATTRIBUTION,
-      className: initialStyle.tileClassName || '',
-    }).addTo(map);
+    basemapRef.current = attachBasemap(map, mapStyleRef.current, { attribution: MAP_ATTRIBUTION });
 
     markerLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', handleMapClick);
 
-    const syncBubble = () => {
-      if (selectedVesselRef.current) {
-        updateBubblePosition(selectedVesselRef.current);
-      }
-    };
-    const onZoomEnd = () => {
-      syncBubble();
-      syncContinentLabels(mapStyleRef.current);
-    };
-    map.on('move', syncBubble);
-    map.on('zoom', syncBubble);
-    map.on('moveend', syncBubble);
+    const onZoomEnd = () => syncMarketNames(map);
     map.on('zoomend', onZoomEnd);
 
     mapRef.current = map;
-    syncContinentLabels(mapStyleRef.current);
+    syncMarketNames(map);
+    const stopDeclutter = attachNameDeclutter(map);
+    const stopSizeWatch = observeMapSize(map);
     loadFleetRef.current();
 
     return () => {
       map.off('click', handleMapClick);
-      map.off('move', syncBubble);
-      map.off('zoom', syncBubble);
-      map.off('moveend', syncBubble);
       map.off('zoomend', onZoomEnd);
-      if (continentLabelsLayerRef.current) {
-        map.removeLayer(continentLabelsLayerRef.current);
-        continentLabelsLayerRef.current = null;
-      }
+      stopDeclutter();
+      stopSizeWatch();
+      basemapRef.current?.remove();
+      basemapRef.current = null;
       map.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
       markerLayerRef.current = null;
       routesLayerRef.current = null;
       routeLayersRef.current.clear();
@@ -1244,7 +1190,7 @@ export default function LiveVesselMapPage() {
       previewLegLayerRef.current = null;
       activeLegLayerRef.current = null;
     };
-  }, [handleMapClick, syncContinentLabels, updateBubblePosition]);
+  }, [handleMapClick]);
 
   const commercial = useMemo(
     () => (selectedVessel ? resolveCommercial(selectedVessel) : null),
@@ -1259,9 +1205,15 @@ export default function LiveVesselMapPage() {
   const passageTo = commercial?.to || legTo || '';
   const lastPos = vesselField(selectedVessel, 'PositionLastUpdated');
   const imo = vesselField(selectedVessel, 'ImoNumber');
+  // Same line the Full Details panel shows under the vessel name.
+  let cardSubtitle = '';
+  if (commercial) {
+    cardSubtitle = commercial.vesselType || commercial.voyageNo
+      || `${selectedVessel.isFleet ? 'Our fleet' : 'Open market'}${imo ? ` · IMO ${imo}` : ''}`;
+  }
 
   return (
-    <div className={`zafira-page ${styles.page}`}>
+    <div className={`zafira-page ${styles.page} ${MAP_PAGE_CLASS}`}>
       <LoadingOverlay show={loading || routesLoading || searching} label="Loading" />
 
       <DailyPositionsModal
@@ -1271,48 +1223,40 @@ export default function LiveVesselMapPage() {
 
       <div
         ref={mapWrapRef}
-        className={`${styles.mapWrap}${mapStyle === 'dark' ? ` ${styles.mapWrapDark}` : ''}`}
+        className={`${styles.mapWrap} ${MAP_FRAME_CLASS}${mapStyle === 'dark' ? ` ${styles.mapWrapDark}` : ''}`}
       >
         <LiveVesselMapControls
           mapStyle={mapStyle}
           onMapStyleChange={handleMapStyleChange}
         />
+        <MapToolbar fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen}>
+          {fullscreen ? (
+            <LiveMapHeaderControls
+              businessType={businessType}
+              onBusinessTypeChange={handleBusinessTypeChange}
+              onDailyPositions={openDailyPositions}
+              onRefresh={refreshFleet}
+            />
+          ) : null}
+        </MapToolbar>
         <div ref={mapContainerRef} className={styles.map} aria-label="Vessel positions map" />
+        <MapLegend themeId={mapStyle} fleetNote routes={Boolean(selectedVessel)} />
 
-        {selectedVessel && commercial && bubblePos && !panelOpen ? (
-          <div
-            className={`${styles.bubble}${bubblePos.placeBelow ? ` ${styles.bubbleBelow}` : ''}`}
-            style={{
-              left: bubblePos.left,
-              top: bubblePos.top,
-              '--bubble-arrow-shift': `${bubblePos.arrowShift || 0}px`,
-            }}
-            role="dialog"
-            aria-label={`${commercial.name} summary`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className={styles.bubbleTop}>
-              <div className={styles.bubbleVessel}>{commercial.name}</div>
-              {commercial.contractLabel ? (
-                <span className={`${styles.contractChip} ${contractChipClass(commercial.contract)}`}>
-                  {commercial.contractLabel}
-                </span>
-              ) : null}
-            </div>
-
-            {(legFrom || legTo) ? (
-              <>
-                <p className={styles.bubbleLegLabel}>Current Leg</p>
-                <div className={styles.bubbleLeg}>
-                  {legFrom ? <span className={`${styles.tag} ${styles.tagFrom}`}>{legFrom}</span> : null}
-                  {legFrom && legTo ? <span className={styles.bubbleArrow}>→</span> : null}
-                  {legTo ? <span className={`${styles.tag} ${styles.tagTo}`}>{legTo}</span> : null}
-                </div>
-              </>
+        {selectedVessel && commercial && cardOpen && !panelOpen ? (
+          <VesselCard
+            title={commercial.name}
+            badge={commercial.contractLabel ? (
+              <span className={`${styles.contractChip} ${contractChipClass(commercial.contract)}`}>
+                {commercial.contractLabel}
+              </span>
             ) : null}
+            subtitle={cardSubtitle}
+            onClose={clearSelection}
+          >
+            <CardLeg from={legFrom} to={legTo} />
 
             {(commercial.tce != null || commercial.pnl != null) ? (
-              <div className={styles.bubbleMetrics}>
+              <div className={`${styles.bubbleMetrics} ${styles.cardMetrics}`}>
                 <div className={`${styles.bmetric}${tceTone === 'pos' ? ` ${styles.bmetricPos}` : ''}${tceTone === 'neg' ? ` ${styles.bmetricNeg}` : ''}`}>
                   <div className={styles.bmetricLabel}>TCE</div>
                   <div className={styles.bmetricValue}>{formatMoney(commercial.tce) || '—'}</div>
@@ -1323,24 +1267,11 @@ export default function LiveVesselMapPage() {
                 </div>
               </div>
             ) : (
-              <div className={styles.bubbleMeta}>
-                {imo ? (
-                  <div className={styles.bubbleMetaRow}>
-                    <span>IMO</span>
-                    <span>{imo}</span>
-                  </div>
-                ) : null}
-                {lastPos ? (
-                  <div className={styles.bubbleMetaRow}>
-                    <span>Last pos</span>
-                    <span>{lastPos}</span>
-                  </div>
-                ) : null}
-              </div>
+              <CardFacts rows={[['IMO', imo], ['Last position', lastPos]]} />
             )}
 
             {commercial.approachingAgent ? (
-              <div className={styles.bubbleAgent}>
+              <div className={`${styles.bubbleAgent} ${styles.cardAgent}`}>
                 <div className={styles.bubbleAgentIco}>
                   {agentInitials(commercial.approachingAgent.name)}
                 </div>
@@ -1353,14 +1284,8 @@ export default function LiveVesselMapPage() {
               </div>
             ) : null}
 
-            <button
-              type="button"
-              className={styles.btnDetails}
-              onClick={() => setPanelOpen(true)}
-            >
-              Full Details
-            </button>
-          </div>
+            <CardAction onClick={() => setPanelOpen(true)}>Full Details</CardAction>
+          </VesselCard>
         ) : null}
       </div>
 

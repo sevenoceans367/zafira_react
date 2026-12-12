@@ -649,13 +649,24 @@ export default function EstimateDetailSections({
     if (!Object.prototype.hasOwnProperty.call(form.bunkerConsumedManual || {}, grade)) return null;
     return String(form.bunkerConsumedManual[grade] ?? '');
   };
+  /**
+   * A consumed value typed earlier is saved on the grade's rows (slave2 ACTUAL_MT); treat it as typed after reload.
+   * Summed like the HSFO summary, so older per-row values (Legacy) read back as their total.
+   * ponytail: 0 counts as not typed — the worksheet seeds '0' on newly assigned grades.
+   */
+  const savedConsumed = (grade) => {
+    const saved = (form.secaBunkerRows || [])
+      .filter((row) => classifySummaryGradeId(row.bunkerGradeId) === grade)
+      .reduce((sum, row) => sum + (Number(String(row.actualQty || '').replace(/,/g, '')) || 0), 0);
+    return saved > 0 ? saved.toFixed(2) : null;
+  };
 
   const bunkerDisplayRows = bunkerSummaryRows
     .filter((row) => !hiddenEstimatedGrades.has(row.grade))
     .map((row) => {
       // Qty. (MT) and Estimated (MT) were the same voyage estimate — keep one column.
       const estimated = row.qty || row.actualQty || '';
-      const manual = storedConsumed(row.grade);
+      const manual = storedConsumed(row.grade) ?? savedConsumed(row.grade);
       const consumed = manual !== null ? manual : (row.actualQty || estimated || '');
       const price = Number(String(row.price || '').replace(/,/g, ''));
       const amountSource = manual !== null && manual !== '' ? manual : estimated;
@@ -777,10 +788,13 @@ export default function EstimateDetailSections({
   const handleBunkerConsumedChange = (grade, raw) => {
     const value = sanitizeDecimalInput(raw ?? '');
     let matched = false;
+    // The typed quantity is for the whole grade: keep it on the grade's first row only, so a saved
+    // ACTUAL_MT summed over the grade's rows reads back as typed.
     let nextSeca = (form.secaBunkerRows || []).map((row) => {
       if (classifySummaryGradeId(row.bunkerGradeId) !== grade) return row;
+      const first = !matched;
       matched = true;
-      return { ...row, actualQty: value };
+      return { ...row, actualQty: first ? value : '' };
     });
     if (!matched) {
       const gradeOpt = (lookups.bunkerGrades || form._bunkerGrades || []).find(
@@ -2769,6 +2783,7 @@ export default function EstimateDetailSections({
         <div className={`${styles.estimateAsideInner} ${updateEstimateStyles.resultsAside}`}>
           <EstimateResultsPanels
             form={form}
+            bunkerSummaryRows={bunkerSummaryRows}
             readOnly={readOnly}
             complianceYear={lookups.complianceYear || new Date().getFullYear()}
             onFieldChange={onFieldChange}

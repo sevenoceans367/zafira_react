@@ -10,50 +10,17 @@ export const NAVIGATION_STATUSES = [
   'Under way sailing',
 ];
 
-/** Carto basemap key (same as PHP Voyager URL). */
+/** Carto basemap key (same as PHP Voyager URL). Used by the raster fallback basemap. */
 export const CARTO_MAP_KEY = 'cb1_3pmi_1_40cb27ab8de5ac6f6c43e06c';
 
-export const MAP_STYLES = {
-  voyager: {
-    id: 'voyager',
-    label: 'Voyager',
-    url: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${CARTO_MAP_KEY}`,
-  },
-  light: {
-    id: 'light',
-    label: 'Light',
-    url: `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=${CARTO_MAP_KEY}`,
-  },
-  dark: {
-    id: 'dark',
-    label: 'Dark',
-    // Voyager (no labels) + CSS tint → navy ocean / muted-blue land (flat dashboard look)
-    url: `https://basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png?key=${CARTO_MAP_KEY}`,
-    tileClassName: 'tilesDarkNavy',
-    theme: 'dark',
-  },
-};
-
-export const DEFAULT_MAP_STYLE = 'voyager';
-export const MAP_TILE_URL = MAP_STYLES.voyager.url;
+/** Light = "Ocean first", Dark = "Night ops" (components/maps/mapThemes.js). */
+export const DEFAULT_MAP_STYLE = 'light';
 export const MAP_ATTRIBUTION = 'Seven Oceans';
 export const DEFAULT_MAP_CENTER = [20, 0];
 export const DEFAULT_MAP_ZOOM = 3;
 export const AUTO_LOAD_MAX_ZOOM = 4;
 export const SEARCH_MAP_ZOOM = 8;
 export const MAX_AUTO_ROUTES = 20;
-
-/** Continent labels for Dark map style (visible at low zoom only). */
-export const CONTINENT_LABELS = [
-  { name: 'NORTH AMERICA', lat: 45, lng: -100 },
-  { name: 'SOUTH AMERICA', lat: -15, lng: -58 },
-  { name: 'EUROPE', lat: 50, lng: 15 },
-  { name: 'AFRICA', lat: 5, lng: 20 },
-  { name: 'ASIA', lat: 45, lng: 90 },
-  { name: 'OCEANIA', lat: -25, lng: 135 },
-  { name: 'ANTARCTICA', lat: -82, lng: 0 },
-];
-export const CONTINENT_LABEL_MAX_ZOOM = 5;
 
 export const ROUTE_COLORS = [
   '#274670',

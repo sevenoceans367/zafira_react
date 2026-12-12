@@ -92,7 +92,7 @@ describe('computeTcHireTotals', () => {
     assert.equal(withBallast.broCommTotal, 2050);
   });
 
-  it('only subtracts owners-account off-hire bunkers and ignores bunker rows without a grade', () => {
+  it('subtracts every off-hire bunker row, with or without a grade (invoice_hiretc.php:643-658)', () => {
     const calc = computeTcHireTotals({
       ...FUGA_1015,
       offhireRows: [{
@@ -100,8 +100,9 @@ describe('computeTcHireTotals', () => {
         bunkers: [{ bunkerId: '29', qty: 10, price: 500 }, { bunkerId: '', qty: 99, price: 99 }],
       }],
     });
-    assert.equal(calc.ownersBunker, 5000);
-    assert.equal(calc.finalAmt, 2790307.69 - 5000);
+    // 10 x 500 + 99 x 99 (no grade) = 5,000 + 9,801 = 14,801
+    assert.equal(calc.ownersBunker, 14801);
+    assert.equal(calc.finalAmt, Number((2790307.69 - 14801).toFixed(2)));
   });
 
   it('keeps the Legacy PA0001 accumulator reset: a later non-PA0001 row clears it', () => {

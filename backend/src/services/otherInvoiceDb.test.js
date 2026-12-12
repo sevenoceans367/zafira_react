@@ -66,6 +66,35 @@ describe('computePayable', () => {
     assert.equal(r.netPayable, 1100);
     assert.equal(r.netPayableTax, 1210);
   });
+
+  it('TC legacy tax: IGST zeroes SGST/CGST (otc:346-368)', () => {
+    const r = computePayable({
+      grossAmt: 1000, clubTotal: 0, addTotal: 0, subTotal: 0, taxApplicable: 1, gstVat: 1,
+      sgstPercent: 9, cgstPercent: 0, igstPercent: 18, vatPercent: 0, legacyTax: true,
+    });
+    assert.equal(r.sgstPercent, 0);
+    assert.equal(r.sgstAmount, 0);
+    assert.equal(r.igstAmount, 180);
+    assert.equal(r.netPayableTax, 1180);
+  });
+
+  it('TC legacy tax: tax on the unrounded final amount (otc:608-631)', () => {
+    const tc = computePayable({
+      grossAmt: 100.245, clubTotal: 0, addTotal: 0, subTotal: 0, taxApplicable: 1, gstVat: 1,
+      sgstPercent: 9, cgstPercent: 9, igstPercent: 0, vatPercent: 0, legacyTax: true,
+    });
+    // Legacy: 100.245 + 9.02205 + 9.02205 = 118.2891 -> 118.29
+    assert.equal(tc.netPayableTax, 118.29);
+    assert.equal(tc.sgstAmount, 9.02);
+  });
+
+  it('Spot keeps adding all GST rates on the rounded net', () => {
+    const r = computePayable({
+      grossAmt: 1000, clubTotal: 0, addTotal: 0, subTotal: 0, taxApplicable: 1, gstVat: 1,
+      sgstPercent: 9, cgstPercent: 0, igstPercent: 18, vatPercent: 0,
+    });
+    assert.equal(r.netPayableTax, 1270);
+  });
 });
 
 describe('TC other invoice save', () => {
@@ -87,6 +116,21 @@ describe('TC other invoice save', () => {
     const lineInserts = pool.log.filter((e) => /^INSERT INTO invoice_tcother_slave1/.test(e.sql.trim()));
     assert.equal(lineInserts.length, 2);
     assert.ok(lineInserts[0].params.includes('DE0053'));
+  });
+
+  it('saves IGST over SGST/CGST and the Legacy payable (otc:346-368, 599-640)', async () => {
+    const pool = fakePool([[/^INSERT INTO invoice_tcother_master/, () => [{ insertId: 9 }]]]);
+    const result = await saveOtherInvoiceOn(pool, getOtherInvoiceStore('tc'), {
+      ...TC_PAYLOAD, taxApplicable: 1, gstVat: 1, sgstPercent: '9', cgstPercent: '9', igstPercent: '18',
+    }, { userId: 1 });
+    // 1275.48 + 18% IGST = 1505.0664 -> 1505.07; SGST/CGST are zeroed, not added
+    assert.equal(result.netPayableTax, 1505.07);
+    const master = insertOf(pool, 'invoice_tcother_master');
+    const cols = master.sql.match(/\(([^)]*)\)\s*VALUES/)[1].split(',').map((c) => c.trim());
+    const at = (col) => master.params[cols.indexOf(col)];
+    assert.equal(Number(at('SGST_PERCENT')), 0);
+    assert.equal(Number(at('CGST_PERCENT')), 0);
+    assert.equal(Number(at('IGST_PERCENT')), 18);
   });
 
   it('keys the draft by trip, vendor, identity and description', async () => {

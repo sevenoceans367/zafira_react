@@ -394,7 +394,7 @@ export default function VendorPage() {
             <span className={styles.label}>Email</span>
             <input
               className={styles.input}
-              type="email"
+              type="text"
               value={form.email}
               onChange={setField(setForm, 'email')}
             />

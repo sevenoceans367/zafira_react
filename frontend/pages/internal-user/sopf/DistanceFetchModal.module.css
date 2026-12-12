@@ -25,8 +25,11 @@
   --text-mid: #57626f;
   --text-light: #8a93a0;
 
-  width: min(96vw, 1080px);
+  /* Grows with the screen (about three quarters of it) between 1080px and 1440px wide. */
+  width: min(96vw, max(1080px, 76vw), 1440px);
   max-height: 94vh;
+  /* Map and passage list height: what is left of the screen after the form (about 430px). */
+  --work-h: clamp(250px, calc(94vh - 430px), 600px);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -215,17 +218,18 @@
 
 .workRow {
   display: grid;
-  grid-template-columns: 1fr 210px;
+  grid-template-columns: 1fr clamp(210px, 18vw, 260px);
   gap: 12px;
   margin-bottom: 10px;
 }
 
 .mapCard {
   position: relative;
-  background: #d9e6ee;
+  /* Ocean first sea colour, shown while the basemap loads */
+  background: #93c5e8;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  height: 250px;
+  height: var(--work-h);
   overflow: hidden;
 }
 
@@ -251,7 +255,7 @@
   border-radius: 12px;
   display: flex;
   flex-direction: column;
-  height: 250px;
+  height: var(--work-h);
   overflow: hidden;
   background: #fff;
 }

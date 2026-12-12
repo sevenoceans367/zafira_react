@@ -40,7 +40,7 @@ function mapRecord(row, index) {
 
 const SELECT = `
   SELECT vt.VesselTypeId, vt.VesselType, vt.BusinessType, vt.Status,
-         COALESCE(bt.NAME, CASE vt.BusinessType WHEN 1 THEN 'Gas' WHEN 2 THEN 'Tanker' WHEN 3 THEN 'Dry Cargo' ELSE NULL END) AS BUSINESS_TYPE_NAME
+         COALESCE(CONVERT(bt.NAME USING utf8mb4), CASE vt.BusinessType WHEN 1 THEN 'Gas' WHEN 2 THEN 'Tanker' WHEN 3 THEN 'Dry Cargo' ELSE NULL END) AS BUSINESS_TYPE_NAME
   FROM vessel_type_master vt
   LEFT JOIN business_type_master bt ON bt.BUSINESSTYPEID = vt.BusinessType
 `;

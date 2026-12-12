@@ -1060,7 +1060,7 @@ function mapEstimateDetail(
     fixtureBroker: master.BROKER != null ? String(master.BROKER) : '',
     coaSpot: master.COA_SPOT != null ? String(master.COA_SPOT) : '',
     coaNumber: master.COA_NUMBER != null ? String(master.COA_NUMBER) : '',
-    coaNumberLabel: master.COA_NUMBER_LABEL ?? '',
+    coaNumberLabel: String(master.COA_NUMBER_LABEL ?? '').trim() || (master.COA_GENERATED_NO ?? ''),
     coaNumberLift: master.COA_NUMBER_LIFT ?? '',
     noOfShipment: master.NO_OF_SHIPMENT
       || (master.COA_TOTAL_SHIPMENTS != null ? String(master.COA_TOTAL_SHIPMENTS) : ''),
@@ -1237,7 +1237,7 @@ export async function dbGetEstimateLookups(estimateType = 2) {
   );
 
   const [coaRows] = await pool.query(
-    `SELECT c.COAID AS id, c.COA_NO AS name, c.TOTAL_SHIPMENTS AS noOfShipment,
+    `SELECT c.COAID AS id, c.COA_NO AS name, c.COA_ID AS generatedNo, c.TOTAL_SHIPMENTS AS noOfShipment,
             c.OWNER AS owner, c.BROKER AS broker,
             (SELECT COUNT(*)
              FROM open_vessel_entry_master o
@@ -1329,7 +1329,8 @@ export async function dbGetEstimateLookups(estimateType = 2) {
       })
       .map((row) => ({
         id: String(row.id),
-        name: row.name ?? '',
+        // COA No, or the generated number when the COA has no COA No.
+        name: String(row.name ?? '').trim() || (row.generatedNo ?? ''),
         noOfShipment: row.noOfShipment != null ? String(row.noOfShipment) : '',
         owner: row.owner != null ? String(row.owner) : '',
         broker: row.broker != null ? String(row.broker) : '',
@@ -1489,6 +1490,7 @@ export async function dbGetEstimateDetail(id) {
             l.CONTACT_PERSON AS CHARTERING_PIC_NAME,
             op.PortName AS OPEN_PORT_NAME,
             cm.COA_NO AS COA_NUMBER_LABEL,
+            cm.COA_ID AS COA_GENERATED_NO,
             cm.TOTAL_SHIPMENTS AS COA_TOTAL_SHIPMENTS
      FROM freight_cost_estimete_master m
      LEFT JOIN vessel_imo_master v ON v.VESSEL_IMO_ID = m.VESSEL_IMO_ID
@@ -2010,11 +2012,35 @@ function normalizeVesselSearchTerm(raw) {
   return term;
 }
 
+const VESSEL_SEARCH_COLUMNS = `VESSEL_IMO_ID, VESSEL_NAME, IMO_NO, DWT, VESSEL_TYPE, VESSEL_TYPE_API,
+              COUNTRY_CODE, FLAG, LOA, GRT_NRT`;
+
 /**
+ * Every vessel the Legacy estimate Vessel <select> lists — PHP getVesselTypeListMemberWise
+ * (includes/functions_internal_user_dryout.inc.php:7686-7693): vessels of the estimate's business
+ * type ordered by VESSEL_NAME, or every vessel when no business type is given. Never calls NavAPI.
+ */
+export async function listEstimateVesselsOn(db, businessType) {
+  const type = String(businessType ?? '').trim();
+  const byType = /^\d+$/.test(type);
+  const [rows] = await db.query(
+    `SELECT ${VESSEL_SEARCH_COLUMNS}
+       FROM vessel_imo_master
+       ${byType ? 'WHERE BUSINESSTYPEID = ?' : ''}
+       ORDER BY VESSEL_NAME`,
+    byType ? [type] : [],
+  );
+  return rows.map((row) => mapDbVesselSearchRow(row, 'From DB'));
+}
+
+/**
+ * Empty query → the full Legacy vessel list (listEstimateVesselsOn).
+ * Typed query → vessel_imo_master search, then the NavAPI fallback.
  * @returns {Promise<{ rows: object[], warning?: string }>}
  */
-export async function dbSearchVessels(query) {
+export async function dbSearchVessels(query, { businessType } = {}, db = getPool()) {
   const term = normalizeVesselSearchTerm(query);
+  if (!term) return { rows: await listEstimateVesselsOn(db, businessType), source: 'db' };
   if (term.length < 2) return { rows: [] };
 
   // Temporary testing flag: skip vessel_imo_master and always query NavAPI.
@@ -2022,11 +2048,9 @@ export async function dbSearchVessels(query) {
   const skipLocalDb = navApiOnly === '1' || navApiOnly === 'true' || navApiOnly === 'yes';
 
   if (!skipLocalDb) {
-    const pool = getPool();
     const like = `%${term}%`;
-    const [rows] = await pool.query(
-      `SELECT VESSEL_IMO_ID, VESSEL_NAME, IMO_NO, DWT, VESSEL_TYPE, VESSEL_TYPE_API,
-              COUNTRY_CODE, FLAG, LOA, GRT_NRT
+    const [rows] = await db.query(
+      `SELECT ${VESSEL_SEARCH_COLUMNS}
        FROM vessel_imo_master
        WHERE VESSEL_NAME LIKE ? OR IMO_NO LIKE ?
        ORDER BY VESSEL_NAME
@@ -2546,7 +2570,7 @@ export async function dbGetVesselEstimatePrefill(vesselId) {
   };
 }
 
-export async function dbCreateEstimateDetail(payload, upload = {}) {
+export async function dbCreateEstimateDetail(payload, upload = {}, options = {}) {
   const pool = getPool();
   await ensureEstimateNoColumn(pool);
   const connection = await pool.getConnection();
@@ -2556,9 +2580,11 @@ export async function dbCreateEstimateDetail(payload, upload = {}) {
   const now = new Date();
   const attachment = upload.attachment || '';
   const attachmentName = upload.attachmentName || '';
+  const coaVoyageId = coaVoyageIdOf(payload);
 
   try {
     await connection.beginTransaction();
+    await lockWritableCoa(connection, coaVoyageId);
 
     const quantity = numOrNull(payload.cargoQuantity);
     const [result] = await connection.query(
@@ -2640,10 +2666,12 @@ export async function dbCreateEstimateDetail(payload, upload = {}) {
       includeAttachment: Boolean(attachment),
     });
     await insertEstimateSlaves(connection, fcaId, payload);
-    await finalizeCoaEstimateCompare(connection, fcaId, payload);
+    if (coaVoyageId) {
+      await saveCoaVoyageLink(connection, fcaId, coaVoyageId, payload, options);
+    }
 
     await connection.commit();
-    return { msg: 0, id: String(fcaId) };
+    return { msg: 0, id: String(fcaId), sentToOps: Boolean(coaVoyageId && payload.coaSendToOps) };
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -2652,17 +2680,78 @@ export async function dbCreateEstimateDetail(payload, upload = {}) {
   }
 }
 
-/**
- * Legacy COA nomination: when COA Spot = COA and a COA number is supplied,
- * create freight_cost_estimate_compare with COAAID and mark the voyage fixed/In Ops.
- */
-async function finalizeCoaEstimateCompare(connection, fcaId, payload) {
-  const coaSpot = String(payload.coaSpot ?? '');
-  const coaId = payload.coaNumber != null && String(payload.coaNumber).trim() !== ''
-    ? String(payload.coaNumber).trim()
-    : '';
-  if (coaSpot !== '2' || !coaId) return;
+/** COA voyage entry (Running COAs › Voyages › Add / Edit): the COA the voyage belongs to. */
+function coaVoyageIdOf(payload = {}) {
+  const raw = payload?.coaVoyageId;
+  if (raw == null) return '';
+  const value = String(raw).trim();
+  return /^\d+$/.test(value) && Number(value) > 0 ? value : '';
+}
 
+export function badRequest(message) {
+  const error = new Error(message);
+  error.status = 400;
+  return error;
+}
+
+export async function lockWritableCoa(connection, coaId) {
+  if (!Number(coaId)) return;
+  const [[coa]] = await connection.query(
+    `SELECT STATUS FROM coa_master
+     WHERE COAID = ? AND MODULEID = ? AND MCOMPANYID = ?
+     FOR UPDATE`,
+    [coaId, appContext.moduleId, appContext.companyId],
+  );
+  if (!coa) throw badRequest('COA not found.');
+  if (Number(coa.STATUS) === 2) throw badRequest('This COA is cancelled.');
+}
+
+/**
+ * Legacy addcoaestimates.php / updatecoaestimates.php save: the voyage row carries COAID
+ * (insertCOAestimatesDetails, functions_internal_user_dryout.inc.php:29216). "Submit to Edit"
+ * stops there; "Assign Operator and Send to Ops" (txtBStatus / txtStatus = 1) also creates the
+ * COA compare row with the chosen operator and fixes the voyage (:29517).
+ */
+async function saveCoaVoyageLink(connection, fcaId, coaId, payload, { userId, comId } = {}) {
+  if (payload.coaSendToOps && Number(comId)) {
+    throw badRequest('This voyage has already been sent to Ops.');
+  }
+  await connection.query(
+    'UPDATE freight_cost_estimete_master SET COAID = ? WHERE FCAID = ?',
+    [coaId, fcaId],
+  );
+
+  if (!payload.coaSendToOps) return;
+  const operatorId = String(payload.operatorId ?? '').trim();
+  if (!operatorId) throw badRequest('Please select operator before send to ops.');
+  // Legacy getUserList(): active internal / management users.
+  const [[operator]] = await connection.query(
+    `SELECT LOGINID FROM login
+     WHERE LOGINID = ? AND STATUS = 1 AND USER_TYPE IN ('internal_user', 'mgmt_user')
+     LIMIT 1`,
+    [operatorId],
+  );
+  if (!operator) throw badRequest('Please select operator before send to ops.');
+
+  await insertCoaCompareRow(connection, fcaId, coaId, {
+    userId: userId || appContext.userId,
+    operatorId: String(operator.LOGINID),
+  });
+}
+
+/**
+ * Running COAs › Shipment Details › Send to Ops on a saved draft voyage: the same steps as
+ * the form's "Send to Ops", without saving the form again. The caller holds the voyage row lock.
+ */
+export async function sendSavedCoaVoyageToOps(connection, fcaId, coaId, operatorId, { comId } = {}) {
+  await saveCoaVoyageLink(connection, fcaId, coaId, { coaSendToOps: true, operatorId }, { comId });
+}
+
+/**
+ * Legacy COA compare row: MESSAGE_NO is the next number among this year's COA rows,
+ * MESSAGE = YY-NNN; the voyage gets COMID, FIXED = 1, FINAL_STATUS = 1 (In Ops).
+ */
+async function insertCoaCompareRow(connection, fcaId, coaId, { userId, operatorId }) {
   const year = new Date().getFullYear();
   const [maxRows] = await connection.query(
     `SELECT (MAX(MESSAGE_NO) + 1) AS MESSAGE_NO
@@ -2683,12 +2772,12 @@ async function finalizeCoaEstimateCompare(connection, fcaId, payload) {
       fcaId,
       fcaId,
       padded,
-      appContext.userId,
+      userId,
       message,
       appContext.moduleId,
       appContext.companyId,
       coaId,
-      payload.operatorId || appContext.userId || null,
+      operatorId,
     ],
   );
 
@@ -2722,12 +2811,14 @@ const ESTIMATE_SLAVE_DELETE_ORDER = [
   'freight_cost_estimete_slave20',
 ];
 
-async function deleteEstimateSlaves(connection, fcaId) {
+export async function deleteEstimateSlaves(connection, fcaId) {
   for (const table of ESTIMATE_SLAVE_DELETE_ORDER) {
     try {
       await connection.query(`DELETE FROM ${table} WHERE FCAID = ?`, [fcaId]);
-    } catch {
-      // Some slave tables (e.g. slave19) may not exist on older schemas.
+    } catch (error) {
+      // Some slave tables (e.g. slave19) may not exist on older schemas. Anything else
+      // (lock wait, deadlock) must abort the caller's transaction, not be swallowed.
+      if (error?.code !== 'ER_NO_SUCH_TABLE' && error?.errno !== 1146) throw error;
     }
   }
 }
@@ -2996,6 +3087,17 @@ async function updateMasterEstimateFields(connection, fcaId, payload, opts = {})
     toDbDateTime(payload.tcDeliveryDate),
     toDbDateTime(payload.tcRedeliveryDate),
   ];
+
+  // Compliance price inputs (Zafira Legacy updateTCICostSheetDetails writes CO2PRICE / EUAPRICE).
+  // Each only when sent, so a caller without one can't blank its stored price.
+  if ('co2Price' in payload) {
+    sets.push('CO2PRICE = ?');
+    values.push(numOrNull(payload.co2Price));
+  }
+  if ('euaPrice' in payload) {
+    sets.push('EUAPRICE = ?');
+    values.push(numOrNull(payload.euaPrice));
+  }
 
   if (opts.includeAttachment) {
     sets.push('ATTACHMENT = ?', 'ATTACHMENT_NAME = ?');
@@ -3345,8 +3447,8 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
     if (!seca.bunkerGradeId && !seca.qty) continue;
     await connection.query(
       `INSERT INTO freight_cost_estimete_slave2 (
-        FCAID, BUNKERGRADEID, EST_MT, EST_PRICE, EST_COST, IDENTIFY, CHK_IF_CAL, BUNKER_TYPE
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        FCAID, BUNKERGRADEID, EST_MT, EST_PRICE, EST_COST, IDENTIFY, CHK_IF_CAL, BUNKER_TYPE, ACTUAL_MT
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         fcaId,
         seca.bunkerGradeId || null,
@@ -3356,6 +3458,7 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
         seca.identify || 'SECA',
         seca.calc === false ? 0 : 1,
         seca.bunkerType || 'FO',
+        numOrNull(seca.actualQty),
       ],
     );
   }
@@ -3708,27 +3811,34 @@ async function insertEstimateSlaves(connection, fcaId, payload) {
   }
 }
 
-export async function dbUpdateEstimateDetail(id, payload, upload = {}) {
+export async function dbUpdateEstimateDetail(id, payload, upload = {}, options = {}) {
   const pool = getPool();
   await ensureEstimateNoColumn(pool);
   const connection = await pool.getConnection();
   const fcaId = Number(id);
   const hasNewAttachment = Boolean(upload.attachment);
+  const coaVoyageId = coaVoyageIdOf(payload);
 
   try {
     await connection.beginTransaction();
 
     const [[existing]] = await connection.query(
-      `SELECT FCAID, ATTACHMENT, ATTACHMENT_NAME
+      `SELECT FCAID, COAID, COMID, ATTACHMENT, ATTACHMENT_NAME
        FROM freight_cost_estimete_master
        WHERE FCAID = ? AND MODULEID = ? AND MCOMPANYID = ?
-       LIMIT 1`,
+       FOR UPDATE`,
       [fcaId, appContext.moduleId, appContext.companyId],
     );
     if (!existing) {
       await connection.rollback();
       return null;
     }
+    const storedCoaId = Number(existing.COAID);
+    await lockWritableCoa(connection, storedCoaId);
+    if (coaVoyageId && storedCoaId && storedCoaId !== Number(coaVoyageId)) {
+      throw badRequest('This voyage belongs to another COA.');
+    }
+    if (!storedCoaId) await lockWritableCoa(connection, coaVoyageId);
 
     let attachment = existing.ATTACHMENT || '';
     let attachmentName = existing.ATTACHMENT_NAME || '';
@@ -3748,9 +3858,15 @@ export async function dbUpdateEstimateDetail(id, payload, upload = {}) {
     });
     await deleteEstimateSlaves(connection, fcaId);
     await insertEstimateSlaves(connection, fcaId, payload);
+    if (coaVoyageId) {
+      await saveCoaVoyageLink(connection, fcaId, coaVoyageId, payload, {
+        ...options,
+        comId: existing.COMID,
+      });
+    }
 
     await connection.commit();
-    return { msg: 0, id: String(fcaId) };
+    return { msg: 0, id: String(fcaId), sentToOps: Boolean(coaVoyageId && payload.coaSendToOps) };
   } catch (error) {
     await connection.rollback();
     throw error;

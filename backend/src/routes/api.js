@@ -16,7 +16,7 @@ import elibraryRoutes from './elibrary.js';
 import liveVesselMapRoutes from './liveVesselMap.js';
 import agentRoutes from './agent.js';
 import { pingDb } from '../db.js';
-import { isDbConfigured } from '../config.js';
+import { isDbConfigured, runAsRequestUser } from '../config.js';
 import { getRequestUser } from '../services/authService.js';
 import {
   dbDismissUserAlert,
@@ -54,11 +54,17 @@ const LINK_DOWNLOAD_PATH = /\/(pdf|export|excel|xlsx|csv|download)(\/|$)/i;
 router.use((req, res, next) => {
   const user = getRequestUser(req);
   if (user?.id) {
-    if (user.userType === 'agent' && req.path.startsWith('/internal-user')) {
+    // Case-insensitive like Express route matching: /Internal-User/... reaches the same routers.
+    if (user.userType === 'agent' && /^\/internal-user/i.test(req.path)) {
       res.status(403).json({ message: 'Internal users only.' });
       return;
     }
-    next();
+    if (user.userType === 'agent') {
+      next();
+      return;
+    }
+    // Services read the signed-in user as appContext.userId (PHP $_SESSION['uid']), not the env USER_ID.
+    runAsRequestUser(user.id, next);
     return;
   }
   if (req.method === 'GET' && LINK_DOWNLOAD_PATH.test(req.path)) {

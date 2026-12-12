@@ -18,6 +18,7 @@ export {
   editIconButtonStyles,
 } from './components/EditIconButton/EditIconButton.jsx';
 export { default as AttachmentDropzone } from './components/AttachmentDropzone/AttachmentDropzone.jsx';
+export { default as TableScrollCue } from './components/TableScrollCue/TableScrollCue.jsx';
 export { default as GlobalButton } from './components/GlobalButton.jsx';
 export { default as AddCircleButton } from './components/AddCircleButton/AddCircleButton.jsx';
 export {

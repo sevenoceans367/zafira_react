@@ -2337,6 +2337,11 @@
   gap: 20px;
 }
 
+/* COA voyage: keep the chip row 12px above the first card inside the 20px form gap. */
+.spotWorksheetForm > .coaMetaRow {
+  margin-bottom: -8px;
+}
+
 .spotActionFooter {
   composes: dock bar from "../WorksheetActionFooter.module.css";
   margin-top: auto;
@@ -3344,4 +3349,14 @@
 .segmentedDisabled {
   opacity: 0.45;
   pointer-events: none;
+}
+
+/* COA voyage: the results column stops above the sticky bar (60px) so its last rows stay reachable. */
+.coaVoyagePage .estimateAside {
+  max-height: calc(100vh - 148px);
+}
+
+/* COA voyage footer: bleed to the content column edges (matches .page horizontal padding). */
+.coaActionFooter {
+  margin-inline: -12px;
 }

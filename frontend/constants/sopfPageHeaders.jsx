@@ -47,40 +47,46 @@ const SOPF_ROUTE_PATTERNS = Object.keys(SOPF_PAGE_HEADERS).map(
   (segment) => `/internal-user/sopf/${segment}`,
 );
 
+/** COA voyage pages (Running COAs › Voyages): crumbs follow the COA module in returnTo. */
+function coaVoyageHeader(params, pageLabel) {
+  let runningHref = coaAppPath('sopf', 'running');
+  let moduleCrumb = SOPF;
+  const returnToRaw = params.get('returnTo') || '';
+  if (returnToRaw) {
+    try {
+      const decoded = decodeURIComponent(returnToRaw);
+      if (decoded.startsWith('/internal-user/')) {
+        const pathOnly = decoded.split('?')[0];
+        const coaModule = parseCoaModuleFromPath(pathOnly);
+        runningHref = coaAppPath(coaModule, 'running');
+        moduleCrumb = coaModule === 'sopf'
+          ? SOPF
+          : { label: COA_MODULE_LABELS.vc, href: appPath('/internal-user/vc') };
+      }
+    } catch {
+      /* ignore bad returnTo */
+    }
+  }
+  return {
+    title: pageLabel,
+    currentPage: pageLabel,
+    breadcrumbs: [
+      HOME,
+      moduleCrumb,
+      { label: 'Running COA Business', href: runningHref },
+      { label: pageLabel },
+    ],
+  };
+}
+
+function hasCoaParam(params) {
+  return Boolean(params.get('coaId') || params.get('coaid'));
+}
+
 export function resolveSopfHeader(pathname, search = '') {
   if (pathname.includes('/addestimate')) {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-    const isCoa = Boolean(params.get('coaId') || params.get('coaid'));
-    if (isCoa) {
-      let runningHref = coaAppPath('sopf', 'running');
-      let moduleCrumb = SOPF;
-      const returnToRaw = params.get('returnTo') || '';
-      if (returnToRaw) {
-        try {
-          const decoded = decodeURIComponent(returnToRaw);
-          if (decoded.startsWith('/internal-user/')) {
-            const pathOnly = decoded.split('?')[0];
-            const coaModule = parseCoaModuleFromPath(pathOnly);
-            runningHref = coaAppPath(coaModule, 'running');
-            moduleCrumb = coaModule === 'sopf'
-              ? SOPF
-              : { label: COA_MODULE_LABELS.vc, href: appPath('/internal-user/vc') };
-          }
-        } catch {
-          /* ignore bad returnTo */
-        }
-      }
-      return {
-        title: 'New Spot Estimate',
-        currentPage: 'New Spot Estimate',
-        breadcrumbs: [
-          HOME,
-          moduleCrumb,
-          { label: 'Running COA Business', href: runningHref },
-          { label: 'New Spot Estimate' },
-        ],
-      };
-    }
+    if (hasCoaParam(params)) return coaVoyageHeader(params, 'New Spot Estimate');
     const isPeriod = Boolean(params.get('periodid') || params.get('periodId'));
     if (isPeriod) {
       let periodModule = 'sopf';
@@ -128,6 +134,7 @@ export function resolveSopfHeader(pathname, search = '') {
 
   if (pathname.includes('/viewestimate')) {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    if (hasCoaParam(params) && params.get('variant') !== 'vc-in') return coaVoyageHeader(params, 'View Estimate');
     if (params.get('variant') === 'vc-in') {
       const parentParams = new URLSearchParams(params);
       parentParams.delete('variant');
@@ -179,6 +186,7 @@ export function resolveSopfHeader(pathname, search = '') {
 
   if (pathname.includes('/updateestimate')) {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    if (hasCoaParam(params) && params.get('variant') !== 'vc-in') return coaVoyageHeader(params, 'Edit Estimate');
     if (params.get('variant') === 'vc-in') {
       const parentParams = new URLSearchParams(params);
       parentParams.delete('variant');

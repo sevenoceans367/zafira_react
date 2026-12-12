@@ -2,7 +2,6 @@ import {
   BUNKER_ACTIVITY_SEED_FIELDS,
   PORT_BUNKER_GRADE_OPTIONS,
   createEmptyBunkerActivityRow,
-  createEmptyCargoRow,
   createEmptyConsumptionRow,
   createEmptyDeliveryBunkerRow,
   createEmptyHireRow,
@@ -10,7 +9,7 @@ import {
   createEmptyPortLeg,
   createEmptySecaBunkerRow,
 } from './estimateDetail.constants.js';
-import { calcCargoAmount, classifyBunkerGradeName } from './estimateCalculations.js';
+import { classifyBunkerGradeName } from './estimateCalculations.js';
 import { hireRateForOffHireEvent } from '../../../services/tcEstimates.js';
 
 const PORT_BUNKER_GRADE_ORDER = PORT_BUNKER_GRADE_OPTIONS.map((option) => option.value);
@@ -365,62 +364,4 @@ export function applyPeriodPrefillToForm(current, periodData) {
     deliveryBunkerRows,
     redeliveryBunkerRows,
   });
-}
-
-function resolveCoaShipmentQty(coaData = {}) {
-  const fromExclusion = (coaData.exclusions || [])
-    .map((row) => String(row.minGuaranteed || '').trim())
-    .find(Boolean);
-  const candidates = [
-    coaData.minQtyPerShipment,
-    fromExclusion,
-    coaData.minGuaranteedQty,
-  ];
-  for (const value of candidates) {
-    const raw = String(value ?? '').trim();
-    if (!raw) continue;
-    const n = Number(String(raw).replace(/,/g, ''));
-    if (Number.isFinite(n) && n > 0) return String(raw);
-  }
-  return '';
-}
-
-/**
- * Spot voyage inside COA (tanker): cargo + qty + USD/MT from master;
- * force Single Lift + Lump Sum.
- */
-export function applyCoaPrefillToForm(current, coaData, lookups = {}) {
-  if (!coaData) return current;
-
-  const cargoId = String(coaData.cargo || '').trim();
-  const cargoLookup = lookups.cargos || [];
-  const cargoMatch = cargoLookup.find((c) => String(c.id) === cargoId);
-  const cargoName = cargoMatch?.name
-    || coaData.cargoName
-    || cargoId;
-
-  const qty = resolveCoaShipmentQty(coaData);
-  const rate = String(coaData.freightUsd || '').trim();
-  const amount = qty && rate
-    ? String(calcCargoAmount(qty, rate) || '')
-    : '';
-
-  const cargoRow = {
-    ...createEmptyCargoRow(1),
-    cargoId: cargoId && cargoId !== '0' ? cargoId : '',
-    cargoName: cargoId ? cargoName : '',
-  };
-
-  return {
-    ...current,
-    coaSpot: '2',
-    tankType: '1',
-    chkLumpsum: true,
-    cargoIds: cargoRow.cargoId ? [cargoRow.cargoId] : [],
-    cargoRows: [cargoRow],
-    lumpsumQty: qty || current.lumpsumQty || '',
-    lumpsum: amount || current.lumpsum || '',
-    lumpsumVendor: coaData.charterer || current.lumpsumVendor || '',
-    coaFreightUsdMt: rate || current.coaFreightUsdMt || '',
-  };
 }

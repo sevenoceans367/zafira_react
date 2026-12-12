@@ -123,8 +123,23 @@ export default function TcPeriodBlock({
   readOnly = false,
   /** "tcIn" = Add_TC_Recap_8.html TC In popup layout (no charterer, Hire Payable label, etc.) */
   variant = 'default',
+  /** TC Ops worksheet: TC Terms keys shown read-only (Laycan, Brokerage %, Brokerage Paid By). */
+  lockedTerms = [],
+  /** TC Ops worksheet: extra TC Terms fields, keyed by where they sit (afterExchangeRate, afterAddComm, afterBrokerComm, end). */
+  termSlots = {},
+  /** TC Ops worksheet: no Charterer column on Off Hire (nothing stores it). */
+  hideOffHireCharterer = false,
+  /** TC Ops worksheet: wraps the Trip Schedule grid in a div with this class (its phone scroll container). */
+  tripTableClassName = '',
+  /** TC Ops worksheet: extra class on the Off Hire list (its phone scroll container). */
+  offListClassName = '',
+  /** Laycan From/To take a time (TC Recap). The TC Ops worksheet passes false: its sheet reload is date only. */
+  laycanWithTime = true,
 }) {
   const isTcIn = variant === 'tcIn';
+  const termLocked = (key) => readOnly || lockedTerms.includes(key);
+  const showOffCharterer = !isTcIn && !hideOffHireCharterer;
+  const wrapTrip = (grid) => (tripTableClassName ? <div className={tripTableClassName}>{grid}</div> : grid);
   const hireRows = hirePeriods?.length ? hirePeriods : [emptyHire];
   const offRows = offHires?.length ? offHires : [emptyOff];
   const idPrefix = isPrimary ? '' : `ext${periodNumber}_`;
@@ -151,15 +166,15 @@ export default function TcPeriodBlock({
                 id={isPrimary ? 'laycanFrom' : undefined}
                 value={terms.laycanFrom || ''}
                 onChange={(v) => onTermChange('laycanFrom', v)}
-                enableTime
-                disabled={readOnly}
+                enableTime={laycanWithTime}
+                disabled={termLocked('laycanFrom')}
               />
               <DmyDateInput
                 id={isPrimary ? 'laycanTo' : undefined}
                 value={terms.laycanTo || ''}
                 onChange={(v) => onTermChange('laycanTo', v)}
-                enableTime
-                disabled={readOnly}
+                enableTime={laycanWithTime}
+                disabled={termLocked('laycanTo')}
               />
             </div>
           </Field>
@@ -180,6 +195,7 @@ export default function TcPeriodBlock({
             onChange={(v) => onTermChange('exchangeRate', v)}
             readOnly={readOnly}
           />
+          {termSlots.afterExchangeRate || null}
           <TextInput
             id={isPrimary ? 'delRangePort' : undefined}
             label={req('Del Port/Range')}
@@ -247,12 +263,14 @@ export default function TcPeriodBlock({
             onChange={(v) => onTermChange('addComm', v)}
             readOnly={readOnly}
           />
+          {termSlots.afterAddComm || null}
           <TextInput
             label="Brokerage (%)"
             value={terms.brokerComm}
             onChange={(v) => onTermChange('brokerComm', v)}
-            readOnly={readOnly}
+            readOnly={termLocked('brokerComm')}
           />
+          {termSlots.afterBrokerComm || null}
           <Field label={req('Brokerage Paid By')} id={isPrimary ? 'broCommPayable' : undefined}>
             <CardSelect
               id={isPrimary ? 'broCommPayable' : undefined}
@@ -261,13 +279,15 @@ export default function TcPeriodBlock({
               onChange={(v) => onTermChange('broCommPayable', v)}
               placeholder="Select"
               ariaLabel="Brokerage paid by"
-              disabled={readOnly}
+              disabled={termLocked('broCommPayable')}
             />
           </Field>
+          {termSlots.end || null}
         </div>
       </TsecCard>
 
       <TsecCard theme="tcdMid" tab="Trip Schedule" className={styles.tsecTripSchedule}>
+        {wrapTrip(
         <div
           className={styles.fieldGrid}
           style={{ '--cols': '1.3fr 1.3fr 0.6fr 0.9fr 1fr 64px', marginTop: 0 }}
@@ -343,7 +363,8 @@ export default function TcPeriodBlock({
               </React.Fragment>
             );
           })}
-        </div>
+        </div>,
+        )}
         <div className={styles.tsecTotalRow}>
           <span className={styles.tsecTotalLabel}>Total</span>
           {isTcIn ? (
@@ -364,13 +385,13 @@ export default function TcPeriodBlock({
       </TsecCard>
 
       <TsecCard theme="navy" tab="Off Hire">
-        <div className={styles.offhireList}>
+        <div className={offListClassName ? [styles.offhireList, offListClassName].join(' ') : styles.offhireList}>
           {offRows.map((row, index) => {
             const resolved = resolveOffHire(row);
             const showBunkers = row.bunkersOpen || (row.bunkers || []).length > 0;
             const offDaysLocked = Boolean(row.from && row.to);
             // Reason stays compact; From/To need room for dd-mm-yyyy HH:mm.
-            const offCols = isTcIn
+            const offCols = !showOffCharterer
               ? '1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.55fr 0.75fr 0.85fr 44px'
               : '1fr minmax(9.75rem, 1.4fr) minmax(9.75rem, 1.4fr) 0.55fr 0.75fr 1.15fr 0.85fr 44px';
             return (
@@ -386,7 +407,7 @@ export default function TcPeriodBlock({
                       <div className={styles.fgHead}>To</div>
                       <div className={styles.fgHead}>Days</div>
                       <div className={styles.fgHead}>Rate/Day</div>
-                      {isTcIn ? null : <div className={styles.fgHead}>Charterer</div>}
+                      {showOffCharterer ? <div className={styles.fgHead}>Charterer</div> : null}
                       <div className={styles.fgHead}>Amount</div>
                       <div className={styles.fgHead} />
                     </>
@@ -432,7 +453,7 @@ export default function TcPeriodBlock({
                       className={readOnly ? styles.inputReadonly : undefined}
                     />
                   </div>
-                  {isTcIn ? null : (
+                  {!showOffCharterer ? null : (
                     <div className={styles.fgCell}>
                       <TableCardSelect
                         options={vendorOptions}

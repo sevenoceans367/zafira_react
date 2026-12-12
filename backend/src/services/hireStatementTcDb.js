@@ -211,8 +211,9 @@ export function computeTcHireTotals(input = {}) {
       effective = (num(row.days) * pct) / 100;
       fieldDays = num(row.days);
     }
-    const bunkers = graded(row.bunkers).map((b) => ({ ...b, amount: fix(bunkerRowAmount(b), 2) }));
-    ownersBunker += graded(row.bunkers).reduce((sum, b) => sum + bunkerRowAmount(b), 0);
+    // Legacy counts every off-hire bunker row, with or without a grade (invoice_hiretc.php:643-658).
+    const bunkers = (row.bunkers || []).map((b) => ({ ...b, amount: fix(bunkerRowAmount(b), 2) }));
+    ownersBunker += (row.bunkers || []).reduce((sum, b) => sum + bunkerRowAmount(b), 0);
     return {
       ...row,
       effectiveDays: effective,
@@ -994,11 +995,12 @@ export async function writeTcHireStatement(conn, built, ctx) {
       PERIOD_ID: built.periodId,
     });
     for (const bunker of row.bunkers) {
-      if (!bunker.bunkerId || !bunker.amount) continue;
+      // A row without a grade still counts (Legacy); only skip a row with nothing in it.
+      if (!bunker.bunkerId && !bunker.amount) continue;
       await insertRow(conn, 'invoice_hiretc_slave51', {
         INVOICE_SLAVE5ID: result.insertId,
         INVOICEID: invoiceId,
-        BUNKERID: Number(bunker.bunkerId),
+        BUNKERID: Number(bunker.bunkerId) || null,
         BUNKER_QTY: bunker.qty,
         BUNKER_PRICE: bunker.price,
         BUNKER_AMT: bunker.amount,
@@ -1399,7 +1401,8 @@ export async function loadTcHireForm(pool, { comId, randomId, page = '1', invoic
     invoiceType: str(rep?.INVOICE_TYPE) || 'Interim',
     invoiceNo: recMode ? str(shown.INVOICE_NO) : await nextTcInvoiceNo(pool, { tcNo: estimate.tcNo, comId }),
     invoiceDate: recMode ? fmtDate(shown.INVOICE_DATE) : todayDmy(),
-    exchangeRate: rep ? String(num(rep.EXCHANGE_RATE)) : '1',
+    // Legacy shows the latest statement's rate, blank on a first statement (invoice_hiretc.php:1685).
+    exchangeRate: rep ? String(num(rep.EXCHANGE_RATE)) : '',
     exchangeDate: rep ? fmtDate(rep.EXCHANGE_DATE) : '',
     exchangeCurrency: str(rep?.CURRENCY) || 'USD',
     paymentTerms: str(rep?.PAYMENT_TERMS),
@@ -1421,7 +1424,8 @@ export async function loadTcHireForm(pool, { comId, randomId, page = '1', invoic
     periods,
     addRows: keepFilled(src?.addRows),
     subRows: keepFilled(src?.subRows),
-    holdRows: keepFilled(src?.holdRows),
+    // Legacy starts Hold Cleaning with one "ILOHC" row when there is none to copy (invoice_hiretc.php:2957-2962).
+    holdRows: keepFilled(src?.holdRows).length ? keepFilled(src?.holdRows) : [{ description: 'ILOHC', amount: '' }],
     surveyRows,
     adjAddRows,
     adjSubRows,
@@ -1486,6 +1490,8 @@ export async function loadTcHireForm(pool, { comId, randomId, page = '1', invoic
       [owner?.CITY, owner?.COUNTRY, owner?.CITY_POSTAL_CODE].map(str).filter(Boolean).join(' '),
     ].map(str).filter(Boolean).join(', '),
     vendorInternalId,
+    // Legacy hides the creation form once an approved Accrual statement exists (invoice_hiretc.php:3494-3507).
+    accrualLocked: existingInvoices.some((r) => r.invoiceType === 'Accrual'),
     invoiceTypes: TC_INVOICE_TYPES,
     currencies: TC_CURRENCIES,
     owners: owners.map((row) => ({ id: String(row.id), name: row.name })),

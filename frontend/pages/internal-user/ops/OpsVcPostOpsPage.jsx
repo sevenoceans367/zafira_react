@@ -24,6 +24,7 @@ import {
   updateOpsVcOperator,
 } from '../../../services/opsVc.js';
 import CoaCardSelect from '../coa/CoaCardSelect.jsx';
+import { knownOperatorId } from './opsOperator.js';
 import OpsVcListHeaderActions from './OpsVcListHeaderActions.jsx';
 import { readOpsVcBusinessType, rememberOpsVcBusinessType, useOpsVcScrollRestore } from './opsVcListFilters.js';
 import OpsVcCompareSheetsModal from './OpsVcCompareSheetsModal.jsx';
@@ -381,7 +382,7 @@ export default function OpsVcPostOpsPage() {
                         <div className={`${pageStyles.operatorSelect} ${styles.opSelect}`}>
                           <CoaCardSelect
                             label="Operator"
-                            value={row.operatorId || ''}
+                            value={knownOperatorId(row.operatorId, operators)}
                             options={operators}
                             placeholder="---Select from list---"
                             onChange={(value) => handleOperatorChange(row, value)}

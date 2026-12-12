@@ -27,25 +27,27 @@
   box-sizing: border-box;
 }
 
+/* The map fills the page under the title row, edge to edge (components/maps/MapFrame). */
 .mapWrap {
   position: relative;
-  margin: 0 4px 28px;
-  border-radius: 14px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  background: #e8eef5;
+  background: #93c5e8;
 }
 
+/* Ocean first sea colour, shown while the basemap loads */
 .map {
+  flex: 1 1 auto;
   width: 100%;
-  height: 70vh;
-  min-height: 360px;
-  max-height: 80vh;
-  background: #e8eef5;
+  min-height: 0;
+  background: #93c5e8;
 }
 
 .map :global(.leaflet-container) {
-  background: #e8eef5;
+  background: #93c5e8;
   font-family: inherit;
 }
 
@@ -80,128 +82,6 @@
   background: var(--field-grey) !important;
 }
 
-/* Leaflet divIcon root — strip default white box */
-.pinIconRoot {
-  background: transparent !important;
-  border: none !important;
-}
-
-.vesselPin {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-  transform: translateY(0);
-}
-
-.pinIcon {
-  width: 26px;
-  height: 26px;
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: var(--navy);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pinIcon svg {
-  width: 11px;
-  height: 11px;
-  transform: rotate(45deg);
-  fill: #fff;
-}
-
-.pinLabel {
-  margin-top: 4px;
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 10px;
-  color: var(--navy);
-  background: #fff;
-  padding: 2px 7px;
-  border-radius: 5px;
-  border: 1px solid var(--line-strong);
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vesselPinActive .pinIcon {
-  background: var(--orange);
-}
-
-.vesselPinActive .pinLabel {
-  color: var(--orange);
-  border-color: var(--orange-line);
-}
-
-.bubble {
-  position: absolute;
-  z-index: 650;
-  width: 240px;
-  transform: translate(-50%, calc(-100% - 12px));
-  background: #fff;
-  border-radius: 12px;
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-  padding: 12px 13px;
-  pointer-events: auto;
-}
-
-.bubble::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -7px;
-  width: 12px;
-  height: 12px;
-  background: #fff;
-  border-right: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-strong);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.bubbleTop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.bubbleVessel {
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 12.5px;
-  color: var(--text-dark);
-  line-height: 1.25;
-}
-
-.bubbleLegLabel {
-  margin: 0 0 4px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-light);
-}
-
-.bubbleLeg {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-mid);
-  margin-bottom: 9px;
-}
-
 .tag {
   font-size: 9.5px;
   font-weight: 700;
@@ -222,48 +102,6 @@
 .bubbleArrow {
   color: var(--text-light);
   font-size: 10px;
-}
-
-.bubbleMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.bubbleMetaRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-}
-
-.bubbleMetaRow span:first-child {
-  color: var(--text-light);
-}
-
-.bubbleMetaRow span:last-child {
-  color: var(--text-dark);
-  font-weight: 600;
-  text-align: right;
-}
-
-.btnDetails {
-  display: block;
-  width: 100%;
-  text-align: center;
-  font-weight: 700;
-  font-size: 11.5px;
-  color: #fff;
-  background: var(--navy);
-  border: none;
-  border-radius: 999px;
-  padding: 7px 0;
-  cursor: pointer;
-}
-
-.btnDetails:hover {
-  background: #1d3759;
 }
 
 .scrim {
@@ -470,5 +308,35 @@
   .map {
     height: 55vh;
     min-height: 280px;
+  }
+}
+.mapHint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 800;
+  transform: translateX(-50%);
+  /* Clear of the full screen button at the top right. */
+  max-width: calc(100% - 340px);
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 8px rgba(20, 30, 50, 0.18);
+  color: var(--text-dark);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .mapHint {
+    left: 12px;
+    right: 64px;
+    max-width: none;
+    transform: none;
+    border-radius: 12px;
+    font-size: 11.5px;
   }
 }

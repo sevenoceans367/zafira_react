@@ -60,8 +60,9 @@ export function computeTcHireTotals(input = {}) {
       effective = (num(row.days) * pct) / 100;
       fieldDays = num(row.days);
     }
-    const bunkers = graded(row.bunkers).map((b) => ({ ...b, amount: fix(bunkerRowAmount(b), 2) }));
-    ownersBunker += graded(row.bunkers).reduce((sum, b) => sum + bunkerRowAmount(b), 0);
+    // Legacy counts every off-hire bunker row, with or without a grade (invoice_hiretc.php:643-658).
+    const bunkers = (row.bunkers || []).map((b) => ({ ...b, amount: fix(bunkerRowAmount(b), 2) }));
+    ownersBunker += (row.bunkers || []).reduce((sum, b) => sum + bunkerRowAmount(b), 0);
     return {
       ...row,
       effectiveDays: effective,

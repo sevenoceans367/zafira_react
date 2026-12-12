@@ -15,6 +15,7 @@ import { appPath } from '@bainbridge/shared-routing';
 import { notifyRecentWorkUpdated } from '../../../services/recentWork.js';
 import { OTHER_INVOICE_PROFILES } from './otherInvoiceProfiles.js';
 import CountryMultiSelect from '../masters/port-cost-type/CountryMultiSelect.jsx';
+import OpsTcOtherInvoiceView from './OpsTcOtherInvoiceView.jsx';
 import styles from './OpsVcOtherInvoicePage.module.css';
 
 const EMPTY_LINE = () => ({
@@ -45,6 +46,19 @@ function parseAmount(value) {
 
 function money2(value) {
   return Number(parseAmount(value).toFixed(2));
+}
+
+/**
+ * Legacy getSelectedVessel (options.php:3746): the Vessel list holds only the chosen fixture's
+ * vessel, already selected. A saved vessel that no longer matches stays listed so it still shows.
+ */
+function fixtureVesselOptions(row, fixtureOptions, vesselOptions) {
+  const fixture = fixtureOptions.find((o) => o.value === row.fixtureNo);
+  const out = fixture?.vesselId ? [{ value: fixture.vesselId, label: fixture.vesselName || fixture.vesselId }] : [];
+  if (row.vessel && !out.some((o) => o.value === row.vessel)) {
+    out.push(vesselOptions.find((o) => o.value === row.vessel) || { value: row.vessel, label: row.vessel });
+  }
+  return out;
 }
 
 function strOrEmpty(value) {
@@ -100,8 +114,10 @@ function FormSelect({ id, label, value, options, onChange, required = false }) {
   );
 }
 
-function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
+function BankingPanel({ detail, cBankCheck, onCBankCheckChange, legacyCorrespondent = false }) {
   if (!detail) return null;
+  // TC (otherinvoicetc.php:1400-1419): correspondent rows always shown under a plain heading, no IFSC.
+  const showCorr = legacyCorrespondent || cBankCheck;
   return (
     <div className={styles.bankPanel}>
       <table>
@@ -115,6 +131,7 @@ function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
           <tr><td>FED ABA</td><td>{detail.fedAba || '—'}</td></tr>
           <tr className={styles.corrHead}>
             <td colSpan={2}>
+              {legacyCorrespondent ? 'CORRESPONDENT DETAILS' : (
               <label className={styles.corrCheck}>
                 <input
                   type="checkbox"
@@ -123,15 +140,16 @@ function BankingPanel({ detail, cBankCheck, onCBankCheckChange }) {
                 />
                 CORRESPONDENT DETAILS
               </label>
+              )}
             </td>
           </tr>
-          {cBankCheck ? (
+          {showCorr ? (
             <>
               <tr><td>Correspondent Bank Name</td><td>{detail.correspondentBankName || '—'}</td></tr>
               <tr><td>Correspondent Bank Address</td><td>{detail.correspondentBankAddress || '—'}</td></tr>
               <tr><td>Account Number</td><td>{detail.correspondentAccountNo || '—'}</td></tr>
               <tr><td>Swift Code</td><td>{detail.correspondentSwiftCode || '—'}</td></tr>
-              {detail.ifsc ? <tr><td>IFSC</td><td>{detail.ifsc}</td></tr> : null}
+              {!legacyCorrespondent && detail.ifsc ? <tr><td>IFSC</td><td>{detail.ifsc}</td></tr> : null}
             </>
           ) : null}
         </tbody>
@@ -183,6 +201,14 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
   const [amount, setAmount] = useState(receipt ? (invoice?.pAmt || '') : (invoice?.amount || ''));
   const [paymentDate, setPaymentDate] = useState(receipt ? (invoice?.pDate || todayDmy()) : '');
   const [remarks, setRemarks] = useState(receipt ? (invoice?.remarks || '') : '');
+  // Saved attachments stay unless removed; Submit always sends the kept list, so a payment
+  // entry no longer blanks ATTACHMENTS (Legacy options.php:28079-28150 keeps them with links).
+  const [kept, setKept] = useState(() => {
+    const names = strOrEmpty(invoice?.attachmentsName).split(',');
+    return strOrEmpty(invoice?.attachments).split(',').map((f, i) => ({ file: f.trim(), name: (names[i] || '').trim() || f.trim() }))
+      .filter((a) => a.file);
+  });
+  const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -191,7 +217,14 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
     setSaving(true);
     setError('');
     try {
-      await onSubmit({ amount, paymentDate, remarks });
+      const fd = new FormData();
+      fd.append('amount', amount);
+      fd.append('paymentDate', paymentDate);
+      fd.append('remarks', remarks);
+      fd.append('existingUpload', kept.map((a) => a.file).join(','));
+      fd.append('existingUploadName', kept.map((a) => a.name).join(','));
+      files.forEach((file) => fd.append('mul_file', file));
+      await onSubmit(fd);
     } catch (err) {
       setError(err.message || 'Failed to record payment.');
       setSaving(false);
@@ -246,6 +279,16 @@ function PaymentModal({ invoice, onClose, onSubmit, receipt = false }) {
               onChange={(e) => setRemarks(e.target.value)}
               required={receipt}
             />
+          </div>
+          <div className={styles.modalField}>
+            <label htmlFor="oiPaymentFiles">Attachments</label>
+            {kept.map((a, i) => (
+              <div key={`${a.file}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <a href={`/api/attachment/${encodeURIComponent(a.file)}`} target="_blank" rel="noreferrer">{a.name}</a>
+                <RowDelButton onClick={() => setKept((list) => list.filter((_, j) => j !== i))} aria-label={`Remove attachment ${a.name}`} />
+              </div>
+            ))}
+            <input id="oiPaymentFiles" type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </div>
           <div className={styles.modalActions}>
             <Button type="button" variant="outline" label="Cancel" onClick={onClose} />
@@ -366,7 +409,7 @@ function AdjSection({
                   <NativeSelect
                     label={`${title} vessel`}
                     value={row.vessel}
-                    options={vesselOptions}
+                    options={fixtureVesselOptions(row, fixtureOptions, vesselOptions)}
                     onChange={(value) => onUpdate(row.id, { vessel: value })}
                   />
                 </td>
@@ -445,7 +488,9 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     [context?.orcOptions],
   );
   const fixtureOptions = useMemo(
-    () => (context?.fixtures || []).map((row) => ({ value: row.id, label: row.name, vesselId: row.vesselId })),
+    () => (context?.fixtures || []).map((row) => ({
+      value: row.id, label: row.name, vesselId: row.vesselId, vesselName: row.vesselName,
+    })),
     [context?.fixtures],
   );
   const vesselOptions = useMemo(
@@ -517,19 +562,30 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     const subtotal = cfg.roundSubtotals ? money2 : (value) => value;
     const addTotal = subtotal(sum(addRows)) + subtotal(sum(addAdjRows));
     const subTotal = subtotal(sum(subRows)) + subtotal(sum(lessAdjRows));
-    const netPayable = money2(gross + clubTotal + addTotal - subTotal);
-
-    const sgstAmount = money2((netPayable * parseAmount(form.sgstPercent)) / 100);
-    const cgstAmount = money2((netPayable * parseAmount(form.cgstPercent)) / 100);
-    const igstAmount = money2((netPayable * parseAmount(form.igstPercent)) / 100);
-    const vatAmount = money2((netPayable * parseAmount(form.vatPercent)) / 100);
+    const rawNet = gross + clubTotal + addTotal - subTotal;
+    const netPayable = money2(rawNet);
+    // TC: tax on the unrounded final amount, payable rounded once (otc:599-640).
+    const taxBase = cfg.legacyTax ? rawNet : netPayable;
+    const taxOf = (pct) => (taxBase * parseAmount(pct)) / 100;
+    // TC: an IGST rate wins over SGST/CGST (otc:346-368), also for drafts saved with both.
+    const igstWins = cfg.legacyTax && parseAmount(form.igstPercent) > 0;
+    const sgstRaw = igstWins ? 0 : taxOf(form.sgstPercent);
+    const cgstRaw = igstWins ? 0 : taxOf(form.cgstPercent);
+    const igstRaw = taxOf(form.igstPercent);
+    const vatRaw = taxOf(form.vatPercent);
+    const sgstAmount = money2(sgstRaw);
+    const cgstAmount = money2(cgstRaw);
+    const igstAmount = money2(igstRaw);
+    const vatAmount = money2(vatRaw);
 
     let netPayableTax = netPayable;
     if (String(form.taxApplicable) === '1') {
       if (String(form.gstVat) === '1') {
-        netPayableTax = money2(netPayable + sgstAmount + cgstAmount + igstAmount);
+        netPayableTax = cfg.legacyTax
+          ? money2(rawNet + sgstRaw + cgstRaw + igstRaw)
+          : money2(netPayable + sgstAmount + cgstAmount + igstAmount);
       } else {
-        netPayableTax = money2(netPayable + vatAmount);
+        netPayableTax = cfg.legacyTax ? money2(rawNet + vatRaw) : money2(netPayable + vatAmount);
       }
     }
 
@@ -548,6 +604,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
     };
   }, [
     cfg.roundSubtotals,
+    cfg.legacyTax,
     form.grossAmt,
     form.taxApplicable,
     form.gstVat,
@@ -595,8 +652,9 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
       grossAmt: strOrEmpty(prefill.grossAmt),
       taxApplicable: strOrEmpty(prefill.taxApplicable ?? '2'),
       gstVat: strOrEmpty(prefill.gstVat ?? '1'),
-      sgstPercent: strOrEmpty(prefill.sgstPercent),
-      cgstPercent: strOrEmpty(prefill.cgstPercent),
+      // TC: Legacy runs readonlytextbox on load (otc:338), so an IGST rate clears SGST/CGST.
+      sgstPercent: cfg.legacyTax && parseAmount(prefill.igstPercent) > 0 ? '0' : strOrEmpty(prefill.sgstPercent),
+      cgstPercent: cfg.legacyTax && parseAmount(prefill.igstPercent) > 0 ? '0' : strOrEmpty(prefill.cgstPercent),
       igstPercent: strOrEmpty(prefill.igstPercent),
       vatPercent: strOrEmpty(prefill.vatPercent),
       paymentStatus: strOrEmpty(prefill.paymentStatus || 'payment_payable'),
@@ -631,7 +689,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
       checked: Boolean(row.checked),
       amount: row.amount ?? 0,
     })));
-  }, []);
+  }, [cfg.legacyTax]);
 
   useEffect(() => {
     if (!cfg.isReady(urlContext)) {
@@ -685,6 +743,21 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
   const updateField = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
+
+  // TC (otc:346-368 readonlytextbox): an IGST rate zeroes and locks SGST/CGST; an SGST or
+  // CGST rate zeroes and locks IGST.
+  const updateGst = (key, value) => {
+    if (!cfg.legacyTax) { updateField(key, value); return; }
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (parseAmount(next.igstPercent) > 0) return { ...next, sgstPercent: '0', cgstPercent: '0' };
+      if (parseAmount(next.sgstPercent) > 0 || parseAmount(next.cgstPercent) > 0) return { ...next, igstPercent: '0' };
+      return next;
+    });
+  };
+  const sgstCgstLocked = Boolean(cfg.legacyTax) && parseAmount(form.igstPercent) > 0;
+  const igstLocked = Boolean(cfg.legacyTax) && !sgstCgstLocked
+    && (parseAmount(form.sgstPercent) > 0 || parseAmount(form.cgstPercent) > 0);
 
   const updateLine = (rows, setRows, lineId, patch) => {
     setRows(rows.map((row) => (row.id === lineId ? { ...row, ...patch } : row)));
@@ -990,6 +1063,91 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
   const currencyLabel = context?.currency || form.exchangeCurrency || 'USD';
   const netLabel = sec.hireDetails ? 'Final Amount (USD) to invoice' : 'Amount Payable';
 
+  // TC Other Invoice has its own screen (Spot finance-page layout); data and saving stay here.
+  if (profile === 'tc') {
+    const actions = [
+      ...(showCreatorActions ? [
+        { label: 'Save', variant: 'primary', onClick: () => handleSubmit(0) },
+        { label: 'Send for Approval', variant: 'accent', onClick: () => handleSubmit(auth.sendForApprovalStatus) },
+      ] : []),
+      ...(showApprover1Actions ? [
+        { label: 'Send for Review', variant: 'primary', onClick: () => handleSubmit(2) },
+        { label: 'Submit & Approve', variant: 'accent', onClick: () => handleSubmit(approveStatusApp1) },
+      ] : []),
+      ...(showApprover2Actions ? [
+        { label: 'Send for Review', variant: 'primary', onClick: () => handleSubmit(reviewStatusApp2) },
+        { label: 'Submit & Approve', variant: 'accent', onClick: () => handleSubmit(5) },
+      ] : []),
+    ];
+    const lineSection = (tag, title, rows, setRows, factory, adjustment = false) => ({
+      tag,
+      title,
+      rows,
+      adjustment,
+      onAdd: () => addLine(rows, setRows, factory),
+      onRemove: (lineId) => removeLine(rows, setRows, lineId, factory),
+      onUpdate: (lineId, patch) => updateLine(rows, setRows, lineId, patch),
+    });
+    return (
+      <OpsTcOtherInvoiceView
+        vm={{
+          context,
+          form,
+          loading,
+          saving,
+          error,
+          loadFailed: !loading && !context && !error,
+          backHref,
+          invoiceId,
+          pageTitle,
+          hasDraft,
+          status,
+          updateField,
+          updateGst,
+          sgstCgstLocked,
+          igstLocked,
+          taxEnabled,
+          gstMode,
+          totals,
+          netLabel,
+          amountLabel,
+          currencyLabel,
+          ownerOptions,
+          invTypeOptions,
+          currencyOptions,
+          bankingOptions: bankingOptions.map((option) => (option.value === '' ? { ...option, label: 'Select' } : option)),
+          bankingDetail,
+          costOptions,
+          fixtureOptions,
+          vesselOptionsFor: (row) => fixtureVesselOptions(row, fixtureOptions, vesselOptions),
+          attachFiles,
+          setAttachFiles,
+          existingUpload,
+          existingUploadName,
+          lines: [
+            lineSection('add', 'Add Adjustment', addAdjRows, setAddAdjRows, EMPTY_ADJ, true),
+            lineSection('add', 'Other Add', addRows, setAddRows, EMPTY_LINE),
+            lineSection('less', 'Less Adjustment', lessAdjRows, setLessAdjRows, EMPTY_ADJ, true),
+            lineSection('less', 'Other Less', subRows, setSubRows, EMPTY_LINE),
+          ],
+          existingInvoices,
+          actions,
+          onInvoiceAction: handleInvoiceAction,
+          onGeneratePdf: handleGeneratePdf,
+          paymentModal: paymentInvoice ? (
+            <PaymentModal
+              key={paymentInvoice.invoiceId}
+              invoice={paymentInvoice}
+              onClose={() => setPaymentInvoice(null)}
+              onSubmit={handlePaymentSubmit}
+              receipt
+            />
+          ) : null,
+        }}
+      />
+    );
+  }
+
   return (
     <div className={`zafira-page ${styles.page}`}>
       {(loading || saving) ? (
@@ -1222,6 +1380,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                 detail={bankingDetail}
                 cBankCheck={cBankCheck}
                 onCBankCheckChange={setCBankCheck}
+                legacyCorrespondent={Boolean(cfg.legacyCorrespondent)}
               />
             </div>
 
@@ -1381,9 +1540,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                       <Field id="sgstPercent" label="SGST %">
                         <input
                           id="sgstPercent"
-                          className={styles.input}
+                          className={`${styles.input} ${sgstCgstLocked ? styles.gstLocked : ''}`}
                           value={form.sgstPercent || ''}
-                          onChange={(event) => updateField('sgstPercent', event.target.value)}
+                          readOnly={sgstCgstLocked}
+                          onChange={(event) => updateGst('sgstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="sgstAmount" label="SGST Amt">
@@ -1392,9 +1552,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                       <Field id="cgstPercent" label="CGST %">
                         <input
                           id="cgstPercent"
-                          className={styles.input}
+                          className={`${styles.input} ${sgstCgstLocked ? styles.gstLocked : ''}`}
                           value={form.cgstPercent || ''}
-                          onChange={(event) => updateField('cgstPercent', event.target.value)}
+                          readOnly={sgstCgstLocked}
+                          onChange={(event) => updateGst('cgstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="cgstAmount" label="CGST Amt">
@@ -1403,9 +1564,10 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                       <Field id="igstPercent" label="IGST %">
                         <input
                           id="igstPercent"
-                          className={styles.input}
+                          className={`${styles.input} ${igstLocked ? styles.gstLocked : ''}`}
                           value={form.igstPercent || ''}
-                          onChange={(event) => updateField('igstPercent', event.target.value)}
+                          readOnly={igstLocked}
+                          onChange={(event) => updateGst('igstPercent', event.target.value)}
                         />
                       </Field>
                       <Field id="igstAmount" label="IGST Amt">
@@ -1435,7 +1597,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
                 <input className={styles.input} readOnly value={totals.netPayable.toFixed(2)} />
                 <div>Amount Payable (After Tax)</div>
                 <input className={styles.input} readOnly value={totals.netPayableTax.toFixed(2)} />
-                {parseAmount(form.exchangeRate) > 0 ? (
+                {cfg.showExchanged !== false && parseAmount(form.exchangeRate) > 0 ? (
                   <>
                     <div>Exchanged Amount</div>
                     <input className={styles.input} readOnly value={totals.exchanged.toFixed(2)} />
@@ -1621,6 +1783,7 @@ export default function OpsVcOtherInvoicePage({ profile = 'spot' }) {
 
       {paymentInvoice ? (
         <PaymentModal
+          key={paymentInvoice.invoiceId}
           invoice={paymentInvoice}
           onClose={() => setPaymentInvoice(null)}
           onSubmit={handlePaymentSubmit}

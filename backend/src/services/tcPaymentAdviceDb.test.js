@@ -94,7 +94,20 @@ describe('pure rules', () => {
     assert.deepEqual(totals, { invoiced: 1177, paid: 100, balance: 1077, final: 1082.5 });
   });
 
-  it('keeps Other lines above zero and drops blank adjustment rows', () => {
+  it('rounds each section to 2 decimals before adding (P:567-571)', () => {
+    // Legacy: 100 + (0.005).toFixed(2) + (0.005).toFixed(2) = 100 + 0.01 + 0.01 = 100.02
+    const totals = computeTotals({ invoicedAmt: '100', addRows: [{ amount: 0.005 }], adjAddRows: [{ amount: 0.005 }] });
+    assert.equal(totals.final, 100.02);
+  });
+
+  it('counts a negative Other line in the saved Final Amount and keeps the line', () => {
+    const addRows = normalizeLineRows([{ description: 'credit', amount: '-50' }, { description: 'fee', amount: '20' }]);
+    assert.equal(addRows.length, 2);
+    const totals = computeTotals({ invoicedAmt: '1000', addRows });
+    assert.equal(totals.final, 970);
+  });
+
+  it('keeps non-zero Other lines and drops blank adjustment rows', () => {
     assert.equal(normalizeLineRows([{ description: 'a', amount: '0' }, { description: 'b', amount: '4' }]).length, 1);
     const adj = normalizeAdjRows([{ description: '', amount: '' }, { fixtureNo: 'S260027', amount: '1' }]);
     assert.equal(adj.length, 1);

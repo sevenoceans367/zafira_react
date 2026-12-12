@@ -55,6 +55,11 @@ function pushTotal(sums, estimated, colB, colC, balance) {
   sums.balance.push(num(balance));
 }
 
+/** soa_report.php Daily Hire = getFun91() = DAILY_VESSEL_OPERATION_EXP (HIRE_RATE does not exist). */
+export function soaDailyHire(master = {}) {
+  return master.DAILY_VESSEL_OPERATION_EXP ?? '';
+}
+
 function sumArr(arr) {
   return arr.reduce((a, b) => a + num(b), 0);
 }
@@ -661,17 +666,16 @@ export async function dbGetSoaReport(comId) {
 
   // HIRE COSTS
   {
-    const dailyHire = master.HIRE_RATE ?? '';
+    const dailyHire = soaDailyHire(master);
     const days = master.TOTAL_DAYS ?? '';
     const hireGross = num(master.HIREAGE_AMT ?? master.HIRE_AMT);
     const hireAddPct = master.HIREAGE_PERCENT ?? '';
     const hireAddAmt = num(hireAddPct) && hireGross
       ? (hireGross * num(hireAddPct)) / 100
       : 0;
-    // PHP getFun236 — nett hire after address commission when available
-    const totalHire = master.NET_HIREAGE != null && master.NET_HIREAGE !== ''
-      ? num(master.NET_HIREAGE)
-      : hireGross - hireAddAmt;
+    // Legacy getFun236 reads the stored FINAL_HIERAGE_AMOUNT. The v5 worksheet save does not write that
+    // column, so it can be stale against HIREAGE_AMT; keep hire less address commission until it does.
+    const totalHire = hireGross - hireAddAmt;
 
     const hireRows = [
       headerRow('HIRE COSTS'),
